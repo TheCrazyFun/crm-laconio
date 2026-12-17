@@ -104,8 +104,11 @@
     collapsedListGroups: new Set(),
     showLockedItems: true,
 
-    // Popovers
+    // Popovers & Quick Switcher Search
     openPopover: null,
+    searchOpen: false,
+    searchCategory: 'all', // 'all' | 'ui' | 'spaces' | 'channels' | 'tasks' | 'wiki'
+    searchActiveIndex: 0,
 
     // Dev / AI / KB Filters
     devViewMode: 'board',
@@ -181,7 +184,99 @@
 
   const LIST_STATUS_ORDER = ['ai_review', 'in_progress', 'backlog', 'done'];
   const SWATCH_COLORS_6 = ['#f59e0b', '#7b68ee', '#3b82f6', '#10b981', '#ec4899', '#ef4444'];
-  const EMOJI_PRESETS = ['💡', '⚙️', '📘', '🛡️', '🎨', '⚔️', '🧪', '🗺️', '🔥', '💎'];
+
+  const APPLE_SHEET = window.APPLE_EMOJI_SHEET || {
+    url32: 'https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/sheets-256/32.png',
+    img64Base: 'https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/',
+    size: 2108,
+    cell: 34
+  };
+  const APPLE_CATEGORIES = window.APPLE_EMOJI_CATEGORIES || [
+    { id: 'Popular', label: 'Популярные' },
+    { id: 'Smileys & Emotion', label: 'Смайлы' },
+    { id: 'People & Body', label: 'Люди' },
+    { id: 'Animals & Nature', label: 'Природа' },
+    { id: 'Food & Drink', label: 'Еда' },
+    { id: 'Activities', label: 'Игры и спорт' },
+    { id: 'Travel & Places', label: 'Места' },
+    { id: 'Objects', label: 'Предметы' },
+    { id: 'Symbols', label: 'Символы' },
+    { id: 'Flags', label: 'Флаги' }
+  ];
+  const APPLE_EMOJIS = Array.isArray(window.APPLE_EMOJIS) ? window.APPLE_EMOJIS : [];
+  const POPULAR_EMOJI_CHARS = [
+    '🔥', '⚔️', '🛡️', '💎', '🚀', '💡', '👑', '🎮', '⚙️', '📘',
+    '🧪', '🗺️', '💰', '🏆', '⚡', '🎯', '🤖', '🐉', '🏰', '🍺',
+    '💣', '🧭', '🔧', '🎨', '💬', '📢', '🔔', '🔒', '⭐', '❤️',
+    '💀', '🍀', '🌍', '📦', '🧠', '🛠️', '🎉', '✨', '🪙', '🪄'
+  ];
+  let appleSheetAvailable = true;
+  (function probeAppleSheet() {
+    if (!APPLE_SHEET.url32) { appleSheetAvailable = false; return; }
+    const img = new Image();
+    img.onerror = () => {
+      appleSheetAvailable = false;
+      if (state.modal && state.modal.type === 'space' && state.modal.draftIconTab === 'emoji') {
+        renderSpaceEmojiGridOnly();
+      }
+    };
+    img.src = APPLE_SHEET.url32;
+  })();
+
+  function getPopularAppleEmojis() {
+    if (!APPLE_EMOJIS.length) {
+      return POPULAR_EMOJI_CHARS.map((ch) => [ch, ch, 'Popular', 0, 0, '', '']);
+    }
+    const popImgs = Array.isArray(window.APPLE_POPULAR_IMAGES) ? window.APPLE_POPULAR_IMAGES : [];
+    if (popImgs.length) {
+      const byImg = new Map();
+      for (const row of APPLE_EMOJIS) byImg.set(row[5], row);
+      const out = [];
+      for (const img of popImgs) {
+        const hit = byImg.get(img);
+        if (hit) out.push(hit);
+      }
+      if (out.length) return out;
+    }
+    const byChar = new Map();
+    for (const row of APPLE_EMOJIS) byChar.set(row[0], row);
+    const out = [];
+    for (const ch of POPULAR_EMOJI_CHARS) {
+      const exact = byChar.get(ch) || byChar.get(ch.replace(/\uFE0F/g, ''));
+      if (exact) out.push(exact);
+    }
+    return out.length ? out : APPLE_EMOJIS.slice(0, 48);
+  }
+
+  function filterAppleEmojis(catId, query) {
+    const q = String(query || '').trim().toLowerCase();
+    if (q) {
+      const matches = [];
+      for (let i = 0; i < APPLE_EMOJIS.length; i++) {
+        const row = APPLE_EMOJIS[i];
+        const hay = `${row[0]} ${row[1] || ''} ${row[6] || ''}`;
+        if (hay.includes(q)) {
+          matches.push(row);
+          if (matches.length >= 240) break;
+        }
+      }
+      return matches;
+    }
+    if (catId === 'Popular') return getPopularAppleEmojis();
+    return APPLE_EMOJIS.filter((row) => row[2] === catId);
+  }
+
+  function renderAppleEmojiSpriteHtml(row) {
+    const char = row[0];
+    const sheetX = row[3];
+    const sheetY = row[4];
+    if (appleSheetAvailable && APPLE_SHEET.url32 && row[5]) {
+      const x = sheetX * APPLE_SHEET.cell + 1;
+      const y = sheetY * APPLE_SHEET.cell + 1;
+      return `<span class="sp-emoji-sprite" style="background-image:url('${esc(APPLE_SHEET.url32)}');background-size:${APPLE_SHEET.size}px ${APPLE_SHEET.size}px;background-position:-${x}px -${y}px" aria-hidden="true"></span>`;
+    }
+    return `<span class="sp-emoji-native">${esc(char)}</span>`;
+  }
 
   const OBS_TYPE_COLORS = {
     'kb-mech': '#10b981',
@@ -327,6 +422,32 @@
       users: `<svg ${base}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
       hash: `<svg ${base}><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>`,
       folder: `<svg ${base}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+      home: `<svg ${base}><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg>`,
+      database: `<svg ${base}><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>`,
+      globe: `<svg ${base}><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+      sword: `<svg ${base}><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/></svg>`,
+      hammer: `<svg ${base}><path d="M15 12l-8.5 8.5a2.12 2.12 0 0 1-3-3L12 9"/><path d="M17.64 15L22 10.64"/><path d="M20.91 11.7l-1.25-1.25c-.6-.6-.93-1.4-.93-2.25V7.86c0-.55-.45-1-1-1H14.5c-.85 0-1.65-.33-2.25-.93L11 4.71a2.12 2.12 0 0 0-3 0l-1.5 1.5"/></svg>`,
+      flask: `<svg ${base}><path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9.5V3"/><line x1="7.5" y1="15" x2="16.5" y2="15"/></svg>`,
+      bell: `<svg ${base}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
+      megaphone: `<svg ${base}><path d="M3 11v2a1 1 0 0 0 1 1h2l4 5h2l-2-5h3l7 4V6l-7 4H4a1 1 0 0 0-1 1z"/></svg>`,
+      video: `<svg ${base}><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>`,
+      camera: `<svg ${base}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+      gamepad: `<svg ${base}><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r=".8" fill="currentColor"/><circle cx="17.5" cy="13" r=".8" fill="currentColor"/></svg>`,
+      puzzle: `<svg ${base}><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.5 2.5 0 1 0-3.214 3.214c.446.166.855.497.925.968a.98.98 0 0 1-.276.837l-1.61 1.61a2.4 2.4 0 0 1-1.705.707 2.4 2.4 0 0 1-1.704-.706l-1.568-1.568a1.03 1.03 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.03 1.03 0 0 0-.289-.877l-1.568-1.568A2.4 2.4 0 0 1 2 12c0-.617.236-1.234.706-1.704L4.317 8.685a.98.98 0 0 1 .837-.276c.47.07.802.48.968.925a2.5 2.5 0 1 0 3.214-3.214c-.446-.166-.855-.497-.925-.968a.98.98 0 0 1 .276-.837l1.61-1.61a2.4 2.4 0 0 1 3.409 0l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02z"/></svg>`,
+      target: `<svg ${base}><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`,
+      clock: `<svg ${base}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+      chart: `<svg ${base}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+      coins: `<svg ${base}><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="M16.71 13.88l.7.71-2.82 2.82"/></svg>`,
+      gem: `<svg ${base}><polygon points="6 3 18 3 22 9 12 22 2 9 6 3"/><line x1="2" y1="9" x2="22" y2="9"/><polyline points="12 22 8 9 12 3 16 9 12 22"/></svg>`,
+      key: `<svg ${base}><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>`,
+      eye: `<svg ${base}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+      heart: `<svg ${base}><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
+      bot: `<svg ${base}><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="16" y1="16" x2="16.01" y2="16"/></svg>`,
+      tag: `<svg ${base}><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
+      bookmark: `<svg ${base}><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+      cloud: `<svg ${base}><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>`,
+      inbox: `<svg ${base}><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>`,
+      search: `<svg ${base}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
       check: `<svg ${base}><polyline points="20 6 9 17 4 12"/></svg>`,
       plus: `<svg ${base}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
       edit: `<svg ${base}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
@@ -345,6 +466,14 @@
 
     if (iconType === 'image' && space.imageDataUrl) {
       return `<span class="cu-space-avatar" style="${style}"><img src="${esc(space.imageDataUrl)}" alt="" /></span>`;
+    }
+    if (iconType === 'emoji' && (space.emojiImage || space.emojiChar)) {
+      const tintStyle = `background:${esc(color)}22;border:1px solid ${esc(color)}55;width:${sz}px;height:${sz}px;font-size:${Math.round(sz * 0.62)}px`;
+      if (space.emojiImage && APPLE_SHEET.img64Base) {
+        const imgUrl = `${APPLE_SHEET.img64Base}${space.emojiImage}`;
+        return `<span class="cu-space-avatar is-emoji-avatar" style="${tintStyle}"><img src="${esc(imgUrl)}" alt="${esc(space.emojiChar || '')}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline';" /><span class="sp-emoji-fallback" style="display:none">${esc(space.emojiChar || '✨')}</span></span>`;
+      }
+      return `<span class="cu-space-avatar is-emoji-avatar" style="${tintStyle}"><span class="sp-emoji-fallback">${esc(space.emojiChar || '✨')}</span></span>`;
     }
     if (iconType === 'icon' && space.iconValue) {
       return `<span class="cu-space-avatar" style="${style}">${iconSvg(space.iconValue, Math.round(sz * 0.62))}</span>`;
@@ -727,6 +856,451 @@
     if (themeIcon) themeIcon.textContent = state.theme === 'light' ? '🌙' : '☀️';
     if (toggleRightBtn) toggleRightBtn.classList.toggle('active', state.rightPanelOpen);
     if (rightPanel) rightPanel.classList.toggle('collapsed', !state.rightPanelOpen);
+    renderSearchPopover();
+  }
+
+  // =========================================================================
+  // Discord / CRM-локонио Quick Switcher & Search Palette (#global-search-input)
+  // =========================================================================
+
+  let lastQuickSearchItems = [];
+
+  function highlightMatchHtml(text, query) {
+    const raw = String(text || '');
+    const q = String(query || '').trim();
+    if (!q) return esc(raw);
+    const lower = raw.toLowerCase();
+    const idx = lower.indexOf(q.toLowerCase());
+    if (idx === -1) return esc(raw);
+    return (
+      esc(raw.slice(0, idx)) +
+      `<mark class="qs-hl">${esc(raw.slice(idx, idx + q.length))}</mark>` +
+      esc(raw.slice(idx + q.length))
+    );
+  }
+
+  function getQuickSearchItems(rawQuery, catFilter) {
+    const srv = getActiveServer();
+    const trimmed = String(rawQuery || '').trim();
+    let prefix = '';
+    let q = trimmed;
+    if (trimmed.startsWith('#') || trimmed.startsWith('@') || trimmed.startsWith('>')) {
+      prefix = trimmed[0];
+      q = trimmed.slice(1).trim();
+    }
+    const ql = q.toLowerCase();
+
+    const effectiveCat =
+      prefix === '#'
+        ? 'channels'
+        : prefix === '>' || prefix === '@'
+        ? 'ui'
+        : catFilter || 'all';
+
+    const items = [];
+    const matches = (fields) => {
+      if (!ql) return true;
+      return fields.some((f) => String(f || '').toLowerCase().includes(ql));
+    };
+
+    const devLoc = findFirstBranchByType('dev-board');
+    const aiLoc = findFirstBranchByType('ai-board');
+    const kbLoc = findFirstBranchByType('kb');
+    const aiAccess = aiLoc ? getBranchEffectiveAccess(aiLoc, state.activeRoleId) : 'edit';
+    const kbAccess = kbLoc ? getBranchEffectiveAccess(kbLoc, state.activeRoleId) : 'edit';
+
+    // 1. UI Views, Actions, Roles & Servers
+    if (effectiveCat === 'all' || effectiveCat === 'ui') {
+      const uiEntries = [
+        { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
+        { group: 'Интерфейс', icon: 'network', title: 'Карта связей (Obsidian)', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'obsidian graph map карта граф дерево связи' },
+        { group: 'Интерфейс', icon: 'message', title: 'Чат и связь', sub: 'Текстовые каналы и голосовые комнаты Discord', badge: 'Раздел', kind: 'special', value: 'chat-hub', keywords: 'chat voice discord чат голос каналы связь' },
+        { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
+        { group: 'Интерфейс', icon: 'book', title: 'База знаний (Docs)', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
+        { group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с 48 иконками и Apple эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
+        { group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на борде разработчиков или через MCP', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp' },
+        { group: 'Быстрые действия', icon: 'hash', title: 'Создать канал (текст / голос)', sub: 'Добавить текстовый или голосовой канал с RBAC', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат' },
+        { group: 'Быстрые действия', icon: 'cog', title: 'Настройки профиля', sub: `${state.userProfile.name} · Google Antigravity, аватар, тема`, badge: 'Профиль', kind: 'action', value: 'open-profile', keywords: 'profile settings профиль аккаунт google' },
+        { group: 'Быстрые действия', icon: 'sparkles', title: state.theme === 'dark' ? 'Сменить тему на светлую' : 'Сменить тему на тёмную', sub: 'Переключить оформление CRM-локонио', badge: 'Тема', kind: 'action', value: 'toggle-theme', keywords: 'theme dark light тема светлая тёмная' },
+        { group: 'Быстрые действия', icon: 'bot', title: state.rightPanelOpen ? 'Скрыть панель ИИ-агента' : 'Открыть панель ИИ-агента', sub: 'Боковая панель Antigravity и быстрого чата', badge: 'Панель', kind: 'action', value: 'toggle-right-panel', keywords: 'panel drawer agent панель ии агент' }
+      ];
+
+      if (devLoc) {
+        const dAcc = getBranchEffectiveAccess(devLoc, state.activeRoleId);
+        uiEntries.splice(3, 0, {
+          group: 'Интерфейс',
+          icon: 'kanban',
+          title: 'Борда разработчиков',
+          sub: `${devLoc.space.name} · Доска и Список задач`,
+          badge: dAcc === 'none' ? '🔒 Закрыто' : 'Борда',
+          locked: dAcc === 'none',
+          kind: 'branch',
+          value: devLoc.branch.id,
+          keywords: 'dev board kanban list борда задачи разработка'
+        });
+      }
+
+      if (prefix !== '@') {
+        for (const entry of uiEntries) {
+          if (entry.kind === 'branch' && !entry.value) continue;
+          if (matches([entry.title, entry.sub, entry.keywords])) items.push(entry);
+        }
+      }
+
+      // Roles & Team (@-aware)
+      if (ql || prefix === '@' || effectiveCat === 'ui') {
+        for (const r of state.roles) {
+          if (matches([r.name, r.badge, r.description, 'роль', 'role', r.id])) {
+            items.push({
+              group: 'Роли (Симулятор RBAC)',
+              icon: 'shield',
+              dotColor: r.color,
+              title: `Роль: ${r.name}`,
+              sub: r.description,
+              badge: r.id === state.activeRoleId ? 'Активна' : r.badge,
+              kind: 'role',
+              value: r.id
+            });
+          }
+        }
+        if (prefix === '@' || ql) {
+          for (const u of state.users.filter((x) => !x.isAI)) {
+            const roleObj = getRole(u.roleId);
+            if (matches([u.name, roleObj.name, 'участник', 'команда'])) {
+              items.push({
+                group: 'Команда',
+                icon: 'users',
+                dotColor: u.avatarColor,
+                title: `@${u.name}`,
+                sub: `Симулировать права роли «${roleObj.name}»`,
+                badge: roleObj.badge,
+                kind: 'role',
+                value: u.roleId
+              });
+            }
+          }
+        }
+      }
+
+      // Servers switcher
+      if (ql || effectiveCat === 'ui') {
+        for (const s of state.servers) {
+          if (matches([s.name, s.shortName, s.serverStatus && s.serverStatus.host, 'сервер', 'server'])) {
+            items.push({
+              group: 'Серверы CRM Laconio',
+              icon: 'server',
+              dotColor: s.color,
+              title: `Сервер: ${s.name}`,
+              sub: `${s.serverStatus.host} · ${s.serverStatus.playersOnline} онлайн`,
+              badge: s.id === state.activeServerId ? 'Текущий' : 'Переключить',
+              kind: 'server',
+              value: s.id
+            });
+          }
+        }
+      }
+    }
+
+    // 2. Spaces & Branches
+    if ((effectiveCat === 'all' && ql) || effectiveCat === 'spaces') {
+      for (const sp of srv.spaces || []) {
+        const spAcc = getEffectiveAccess(sp, state.activeRoleId);
+        const firstBr = sp.folders && sp.folders[0] && sp.folders[0].branches && sp.folders[0].branches[0];
+        if (firstBr && matches([sp.name, sp.description, 'пространство', 'space'])) {
+          items.push({
+            group: 'Пространства и ветки',
+            spaceAvatar: sp,
+            title: sp.name,
+            sub: sp.description || `Пространство · ${(sp.folders || []).length} папок`,
+            badge: spAcc === 'none' ? '🔒 Нет доступа' : 'Пространство',
+            locked: spAcc === 'none',
+            kind: 'branch',
+            value: firstBr.id
+          });
+        }
+        for (const fl of sp.folders || []) {
+          for (const br of fl.branches || []) {
+            const brAcc = getBranchEffectiveAccess({ space: sp, folder: fl, branch: br }, state.activeRoleId);
+            if (matches([br.name, fl.name, sp.name, br.description])) {
+              items.push({
+                group: 'Пространства и ветки',
+                icon: br.icon || 'kanban',
+                title: br.name,
+                sub: `${sp.name} / ${fl.name}`,
+                badge: brAcc === 'none' ? '🔒 Нет доступа' : 'Ветка',
+                locked: brAcc === 'none',
+                kind: 'branch',
+                value: br.id
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Text & Voice Channels
+    if ((effectiveCat === 'all' && (ql || prefix === '#')) || effectiveCat === 'channels') {
+      for (const ch of getServerChannels(srv)) {
+        const chAcc = getChannelAccess(ch, state.activeRoleId);
+        if (matches([ch.name, ch.topic, ch.category, ch.kind === 'voice' ? 'голос voice' : 'чат текст'])) {
+          items.push({
+            group: 'Каналы чата и голос',
+            icon: ch.kind === 'voice' ? 'volume' : 'hash',
+            title: `${ch.kind === 'voice' ? '🔊 ' : '#'}${ch.name}`,
+            sub: ch.topic || (ch.kind === 'voice' ? 'Голосовой канал' : 'Текстовый канал'),
+            badge: chAcc === 'none' ? '🔒 Закрыт' : ch.kind === 'voice' ? 'Войти в голос' : 'Канал',
+            locked: chAcc === 'none',
+            kind: 'channel',
+            value: ch.id,
+            channelKind: ch.kind
+          });
+        }
+      }
+    }
+
+    // 4. Dev Tasks, Subtasks & AI Tasks
+    if ((effectiveCat === 'all' && ql) || effectiveCat === 'tasks') {
+      for (const t of srv.devTasks || []) {
+        const loc = findBranchLocation(t.branchId);
+        const acc = getBranchEffectiveAccess(loc, state.activeRoleId);
+        if (matches([t.code, t.title, t.description, (t.tags || []).join(' '), t.source])) {
+          items.push({
+            group: 'Задачи и подзадачи',
+            icon: 'kanban',
+            title: `${t.code} · ${t.title}`,
+            sub: `${t.source === 'mcp' ? 'MCP' : 'Ручная'} · ${(STATUS_COLUMNS.find((c) => c.id === t.status) || {}).title || t.status}`,
+            badge: acc === 'none' ? '🔒 Закрыто' : t.code,
+            locked: acc === 'none',
+            kind: 'task',
+            value: t.id
+          });
+        }
+        for (const st of t.subtasks || []) {
+          if (matches([st.code, st.title, t.code, t.title])) {
+            items.push({
+              group: 'Задачи и подзадачи',
+              icon: 'check',
+              title: `${st.code} · ${st.title}`,
+              sub: `Подзадача в ${t.code}: ${t.title}`,
+              badge: st.done ? 'Готово' : 'Подзадача',
+              locked: acc === 'none',
+              kind: 'task',
+              value: t.id
+            });
+          }
+        }
+      }
+      for (const ai of srv.aiTasks || []) {
+        if (matches([ai.code, ai.title, ai.topic, ai.agentModel, ai.summary])) {
+          items.push({
+            group: 'Задачи ИИ',
+            icon: 'sparkles',
+            title: `${ai.code} · ${ai.title}`,
+            sub: `${ai.topic} · ${ai.agentModel}`,
+            badge: aiAccess === 'none' ? '🔒 Закрыто' : 'AI',
+            locked: aiAccess === 'none',
+            kind: 'ai-task',
+            value: ai.topic
+          });
+        }
+      }
+    }
+
+    // 5. Knowledge Base (Docs / Wiki)
+    if ((effectiveCat === 'all' && ql) || effectiveCat === 'wiki') {
+      for (const art of (srv.knowledgeBase && srv.knowledgeBase.articles) || []) {
+        const secText = (art.sections || []).map((s) => `${s.heading || ''} ${s.body || ''}`).join(' ');
+        if (matches([art.title, art.summary, art.repoPath, secText])) {
+          items.push({
+            group: 'База знаний (Docs)',
+            icon: 'book',
+            title: art.title,
+            sub: art.summary || art.repoPath || 'Документация сервера',
+            badge: kbAccess === 'none' ? '🔒 Закрыто' : 'Docs',
+            locked: kbAccess === 'none',
+            kind: 'kb',
+            value: art.id
+          });
+        }
+      }
+    }
+
+    return { items: items.slice(0, 32), highlightTerm: q, effectiveCat };
+  }
+
+  function openQuickSearch(focusInput) {
+    state.openPopover = null;
+    state.searchOpen = true;
+    state.searchActiveIndex = 0;
+    renderSearchPopover();
+    if (focusInput) {
+      const inp = document.getElementById('global-search-input');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    }
+  }
+
+  function closeQuickSearch(blurInput) {
+    state.searchOpen = false;
+    const pop = document.getElementById('global-search-popover');
+    if (pop) pop.classList.add('hidden');
+    if (blurInput) {
+      const inp = document.getElementById('global-search-input');
+      if (inp) inp.blur();
+    }
+  }
+
+  function renderSearchPopover() {
+    const pop = document.getElementById('global-search-popover');
+    if (!pop) return;
+    if (!state.searchOpen) {
+      pop.classList.add('hidden');
+      return;
+    }
+    pop.classList.remove('hidden');
+
+    const { items, highlightTerm, effectiveCat } = getQuickSearchItems(state.globalSearch, state.searchCategory);
+    lastQuickSearchItems = items;
+    if (state.searchActiveIndex >= items.length) state.searchActiveIndex = Math.max(0, items.length - 1);
+    if (state.searchActiveIndex < 0) state.searchActiveIndex = 0;
+
+    const cats = [
+      { id: 'all', label: 'Все' },
+      { id: 'ui', label: 'Интерфейс' },
+      { id: 'spaces', label: 'Пространства' },
+      { id: 'channels', label: 'Каналы' },
+      { id: 'tasks', label: 'Задачи' },
+      { id: 'wiki', label: 'Вики' }
+    ];
+
+    let rowsHtml = '';
+    if (!items.length) {
+      rowsHtml = `<div class="qs-empty">Ничего не найдено по запросу «${esc(state.globalSearch)}». Попробуйте <code>#</code> для каналов или <code>&gt;</code> для разделов.</div>`;
+    } else {
+      let lastGroup = null;
+      rowsHtml = items
+        .map((it, idx) => {
+          const groupHdr = it.group !== lastGroup ? `<div class="qs-group-title">${esc(it.group)}</div>` : '';
+          lastGroup = it.group;
+          const iconHtml = it.spaceAvatar
+            ? renderSpaceAvatarHtml(it.spaceAvatar, 22)
+            : `<span class="qs-icon" style="${it.dotColor ? `color:${esc(it.dotColor)}` : ''}">${iconSvg(it.locked ? 'lock' : it.icon || 'search', 13)}</span>`;
+          return `
+            ${groupHdr}
+            <button type="button" class="qs-item ${idx === state.searchActiveIndex ? 'active' : ''} ${it.locked ? 'is-locked' : ''}" data-qs-idx="${idx}" role="option" aria-selected="${idx === state.searchActiveIndex}">
+              ${iconHtml}
+              <span class="qs-main">
+                <span class="qs-title">${highlightMatchHtml(it.title, highlightTerm)}</span>
+                <span class="qs-sub">${highlightMatchHtml(it.sub, highlightTerm)}</span>
+              </span>
+              <span class="qs-badge">${esc(it.badge || '')}</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    pop.innerHTML = `
+      <div class="qs-top-bar">
+        <div class="qs-filters">
+          ${cats
+            .map(
+              (c) => `<button type="button" class="qs-filter-chip ${effectiveCat === c.id ? 'active' : ''}" data-qs-cat="${c.id}">${c.label}</button>`
+            )
+            .join('')}
+        </div>
+        <div class="qs-hints">
+          <span><code>#</code> каналы</span>
+          <span><code>@</code> роли и команда</span>
+          <span><code>&gt;</code> интерфейс и действия</span>
+        </div>
+      </div>
+      <div class="qs-results" id="qs-results-scroll">${rowsHtml}</div>
+      <div class="qs-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> открыть · <kbd>Esc</kbd> закрыть</span>
+        <span>Найдено: ${items.length}</span>
+      </div>
+    `;
+
+    const activeRow = pop.querySelector('.qs-item.active');
+    if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+  }
+
+  function executeQuickSearchItem(item) {
+    if (!item) return;
+    closeQuickSearch(true);
+
+    if (item.kind === 'special') {
+      state.specialView = item.value;
+      renderAll();
+      return;
+    }
+    if (item.kind === 'action') {
+      if (item.value === 'create-space') openSpaceModal(null);
+      else if (item.value === 'create-task') openNewTaskModal('backlog');
+      else if (item.value === 'create-channel') openChannelModal(null, 'text');
+      else if (item.value === 'open-profile') openProfileModal();
+      else if (item.value === 'toggle-theme') {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        renderTopbar();
+        showToast(state.theme === 'dark' ? 'Включена тёмная тема CRM-локонио' : 'Включена светлая тема CRM-локонио', 'info');
+      } else if (item.value === 'toggle-right-panel') {
+        state.rightPanelOpen = !state.rightPanelOpen;
+        renderTopbar();
+      }
+      return;
+    }
+    if (item.kind === 'role') {
+      state.activeRoleId = item.value;
+      showToast(`Роль: «${getRole(state.activeRoleId).name}»`, 'info');
+      renderAll();
+      return;
+    }
+    if (item.kind === 'server') {
+      switchServer(item.value);
+      return;
+    }
+    if (item.kind === 'branch') {
+      selectBranch(item.value);
+      return;
+    }
+    if (item.kind === 'channel') {
+      state.specialView = 'chat-hub';
+      if (item.channelKind === 'voice' && !item.locked) {
+        joinVoiceChannel(item.value);
+      } else {
+        state.activeChannelId = item.value;
+        if (item.locked) showToast(`Канал закрыт для роли «${getRole(state.activeRoleId).name}»`, 'warning');
+        renderAll();
+      }
+      return;
+    }
+    if (item.kind === 'task') {
+      if (item.locked) {
+        showToast(`Нет доступа к задаче для роли «${getRole(state.activeRoleId).name}»`, 'warning');
+        return;
+      }
+      const srv = getActiveServer();
+      const t = (srv.devTasks || []).find((x) => x.id === item.value);
+      if (t) {
+        if (t.branchId) selectBranch(t.branchId);
+        openTaskDetailModal(t.id);
+      }
+      return;
+    }
+    if (item.kind === 'ai-task') {
+      const aiLoc = findFirstBranchByType('ai-board');
+      if (aiLoc) {
+        state.aiTopicFilter = item.value || 'all';
+        selectBranch(aiLoc.branch.id);
+      }
+      return;
+    }
+    if (item.kind === 'kb') {
+      openKbArticle(item.value);
+    }
   }
 
   // =========================================================================
@@ -3097,14 +3671,27 @@
   function openSpaceModal(spaceId) {
     const srv = getActiveServer();
     const existing = spaceId ? (srv.spaces || []).find((s) => s.id === spaceId) : null;
+    const initTab = existing
+      ? existing.iconType === 'image'
+        ? 'image'
+        : existing.iconType === 'emoji'
+        ? 'emoji'
+        : existing.iconType === 'letter'
+        ? 'letter'
+        : 'icon'
+      : 'icon';
     openModal({
       type: 'space',
       spaceId: spaceId || null,
       draftName: existing ? existing.name : '',
       draftDesc: existing ? existing.description || '' : '',
       draftColor: existing ? existing.color || '#7b68ee' : '#7b68ee',
-      draftIconTab: existing ? (existing.iconType === 'image' ? 'image' : existing.iconType === 'letter' ? 'letter' : 'icon') : 'icon',
+      draftIconTab: initTab,
       draftIconValue: existing ? existing.iconValue || 'lightbulb' : 'lightbulb',
+      draftEmojiChar: existing ? existing.emojiChar || '🔥' : '🔥',
+      draftEmojiImage: existing ? existing.emojiImage || '1f525.png' : '1f525.png',
+      draftEmojiCat: 'Popular',
+      draftEmojiSearch: '',
       draftLetter: existing ? existing.shortLetter || existing.name[0] : 'Н',
       draftImageUrl: existing ? existing.imageDataUrl || null : null,
       draftPerms: existing
@@ -3249,6 +3836,28 @@
     `;
   }
 
+  function renderSpaceEmojiGridOnly() {
+    if (!state.modal || state.modal.type !== 'space') return;
+    const m = state.modal;
+    const gridEl = document.getElementById('sp-emoji-grid-box');
+    const countEl = document.getElementById('sp-emoji-count-label');
+    const filtered = filterAppleEmojis(m.draftEmojiCat || 'Popular', m.draftEmojiSearch || '');
+    if (countEl) {
+      countEl.textContent = m.draftEmojiSearch
+        ? `Найдено: ${filtered.length}`
+        : `${filtered.length} / ${APPLE_EMOJIS.length || filtered.length}`;
+    }
+    if (!gridEl) return;
+    gridEl.innerHTML = filtered.length
+      ? filtered
+          .map((row) => {
+            const isActive = m.draftEmojiImage ? m.draftEmojiImage === row[5] : m.draftEmojiChar === row[0];
+            return `<button type="button" class="sp-emoji-btn ${isActive ? 'active' : ''}" data-pick-apple-emoji="${esc(row[0])}" data-pick-apple-img="${esc(row[5])}" title="${esc(row[1] || row[0])}">${renderAppleEmojiSpriteHtml(row)}</button>`;
+          })
+          .join('')
+      : `<div style="grid-column:1/-1;padding:18px;text-align:center;font-size:12px;color:var(--text-muted)">Эмодзи не найдены — попробуйте «огонь», «меч», «rocket»</div>`;
+  }
+
   function renderSpaceModalHtml(root) {
     const srv = getActiveServer();
     const m = state.modal;
@@ -3260,15 +3869,18 @@
       color: m.draftColor,
       iconType: m.draftIconTab,
       iconValue: m.draftIconValue,
+      emojiChar: m.draftEmojiChar,
+      emojiImage: m.draftEmojiImage,
       shortLetter: m.draftLetter,
       imageDataUrl: m.draftImageUrl
     };
 
+    const presets = state.spaceIconPresets.length
+      ? state.spaceIconPresets
+      : ['lightbulb', 'code', 'book', 'shield', 'palette', 'flame', 'cpu', 'rocket', 'star', 'crown', 'bug', 'server', 'trophy', 'map', 'lock', 'bolt', 'compass', 'wrench', 'layers', 'sparkles'].map((id) => ({ id, name: id }));
+
     let tabBodyHtml = '';
     if (m.draftIconTab === 'icon') {
-      const presets = state.spaceIconPresets.length
-        ? state.spaceIconPresets
-        : ['lightbulb', 'code', 'book', 'shield', 'palette', 'flame', 'cpu', 'rocket', 'star', 'crown', 'bug', 'server', 'trophy', 'map', 'lock', 'bolt', 'compass', 'wrench', 'layers', 'sparkles'].map((id) => ({ id, name: id }));
       tabBodyHtml = `
         <div class="sp-icon-grid">
           ${presets
@@ -3282,16 +3894,38 @@
             .join('')}
         </div>
       `;
+    } else if (m.draftIconTab === 'emoji') {
+      const filteredEmojis = filterAppleEmojis(m.draftEmojiCat || 'Popular', m.draftEmojiSearch || '');
+      tabBodyHtml = `
+        <div class="sp-emoji-panel">
+          <div class="sp-emoji-search-row">
+            <input id="sp-emoji-search" class="form-input" type="search" value="${esc(m.draftEmojiSearch || '')}" placeholder="Поиск среди ${APPLE_EMOJIS.length || 1895} Apple эмодзи (огонь, меч, rocket, game)..." autocomplete="off" />
+            <span id="sp-emoji-count-label" class="sp-emoji-count">${m.draftEmojiSearch ? `Найдено: ${filteredEmojis.length}` : `${filteredEmojis.length} / ${APPLE_EMOJIS.length || filteredEmojis.length}`}</span>
+          </div>
+          <div class="sp-emoji-cats">
+            ${APPLE_CATEGORIES.map(
+              (cat) => `<button type="button" class="sp-emoji-cat-btn ${(m.draftEmojiCat || 'Popular') === cat.id && !m.draftEmojiSearch ? 'active' : ''}" data-sp-emoji-cat="${esc(cat.id)}">${esc(cat.label)}</button>`
+            ).join('')}
+          </div>
+          <div id="sp-emoji-grid-box" class="sp-emoji-grid">
+            ${
+              filteredEmojis.length
+                ? filteredEmojis
+                    .map((row) => {
+                      const isActive = m.draftEmojiImage ? m.draftEmojiImage === row[5] : m.draftEmojiChar === row[0];
+                      return `<button type="button" class="sp-emoji-btn ${isActive ? 'active' : ''}" data-pick-apple-emoji="${esc(row[0])}" data-pick-apple-img="${esc(row[5])}" title="${esc(row[1] || row[0])}">${renderAppleEmojiSpriteHtml(row)}</button>`;
+                    })
+                    .join('')
+                : `<div style="grid-column:1/-1;padding:18px;text-align:center;font-size:12px;color:var(--text-muted)">Эмодзи не найдены</div>`
+            }
+          </div>
+        </div>
+      `;
     } else if (m.draftIconTab === 'letter') {
       tabBodyHtml = `
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;align-items:center;gap:8px">
-            <input id="sp-letter-input" class="form-input" style="width:90px;text-align:center;font-weight:700" type="text" maxlength="2" value="${esc(m.draftLetter)}" placeholder="A" />
-            <span style="font-size:12px;color:var(--text-muted)">Введите 1–2 буквы или выберите эмодзи:</span>
-          </div>
-          <div class="sp-icon-grid">
-            ${EMOJI_PRESETS.map((em) => `<button type="button" class="sp-icon-opt ${m.draftLetter === em ? 'active' : ''}" data-pick-sp-emoji="${esc(em)}" style="font-size:16px">${em}</button>`).join('')}
-          </div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 2px">
+          <input id="sp-letter-input" class="form-input" style="width:90px;text-align:center;font-weight:700;font-size:15px" type="text" maxlength="2" value="${esc(m.draftLetter)}" placeholder="A" />
+          <span style="font-size:12px;color:var(--text-muted)">Введите 1–2 буквы для монограммы пространства на выбранном цвете.</span>
         </div>
       `;
     } else {
@@ -3309,7 +3943,7 @@
         <div class="modal-header">
           <div>
             <h2 class="modal-title">${isEdit ? 'Редактировать пространство' : 'Создать пространство'}</h2>
-            <p class="modal-subtitle">Сервер: ${esc(srv.name)} · CRM-локонио Icon Customizer + RBAC</p>
+            <p class="modal-subtitle">Сервер: ${esc(srv.name)} · CRM-локонио Icon & Apple Emoji Customizer + RBAC</p>
           </div>
           <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
         </div>
@@ -3328,11 +3962,12 @@
               </div>
             </div>
 
-            <!-- 3-Tab CRM-локонио Icon Picker -->
+            <!-- 4-Tab CRM-локонио Icon & Apple Emoji Picker -->
             <div>
               <div class="sp-picker-tabs">
-                <button type="button" class="sp-picker-tab ${m.draftIconTab === 'icon' ? 'active' : ''}" data-sp-icon-tab="icon">Иконки (20)</button>
-                <button type="button" class="sp-picker-tab ${m.draftIconTab === 'letter' ? 'active' : ''}" data-sp-icon-tab="letter">Буква / Эмодзи</button>
+                <button type="button" class="sp-picker-tab ${m.draftIconTab === 'icon' ? 'active' : ''}" data-sp-icon-tab="icon">Иконки (${presets.length})</button>
+                <button type="button" class="sp-picker-tab ${m.draftIconTab === 'emoji' ? 'active' : ''}" data-sp-icon-tab="emoji">Эмодзи (iOS)</button>
+                <button type="button" class="sp-picker-tab ${m.draftIconTab === 'letter' ? 'active' : ''}" data-sp-icon-tab="letter">Буква</button>
                 <button type="button" class="sp-picker-tab ${m.draftIconTab === 'image' ? 'active' : ''}" data-sp-icon-tab="image">Своё фото</button>
               </div>
               ${tabBodyHtml}
@@ -3907,7 +4542,31 @@
     const editSpaceBtn = target.closest('[data-edit-space]');
     if (editSpaceBtn) { e.stopPropagation(); openSpaceModal(editSpaceBtn.dataset.editSpace); return; }
 
-    // Space Icon Customizer Tabs / Icons / Emoji / Upload
+    // Quick Switcher & Search Palette Interactions
+    if (target.closest('#global-search-kbd') || target.closest('.cu-command-bar')) {
+      if (!state.searchOpen) openQuickSearch(true);
+      return;
+    }
+    const qsCatBtn = target.closest('[data-qs-cat]');
+    if (qsCatBtn) {
+      state.searchCategory = qsCatBtn.dataset.qsCat;
+      state.searchActiveIndex = 0;
+      renderSearchPopover();
+      const inp = document.getElementById('global-search-input');
+      if (inp) inp.focus();
+      return;
+    }
+    const qsItemBtn = target.closest('[data-qs-idx]');
+    if (qsItemBtn) {
+      const idx = Number(qsItemBtn.dataset.qsIdx);
+      executeQuickSearchItem(lastQuickSearchItems[idx]);
+      return;
+    }
+    if (state.searchOpen && !target.closest('.cu-search-anchor')) {
+      closeQuickSearch(false);
+    }
+
+    // Space Icon Customizer Tabs / Icons / Apple Emoji / Upload
     const spTabBtn = target.closest('[data-sp-icon-tab]');
     if (spTabBtn && state.modal && state.modal.type === 'space') {
       const nameInp = document.getElementById('sp-name');
@@ -3928,13 +4587,26 @@
       renderModal();
       return;
     }
-    const spEmojiPick = target.closest('[data-pick-sp-emoji]');
-    if (spEmojiPick && state.modal && state.modal.type === 'space') {
+    const spEmojiCatBtn = target.closest('[data-sp-emoji-cat]');
+    if (spEmojiCatBtn && state.modal && state.modal.type === 'space') {
       const nameInp = document.getElementById('sp-name');
       const descInp = document.getElementById('sp-desc');
       if (nameInp) state.modal.draftName = nameInp.value;
       if (descInp) state.modal.draftDesc = descInp.value;
-      state.modal.draftLetter = spEmojiPick.dataset.pickSpEmoji;
+      state.modal.draftEmojiCat = spEmojiCatBtn.dataset.spEmojiCat;
+      state.modal.draftEmojiSearch = '';
+      renderModal();
+      return;
+    }
+    const spApplePick = target.closest('[data-pick-apple-emoji]');
+    if (spApplePick && state.modal && state.modal.type === 'space') {
+      const nameInp = document.getElementById('sp-name');
+      const descInp = document.getElementById('sp-desc');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (descInp) state.modal.draftDesc = descInp.value;
+      state.modal.draftEmojiChar = spApplePick.dataset.pickAppleEmoji;
+      state.modal.draftEmojiImage = spApplePick.dataset.pickAppleImg || '';
+      state.modal.draftIconTab = 'emoji';
       renderModal();
       return;
     }
@@ -4426,8 +5098,29 @@
     }
   });
 
+  document.addEventListener('focusin', (e) => {
+    if (e.target && e.target.id === 'global-search-input' && !state.searchOpen) {
+      state.openPopover = null;
+      state.searchOpen = true;
+      state.searchActiveIndex = 0;
+      renderSearchPopover();
+    }
+  });
+
   document.addEventListener('input', (e) => {
-    if (e.target.id === 'global-search-input') { state.globalSearch = e.target.value; renderMainCanvas(); return; }
+    if (e.target.id === 'global-search-input') {
+      state.globalSearch = e.target.value;
+      state.searchOpen = true;
+      state.searchActiveIndex = 0;
+      renderSearchPopover();
+      renderMainCanvas();
+      return;
+    }
+    if (e.target.id === 'sp-emoji-search' && state.modal && state.modal.type === 'space') {
+      state.modal.draftEmojiSearch = e.target.value;
+      renderSpaceEmojiGridOnly();
+      return;
+    }
     if (e.target.id === 'obs-search-input') {
       state.obsSearch = e.target.value;
       const pos = e.target.selectionStart;
@@ -4447,6 +5140,8 @@
     }
     if (e.target.id === 'sp-letter-input' && state.modal && state.modal.type === 'space') {
       state.modal.draftLetter = e.target.value || 'S';
+      const prevBar = document.querySelector('.sp-preview-bar .cu-space-avatar');
+      if (prevBar) prevBar.textContent = (state.modal.draftLetter || 'S').toUpperCase();
     }
   });
 
@@ -4497,8 +5192,17 @@
       if (!name) return;
 
       const color = m.draftColor || '#7b68ee';
-      const iconType = m.draftIconTab === 'image' && m.draftImageUrl ? 'image' : m.draftIconTab === 'letter' ? 'letter' : 'icon';
+      const iconType =
+        m.draftIconTab === 'image' && m.draftImageUrl
+          ? 'image'
+          : m.draftIconTab === 'emoji'
+          ? 'emoji'
+          : m.draftIconTab === 'letter'
+          ? 'letter'
+          : 'icon';
       const iconValue = m.draftIconValue || 'lightbulb';
+      const emojiChar = m.draftEmojiChar || '🔥';
+      const emojiImage = m.draftEmojiImage || '1f525.png';
       const shortLetter = (m.draftLetter || name[0]).toUpperCase();
       const imageDataUrl = m.draftImageUrl || null;
       const perms = Object.assign({ owner: 'edit' }, m.draftPerms);
@@ -4511,6 +5215,8 @@
           sp.color = color;
           sp.iconType = iconType;
           sp.iconValue = iconValue;
+          sp.emojiChar = emojiChar;
+          sp.emojiImage = emojiImage;
           sp.shortLetter = shortLetter;
           sp.imageDataUrl = imageDataUrl;
           sp.permissions = perms;
@@ -4539,6 +5245,8 @@
           color,
           iconType,
           iconValue,
+          emojiChar,
+          emojiImage,
           imageDataUrl,
           icon: iconValue,
           description: desc,
@@ -4837,9 +5545,38 @@
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      const searchEl = document.getElementById('global-search-input');
-      if (searchEl) searchEl.focus();
+      openQuickSearch(true);
       return;
+    }
+    if (state.searchOpen && !state.modal) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (lastQuickSearchItems.length) {
+          state.searchActiveIndex = (state.searchActiveIndex + 1) % lastQuickSearchItems.length;
+          renderSearchPopover();
+        }
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (lastQuickSearchItems.length) {
+          state.searchActiveIndex = (state.searchActiveIndex - 1 + lastQuickSearchItems.length) % lastQuickSearchItems.length;
+          renderSearchPopover();
+        }
+        return;
+      }
+      if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'global-search-input') {
+        e.preventDefault();
+        if (lastQuickSearchItems[state.searchActiveIndex]) {
+          executeQuickSearchItem(lastQuickSearchItems[state.searchActiveIndex]);
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeQuickSearch(true);
+        return;
+      }
     }
     if (e.key === 'Escape') {
       if (state.modal) closeModal();
