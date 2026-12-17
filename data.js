@@ -1566,6 +1566,346 @@
       }
     ],
 
+    chatChannels: [
+      {
+        id: "ch-rpg-v-staff",
+        name: "Штаб и планёрки",
+        kind: "voice",
+        category: "Голосовые каналы",
+        topic: "Ежедневные синки команды Laconio RPG и разбор приоритетов сезона",
+        isPrivate: false,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "comment",
+          designer: "comment",
+          moderator: "comment"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: ["u-alexey", "u-ivan"],
+        messages: [
+          {
+            id: "ch-rpg-v-staff-m1",
+            authorId: "u-alexey",
+            time: "14:30",
+            text: "Обсуждаем в голосе ребаланс титана (DEV-101) и план на следующий ивент — подключайтесь!",
+            isAI: false,
+            linkedTaskCode: "DEV-101",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "ch-rpg-v-staff-m2",
+            authorId: "u-ivan",
+            time: "14:34",
+            text: "Скинул сюда ссылку на табличку рецептов Заводов, чтобы все видели текущие цифры.",
+            isAI: false,
+            linkedTaskCode: "DEV-101",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      },
+      {
+        id: "ch-rpg-v-dev",
+        name: "Разбор крафтов и кода",
+        kind: "voice",
+        category: "Голосовые каналы",
+        topic: "Техническая комната разработки, профилирования TPS и ревью PR",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "comment",
+          coder: "edit",
+          designer: "view",
+          moderator: "none"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: ["u-sergey"],
+        messages: [
+          {
+            id: "ch-rpg-v-dev-m1",
+            authorId: "u-sergey",
+            time: "14:46",
+            text: "Сижу в голосе с профайлером по чанку «Железный Бастион» (DEV-102), шарю экран с flamegraph.",
+            isAI: false,
+            linkedTaskCode: "DEV-102",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      },
+      {
+        id: "ch-rpg-v-events",
+        name: "Ивент-комната",
+        kind: "voice",
+        category: "Голосовые каналы",
+        topic: "Репетиция сезонных событий, координация дизайнеров и модераторов",
+        isPrivate: false,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "view",
+          designer: "edit",
+          moderator: "edit"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-rpg-v-events-m1",
+            authorId: "u-alina",
+            time: "Вчера, 19:40",
+            text: "Завтра в 18:00 прогоним тестовый сценарий нового зимнего ивента и проверим триггеры наград.",
+            isAI: false,
+            linkedTaskCode: "DEV-108",
+            linkedKbId: "kb-event-harvest"
+          }
+        ]
+      },
+      {
+        id: "ch-rpg-general",
+        name: "общий-чат",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Общение всей команды Laconio RPG",
+        isPrivate: false,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "edit",
+          designer: "comment",
+          moderator: "comment"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "msg-1",
+            authorId: "u-maksim",
+            time: "11:18",
+            text: "Коллеги, снова наплыв жалоб в тикетах: игроки считают крафт «Усиленного стального каркаса» в Заводе несправедливым. 12 титановых пластин и 32 угля на один блок — средние кланы просто выгорают.",
+            isAI: false,
+            linkedTaskCode: "DEV-101",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "msg-2",
+            authorId: "u-alexey",
+            time: "11:26",
+            text: "Поддерживаю, после «Осады Цитадели» это главная боль. Давайте прогоним ребаланс через встроенного ИИ-агента на локальном сервере, пусть сам обновит конфиг и Базу знаний, а Иван проверит на борде.",
+            isAI: false,
+            linkedTaskCode: "DEV-101",
+            linkedKbId: "kb-event-citadel"
+          },
+          {
+            id: "msg-3",
+            authorId: "claude-agent",
+            time: "14:03",
+            modelTag: "Claude Sonnet 5.5",
+            text: "По MCP-алерту DEV-104 воспроизвёл и закрыл дюп стаков при выгрузке из Пресса Т2 (ветка fix/press-output-lock). Обновил превью БЗ и отправил задачу в колонку «На проверке у разработчика» — жду аппрув человека.",
+            isAI: true,
+            linkedTaskCode: "DEV-104",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "msg-4",
+            authorId: "u-ivan",
+            time: "14:15",
+            text: "Отлично, гляну дифф по DEV-104 через 10 минут. И классно, что автономные логи нейросетей теперь лежат в отдельном Уголке AI и не забивают нашу основную канбан-борду.",
+            isAI: false,
+            linkedTaskCode: "DEV-104",
+            linkedKbId: null
+          },
+          {
+            id: "msg-5",
+            authorId: "gemini-agent",
+            time: "14:41",
+            modelTag: "Gemini 4 Neon",
+            text: "Синхронизировал статью CulinaryCore: добавил API-слот «Бочка ферментации» (DEV-107). Если решим делать алкоголь и таверны, любой агент сразу увидит эту точку расширения и не будет плодить новый плагин.",
+            isAI: true,
+            linkedTaskCode: "DEV-107",
+            linkedKbId: "kb-cooking"
+          },
+          {
+            id: "msg-6",
+            authorId: "u-alina",
+            time: "14:52",
+            text: "Супер! Тогда на следующей неделе соберём концепт «Пушки» на сплавах Заводов (DEV-103) и проверим, как это ляжет в экономику после правок титана.",
+            isAI: false,
+            linkedTaskCode: "DEV-103",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      },
+      {
+        id: "ch-rpg-dev",
+        name: "разработка-и-код",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Плагины, TPS-профайлер, рецепты Factories и ревью PR",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "view",
+          coder: "edit",
+          designer: "none",
+          moderator: "none"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-rpg-dev-m1",
+            authorId: "u-sergey",
+            time: "13:12",
+            text: "Поймал причину просадки TPS на 43 заводах в чанке (-142, 88): конвейеры дергают InventoryHolder синхронно каждый тик. Перевожу кэш на снапшот раз в 10 тиков (DEV-102).",
+            isAI: false,
+            linkedTaskCode: "DEV-102",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "ch-rpg-dev-m2",
+            authorId: "u-ivan",
+            time: "13:48",
+            text: "Проверь заодно plugins/Factories/recipes.yml — после фикса дюпа DEV-104 сразу прогоним ребаланс титана в DEV-101.",
+            isAI: false,
+            linkedTaskCode: "DEV-101",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "ch-rpg-dev-m3",
+            authorId: "claude-agent",
+            time: "14:04",
+            modelTag: "Claude Sonnet 5.5",
+            text: "Юнит-тест PressOutputTest прошёл (34/34). Дифф в PressOutputHandler.kt (+18/-6) готов к проверке в колонке «На проверке (от ИИ)».",
+            isAI: true,
+            linkedTaskCode: "DEV-104",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      },
+      {
+        id: "ch-rpg-design",
+        name: "дизайн-и-ивенты",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Ивент-арены, 3D-модели, текстурпаки и хроника событий",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "comment",
+          designer: "edit",
+          moderator: "comment"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-rpg-design-m1",
+            authorId: "u-alina",
+            time: "12:05",
+            text: "Загрузила 3D-модель «Осадной пушки» и иконки заготовок для Сборочного станка Т3 — как только утвердим рецепты из Заводов (DEV-103), добавлю тултипы в ресурспак.",
+            isAI: false,
+            linkedTaskCode: "DEV-103",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "ch-rpg-design-m2",
+            authorId: "u-dmitry",
+            time: "12:30",
+            text: "Круто! Главное не забыть про мирный блок ивентов вроде «Ярмарки Урожая» — они дали +18% удержания новичков.",
+            isAI: false,
+            linkedTaskCode: "DEV-108",
+            linkedKbId: "kb-event-harvest"
+          }
+        ]
+      },
+      {
+        id: "ch-rpg-mod",
+        name: "жалобы-и-модерация",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Тикеты игроков, эскалация жалоб на баланс и контроль нарушений",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "view",
+          designer: "none",
+          moderator: "edit"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-rpg-mod-m1",
+            authorId: "u-maksim",
+            time: "10:14",
+            text: "Собрали 14 тикетов за сутки по Заводам Т2: игроки жалуются, что 12 титановых пластин + 32 угля на «Усиленный стальной каркас» отрезают малые кланы от прогрессии.",
+            isAI: false,
+            linkedTaskCode: "DEV-106",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "ch-rpg-mod-m2",
+            authorId: "u-elena",
+            time: "10:22",
+            text: "Прикрепила цитаты игроков в задачу DEV-106 и обновила список болей в статье «Концепция и боли игроков».",
+            isAI: false,
+            linkedTaskCode: "DEV-106",
+            linkedKbId: "kb-concept"
+          },
+          {
+            id: "ch-rpg-mod-m3",
+            authorId: "u-alexey",
+            time: "11:40",
+            text: "Спасибо за быструю сводку! Поставил критический приоритет на DEV-101, сегодня выкатим справедливый рецепт.",
+            isAI: false,
+            linkedTaskCode: "DEV-101",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      },
+      {
+        id: "ch-rpg-ai",
+        name: "ai-и-mcp-логи",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Автоматические вебхуки MCP, авто-синк БЗ и статусы ИИ-агентов",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "view",
+          coder: "edit",
+          designer: "none",
+          moderator: "none"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-rpg-ai-m1",
+            authorId: "gemini-agent",
+            time: "14:42",
+            modelTag: "Gemini 4 Neon",
+            text: "[MCP · KB-Sync] Коммит 9e1b33f автоматически обновил kb-cooking (API-слот «Бочка ферментации»). Перекрёстная связь «Алкоголь → CulinaryCore» активирована.",
+            isAI: true,
+            linkedTaskCode: "DEV-107",
+            linkedKbId: "kb-cooking"
+          },
+          {
+            id: "ch-rpg-ai-m2",
+            authorId: "claude-agent",
+            time: "14:48",
+            modelTag: "Claude Sonnet 5.5",
+            text: "[MCP · Profiler] Зафиксирован пик MSPT 44.6ms на localhost:25565 (43 завода в чанке). Данные прикреплены к DEV-102 и задаче AI-206.",
+            isAI: true,
+            linkedTaskCode: "DEV-102",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      }
+    ],
+
     agentDemoScenarios: [
       {
         id: "sc-rebalance-factory",
@@ -2690,6 +3030,188 @@
       }
     ],
 
+    chatChannels: [
+      {
+        id: "ch-an-v-staff",
+        name: "Штаб PvP",
+        kind: "voice",
+        category: "Голосовые каналы",
+        topic: "Оперативная голосовая связь команды Laconio Anarchy PvP",
+        isPrivate: false,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "comment",
+          designer: "comment",
+          moderator: "comment"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: ["u-sergey", "u-maksim"],
+        messages: [
+          {
+            id: "ch-an-v-staff-m1",
+            authorId: "u-sergey",
+            time: "15:18",
+            text: "В голосе тестируем просадку ТНТ 40×40 (PVP-203) и проверяем фикс эндер-жемчуга.",
+            isAI: false,
+            linkedTaskCode: "PVP-203",
+            linkedKbId: "kb-an-raids"
+          }
+        ]
+      },
+      {
+        id: "ch-an-v-anticheat",
+        name: "Античит-комната",
+        kind: "voice",
+        category: "Голосовые каналы",
+        topic: "Закрытый разбор реплеев GrimAC и подозрительных рейдов",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "view",
+          coder: "edit",
+          designer: "none",
+          moderator: "edit"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-an-v-ac-m1",
+            authorId: "u-maksim",
+            time: "14:55",
+            text: "Скинул 3 реплея с ложными киками на элитрах (PVP-205) для вечернего разбора.",
+            isAI: false,
+            linkedTaskCode: "PVP-205",
+            linkedKbId: "kb-an-anticheat"
+          }
+        ]
+      },
+      {
+        id: "ch-an-general",
+        name: "общий-чат",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Общий рабочий канал Laconio Anarchy PvP",
+        isPrivate: false,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "edit",
+          designer: "comment",
+          moderator: "comment"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "an-msg-1",
+            authorId: "u-maksim",
+            time: "12:12",
+            text: "На Laconio PvP пик 124 игрока, но малые кланы просят срочно снизить расход ядер на Клановый щит Т2 (PVP-201).",
+            isAI: false,
+            linkedTaskCode: "PVP-201",
+            linkedKbId: "kb-an-raids"
+          },
+          {
+            id: "an-msg-2",
+            authorId: "claude-agent",
+            time: "15:13",
+            modelTag: "Claude Sonnet 5.5",
+            text: "Закрыл эксплойт с эндер-жемчугом в PVP-202 на localhost:25566, обновил статью рейдов. Жду одобрения разработчика на борде.",
+            isAI: true,
+            linkedTaskCode: "PVP-202",
+            linkedKbId: "kb-an-raids"
+          },
+          {
+            id: "an-msg-3",
+            authorId: "u-sergey",
+            time: "15:20",
+            text: "Принял, сейчас проверю PVP-202 и параллельно добью оптимизацию взрывов ТНТ.",
+            isAI: false,
+            linkedTaskCode: "PVP-203",
+            linkedKbId: null
+          }
+        ]
+      },
+      {
+        id: "ch-an-balance",
+        name: "pvp-баланс-и-рейды",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Клановые щиты, ТНТ-рейды и ивент «Кровавая Луна»",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "edit",
+          designer: "comment",
+          moderator: "view"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-an-bal-m1",
+            authorId: "u-dmitry",
+            time: "13:05",
+            text: "Если снизим подпитку Щита Т2 до 12 ядер (PVP-201), стоит добавить 4 окраинных мини-сундука в «Кровавую Луну», чтобы малые отряды тоже могли добывать топливо.",
+            isAI: false,
+            linkedTaskCode: "PVP-201",
+            linkedKbId: "kb-an-bloodmoon"
+          },
+          {
+            id: "ch-an-bal-m2",
+            authorId: "gpt-agent",
+            time: "13:10",
+            modelTag: "GPT-5.3",
+            text: "Подтверждаю по логам вайпа: 68% малых кланов теряют базу в первую же ночь при расходе 24 ядра/6ч. Оптимум — 12 ядер.",
+            isAI: true,
+            linkedTaskCode: "PVP-201",
+            linkedKbId: "kb-an-raids"
+          }
+        ]
+      },
+      {
+        id: "ch-an-anticheat",
+        name: "античит-алерты",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Срабатывания GrimAC, апелляции и защита периметра щитов",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "view",
+          coder: "edit",
+          designer: "none",
+          moderator: "edit"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-an-ac-m1",
+            authorId: "u-maksim",
+            time: "14:40",
+            text: "За последний час 4 новых тикета на ложный кик GrimAC (Simulation) при прыжке с элитры во время взрыва ТНТ (PVP-205).",
+            isAI: false,
+            linkedTaskCode: "PVP-205",
+            linkedKbId: "kb-an-anticheat"
+          },
+          {
+            id: "ch-an-ac-m2",
+            authorId: "claude-agent",
+            time: "15:14",
+            modelTag: "Claude Sonnet 5.5",
+            text: "[MCP · RaidShields] Патч PearlGuardListener.kt (f02a91c) полностью блокирует проход через углы щита на жемчуге. Ждёт аппрув в PVP-202.",
+            isAI: true,
+            linkedTaskCode: "PVP-202",
+            linkedKbId: "kb-an-raids"
+          }
+        ]
+      }
+    ],
+
     agentDemoScenarios: [
       {
         id: "sc-an-shield-balance",
@@ -3512,6 +4034,112 @@
       }
     ],
 
+    chatChannels: [
+      {
+        id: "ch-mg-v-events",
+        name: "Комната ивентеров",
+        kind: "voice",
+        category: "Голосовые каналы",
+        topic: "Координация субботних турниров BedWars и тестовых матчей",
+        isPrivate: false,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "comment",
+          designer: "edit",
+          moderator: "comment"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: ["u-alina"],
+        messages: [
+          {
+            id: "ch-mg-v-m1",
+            authorId: "u-alina",
+            time: "13:15",
+            text: "Осматриваю в голосе острова «Небесного Архипелага» — заходите проверить дистанцию мостов!",
+            isAI: false,
+            linkedTaskCode: "MG-303",
+            linkedKbId: "kb-mg-tournament"
+          }
+        ]
+      },
+      {
+        id: "ch-mg-general",
+        name: "общий-чат",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Общий чат команды Laconio Mini-Games",
+        isPrivate: false,
+        permissions: {
+          owner: "edit",
+          partner: "edit",
+          coder: "edit",
+          designer: "edit",
+          moderator: "comment"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "mg-msg-1",
+            authorId: "u-alina",
+            time: "13:05",
+            text: "Карта «Небесный Архипелаг» почти готова к субботнему турниру! Только поправьте цену Огненного шара в BedWars — 60 железа реально дороговато.",
+            isAI: false,
+            linkedTaskCode: "MG-301",
+            linkedKbId: "kb-mg-bedwars"
+          },
+          {
+            id: "mg-msg-2",
+            authorId: "gemini-agent",
+            time: "13:21",
+            modelTag: "Gemini 4 Neon",
+            text: "Запушил ELO-балансировщик в MG-302 на localhost:25567 и обновил БЗ арен. Жду одобрения разработчика.",
+            isAI: true,
+            linkedTaskCode: "MG-302",
+            linkedKbId: "kb-mg-bedwars"
+          }
+        ]
+      },
+      {
+        id: "ch-mg-arenas",
+        name: "карты-и-арены",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Конструктор BedWars, экономика магазина и скорость сброса SlimeWorld",
+        isPrivate: true,
+        permissions: {
+          owner: "edit",
+          partner: "comment",
+          coder: "edit",
+          designer: "edit",
+          moderator: "view"
+        },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        messages: [
+          {
+            id: "ch-mg-ar-m1",
+            authorId: "u-sergey",
+            time: "12:45",
+            text: "Сброс чанков через SlimeWorld стабильно держит 1.2 сек на 12 параллельных матчах при 20.0 TPS (MG-304).",
+            isAI: false,
+            linkedTaskCode: "MG-304",
+            linkedKbId: "kb-mg-bedwars"
+          },
+          {
+            id: "ch-mg-ar-m2",
+            authorId: "u-alina",
+            time: "13:00",
+            text: "Отлично! Тогда перед турниром осталось только снизить цену Огненного шара до 40 железа (MG-301).",
+            isAI: false,
+            linkedTaskCode: "MG-301",
+            linkedKbId: "kb-mg-bedwars"
+          }
+        ]
+      }
+    ],
+
     agentDemoScenarios: [
       {
         id: "sc-mg-fireball-price",
@@ -3990,6 +4618,7 @@
     aiTasks: srvLaconioRpg.aiTasks,
     knowledgeBase: srvLaconioRpg.knowledgeBase,
     teamChat: srvLaconioRpg.teamChat,
+    chatChannels: srvLaconioRpg.chatChannels,
     agentDemoScenarios: srvLaconioRpg.agentDemoScenarios
   };
 })();

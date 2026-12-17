@@ -1,5 +1,6 @@
 /* ==========================================================================
-   CRM Laconio — ClickUp 3.0 + Discord RBAC + Multi-Server + Antigravity Widget
+   CRM-локонио — Discord RBAC + Server Analytics + Obsidian Graph
+                 + Space Icon Customizer + Minimal Antigravity Model Menu
    Loads window.ORGANIZER_DATA (from ./data.js) — works on file:// & HTTP
    ========================================================================== */
 
@@ -13,29 +14,7 @@
     return;
   }
 
-  // Build isolated per-server runtime containers
-  const initialServers = JSON.parse(
-    JSON.stringify(
-      RAW.servers && RAW.servers.length
-        ? RAW.servers
-        : [
-            {
-              id: 'srv-laconio-rpg',
-              name: 'Laconio RPG (Сервер 1)',
-              shortName: 'Laconio RPG',
-              badge: 'Основной',
-              color: '#7b68ee',
-              serverStatus: RAW.workspace && RAW.workspace.serverStatus,
-              spaces: RAW.spaces || [],
-              devTasks: RAW.devTasks || [],
-              aiTasks: RAW.aiTasks || [],
-              knowledgeBase: RAW.knowledgeBase || { categories: [], articles: [] },
-              teamChat: RAW.teamChat || [],
-              agentDemoScenarios: RAW.agentDemoScenarios || []
-            }
-          ]
-    )
-  );
+  const initialServers = JSON.parse(JSON.stringify(RAW.servers || []));
 
   function initServerRuntime(srv) {
     srv._agentMessages = [
@@ -45,12 +24,13 @@
         modelId: 'gemini-4-neon',
         modelName: 'Gemini 4 Neon',
         time: 'Сейчас',
-        text: `Подключён к серверу **${srv.shortName}** (\`${srv.serverStatus.host}\`) и живой Базе знаний. Выберите модель, сценарий ниже или включите встроенный **Antigravity Full Agent** — изменения в сервере и Docs появятся сразу, а закрытие задач разработчиков всегда ждёт вашего одобрения.`,
+        text: `Подключён к серверу **${srv.shortName}** (\`${srv.serverStatus.host}\`) и живой Базе знаний. Выберите модель выше, запустите сценарий или откройте встроенный **Antigravity Full Agent** — правки сервера и Docs появятся сразу, а закрытие задач разработчиков всегда ждёт вашего одобрения.`,
         steps: null,
         actions: []
       }
     ];
     srv._executedScenarios = new Set();
+    srv._obsPositions = {};
     srv._activityLog = [
       {
         id: `act-${srv.id}-1`,
@@ -70,6 +50,14 @@
 
   initialServers.forEach(initServerRuntime);
 
+  const flatModelsInit = JSON.parse(
+    JSON.stringify(
+      RAW.aiModelsFlat && RAW.aiModelsFlat.length
+        ? RAW.aiModelsFlat
+        : (RAW.aiModelGroups || []).reduce((acc, g) => acc.concat(g.models || []), [])
+    )
+  );
+
   const state = {
     workspace: JSON.parse(JSON.stringify(RAW.workspace || { name: 'CRM Laconio' })),
     roles: JSON.parse(JSON.stringify(RAW.roles || [])),
@@ -77,8 +65,17 @@
     servers: initialServers,
     activeServerId: RAW.defaultServerId || initialServers[0].id,
 
-    aiModelGroups: JSON.parse(JSON.stringify(RAW.aiModelGroups || [])),
+    aiModelsFlat: flatModelsInit,
     aiFeatureToggles: JSON.parse(JSON.stringify(RAW.aiFeatureToggles || [])),
+    spaceIconPresets: JSON.parse(JSON.stringify(RAW.spaceIconPresets || [])),
+    spaceColorPresets: JSON.parse(
+      JSON.stringify(
+        RAW.spaceColorPresets || [
+          '#7b68ee', '#3b82f6', '#06b6d4', '#10b981', '#22c55e',
+          '#eab308', '#f59e0b', '#f97316', '#ec4899', '#ef4444'
+        ]
+      )
+    ),
     userProfile: JSON.parse(
       JSON.stringify(
         RAW.userProfile || {
@@ -90,7 +87,7 @@
           email: 'alexey.volkov@laconio.gg',
           googleVerified: false,
           defaultModelId: 'gemini-4-neon',
-          defaultEffort: 'High',
+          defaultEffort: 'Medium',
           prefs: { notifyAiApproval: true, notifyChatSound: true, compactCards: false }
         }
       )
@@ -100,6 +97,7 @@
     // Theme & Navigation
     theme: 'light',
     activeRoleId: 'owner',
+    specialView: null, // null | 'server-analytics' | 'obsidian-graph'
     activeBranchId: 'b-dev-board',
     expandedSpaceId: 'dev',
     collapsedFolders: new Set(),
@@ -107,9 +105,9 @@
     showLockedItems: true,
 
     // Popovers
-    openPopover: null, // 'server' | 'role' | 'model' | 'crumb-space' | 'crumb-folder' | 'crumb-branch' | null
+    openPopover: null,
 
-    // View modes & filters
+    // Dev / AI / KB Filters
     devViewMode: 'board',
     devFilter: 'all',
     globalSearch: '',
@@ -118,11 +116,35 @@
     kbCategoryFilter: 'all',
     activeKbArticleId: 'kb-factories',
 
-    // Right Drawer & Active Model/Effort
+    // Server Analytics state
+    consoleFilter: 'all', // 'all' | 'warn' | 'mcp' | 'git'
+
+    // Multi-Channel Text & Voice Chat Hub state
+    activeChannelId: null,
+    activeVoiceChannelId: null,
+    voiceSeconds: 0,
+    voiceMuted: false,
+    voiceDeafened: false,
+    voiceScreenShare: false,
+    chatMembersOpen: false,
+
+    // Obsidian Graph state
+    obsMode: 'graph', // 'graph' | 'tree'
+    obsDarkCanvas: true,
+    obsLayer: 'all', // 'all' | 'tasks' | 'wiki' | 'impact'
+    obsSearch: '',
+    obsSelectedNodeId: 'kb-factories',
+    obsInspectorOpen: false,
+    obsZoom: 1,
+    obsPanX: 0,
+    obsPanY: 0,
+    obsCollapsedTasks: new Set(),
+
+    // Right Drawer & Antigravity Model state
     rightPanelOpen: true,
     rightTab: 'agent',
-    activeModelId: (RAW.userProfile && RAW.userProfile.defaultModelId) || 'gemini-4-neon',
-    activeEffort: (RAW.userProfile && RAW.userProfile.defaultEffort) || 'High',
+    activeModelId: 'gemini-4-neon',
+    activeEffort: 'Medium',
     agentBusy: false,
     googleAuthLoading: false,
 
@@ -130,7 +152,7 @@
   };
 
   // =========================================================================
-  // Constants & Helpers
+  // Constants, Icons & Provider SVG Logos
   // =========================================================================
 
   const ACCESS_LABELS = {
@@ -141,13 +163,7 @@
   };
 
   const ACCESS_ORDER = { none: 0, view: 1, comment: 2, edit: 3 };
-
-  const PRIORITY_LABELS = {
-    critical: 'Критично',
-    high: 'Высокий',
-    medium: 'Средний',
-    low: 'Низкий'
-  };
+  const PRIORITY_LABELS = { critical: 'Критично', high: 'Высокий', medium: 'Средний', low: 'Низкий' };
 
   const USER_STATUS_META = {
     online: { label: 'Онлайн', cls: 'st-online' },
@@ -159,19 +175,22 @@
   const STATUS_COLUMNS = [
     { id: 'backlog', title: 'Бэклог', color: '#87909e' },
     { id: 'in_progress', title: 'В работе', color: '#3b82f6' },
-    {
-      id: 'ai_review',
-      title: 'На проверке (от ИИ)',
-      color: '#f59e0b',
-      subtitle: 'Закрывает только разработчик'
-    },
+    { id: 'ai_review', title: 'На проверке (от ИИ)', color: '#f59e0b', subtitle: 'Закрывает только разработчик' },
     { id: 'done', title: 'Готово', color: '#22c55e' }
   ];
 
   const LIST_STATUS_ORDER = ['ai_review', 'in_progress', 'backlog', 'done'];
-
   const SWATCH_COLORS_6 = ['#f59e0b', '#7b68ee', '#3b82f6', '#10b981', '#ec4899', '#ef4444'];
-  const SWATCH_COLORS_8 = ['#7b68ee', '#3b82f6', '#06b6d4', '#10b981', '#22c55e', '#f59e0b', '#ec4899', '#ef4444'];
+  const EMOJI_PRESETS = ['💡', '⚙️', '📘', '🛡️', '🎨', '⚔️', '🧪', '🗺️', '🔥', '💎'];
+
+  const OBS_TYPE_COLORS = {
+    'kb-mech': '#10b981',
+    'kb-doc': '#f59e0b',
+    task: '#7b68ee',
+    subtask: '#818cf8',
+    concept: '#ec4899',
+    ai: '#38bdf8'
+  };
 
   function esc(str) {
     if (str === null || str === undefined) return '';
@@ -203,17 +222,8 @@
     return state.servers.find((s) => s.id === state.activeServerId) || state.servers[0];
   }
 
-  function getAllModelsFlat() {
-    const out = [];
-    for (const grp of state.aiModelGroups) {
-      for (const m of grp.models || []) out.push(Object.assign({}, m, { groupId: grp.id, provider: grp.provider }));
-    }
-    return out;
-  }
-
   function getActiveModel() {
-    const all = getAllModelsFlat();
-    return all.find((m) => m.id === state.activeModelId) || all[0];
+    return state.aiModelsFlat.find((m) => m.id === state.activeModelId) || state.aiModelsFlat[0];
   }
 
   function getModelClass(modelName) {
@@ -235,32 +245,112 @@
     return s;
   }
 
+  // Authentic Crisp Inline SVG Logos for AI Providers
+  function providerLogoSvg(provider, size) {
+    const s = size || 15;
+    if (provider === 'antigravity') {
+      // Geometric Delta Prism A
+      return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <defs><linearGradient id="agLg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7b68ee"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs>
+        <path d="M12 2.5L21 19.5H16.2L12 11.2L7.8 19.5H3L12 2.5Z" fill="url(#agLg)"/>
+        <polygon points="12,14.5 14.8,19.5 9.2,19.5" fill="#ec4899"/>
+      </svg>`;
+    }
+    if (provider === 'gemini') {
+      // Iconic 4-point Gemini sparkle
+      return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <defs><linearGradient id="gmLg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="55%" stop-color="#8b5cf6"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs>
+        <path d="M12 2C12.7 7.6 16.4 11.3 22 12C16.4 12.7 12.7 16.4 12 22C11.3 16.4 7.6 12.7 2 12C7.6 11.3 11.3 7.6 12 2Z" fill="url(#gmLg)"/>
+      </svg>`;
+    }
+    if (provider === 'claude') {
+      // Anthropic / Claude sunburst rays
+      return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <line x1="12" y1="2.5" x2="12" y2="21.5"/>
+        <line x1="2.5" y1="12" x2="21.5" y2="12"/>
+        <line x1="5.2" y1="5.2" x2="18.8" y2="18.8"/>
+        <line x1="18.8" y1="5.2" x2="5.2" y2="18.8"/>
+        <circle cx="12" cy="12" r="2.2" fill="#d97706"/>
+      </svg>`;
+    }
+    // OpenAI / GPT hexagonal rosette
+    return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="12,2.5 20,7 20,17 12,21.5 4,17 4,7"/>
+      <circle cx="12" cy="12" r="3.4"/>
+      <line x1="12" y1="2.5" x2="12" y2="8.6"/>
+      <line x1="20" y1="17" x2="15" y2="13.8"/>
+      <line x1="4" y1="17" x2="9" y2="13.8"/>
+    </svg>`;
+  }
+
+  // Full 20+ CRM-локонио Minimal Monochrome SVG Icon Library
   function iconSvg(name, size) {
     const s = size || 14;
     const base = `width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
     const map = {
-      kanban: `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line></svg>`,
-      list: `<svg ${base}><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>`,
-      book: `<svg ${base}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>`,
-      shield: `<svg ${base}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>`,
-      sparkles: `<svg ${base}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path></svg>`,
-      plug: `<svg ${base}><path d="M12 22v-5"></path><path d="M9 8V2"></path><path d="M15 8V2"></path><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"></path></svg>`,
-      message: `<svg ${base}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`,
-      cog: `<svg ${base}><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`,
-      flame: `<svg ${base}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>`,
-      calendar: `<svg ${base}><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
-      compass: `<svg ${base}><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>`,
-      lock: `<svg ${base}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`,
-      chevron: `<svg ${base}><polyline points="6 9 12 15 18 9"></polyline></svg>`,
-      folder: `<svg ${base}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`,
-      check: `<svg ${base}><polyline points="20 6 9 17 4 12"></polyline></svg>`,
-      plus: `<svg ${base}><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
-      edit: `<svg ${base}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`,
-      flag: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>`,
-      close: `<svg ${base}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
+      // Core UI + 20 Space Icon Presets
+      lightbulb: `<svg ${base}><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>`,
+      code: `<svg ${base}><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+      terminal: `<svg ${base}><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`,
+      book: `<svg ${base}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+      shield: `<svg ${base}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+      palette: `<svg ${base}><circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><path d="M12 2a10 10 0 1 0 0 20c1.4 0 2-.9 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.4-.8-.4-1.2a1.7 1.7 0 0 1 1.7-1.7h2c3 0 5.2-2.4 5.2-5.4C22 6 17.5 2 12 2z"/></svg>`,
+      flame: `<svg ${base}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.1.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
+      cpu: `<svg ${base}><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>`,
+      rocket: `<svg ${base}><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>`,
+      star: `<svg ${base}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+      crown: `<svg ${base}><path d="M2 18h20l-2-11-5 5-3-7-3 7-5-5-2 11z"/></svg>`,
+      bug: `<svg ${base}><rect x="8" y="6" width="8" height="14" rx="4"/><path d="M19 7l-3 2"/><path d="M5 7l3 2"/><path d="M19 19l-3-2"/><path d="M5 19l3-2"/><path d="M20 13h-4"/><path d="M4 13h4"/><path d="M10 4l1 2"/><path d="M14 4l-1 2"/></svg>`,
+      server: `<svg ${base}><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>`,
+      trophy: `<svg ${base}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+      map: `<svg ${base}><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>`,
+      lock: `<svg ${base}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+      bolt: `<svg ${base}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+      compass: `<svg ${base}><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
+      wrench: `<svg ${base}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`,
+      layers: `<svg ${base}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+      sparkles: `<svg ${base}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>`,
+      activity: `<svg ${base}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
+      network: `<svg ${base}><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><line x1="10.7" y1="7.2" x2="6.3" y2="15.8"/><line x1="13.3" y1="7.2" x2="17.7" y2="15.8"/><line x1="7.5" y1="18" x2="16.5" y2="18"/></svg>`,
+      kanban: `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>`,
+      list: `<svg ${base}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
+      plug: `<svg ${base}><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>`,
+      message: `<svg ${base}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+      cog: `<svg ${base}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+      calendar: `<svg ${base}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+      chevron: `<svg ${base}><polyline points="6 9 12 15 18 9"/></svg>`,
+      'chevron-left': `<svg ${base}><polyline points="15 18 9 12 15 6"/></svg>`,
+      volume: `<svg ${base}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+      mic: `<svg ${base}><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>`,
+      headphones: `<svg ${base}><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`,
+      monitor: `<svg ${base}><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+      users: `<svg ${base}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+      hash: `<svg ${base}><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>`,
+      folder: `<svg ${base}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+      check: `<svg ${base}><polyline points="20 6 9 17 4 12"/></svg>`,
+      plus: `<svg ${base}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+      edit: `<svg ${base}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
+      flag: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`,
+      close: `<svg ${base}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
     return map[name] || map.folder;
+  }
+
+  function renderSpaceAvatarHtml(space, sizePx) {
+    const sz = sizePx || 20;
+    const color = space.color || '#7b68ee';
+    const iconType = space.iconType || (space.iconValue ? 'icon' : 'letter');
+    const style = `background:${esc(color)};width:${sz}px;height:${sz}px;font-size:${Math.round(sz * 0.54)}px`;
+
+    if (iconType === 'image' && space.imageDataUrl) {
+      return `<span class="cu-space-avatar" style="${style}"><img src="${esc(space.imageDataUrl)}" alt="" /></span>`;
+    }
+    if (iconType === 'icon' && space.iconValue) {
+      return `<span class="cu-space-avatar" style="${style}">${iconSvg(space.iconValue, Math.round(sz * 0.62))}</span>`;
+    }
+    const letter = space.shortLetter || (space.name ? space.name.trim()[0].toUpperCase() : 'S');
+    return `<span class="cu-space-avatar" style="${style}">${esc(letter)}</span>`;
   }
 
   function priorityFlagHtml(priority, showLabel) {
@@ -300,14 +390,6 @@
     return state.users.find((u) => !u.isAI && u.roleId === state.activeRoleId) || getUser('u-alexey');
   }
 
-  function getSpaceVisual(space) {
-    const fallbackColors = { dev: '#7b68ee', knowledge: '#10b981', design: '#ec4899', community: '#f59e0b' };
-    return {
-      letter: space.shortLetter || (space.name ? space.name.trim()[0].toUpperCase() : 'S'),
-      color: space.color || fallbackColors[space.id] || '#7b68ee'
-    };
-  }
-
   function findBranchLocation(branchId) {
     const srv = getActiveServer();
     for (const space of srv.spaces || []) {
@@ -345,21 +427,166 @@
   function getBranchEffectiveAccess(loc, roleId) {
     const role = getRole(roleId);
     if (role && role.isOwner) return 'edit';
-    if (loc.branch && loc.branch.permissions && loc.branch.permissions[roleId]) {
-      return loc.branch.permissions[roleId];
-    }
-    if (loc.folder && loc.folder.permissions && loc.folder.permissions[roleId]) {
-      return loc.folder.permissions[roleId];
-    }
+    if (loc.branch && loc.branch.permissions && loc.branch.permissions[roleId]) return loc.branch.permissions[roleId];
+    if (loc.folder && loc.folder.permissions && loc.folder.permissions[roleId]) return loc.folder.permissions[roleId];
     return getEffectiveAccess(loc.space, roleId);
   }
 
-  function canEdit(access) {
-    return ACCESS_ORDER[access] >= ACCESS_ORDER.edit;
+  function canEdit(access) { return ACCESS_ORDER[access] >= ACCESS_ORDER.edit; }
+  function canComment(access) { return ACCESS_ORDER[access] >= ACCESS_ORDER.comment; }
+
+  // Multi-Channel Text & Voice Helpers
+  let voiceTimerHandle = null;
+
+  function getServerChannels(srv) {
+    if (!srv.chatChannels || !srv.chatChannels.length) {
+      srv.chatChannels = [
+        {
+          id: `ch-${srv.id}-v-staff`,
+          name: 'Штаб и планёрки',
+          kind: 'voice',
+          category: 'Голосовые каналы',
+          topic: `Голосовая комната команды ${srv.shortName}`,
+          isPrivate: false,
+          permissions: { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
+          userOverrides: [],
+          activeVoiceUserIds: [],
+          messages: []
+        },
+        {
+          id: `ch-${srv.id}-general`,
+          name: 'общий-чат',
+          kind: 'text',
+          category: 'Текстовые каналы',
+          topic: `Общение всей команды ${srv.shortName}`,
+          isPrivate: false,
+          permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' },
+          userOverrides: [],
+          activeVoiceUserIds: [],
+          messages: (srv.teamChat || []).slice()
+        }
+      ];
+    }
+    return srv.chatChannels;
   }
 
-  function canComment(access) {
-    return ACCESS_ORDER[access] >= ACCESS_ORDER.comment;
+  function getChannelAccess(ch, roleId) {
+    const role = getRole(roleId);
+    if (role && role.isOwner) return 'edit';
+    if (!ch) return 'none';
+    const simUser = getCurrentSimUser();
+    const ov = (ch.userOverrides || []).find((o) => o.userId === simUser.id);
+    if (ov) return ov.access;
+    return (ch.permissions && ch.permissions[roleId]) || 'none';
+  }
+
+  function getActiveChannel(srv) {
+    const channels = getServerChannels(srv);
+    let ch = channels.find((c) => c.id === state.activeChannelId);
+    if (!ch) {
+      ch = channels.find((c) => c.kind === 'text') || channels[0];
+      if (ch) state.activeChannelId = ch.id;
+    }
+    return ch;
+  }
+
+  function getActiveTextChannel(srv) {
+    const channels = getServerChannels(srv);
+    const cur = channels.find((c) => c.id === state.activeChannelId && c.kind === 'text');
+    return cur || channels.find((c) => c.kind === 'text') || channels[0];
+  }
+
+  function formatVoiceTimer(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function startVoiceTimer() {
+    if (voiceTimerHandle) clearInterval(voiceTimerHandle);
+    state.voiceSeconds = 0;
+    voiceTimerHandle = setInterval(() => {
+      if (!state.activeVoiceChannelId) {
+        clearInterval(voiceTimerHandle);
+        voiceTimerHandle = null;
+        return;
+      }
+      state.voiceSeconds += 1;
+      const el = document.getElementById('ch-voice-timer');
+      if (el) el.textContent = formatVoiceTimer(state.voiceSeconds);
+    }, 1000);
+  }
+
+  function joinVoiceChannel(channelId) {
+    const srv = getActiveServer();
+    const channels = getServerChannels(srv);
+    const targetCh = channels.find((c) => c.id === channelId && c.kind === 'voice');
+    if (!targetCh) return;
+    const access = getChannelAccess(targetCh, state.activeRoleId);
+    if (access === 'none') {
+      state.activeChannelId = targetCh.id;
+      showToast(`Нет доступа к голосовому каналу «${targetCh.name}» для роли «${getRole(state.activeRoleId).name}»`, 'warning');
+      renderAll();
+      return;
+    }
+
+    const simUser = getCurrentSimUser();
+    for (const c of channels) {
+      if (c.kind === 'voice' && c.activeVoiceUserIds) {
+        c.activeVoiceUserIds = c.activeVoiceUserIds.filter((uid) => uid !== simUser.id);
+      }
+    }
+    targetCh.activeVoiceUserIds = targetCh.activeVoiceUserIds || [];
+    if (!targetCh.activeVoiceUserIds.includes(simUser.id)) {
+      targetCh.activeVoiceUserIds.push(simUser.id);
+    }
+
+    state.activeVoiceChannelId = targetCh.id;
+    state.activeChannelId = targetCh.id;
+    state.voiceMuted = false;
+    state.voiceDeafened = false;
+    state.voiceScreenShare = false;
+    startVoiceTimer();
+    showToast(`Подключено к голосу: 🔊 ${targetCh.name}`, 'success');
+    renderAll();
+  }
+
+  function leaveVoiceChannel() {
+    const srv = getActiveServer();
+    const channels = getServerChannels(srv);
+    const simUser = getCurrentSimUser();
+    for (const c of channels) {
+      if (c.kind === 'voice' && c.activeVoiceUserIds) {
+        c.activeVoiceUserIds = c.activeVoiceUserIds.filter((uid) => uid !== simUser.id);
+      }
+    }
+    if (voiceTimerHandle) {
+      clearInterval(voiceTimerHandle);
+      voiceTimerHandle = null;
+    }
+    state.activeVoiceChannelId = null;
+    state.voiceSeconds = 0;
+    state.voiceScreenShare = false;
+    showToast('Вы отключились от голосового канала', 'info');
+    renderAll();
+  }
+
+  function postAiVoiceSummary() {
+    const srv = getActiveServer();
+    const ch = getActiveChannel(srv);
+    if (!ch) return;
+    const model = getActiveModel();
+    ch.messages = ch.messages || [];
+    ch.messages.push({
+      id: `ai-sum-${Date.now()}`,
+      authorId: 'gemini-agent',
+      time: 'Только что',
+      modelTag: model.name,
+      isAI: true,
+      text: `✦ **ИИ-конспект созвона («${ch.name}»)** от ${model.name}:\n• Зафиксированы приоритеты по серверу **${srv.shortName}**.\n• Участники согласовали правки баланса и аппрув задач в «На проверке (от ИИ)».\n• Договорённости готовы к переносу в задачи и Базу знаний (Docs).`
+    });
+    showToast('ИИ-конспект созвона добавлен в чат канала', 'success');
+    renderAll();
   }
 
   function getBranchItemCount(branch, space) {
@@ -376,9 +603,7 @@
   function showToast(message, type, actionLabel, actionCb) {
     const container = document.getElementById('toast-container');
     if (!container) return;
-    while (container.children.length >= 2) {
-      container.firstElementChild.remove();
-    }
+    while (container.children.length >= 2) container.firstElementChild.remove();
     const el = document.createElement('div');
     el.className = `toast ${type || 'info'}`;
     el.innerHTML = `<span>${esc(message)}</span>`;
@@ -387,20 +612,15 @@
       btn.type = 'button';
       btn.className = 'btn btn-xs btn-primary';
       btn.textContent = actionLabel;
-      btn.addEventListener('click', () => {
-        actionCb();
-        el.remove();
-      });
+      btn.addEventListener('click', () => { actionCb(); el.remove(); });
       el.appendChild(btn);
     }
     container.appendChild(el);
-    setTimeout(() => {
-      if (el.parentNode) el.remove();
-    }, 3000);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 3000);
   }
 
   // =========================================================================
-  // Top Bar Rendering (Laconio Placeholder + Multi-Server Switcher + Command Bar)
+  // Top Bar Rendering
   // =========================================================================
 
   function renderTopbar() {
@@ -426,11 +646,9 @@
 
     if (logoBtn) {
       logoBtn.classList.toggle('has-image', Boolean(state.customLogoDataUrl));
-      if (state.customLogoDataUrl) {
-        logoBtn.innerHTML = `<img src="${esc(state.customLogoDataUrl)}" alt="Laconio Logo" />`;
-      } else {
-        logoBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`;
-      }
+      logoBtn.innerHTML = state.customLogoDataUrl
+        ? `<img src="${esc(state.customLogoDataUrl)}" alt="Laconio Logo" />`
+        : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
     }
 
     if (srvDot) srvDot.style.background = srv.color || '#22c55e';
@@ -464,17 +682,15 @@
             })
             .join('')}
         </div>
-
         <div class="cu-server-telemetry">
-          <div class="popover-row"><span class="popover-label">Активный хост</span><span class="popover-val mono">${esc(ss.host)}</span></div>
+          <div class="popover-row"><span class="popover-label">Хост</span><span class="popover-val mono">${esc(ss.host)}</span></div>
           <div class="popover-row"><span class="popover-label">Онлайн / TPS</span><span class="popover-val">${esc(ss.playersOnline)}/${esc(ss.maxPlayers || 150)} · ${esc(ss.tps)} TPS</span></div>
           <div class="popover-row"><span class="popover-label">Репозиторий</span><span class="popover-val mono" style="font-size:10.5px">${esc(ss.repo)}</span></div>
-          <div class="popover-row"><span class="popover-label">Мост MCP</span><span class="popover-val" style="color:var(--cu-green-text)">${esc(ss.syncState || 'MCP Active')}</span></div>
         </div>
-
-        <button type="button" class="btn btn-primary btn-sm" id="open-new-server-btn" style="width:100%">
-          ${iconSvg('plus', 13)} <span>Подключить новый сервер</span>
-        </button>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-xs" style="flex:1" data-open-special="server-analytics">${iconSvg('activity', 12)} Диагностика</button>
+          <button type="button" class="btn btn-primary btn-xs" id="open-new-server-btn" style="flex:1">${iconSvg('plus', 12)} Новый сервер</button>
+        </div>
       `;
     }
 
@@ -514,7 +730,7 @@
   }
 
   // =========================================================================
-  // ClickUp 3.0 Left Sidebar (Create/Edit Spaces + Clickable Profile Footer)
+  // Left Sidebar (5 Quick Links incl. Server Analytics & Obsidian Graph + Spaces)
   // =========================================================================
 
   function renderSidebar() {
@@ -529,24 +745,31 @@
       const aiLoc = findFirstBranchByType('ai-board');
       const kbLoc = findFirstBranchByType('kb');
       const curLoc = findBranchLocation(state.activeBranchId);
+      const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || srv.serverStatus.tps || 20.0;
+      const tpsColor = tpsVal >= 19.5 ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
 
       const chatLocked = chatLoc && getBranchEffectiveAccess(chatLoc, state.activeRoleId) === 'none';
       const aiLocked = aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none';
       const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
 
       quickEl.innerHTML = `
-        ${
-          chatLoc
-            ? `<button type="button" class="cu-nav-item ${curLoc.branch.type === 'chat' ? 'active' : ''} ${chatLocked ? 'is-locked' : ''}" data-branch-id="${esc(chatLoc.branch.id)}">
-                ${chatLocked ? iconSvg('lock', 14) : iconSvg('message', 14)}
-                <span class="tree-label">Чат и связь</span>
-                ${chatLocked ? '' : `<span class="cu-nav-unread"></span>`}
-              </button>`
-            : ''
-        }
+        <button type="button" class="cu-nav-item ${state.specialView === 'server-analytics' ? 'active' : ''}" data-open-special="server-analytics">
+          ${iconSvg('activity', 14)}
+          <span class="tree-label">Состояние сервера</span>
+          <span class="cu-nav-count mono" style="color:${tpsColor};font-weight:650">${Number(tpsVal).toFixed(1)} TPS</span>
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'obsidian-graph' ? 'active' : ''}" data-open-special="obsidian-graph">
+          ${iconSvg('network', 14)}
+          <span class="tree-label">Карта связей (Obsidian)</span>
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat') ? 'active' : ''}" data-open-special="chat-hub">
+          ${iconSvg('message', 14)}
+          <span class="tree-label">Чат и связь</span>
+          <span class="cu-nav-unread"></span>
+        </button>
         ${
           aiLoc
-            ? `<button type="button" class="cu-nav-item ${curLoc.branch.type === 'ai-board' ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}">
+            ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'ai-board' ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}">
                 ${aiLocked ? iconSvg('lock', 14) : `<span class="cu-sparkle-grad" style="width:14px;text-align:center">✦</span>`}
                 <span class="tree-label">Уголок ИИ</span>
                 <span class="cu-nav-count">${(srv.aiTasks || []).length}</span>
@@ -555,7 +778,7 @@
         }
         ${
           kbLoc
-            ? `<button type="button" class="cu-nav-item ${curLoc.branch.type === 'kb' ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}">
+            ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'kb' ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}">
                 ${kbLocked ? iconSvg('lock', 14) : iconSvg('book', 14)}
                 <span class="tree-label">База знаний (Docs)</span>
                 <span class="cu-nav-count">${((srv.knowledgeBase && srv.knowledgeBase.articles) || []).length}</span>
@@ -567,9 +790,8 @@
 
     if (treeEl) {
       let lockedBranches = 0;
-      const spacesHtml = (srv.spaces || [])
+      treeEl.innerHTML = (srv.spaces || [])
         .map((space) => {
-          const spVis = getSpaceVisual(space);
           const spAccess = getEffectiveAccess(space, state.activeRoleId);
           const spLocked = spAccess === 'none';
           const isExpanded = state.expandedSpaceId === space.id;
@@ -584,7 +806,7 @@
               if (bLocked) lockedBranches += 1;
               if (bLocked && !state.showLockedItems) continue;
 
-              const isActive = branch.id === state.activeBranchId;
+              const isActive = !state.specialView && branch.id === state.activeBranchId;
               const cnt = getBranchItemCount(branch, space);
               branchesHtml += `
                 <div class="cu-branch-row ${isActive ? 'active' : ''} ${bLocked ? 'is-locked' : ''}"
@@ -634,14 +856,14 @@
             <div class="cu-space-block">
               <div class="cu-space-row ${spLocked ? 'is-locked' : ''}" data-toggle-space="${esc(space.id)}">
                 <span class="tree-chevron ${isExpanded ? '' : 'collapsed'}">${iconSvg('chevron', 11)}</span>
-                <span class="cu-space-avatar" style="background:${esc(spVis.color)}">${esc(spVis.letter)}</span>
+                ${renderSpaceAvatarHtml(space, 20)}
                 <span class="tree-label">${esc(space.name)}</span>
                 ${spLocked ? `<span style="color:var(--cu-red);display:inline-flex">${iconSvg('lock', 12)}</span>` : ''}
                 <div class="space-row-actions">
-                  <button type="button" class="space-action-btn" data-edit-space="${esc(space.id)}" title="Редактировать пространство">
+                  <button type="button" class="space-action-btn" data-edit-space="${esc(space.id)}" title="Редактировать иконку и пространство">
                     ${iconSvg('edit', 11)}
                   </button>
-                  <button type="button" class="space-action-btn" data-open-perms="space" data-space-id="${esc(space.id)}" title="Права пространства (Discord RBAC)">
+                  <button type="button" class="space-action-btn" data-open-perms="space" data-space-id="${esc(space.id)}" title="Права пространства">
                     ${iconSvg('shield', 11)}
                   </button>
                 </div>
@@ -651,8 +873,6 @@
           `;
         })
         .join('');
-
-      treeEl.innerHTML = spacesHtml;
 
       if (noticeEl) {
         if (lockedBranches > 0) {
@@ -686,17 +906,77 @@
   }
 
   // =========================================================================
-  // ClickUp Views Header (Clickable Single-Line Breadcrumbs + View Tabs)
+  // Main Canvas Dispatcher (Special Views + CRM-локонио Views Header)
   // =========================================================================
 
   function renderMainCanvas() {
-    const loc = findBranchLocation(state.activeBranchId);
-    const access = getBranchEffectiveAccess(loc, state.activeRoleId);
-    const spVis = getSpaceVisual(loc.space);
+    const srv = getActiveServer();
     const headerEl = document.getElementById('cu-views-header');
     const contentEl = document.getElementById('canvas-content');
     if (!headerEl || !contentEl) return;
 
+    contentEl.classList.toggle('is-obsidian-mode', state.specialView === 'obsidian-graph');
+    const isChatHubActive =
+      state.specialView === 'chat-hub' ||
+      (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
+    contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
+
+    // Special View 0: Full Discord / CRM-локонио Multi-Channel Text & Voice Hub
+    if (state.specialView === 'chat-hub') {
+      const ch = getActiveChannel(srv);
+      headerEl.innerHTML = `
+        <div class="cu-breadcrumb-bar">
+          <div class="cu-breadcrumbs" style="overflow:hidden">
+            <span class="cu-space-avatar" style="background:${esc(srv.color)};width:18px;height:18px">${iconSvg('message', 11)}</span>
+            <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
+            <span class="cu-crumb-sep">/</span>
+            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Чат и связь${ch ? ` · ${ch.kind === 'voice' ? '🔊 ' : '# '}${esc(ch.name)}` : ''}</strong>
+          </div>
+          <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top" style="flex-shrink:0">${iconSvg('plus', 12)} <span>Создать канал</span></button>
+        </div>
+      `;
+      renderChatHubView(contentEl);
+      return;
+    }
+
+    // Special View 1: Server Analytics & Dev Diagnostics
+    if (state.specialView === 'server-analytics') {
+      headerEl.innerHTML = `
+        <div class="cu-breadcrumb-bar">
+          <div class="cu-breadcrumbs">
+            <span class="cu-space-avatar" style="background:${esc(srv.color)};width:18px;height:18px">${iconSvg('activity', 11)}</span>
+            <span style="white-space:nowrap">${esc(srv.name)}</span>
+            <span class="cu-crumb-sep">/</span>
+            <strong style="white-space:nowrap">Состояние сервера и диагностика</strong>
+          </div>
+          <span class="mono" style="font-size:11.5px;color:var(--text-muted);flex-shrink:0">${esc(srv.serverStatus.host)} · ${esc(srv.serverStatus.repo)}</span>
+        </div>
+      `;
+      renderServerAnalyticsView(contentEl);
+      return;
+    }
+
+    // Special View 2: Obsidian Graph & Tree Canvas
+    if (state.specialView === 'obsidian-graph') {
+      headerEl.innerHTML = `
+        <div class="cu-breadcrumb-bar">
+          <div class="cu-breadcrumbs" style="overflow:hidden">
+            <span class="cu-space-avatar" style="background:#7b68ee;width:18px;height:18px">${iconSvg('network', 11)}</span>
+            <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
+            <span class="cu-crumb-sep">/</span>
+            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Карта связей (Obsidian)</strong>
+            <span class="obs-header-sub">Задачи · Подзадачи · Вики · ИИ</span>
+          </div>
+          <button type="button" class="btn btn-xs" id="exit-obsidian-btn" style="flex-shrink:0">← К доскам CRM-локонио</button>
+        </div>
+      `;
+      renderObsidianGraphView(contentEl);
+      return;
+    }
+
+    // Standard CRM-локонио Space/Folder/Branch Views
+    const loc = findBranchLocation(state.activeBranchId);
+    const access = getBranchEffectiveAccess(loc, state.activeRoleId);
     const editable = canEdit(access);
     let viewTabsHtml = '';
     let inlineToolbarHtml = '';
@@ -704,12 +984,8 @@
     if (access !== 'none') {
       if (loc.branch.type === 'dev-board') {
         viewTabsHtml = `
-          <button type="button" class="cu-view-tab ${state.devViewMode === 'board' ? 'active' : ''}" data-dev-view="board">
-            ${iconSvg('kanban', 13)} <span>Доска</span>
-          </button>
-          <button type="button" class="cu-view-tab ${state.devViewMode === 'list' ? 'active' : ''}" data-dev-view="list">
-            ${iconSvg('list', 13)} <span>Список</span>
-          </button>
+          <button type="button" class="cu-view-tab ${state.devViewMode === 'board' ? 'active' : ''}" data-dev-view="board">${iconSvg('kanban', 13)} <span>Доска</span></button>
+          <button type="button" class="cu-view-tab ${state.devViewMode === 'list' ? 'active' : ''}" data-dev-view="list">${iconSvg('list', 13)} <span>Список</span></button>
         `;
         inlineToolbarHtml = `
           <div class="cu-filter-group">
@@ -722,11 +998,7 @@
           </button>
         `;
       } else if (loc.branch.type === 'ai-board') {
-        viewTabsHtml = `
-          <button type="button" class="cu-view-tab active">
-            <span class="cu-sparkle-grad">✦</span> <span>AI-доски по темам</span>
-          </button>
-        `;
+        viewTabsHtml = `<button type="button" class="cu-view-tab active"><span class="cu-sparkle-grad">✦</span> <span>AI-доски по темам</span></button>`;
         inlineToolbarHtml = `
           <div class="cu-filter-group">
             <button type="button" class="cu-filter-btn ${state.aiModelFilter === 'all' ? 'active' : ''}" data-ai-model-filter="all">Все модели</button>
@@ -736,21 +1008,12 @@
           </div>
         `;
       } else if (loc.branch.type === 'kb') {
-        viewTabsHtml = `
-          <button type="button" class="cu-view-tab active">
-            ${iconSvg('book', 13)} <span>ClickUp Docs · Живая БЗ</span>
-          </button>
-        `;
+        viewTabsHtml = `<button type="button" class="cu-view-tab active">${iconSvg('book', 13)} <span>CRM-локонио Docs · Живая БЗ</span></button>`;
       } else if (loc.branch.type === 'chat') {
-        viewTabsHtml = `
-          <button type="button" class="cu-view-tab active">
-            ${iconSvg('message', 13)} <span>Канал и события</span>
-          </button>
-        `;
+        viewTabsHtml = `<button type="button" class="cu-view-tab active">${iconSvg('message', 13)} <span>Канал и события</span></button>`;
       }
     }
 
-    // Build clickable Breadcrumb Dropdown Menus
     const spMenuOpen = state.openPopover === 'crumb-space';
     const flMenuOpen = state.openPopover === 'crumb-folder';
     const brMenuOpen = state.openPopover === 'crumb-branch';
@@ -765,23 +1028,15 @@
               <div style="font-size:10.5px;font-weight:650;color:var(--text-muted);padding:4px 8px 2px">${esc(fl.name)}</div>
               ${(fl.branches || [])
                 .map(
-                  (br) => `
-                  <button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">
-                    ${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span>
-                  </button>
-                `
+                  (br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span></button>`
                 )
                 .join('')}
             `
             )
             .join('')}
           <div class="cu-crumb-menu-divider"></div>
-          <button type="button" class="cu-crumb-menu-item" data-edit-space="${esc(loc.space.id)}">
-            ${iconSvg('edit', 12)} <span>Редактировать пространство</span>
-          </button>
-          <button type="button" class="cu-crumb-menu-item" data-open-perms="space" data-space-id="${esc(loc.space.id)}">
-            ${iconSvg('shield', 12)} <span>Права пространства</span>
-          </button>
+          <button type="button" class="cu-crumb-menu-item" data-edit-space="${esc(loc.space.id)}">${iconSvg('edit', 12)} <span>Редактировать пространство</span></button>
+          <button type="button" class="cu-crumb-menu-item" data-open-perms="space" data-space-id="${esc(loc.space.id)}">${iconSvg('shield', 12)} <span>Права пространства</span></button>
         </div>
       `
       : '';
@@ -791,18 +1046,10 @@
         <div class="cu-popover cu-crumb-menu">
           <div class="cu-role-menu-title">Папка: ${esc(loc.folder.name)}</div>
           ${(loc.folder.branches || [])
-            .map(
-              (br) => `
-              <button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">
-                ${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span>
-              </button>
-            `
-            )
+            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span></button>`)
             .join('')}
           <div class="cu-crumb-menu-divider"></div>
-          <button type="button" class="cu-crumb-menu-item" style="color:var(--cu-purple-text);font-weight:600" data-new-branch-folder="${esc(loc.folder.id)}" data-space-id="${esc(loc.space.id)}">
-            ${iconSvg('plus', 12)} <span>Новая ветка</span>
-          </button>
+          <button type="button" class="cu-crumb-menu-item" style="color:var(--cu-purple-text);font-weight:600" data-new-branch-folder="${esc(loc.folder.id)}" data-space-id="${esc(loc.space.id)}">${iconSvg('plus', 12)} <span>Новая ветка</span></button>
         </div>
       `
       : '';
@@ -812,14 +1059,7 @@
         <div class="cu-popover cu-crumb-menu">
           <div class="cu-role-menu-title">Ветки в «${esc(loc.folder.name)}»</div>
           ${(loc.folder.branches || [])
-            .map(
-              (br) => `
-              <button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">
-                ${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span>
-                ${br.id === loc.branch.id ? `<span style="margin-left:auto">${iconSvg('check', 12)}</span>` : ''}
-              </button>
-            `
-            )
+            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span>${br.id === loc.branch.id ? `<span style="margin-left:auto">${iconSvg('check', 12)}</span>` : ''}</button>`)
             .join('')}
         </div>
       `
@@ -829,22 +1069,22 @@
       <div class="cu-breadcrumb-bar">
         <div class="cu-breadcrumbs">
           <div class="popover-anchor">
-            <button type="button" class="cu-crumb-btn ${spMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-space" title="Открыть меню пространства">
-              <span class="cu-space-avatar" style="background:${esc(spVis.color)};width:18px;height:18px;font-size:10px">${esc(spVis.letter)}</span>
+            <button type="button" class="cu-crumb-btn ${spMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-space" title="${esc(loc.space.name)}">
+              ${renderSpaceAvatarHtml(loc.space, 18)}
               <span class="crumb-text">${esc(loc.space.name)}</span>
             </button>
             ${spaceMenuHtml}
           </div>
           <span class="cu-crumb-sep">/</span>
           <div class="popover-anchor">
-            <button type="button" class="cu-crumb-btn ${flMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-folder" title="Открыть меню папки">
+            <button type="button" class="cu-crumb-btn ${flMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-folder" title="${esc(loc.folder.name)}">
               <span class="crumb-text">${esc(loc.folder.name)}</span>
             </button>
             ${folderMenuHtml}
           </div>
           <span class="cu-crumb-sep">/</span>
           <div class="popover-anchor">
-            <button type="button" class="cu-crumb-btn is-current ${brMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-branch" title="Переключить ветку">
+            <button type="button" class="cu-crumb-btn is-current ${brMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-branch" title="${esc(loc.branch.name)}">
               <span class="crumb-text">${esc(loc.branch.name)}</span>
               ${iconSvg('chevron', 11)}
             </button>
@@ -858,32 +1098,25 @@
       </div>
       ${
         viewTabsHtml || inlineToolbarHtml
-          ? `<div class="cu-views-bar">
-              <div class="cu-view-tabs">${viewTabsHtml}</div>
-              <div class="cu-toolbar-inline">${inlineToolbarHtml}</div>
-            </div>`
+          ? `<div class="cu-views-bar"><div class="cu-view-tabs">${viewTabsHtml}</div><div class="cu-toolbar-inline">${inlineToolbarHtml}</div></div>`
           : ''
       }
     `;
 
-    // Access Denied Gate
+    if (loc.branch.type === 'chat') {
+      renderChatHubView(contentEl);
+      return;
+    }
+
     if (access === 'none') {
       const role = getRole(state.activeRoleId);
       contentEl.innerHTML = `
         <div class="access-denied-card">
           <div class="access-denied-icon">${iconSvg('lock', 22)}</div>
           <h2>Нет доступа для роли «${esc(role.name)}»</h2>
-          <p>
-            Ветка <strong>«${esc(loc.branch.name)}»</strong> закрыта настройками прав доступа.
-            Переключите роль в верхней панели или откройте «Поделиться и права».
-          </p>
+          <p>Ветка <strong>«${esc(loc.branch.name)}»</strong> закрыта настройками прав доступа. Переключите роль в верхней панели или откройте «Поделиться и права».</p>
           <div class="access-denied-actions">
-            <button type="button" class="btn btn-primary" data-open-perms="branch"
-                    data-space-id="${esc(loc.space.id)}"
-                    data-folder-id="${esc(loc.folder.id)}"
-                    data-branch-id="${esc(loc.branch.id)}">
-              ${iconSvg('shield', 13)} Настроить права
-            </button>
+            <button type="button" class="btn btn-primary" data-open-perms="branch" data-space-id="${esc(loc.space.id)}" data-folder-id="${esc(loc.folder.id)}" data-branch-id="${esc(loc.branch.id)}">${iconSvg('shield', 13)} Настроить права</button>
             <button type="button" class="btn" data-sim-role="owner">Роль «Владелец»</button>
             <button type="button" class="btn btn-ghost" data-jump-accessible="1">Доступная ветка</button>
           </div>
@@ -895,24 +1128,849 @@
     if (loc.branch.type === 'dev-board') renderDevTasksView(contentEl, loc, access);
     else if (loc.branch.type === 'ai-board') renderAiBoardView(contentEl);
     else if (loc.branch.type === 'kb') renderKbView(contentEl);
-    else if (loc.branch.type === 'chat') renderChatView(contentEl, loc, access);
+    else if (loc.branch.type === 'chat') renderChatHubView(contentEl);
   }
 
   // =========================================================================
-  // View A: ClickUp Board View + Grouped List View
+  // Dedicated View: Server Analytics & Dev Diagnostics (Состояние сервера)
+  // =========================================================================
+
+  function renderServerAnalyticsView(container) {
+    const srv = getActiveServer();
+    const a = srv.serverAnalytics || {
+      tpsCurrent: srv.serverStatus.tps || 20.0,
+      tpsTarget: 20.0,
+      msptCurrent: 12.0,
+      msptMax: 50.0,
+      playersOnline: srv.serverStatus.playersOnline || 0,
+      playersMax: srv.serverStatus.maxPlayers || 100,
+      peakToday: srv.serverStatus.playersOnline || 0,
+      newPlayersToday: 4,
+      retention7d: '60%',
+      ramUsedGb: 3.2,
+      ramMaxGb: 8.0,
+      cpuPercent: 18,
+      diskUsedGb: 14.0,
+      diskMaxGb: 60.0,
+      uptime: '2д 04ч',
+      avgPingMs: 24,
+      chunksLoaded: 1240,
+      entitiesCount: 680,
+      activeSystemsLabel: 'Сервер активен',
+      history24h: [
+        { time: '00:00', tps: 20.0, mspt: 9.0, online: 10 },
+        { time: '12:00', tps: 19.9, mspt: 12.0, online: 22 },
+        { time: 'Сейчас', tps: 20.0, mspt: 11.5, online: srv.serverStatus.playersOnline || 12 }
+      ],
+      tickConsumers: [],
+      plugins: [],
+      consoleLogs: []
+    };
+
+    const devLoc = findFirstBranchByType('dev-board');
+    const canSeeDevDiag = devLoc ? getBranchEffectiveAccess(devLoc, state.activeRoleId) !== 'none' : true;
+    const tpsGood = a.tpsCurrent >= 19.5;
+
+    // Build Dual-Metric 24h Telemetry SVG Chart (TPS + Online)
+    const pts = a.history24h || [];
+    const W = 720;
+    const H = 175;
+    const padL = 34;
+    const padR = 32;
+    const padT = 16;
+    const padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const maxOnline = Math.max(10, ...pts.map((p) => p.online), a.playersMax * 0.75);
+
+    const xAt = (i) => padL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2);
+    const yTps = (v) => padT + (1 - Math.max(0, Math.min(1, (v - 16) / 4))) * plotH;
+    const yOnline = (v) => padT + (1 - Math.max(0, Math.min(1, v / maxOnline))) * plotH;
+
+    const tpsPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yTps(p.tps).toFixed(1)}`).join(' ');
+    const onlineLine = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yOnline(p.online).toFixed(1)}`).join(' ');
+    const onlineArea = pts.length
+      ? `${onlineLine} L${xAt(pts.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)} L${xAt(0).toFixed(1)},${(padT + plotH).toFixed(1)} Z`
+      : '';
+
+    const chartSvg = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:100%;display:block" id="srv-telemetry-svg">
+        <defs>
+          <linearGradient id="onGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7b68ee" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="#7b68ee" stop-opacity="0.02"/>
+          </linearGradient>
+        </defs>
+        ${[16, 18, 20]
+          .map(
+            (v) => `
+            <line x1="${padL}" y1="${yTps(v).toFixed(1)}" x2="${W - padR}" y2="${yTps(v).toFixed(1)}" stroke="var(--border-hairline)" stroke-dasharray="3 3"/>
+            <text x="${padL - 6}" y="${(yTps(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-muted)">${v}</text>
+          `
+          )
+          .join('')}
+        <path d="${onlineArea}" fill="url(#onGrad)"/>
+        <path d="${onlineLine}" fill="none" stroke="#7b68ee" stroke-width="2" stroke-linejoin="round"/>
+        <path d="${tpsPath}" fill="none" stroke="#22c55e" stroke-width="2.2" stroke-linejoin="round"/>
+        ${pts
+          .map((p, i) => {
+            const x = xAt(i).toFixed(1);
+            const yt = yTps(p.tps).toFixed(1);
+            const yo = yOnline(p.online).toFixed(1);
+            const spike = p.tps < 19.3;
+            return `
+              <circle cx="${x}" cy="${yo}" r="3" fill="#7b68ee"/>
+              <circle cx="${x}" cy="${yt}" r="${spike ? 4.5 : 3.2}" fill="${spike ? '#ef4444' : '#22c55e'}"/>
+              <text x="${x}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${esc(p.time)}</text>
+              <rect x="${(xAt(i) - 22).toFixed(1)}" y="${padT}" width="44" height="${plotH}" fill="transparent" style="cursor:pointer"
+                    data-chart-idx="${i}" data-chart-time="${esc(p.time)}" data-chart-tps="${p.tps}" data-chart-mspt="${p.mspt}" data-chart-online="${p.online}"/>
+            `;
+          })
+          .join('')}
+      </svg>
+    `;
+
+    // Console Logs Filtering
+    const filteredLogs = (a.consoleLogs || []).filter((l) => {
+      if (state.consoleFilter === 'warn') return l.level === 'WARN' || l.level === 'ERR';
+      if (state.consoleFilter === 'mcp') return l.level === 'MCP';
+      if (state.consoleFilter === 'git') return l.level === 'GIT';
+      return true;
+    });
+
+    const devSectionHtml = canSeeDevDiag
+      ? `
+        <div class="srv-split-grid">
+          <!-- Developer Tick Profiler -->
+          <section class="srv-card">
+            <div class="srv-card-head">
+              <h3 class="srv-card-title">Нагрузка по плагинам и системам (Профайлер)</h3>
+              <span class="mono" style="font-size:11px;color:var(--text-muted)">MSPT ${a.msptCurrent} / ${a.msptMax} ms</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${(a.tickConsumers || [])
+                .map(
+                  (tc) => `
+                  <div class="profiler-row">
+                    <div class="profiler-top">
+                      <strong style="color:var(--text-primary)">${esc(tc.name)}</strong>
+                      <span class="mono" style="font-size:11.5px;font-weight:650;color:${tc.status === 'critical' ? 'var(--cu-red-text)' : tc.status === 'warn' ? 'var(--cu-amber-text)' : 'var(--cu-green-text)'}">
+                        ${tc.sharePercent}% · ${tc.mspt} ms
+                      </span>
+                    </div>
+                    <div class="profiler-bar-track"><div class="profiler-bar-fill st-${esc(tc.status)}" style="width:${Math.min(100, tc.sharePercent)}%"></div></div>
+                    <div style="font-size:11.5px;color:var(--text-secondary)">${esc(tc.note)}</div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
+                      ${tc.linkedKbId ? `<button type="button" class="btn btn-xs" data-open-kb="${esc(tc.linkedKbId)}">${iconSvg('book', 11)} Docs</button>` : ''}
+                      ${tc.linkedDevCode ? `<button type="button" class="btn btn-xs" data-jump-task-code="${esc(tc.linkedDevCode)}">→ ${esc(tc.linkedDevCode)}</button>` : ''}
+                      <button type="button" class="btn btn-xs btn-primary" style="margin-left:auto" data-optimize-consumer="${esc(tc.name)}">✦ Отдать ИИ на оптимизацию</button>
+                    </div>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </section>
+
+          <!-- Plugins & Repo Sync -->
+          <section class="srv-card">
+            <div class="srv-card-head">
+              <h3 class="srv-card-title">Плагины и синхронизация с БЗ</h3>
+              <span style="font-size:11.5px;color:var(--text-muted)">${(a.plugins || []).length} активных</span>
+            </div>
+            <div class="kb-table-wrap">
+              <table class="kb-table">
+                <thead><tr><th>Плагин</th><th>Версия</th><th>Коммит</th><th>БЗ</th></tr></thead>
+                <tbody>
+                  ${(a.plugins || [])
+                    .map(
+                      (pl) => `
+                      <tr>
+                        <td>
+                          <div style="display:flex;align-items:center;gap:6px">
+                            <span class="status-dot" style="background:${pl.status === 'warn' ? 'var(--cu-amber)' : 'var(--cu-green)'}"></span>
+                            <span>${esc(pl.name)}</span>
+                          </div>
+                        </td>
+                        <td class="mono" style="font-size:11px">${esc(pl.version)}</td>
+                        <td class="mono" style="font-size:11px;color:var(--cu-purple-text)">#${esc(pl.lastCommit)}</td>
+                        <td>${pl.syncedWithKb ? `<span class="badge-updated-live">Синк</span>` : `<span style="font-size:11px;color:var(--cu-amber-text);font-weight:600">Нужен синк</span>`}</td>
+                      </tr>
+                    `
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Live Server Console -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap">
+              <h3 class="srv-card-title">Консоль сервера и MCP</h3>
+              <div class="cu-filter-group">
+                <button type="button" class="cu-filter-btn ${state.consoleFilter === 'all' ? 'active' : ''}" data-console-filter="all">Все</button>
+                <button type="button" class="cu-filter-btn ${state.consoleFilter === 'warn' ? 'active' : ''}" data-console-filter="warn">WARN/ERR</button>
+                <button type="button" class="cu-filter-btn ${state.consoleFilter === 'mcp' ? 'active' : ''}" data-console-filter="mcp">MCP</button>
+                <button type="button" class="cu-filter-btn ${state.consoleFilter === 'git' ? 'active' : ''}" data-console-filter="git">GIT</button>
+              </div>
+            </div>
+            <div class="srv-console-box">
+              ${filteredLogs
+                .map(
+                  (lg) => `
+                  <div class="srv-log-line">
+                    <span style="color:#6c7589">${esc(lg.time)}</span>
+                    <span class="log-lvl log-lvl-${esc(lg.level)}">${esc(lg.level)}</span>
+                    <span style="color:#93c5fd">[${esc(lg.source)}]</span>
+                    <span>${esc(lg.message)}</span>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </section>
+        </div>
+      `
+      : `
+        <div class="srv-card" style="text-align:center;padding:24px">
+          <div style="color:var(--cu-amber-text);font-weight:650;margin-bottom:4px">${iconSvg('lock', 15)} Профайлер тиков и консоль сервера ограничены RBAC</div>
+          <div style="font-size:12.5px;color:var(--text-secondary)">Роль «${esc(getRole(state.activeRoleId).name)}» видит общую сводку здоровья и онлайна сервера. Для доступа к профайлеру плагинов и консоли переключитесь на «Кодер» или «Владелец».</div>
+        </div>
+      `;
+
+    container.innerHTML = `
+      <div class="srv-analytics-wrap">
+        <div class="srv-kpi-grid">
+          <div class="srv-kpi-card">
+            <div class="srv-kpi-label"><span>TPS сервера</span><span class="status-dot" style="background:${tpsGood ? 'var(--cu-green)' : 'var(--cu-amber)'}"></span></div>
+            <div class="srv-kpi-val mono">${a.tpsCurrent} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.tpsTarget.toFixed(1)}</span></div>
+            <div class="srv-kpi-sub">MSPT: <strong>${a.msptCurrent} ms</strong> (порог ${a.msptMax} ms)</div>
+          </div>
+          <div class="srv-kpi-card">
+            <div class="srv-kpi-label"><span>Игроки онлайн</span><span>Пик ${a.peakToday}</span></div>
+            <div class="srv-kpi-val">${a.playersOnline} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.playersMax}</span></div>
+            <div class="srv-kpi-sub">+${a.newPlayersToday} новых сегодня · Удержание D7: <strong>${esc(a.retention7d)}</strong></div>
+          </div>
+          <div class="srv-kpi-card">
+            <div class="srv-kpi-label"><span>RAM и CPU</span><span>Диск ${a.diskUsedGb}/${a.diskMaxGb} GB</span></div>
+            <div class="srv-kpi-val">${a.ramUsedGb} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.ramMaxGb} GB</span></div>
+            <div class="srv-kpi-sub">Загрузка CPU: <strong>${a.cpuPercent}%</strong> · Хост <span class="mono">${esc(srv.serverStatus.host)}</span></div>
+          </div>
+          <div class="srv-kpi-card">
+            <div class="srv-kpi-label"><span>Чанки и сущности</span></div>
+            <div class="srv-kpi-val">${Number(a.chunksLoaded).toLocaleString('ru-RU')}</div>
+            <div class="srv-kpi-sub">${Number(a.entitiesCount).toLocaleString('ru-RU')} сущностей · ${esc(a.activeSystemsLabel)}</div>
+          </div>
+          <div class="srv-kpi-card">
+            <div class="srv-kpi-label"><span>Аптайм и сеть</span></div>
+            <div class="srv-kpi-val">${esc(a.uptime)}</div>
+            <div class="srv-kpi-sub">Средний пинг: <strong>${a.avgPingMs} ms</strong></div>
+          </div>
+          <div class="srv-kpi-card">
+            <div class="srv-kpi-label"><span>Интеграция Antigravity</span></div>
+            <div class="srv-kpi-val" style="font-size:15px;color:var(--cu-green-text)">MCP Active</div>
+            <div class="srv-kpi-sub mono" style="font-size:11px">${esc(srv.serverStatus.repo)}</div>
+          </div>
+        </div>
+
+        <section class="srv-card">
+          <div class="srv-card-head">
+            <h3 class="srv-card-title">Телеметрия за 24 часа: TPS и Онлайн</h3>
+            <div style="display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--text-muted)">
+              <span><span style="display:inline-block;width:9px;height:3px;background:#22c55e;vertical-align:middle;margin-right:4px"></span>TPS</span>
+              <span><span style="display:inline-block;width:9px;height:3px;background:#7b68ee;vertical-align:middle;margin-right:4px"></span>Онлайн</span>
+            </div>
+          </div>
+          <div class="srv-chart-stage">
+            ${chartSvg}
+            <div id="srv-chart-tooltip" class="srv-chart-tooltip hidden"></div>
+          </div>
+        </section>
+
+        ${devSectionHtml}
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // Dedicated View: Obsidian Graph & Tree Canvas (Карта связей)
+  // =========================================================================
+
+  function buildObsidianGraph(srv) {
+    const nodes = [];
+    const nodeMap = {};
+    const edges = [];
+    const edgeSet = new Set();
+
+    function addNode(n) {
+      if (nodeMap[n.id]) return;
+      nodeMap[n.id] = n;
+      nodes.push(n);
+    }
+
+    function addEdge(source, target, label) {
+      if (!nodeMap[source] || !nodeMap[target] || source === target) return;
+      const key = `${source}->${target}`;
+      if (edgeSet.has(key)) return;
+      edgeSet.add(key);
+      edges.push({ source, target, label: label || 'связь' });
+    }
+
+    // 1. KB Articles
+    for (const art of (srv.knowledgeBase && srv.knowledgeBase.articles) || []) {
+      const cleanTitle = art.title.split('—')[0].split('(')[0].replace(/^Ивент\s*/i, '').trim();
+      const shortLbl = cleanTitle.length > 20 ? `${cleanTitle.slice(0, 19)}…` : cleanTitle;
+      addNode({
+        id: art.id,
+        type: art.categoryId === 'mechanics' ? 'kb-mech' : 'kb-doc',
+        label: shortLbl,
+        fullTitle: art.title,
+        summary: art.summary,
+        badge: art.categoryId === 'mechanics' ? 'Механика БЗ' : 'Вики БЗ',
+        refType: 'kb',
+        refId: art.id
+      });
+    }
+
+    // 2. Future Concepts
+    for (const c of srv.futureConcepts || []) {
+      const shortC = c.title.replace(/\s*\(Концепт\)/i, '').trim();
+      addNode({
+        id: c.id,
+        type: 'concept',
+        label: shortC.length > 18 ? `${shortC.slice(0, 17)}…` : shortC,
+        fullTitle: c.title,
+        summary: c.summary,
+        badge: c.category || 'Концепт',
+        refType: 'concept',
+        refId: c.id
+      });
+    }
+
+    // 3. Dev Tasks & Subtasks
+    for (const t of srv.devTasks || []) {
+      const tShort = `${t.code} ${t.title.slice(0, 13)}${t.title.length > 13 ? '…' : ''}`;
+      addNode({
+        id: t.id,
+        type: 'task',
+        label: tShort,
+        fullTitle: `${t.code}: ${t.title}`,
+        summary: t.description,
+        badge: t.status === 'ai_review' ? 'На проверке (ИИ)' : t.status === 'done' ? 'Готово' : 'Задача',
+        refType: 'task',
+        refId: t.id,
+        subtasks: t.subtasks || []
+      });
+
+      for (const st of t.subtasks || []) {
+        addNode({
+          id: st.id,
+          type: 'subtask',
+          code: st.code,
+          label: `${st.code} ${st.title.slice(0, 16)}${st.title.length > 16 ? '…' : ''}`,
+          shortCode: st.code,
+          fullTitle: `${st.code}: ${st.title}`,
+          summary: `Подзадача для ${t.code} (${st.done ? 'Выполнена' : 'В работе'}).`,
+          badge: st.done ? 'Подзадача · Готово' : 'Подзадача',
+          refType: 'subtask',
+          parentTaskId: t.id,
+          refId: st.id,
+          done: st.done
+        });
+      }
+    }
+
+    // 4. AI Tasks (top 5 so graph stays crisp and readable)
+    for (const ai of (srv.aiTasks || []).slice(0, 5)) {
+      addNode({
+        id: ai.id,
+        type: 'ai',
+        label: `${ai.code} ${ai.title.slice(0, 12)}…`,
+        fullTitle: `${ai.code}: ${ai.title}`,
+        summary: ai.summary,
+        badge: `ИИ · ${ai.agentModel}`,
+        refType: 'ai',
+        refId: ai.id
+      });
+    }
+
+    // 5. Explicit Labeled Obsidian Links
+    for (const lnk of srv.obsidianLinks || []) {
+      addEdge(lnk.source, lnk.target, lnk.label);
+    }
+
+    // 6. Derived Links (Task -> KB, Subtask -> Parent Task & KB, AI -> Dev Task & KB)
+    for (const t of srv.devTasks || []) {
+      for (const kbId of t.linkedKbIds || []) addEdge(t.id, kbId, 'связано с БЗ');
+      for (const st of t.subtasks || []) {
+        addEdge(t.id, st.id, 'подзадача');
+        if (st.linkedKbId) addEdge(st.id, st.linkedKbId, 'влияет на');
+      }
+    }
+    for (const ai of (srv.aiTasks || []).slice(0, 5)) {
+      if (ai.linkedDevTaskCode) {
+        const dt = (srv.devTasks || []).find((x) => x.code === ai.linkedDevTaskCode);
+        if (dt) addEdge(ai.id, dt.id, 'анализ ИИ');
+      }
+      if (ai.kbUpdatedTitle) {
+        const kbArt = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((x) => x.title === ai.kbUpdatedTitle);
+        if (kbArt) addEdge(ai.id, kbArt.id, 'синк БЗ');
+      }
+    }
+
+    // Compute connection degrees for hub sizing
+    const degree = {};
+    for (const n of nodes) degree[n.id] = 0;
+    for (const e of edges) {
+      degree[e.source] = (degree[e.source] || 0) + 1;
+      degree[e.target] = (degree[e.target] || 0) + 1;
+    }
+
+    // Filter by Layer & Search
+    const q = state.obsSearch.trim().toLowerCase();
+    const visibleNodes = nodes.filter((n) => {
+      if (state.obsLayer === 'tasks' && n.type !== 'task' && n.type !== 'subtask') return false;
+      if (state.obsLayer === 'wiki' && n.type !== 'kb-mech' && n.type !== 'kb-doc' && n.type !== 'concept') return false;
+      if (state.obsLayer === 'impact' && n.type !== 'kb-mech' && n.type !== 'task' && n.type !== 'concept' && n.type !== 'ai') return false;
+      if (q && !n.fullTitle.toLowerCase().includes(q) && !(n.summary || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const visibleIds = new Set(visibleNodes.map((n) => n.id));
+    const visibleEdges = edges.filter((e) => visibleIds.has(e.source) && visibleIds.has(e.target));
+
+    // Compute Spacious Zero-Overlap Positions inside 960x700 virtual Obsidian canvas
+    const positions = {};
+    if (state.obsMode === 'tree') {
+      const cols = [
+        visibleNodes.filter((n) => n.type === 'kb-mech' || n.type === 'kb-doc' || n.type === 'concept'),
+        visibleNodes.filter((n) => n.type === 'task'),
+        visibleNodes.filter((n) => n.type === 'subtask'),
+        visibleNodes.filter((n) => n.type === 'ai')
+      ];
+      const colX = [115, 355, 610, 845];
+      cols.forEach((colNodes, ci) => {
+        const step = Math.max(46, Math.min(78, 560 / Math.max(1, colNodes.length)));
+        const startY = Math.max(76, 350 - ((colNodes.length - 1) * step) / 2);
+        colNodes.forEach((n, idx) => {
+          positions[n.id] = { x: colX[ci], y: startY + idx * step };
+        });
+      });
+    } else {
+      const hubs = visibleNodes.filter((n) => n.type === 'kb-mech' || n.type === 'kb-doc');
+      const concepts = visibleNodes.filter((n) => n.type === 'concept');
+      const tasks = visibleNodes.filter((n) => n.type === 'task');
+      const subtasks = visibleNodes.filter((n) => n.type === 'subtask');
+      const ais = visibleNodes.filter((n) => n.type === 'ai');
+
+      const cx = 480;
+      const cy = 350;
+      hubs.forEach((n, i) => {
+        const ang = (i / Math.max(1, hubs.length)) * Math.PI * 2 - Math.PI / 2;
+        const rad = hubs.length === 1 ? 0 : 122;
+        positions[n.id] = { x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad * 0.82 };
+      });
+      concepts.forEach((n, i) => {
+        const ang = -Math.PI * 0.78 + i * 1.35;
+        positions[n.id] = { x: cx + Math.cos(ang) * 218, y: cy + Math.sin(ang) * 165 };
+      });
+      tasks.forEach((n, i) => {
+        const ang = (i / Math.max(1, tasks.length)) * Math.PI * 2 + 0.25;
+        positions[n.id] = { x: cx + Math.cos(ang) * 255, y: cy + Math.sin(ang) * 195 };
+      });
+
+      // Group subtasks by parentTaskId so siblings fan cleanly apart
+      const subsByParent = {};
+      subtasks.forEach((st) => {
+        const k = st.parentTaskId || '_root';
+        subsByParent[k] = subsByParent[k] || [];
+        subsByParent[k].push(st);
+      });
+      Object.entries(subsByParent).forEach(([pId, list]) => {
+        const parentPos = positions[pId] || { x: cx, y: cy };
+        const baseAng = Math.atan2(parentPos.y - cy, parentPos.x - cx);
+        list.forEach((st, idx) => {
+          const offset = (idx - (list.length - 1) / 2) * 0.56;
+          positions[st.id] = {
+            x: parentPos.x + Math.cos(baseAng + offset) * 96,
+            y: parentPos.y + Math.sin(baseAng + offset) * 82
+          };
+        });
+      });
+
+      ais.forEach((n, i) => {
+        const ang = (i / Math.max(1, ais.length)) * Math.PI * 2 + 0.65;
+        positions[n.id] = { x: cx + Math.cos(ang) * 355, y: cy + Math.sin(ang) * 255 };
+      });
+
+      // Deterministic Label Bounding-Box Repulsion Pass -> guarantees ZERO overlapping labels!
+      const boxFor = (n) => {
+        const isLeaf = n.type === 'subtask';
+        const txt = isLeaf ? (n.shortCode || n.label) : n.label;
+        return {
+          w: Math.max(isLeaf ? 76 : 118, txt.length * 6.8 + 26),
+          h: isLeaf ? 38 : 48
+        };
+      };
+      for (let iter = 0; iter < 42; iter++) {
+        for (let i = 0; i < visibleNodes.length; i++) {
+          const a = visibleNodes[i];
+          const pa = positions[a.id];
+          const ba = boxFor(a);
+          for (let j = i + 1; j < visibleNodes.length; j++) {
+            const b = visibleNodes[j];
+            const pb = positions[b.id];
+            const bb = boxFor(b);
+            const dx = pb.x - pa.x;
+            const dy = pb.y - pa.y;
+            const minX = (ba.w + bb.w) * 0.5;
+            const minY = (ba.h + bb.h) * 0.5;
+            const ox = minX - Math.abs(dx);
+            const oy = minY - Math.abs(dy);
+            if (ox > 0 && oy > 0) {
+              if (ox < oy) {
+                const push = (ox * 0.52) * (dx >= 0 ? 1 : -1);
+                pa.x -= push;
+                pb.x += push;
+              } else {
+                const push = (oy * 0.52) * (dy >= 0 ? 1 : -1);
+                pa.y -= push;
+                pb.y += push;
+              }
+            }
+          }
+          pa.x = Math.max(82, Math.min(878, pa.x));
+          pa.y = Math.max(76, Math.min(624, pa.y));
+        }
+      }
+
+      for (const id of Object.keys(srv._obsPositions || {})) {
+        if (positions[id]) positions[id] = srv._obsPositions[id];
+      }
+    }
+
+    return { nodes: visibleNodes, allNodes: nodeMap, edges: visibleEdges, allEdges: edges, degree, positions };
+  }
+
+  let currentObsGraphCache = null;
+
+  function renderObsidianGraphView(container) {
+    const srv = getActiveServer();
+    const graph = buildObsidianGraph(srv);
+    currentObsGraphCache = graph;
+
+    if (!graph.allNodes[state.obsSelectedNodeId] && graph.nodes.length) {
+      state.obsSelectedNodeId = graph.nodes[0].id;
+    }
+    const selectedNode = graph.allNodes[state.obsSelectedNodeId] || graph.nodes[0];
+
+    // Left Tree Pane HTML
+    const tasksTreeHtml = (srv.devTasks || [])
+      .map((t) => {
+        const subs = t.subtasks || [];
+        const active = state.obsSelectedNodeId === t.id;
+        return `
+          <div>
+            <div class="obs-tree-item ${active ? 'active' : ''}" data-obs-node="${esc(t.id)}">
+              <span class="role-dot" style="background:${OBS_TYPE_COLORS.task}"></span>
+              <span class="tree-label">${esc(t.code)} ${esc(t.title)}</span>
+            </div>
+            ${
+              subs.length
+                ? `<div class="obs-subtasks-nest">
+                    ${subs
+                      .map(
+                        (st) => `
+                        <div class="obs-subtask-row ${st.done ? 'is-done' : ''}" data-obs-node="${esc(st.id)}">
+                          <input type="checkbox" ${st.done ? 'checked' : ''} data-toggle-subtask="${esc(st.id)}" data-parent-task="${esc(t.id)}" style="accent-color:#7b68ee;margin:0" />
+                          <span class="tree-label">${esc(st.code)} ${esc(st.title)}</span>
+                        </div>
+                      `
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </div>
+        `;
+      })
+      .join('');
+
+    const wikiTreeHtml = ((srv.knowledgeBase && srv.knowledgeBase.articles) || [])
+      .map((art) => {
+        const col = art.categoryId === 'mechanics' ? OBS_TYPE_COLORS['kb-mech'] : OBS_TYPE_COLORS['kb-doc'];
+        return `
+          <div class="obs-tree-item ${state.obsSelectedNodeId === art.id ? 'active' : ''}" data-obs-node="${esc(art.id)}">
+            <span class="role-dot" style="background:${col}"></span>
+            <span class="tree-label">${esc(art.title.split('—')[0].trim())}</span>
+          </div>
+        `;
+      })
+      .join('');
+
+    const conceptAiHtml = [
+      ...(srv.futureConcepts || []).map(
+        (c) => `
+        <div class="obs-tree-item ${state.obsSelectedNodeId === c.id ? 'active' : ''}" data-obs-node="${esc(c.id)}">
+          <span class="role-dot" style="background:${OBS_TYPE_COLORS.concept}"></span>
+          <span class="tree-label">${esc(c.title)}</span>
+        </div>
+      `
+      ),
+      ...(srv.aiTasks || []).slice(0, 5).map(
+        (ai) => `
+        <div class="obs-tree-item ${state.obsSelectedNodeId === ai.id ? 'active' : ''}" data-obs-node="${esc(ai.id)}">
+          <span class="role-dot" style="background:${OBS_TYPE_COLORS.ai}"></span>
+          <span class="tree-label">${esc(ai.code)} ${esc(ai.title)}</span>
+        </div>
+      `
+      )
+    ].join('');
+
+    // Center SVG Graph HTML
+    const edgeColor = state.obsDarkCanvas ? 'rgba(180, 192, 218, 0.28)' : 'rgba(71, 85, 105, 0.32)';
+    const labelColor = state.obsDarkCanvas ? '#dce2f0' : '#292d34';
+
+    const edgesSvg = graph.edges
+      .map((e, idx) => {
+        const p1 = graph.positions[e.source];
+        const p2 = graph.positions[e.target];
+        if (!p1 || !p2) return '';
+        const mx = (p1.x + p2.x) / 2;
+        const my = (p1.y + p2.y) / 2 - (state.obsMode === 'tree' ? 0 : 14);
+        const pathD =
+          state.obsMode === 'tree'
+            ? `M${p1.x},${p1.y} C${mx},${p1.y} ${mx},${p2.y} ${p2.x},${p2.y}`
+            : `M${p1.x},${p1.y} Q${mx},${my} ${p2.x},${p2.y}`;
+        return `
+          <g class="obs-edge" data-edge-src="${esc(e.source)}" data-edge-dst="${esc(e.target)}" data-edge-idx="${idx}">
+            <path d="${pathD}" fill="none" stroke="${edgeColor}" stroke-width="1.5"/>
+            <text x="${mx.toFixed(1)}" y="${(my - 3).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#9ca6ba" class="obs-edge-label" style="opacity:0;pointer-events:none">${esc(e.label)}</text>
+          </g>
+        `;
+      })
+      .join('');
+
+    const nodesSvg = graph.nodes
+      .map((n) => {
+        const p = graph.positions[n.id];
+        if (!p) return '';
+        const deg = graph.degree[n.id] || 0;
+        const isLeaf = n.type === 'subtask';
+        const r = isLeaf ? 6 : Math.min(15, 8.5 + deg * 1.1);
+        const col = OBS_TYPE_COLORS[n.type] || '#7b68ee';
+        const isSel = selectedNode && selectedNode.id === n.id;
+        // Authentic Obsidian leaf behavior: show compact code at default zoom, full label when zoomed >= 1.25 or selected
+        const displayLabel = isLeaf && !isSel && state.obsZoom < 1.25 ? (n.shortCode || n.label) : n.label;
+        const labelOpacity = isLeaf && !isSel && state.obsZoom < 1.25 ? 0.74 : 1;
+        return `
+          <g class="obs-node-group" data-obs-drag="${esc(n.id)}" data-obs-node="${esc(n.id)}" transform="translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)})">
+            <title>${esc(n.fullTitle)}</title>
+            ${isSel ? `<circle r="${(r + 6).toFixed(1)}" fill="${col}" opacity="0.26"/>` : ''}
+            <circle r="${r.toFixed(1)}" fill="${col}" stroke="${isSel ? '#ffffff' : 'rgba(0,0,0,0.4)'}" stroke-width="${isSel ? 2.2 : 1.2}"/>
+            <text class="obs-node-label" y="${(r + 14).toFixed(1)}" text-anchor="middle" font-size="${isLeaf ? 10 : 12}" font-weight="${isSel ? 700 : 550}" fill="${labelColor}" opacity="${labelOpacity}" data-full-label="${esc(n.label)}" data-short-label="${esc(displayLabel)}" style="pointer-events:none">${esc(displayLabel)}</text>
+          </g>
+        `;
+      })
+      .join('');
+
+    // Right Floating Collapsible Node Inspector Overlay HTML
+    let inspectorHtml = '';
+    if (selectedNode && state.obsInspectorOpen) {
+      const incoming = graph.allEdges.filter((e) => e.target === selectedNode.id);
+      const outgoing = graph.allEdges.filter((e) => e.source === selectedNode.id);
+      const taskObj =
+        selectedNode.refType === 'task'
+          ? (srv.devTasks || []).find((t) => t.id === selectedNode.refId)
+          : selectedNode.refType === 'subtask'
+          ? (srv.devTasks || []).find((t) => t.id === selectedNode.parentTaskId)
+          : null;
+
+      const openTargetBtn =
+        selectedNode.refType === 'kb'
+          ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-open-kb="${esc(selectedNode.refId)}">Открыть в CRM-локонио Docs</button>`
+          : taskObj
+          ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-jump-task-code="${esc(taskObj.code)}">Открыть ${esc(taskObj.code)} на доске</button>`
+          : selectedNode.refType === 'ai'
+          ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-branch-id="${esc((findFirstBranchByType('ai-board') || { branch: { id: state.activeBranchId } }).branch.id)}">Открыть в Уголке ИИ</button>`
+          : '';
+
+      inspectorHtml = `
+        <aside class="obs-inspector">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <span class="cu-status-badge" style="background:${OBS_TYPE_COLORS[selectedNode.type] || '#7b68ee'}">${esc(selectedNode.badge)}</span>
+            <button type="button" class="cu-icon-btn" id="close-obs-inspector-btn" title="Скрыть инспектор" style="color:inherit">${iconSvg('close', 14)}</button>
+          </div>
+          <h3 style="margin:0;font-size:14px;line-height:1.35">${esc(selectedNode.fullTitle)}</h3>
+          <p style="margin:0;font-size:12px;opacity:0.84;line-height:1.48">${esc(selectedNode.summary || '')}</p>
+
+          ${
+            taskObj && (taskObj.subtasks || []).length
+              ? `<div>
+                  <div class="obs-tree-group-title" style="padding-left:0">Подзадачи (${taskObj.subtasks.filter((s) => s.done).length}/${taskObj.subtasks.length})</div>
+                  <div style="display:flex;flex-direction:column;gap:4px">
+                    ${taskObj.subtasks
+                      .map(
+                        (st) => `
+                        <label class="obs-subtask-row ${st.done ? 'is-done' : ''}">
+                          <input type="checkbox" ${st.done ? 'checked' : ''} data-toggle-subtask="${esc(st.id)}" data-parent-task="${esc(taskObj.id)}" style="accent-color:#7b68ee;margin:0" />
+                          <span>${esc(st.code)} ${esc(st.title)}</span>
+                        </label>
+                      `
+                      )
+                      .join('')}
+                  </div>
+                </div>`
+              : ''
+          }
+
+          ${
+            incoming.length
+              ? `<div>
+                  <div class="obs-tree-group-title" style="padding-left:0">Входящие связи (Backlinks · ${incoming.length})</div>
+                  <div style="display:flex;flex-direction:column;gap:4px">
+                    ${incoming
+                      .map((e) => {
+                        const nb = graph.allNodes[e.source];
+                        if (!nb) return '';
+                        return `<button type="button" class="obs-insp-link" data-obs-node="${esc(nb.id)}"><span class="tree-label">← ${esc(nb.label)}</span><span style="font-size:10px;opacity:0.65">${esc(e.label)}</span></button>`;
+                      })
+                      .join('')}
+                  </div>
+                </div>`
+              : ''
+          }
+
+          ${
+            outgoing.length
+              ? `<div>
+                  <div class="obs-tree-group-title" style="padding-left:0">Исходящие связи (${outgoing.length})</div>
+                  <div style="display:flex;flex-direction:column;gap:4px">
+                    ${outgoing
+                      .map((e) => {
+                        const nb = graph.allNodes[e.target];
+                        if (!nb) return '';
+                        return `<button type="button" class="obs-insp-link" data-obs-node="${esc(nb.id)}"><span class="tree-label">→ ${esc(nb.label)}</span><span style="font-size:10px;opacity:0.65">${esc(e.label)}</span></button>`;
+                      })
+                      .join('')}
+                  </div>
+                </div>`
+              : ''
+          }
+
+          <div style="margin-top:auto;padding-top:6px">${openTargetBtn}</div>
+        </aside>
+      `;
+    }
+
+    container.innerHTML = `
+      <div class="obs-workspace ${state.obsDarkCanvas ? '' : 'obs-light'}">
+        <aside class="obs-tree-pane">
+          <div class="obs-tree-head">
+            <input id="obs-search-input" class="obs-search" type="search" placeholder="Фильтр узлов..." value="${esc(state.obsSearch)}" />
+            <div class="obs-layer-pills">
+              <button type="button" class="obs-layer-pill ${state.obsLayer === 'all' ? 'active' : ''}" data-obs-layer="all">Все</button>
+              <button type="button" class="obs-layer-pill ${state.obsLayer === 'tasks' ? 'active' : ''}" data-obs-layer="tasks">Задачи</button>
+              <button type="button" class="obs-layer-pill ${state.obsLayer === 'wiki' ? 'active' : ''}" data-obs-layer="wiki">Вики</button>
+              <button type="button" class="obs-layer-pill ${state.obsLayer === 'impact' ? 'active' : ''}" data-obs-layer="impact">Влияние</button>
+            </div>
+          </div>
+          <div class="obs-tree-scroll">
+            <div><div class="obs-tree-group-title">Задачи и подзадачи</div>${tasksTreeHtml}</div>
+            <div><div class="obs-tree-group-title">База знаний (Вики)</div>${wikiTreeHtml}</div>
+            <div><div class="obs-tree-group-title">ИИ и будущие фичи</div>${conceptAiHtml}</div>
+          </div>
+        </aside>
+
+        <section class="obs-graph-stage" id="obs-graph-stage">
+          <div class="obs-floating-controls">
+            <div class="obs-ctrl-pill">
+              <button type="button" class="obs-ctrl-btn ${state.obsMode === 'graph' ? 'active' : ''}" data-obs-mode="graph">Граф</button>
+              <button type="button" class="obs-ctrl-btn ${state.obsMode === 'tree' ? 'active' : ''}" data-obs-mode="tree">Древо</button>
+            </div>
+            <div class="obs-ctrl-pill">
+              <button type="button" class="obs-ctrl-btn ${state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="dark">Obsidian</button>
+              <button type="button" class="obs-ctrl-btn ${!state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="light">Светлая</button>
+            </div>
+            <div class="obs-ctrl-pill">
+              <button type="button" class="obs-ctrl-btn" data-obs-zoom="out" title="Отдалить">−</button>
+              <button type="button" class="obs-ctrl-btn" data-obs-zoom="reset" title="Сбросить масштаб">↺</button>
+              <button type="button" class="obs-ctrl-btn" data-obs-zoom="in" title="Приблизить">+</button>
+              <button type="button" class="obs-ctrl-btn ${state.obsInspectorOpen ? 'active' : ''}" id="toggle-obs-inspector-btn" title="Инспектор узла">Инспектор</button>
+            </div>
+          </div>
+
+          <svg id="obs-svg" class="obs-svg" viewBox="0 0 960 700" preserveAspectRatio="xMidYMid meet">
+            <g id="obs-viewport" transform="translate(${state.obsPanX}, ${state.obsPanY}) scale(${state.obsZoom})">
+              ${edgesSvg}
+              ${nodesSvg}
+            </g>
+          </svg>
+
+          ${inspectorHtml}
+
+          <div class="obs-legend">
+            <span class="obs-legend-item"><span class="role-dot" style="background:#10b981"></span>Механики</span>
+            <span class="obs-legend-item"><span class="role-dot" style="background:#f59e0b"></span>Ивенты/БЗ</span>
+            <span class="obs-legend-item"><span class="role-dot" style="background:#7b68ee"></span>Задачи</span>
+            <span class="obs-legend-item"><span class="role-dot" style="background:#818cf8"></span>Подзадачи</span>
+            <span class="obs-legend-item"><span class="role-dot" style="background:#ec4899"></span>Концепты</span>
+            <span class="obs-legend-item"><span class="role-dot" style="background:#38bdf8"></span>ИИ</span>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function applyObsidianHoverFocus(nodeId) {
+    const svg = document.getElementById('obs-svg');
+    if (!svg || !currentObsGraphCache) return;
+    if (!nodeId) {
+      svg.querySelectorAll('.obs-node-group, .obs-edge').forEach((el) => el.classList.remove('obs-dimmed'));
+      svg.querySelectorAll('.obs-node-label').forEach((t) => {
+        if (t.dataset.shortLabel) t.textContent = t.dataset.shortLabel;
+      });
+      svg.querySelectorAll('.obs-edge-label').forEach((el) => { el.style.opacity = '0'; });
+      svg.querySelectorAll('.obs-edge path').forEach((p) => { p.setAttribute('stroke-width', '1.5'); });
+      return;
+    }
+
+    const neighbors = new Set([nodeId]);
+    for (const e of currentObsGraphCache.edges) {
+      if (e.source === nodeId) neighbors.add(e.target);
+      if (e.target === nodeId) neighbors.add(e.source);
+    }
+
+    svg.querySelectorAll('.obs-node-group').forEach((g) => {
+      const id = g.getAttribute('data-obs-node');
+      const isRel = neighbors.has(id);
+      g.classList.toggle('obs-dimmed', !isRel);
+      const t = g.querySelector('.obs-node-label');
+      if (t) {
+        if (id === nodeId && t.dataset.fullLabel) t.textContent = t.dataset.fullLabel;
+        else if (t.dataset.shortLabel) t.textContent = t.dataset.shortLabel;
+      }
+    });
+    svg.querySelectorAll('.obs-edge').forEach((g) => {
+      const s = g.getAttribute('data-edge-src');
+      const d = g.getAttribute('data-edge-dst');
+      const connected = s === nodeId || d === nodeId;
+      g.classList.toggle('obs-dimmed', !connected);
+      const lbl = g.querySelector('.obs-edge-label');
+      const path = g.querySelector('path');
+      if (lbl) lbl.style.opacity = connected ? '1' : '0';
+      if (path) path.setAttribute('stroke-width', connected ? '2.4' : '1.5');
+    });
+  }
+
+  // =========================================================================
+  // View A: CRM-локонио Board View + Grouped List View
   // =========================================================================
 
   function getFilteredDevTasks(loc) {
     const srv = getActiveServer();
     let tasks = (srv.devTasks || []).slice();
-
-    if (loc.branch.filterTag === 'mcp') {
-      tasks = tasks.filter((t) => t.source === 'mcp');
-    } else if (loc.branch.spaceFilter) {
-      tasks = tasks.filter((t) => t.spaceId === loc.branch.spaceFilter);
-    } else {
-      tasks = tasks.filter((t) => t.spaceId === loc.space.id);
-    }
+    if (loc.branch.filterTag === 'mcp') tasks = tasks.filter((t) => t.source === 'mcp');
+    else if (loc.branch.spaceFilter) tasks = tasks.filter((t) => t.spaceId === loc.branch.spaceFilter);
+    else tasks = tasks.filter((t) => t.spaceId === loc.space.id);
 
     if (state.devFilter === 'mcp') tasks = tasks.filter((t) => t.source === 'mcp');
     else if (state.devFilter === 'ai_review') tasks = tasks.filter((t) => t.status === 'ai_review');
@@ -920,10 +1978,7 @@
     const q = state.globalSearch.trim().toLowerCase();
     if (q) {
       tasks = tasks.filter(
-        (t) =>
-          t.title.toLowerCase().includes(q) ||
-          t.code.toLowerCase().includes(q) ||
-          (t.description || '').toLowerCase().includes(q)
+        (t) => t.title.toLowerCase().includes(q) || t.code.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q)
       );
     }
     return tasks;
@@ -935,19 +1990,11 @@
     const tasks = getFilteredDevTasks(loc);
 
     const readonlyStrip = !editable
-      ? `
-        <div class="readonly-strip">
-          <span>Режим «${ACCESS_LABELS[branchAccess]}» для роли «${esc(role.name)}» — редактирование и одобрение задач отключены.</span>
-          <button type="button" class="btn btn-xs" data-open-perms="branch"
-                  data-space-id="${esc(loc.space.id)}"
-                  data-folder-id="${esc(loc.folder.id)}"
-                  data-branch-id="${esc(loc.branch.id)}">Права</button>
-        </div>
-      `
+      ? `<div class="readonly-strip"><span>Режим «${ACCESS_LABELS[branchAccess]}» для роли «${esc(role.name)}» — редактирование и одобрение задач отключены.</span><button type="button" class="btn btn-xs" data-open-perms="branch" data-space-id="${esc(loc.space.id)}" data-folder-id="${esc(loc.folder.id)}" data-branch-id="${esc(loc.branch.id)}">Права</button></div>`
       : '';
 
     if (state.devViewMode === 'list') {
-      container.innerHTML = `${readonlyStrip}${renderClickUpListHtml(tasks, branchAccess, editable)}`;
+      container.innerHTML = `${readonlyStrip}${renderCrmLaconioListHtml(tasks, branchAccess, editable)}`;
       return;
     }
 
@@ -982,10 +2029,10 @@
     const isAiReview = task.status === 'ai_review' && task.aiProposal;
 
     const firstKbId = (task.linkedKbIds || [])[0];
-    const firstKb = firstKbId
-      ? ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === firstKbId)
-      : null;
+    const firstKb = firstKbId ? ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === firstKbId) : null;
     const kbShort = firstKb ? firstKb.title.split('—')[0].trim() : '';
+    const subTotal = (task.subtasks || []).length;
+    const subDone = (task.subtasks || []).filter((s) => s.done).length;
 
     if (isAiReview) {
       const mClass = getModelClass(task.aiProposal.agentModel);
@@ -998,18 +2045,12 @@
             </div>
             <span class="model-badge ${mClass}" title="${esc(task.aiProposal.agentModel)}">${esc(shortModelLabel(task.aiProposal.agentModel))}</span>
           </div>
-
           <h3 class="cu-card-title">${esc(task.title)}</h3>
           <p class="cu-ai-summary">${esc(task.aiProposal.summary)}</p>
           <div class="cu-diff-line" title="${esc(task.aiProposal.repoDiffSummary)}">${esc(task.aiProposal.repoDiffSummary)}</div>
-
           <div class="cu-approval-row" data-stop-card-click="1">
-            <button type="button" class="btn btn-success-soft" data-approve-task="${esc(task.id)}" ${
-        effectiveEdit ? '' : 'disabled title="Нужны права редактирования"'
-      }>Одобрить</button>
-            <button type="button" class="btn btn-ghost" data-reject-task="${esc(task.id)}" ${
-        effectiveEdit ? '' : 'disabled'
-      }>Доработать</button>
+            <button type="button" class="btn btn-success-soft" data-approve-task="${esc(task.id)}" ${effectiveEdit ? '' : 'disabled title="Нужны права редактирования"'}>Одобрить</button>
+            <button type="button" class="btn btn-ghost" data-reject-task="${esc(task.id)}" ${effectiveEdit ? '' : 'disabled'}>Доработать</button>
           </div>
         </article>
       `;
@@ -1024,16 +2065,11 @@
           </div>
           ${priorityFlagHtml(task.priority, false)}
         </div>
-
         <h3 class="cu-card-title">${esc(task.title)}</h3>
-
         <div class="cu-card-footer">
-          ${
-            firstKb
-              ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(firstKb.id)}" data-stop-card-click="1" title="${esc(firstKb.title)}">${iconSvg('book', 11)} ${esc(kbShort)}</button>`
-              : `<span></span>`
-          }
+          ${firstKb ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(firstKb.id)}" data-stop-card-click="1" title="${esc(firstKb.title)}">${iconSvg('book', 11)} ${esc(kbShort)}</button>` : `<span></span>`}
           <div class="cu-card-meta">
+            ${subTotal ? `<span title="Подзадачи">☑ ${subDone}/${subTotal}</span>` : ''}
             ${(task.comments || []).length ? `<span>${iconSvg('message', 11)} ${task.comments.length}</span>` : ''}
             <span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}" title="${esc(assignee.name)}">${esc(assignee.initials)}</span>
           </div>
@@ -1042,7 +2078,7 @@
     `;
   }
 
-  function renderClickUpListHtml(tasks, branchAccess, editable) {
+  function renderCrmLaconioListHtml(tasks, branchAccess, editable) {
     const srv = getActiveServer();
     const groupsHtml = LIST_STATUS_ORDER.map((statusId) => {
       const col = STATUS_COLUMNS.find((c) => c.id === statusId);
@@ -1056,41 +2092,19 @@
               const taskAccess = getEffectiveAccess(t, state.activeRoleId);
               const effectiveEdit = canEdit(branchAccess) && canEdit(taskAccess);
               const firstKbId = (t.linkedKbIds || [])[0];
-              const firstKb = firstKbId
-                ? ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === firstKbId)
-                : null;
-
+              const firstKb = firstKbId ? ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === firstKbId) : null;
               const actionsCell =
                 t.status === 'ai_review'
-                  ? `<div style="display:flex;gap:5px" data-stop-card-click="1">
-                      <button type="button" class="btn btn-xs btn-success-soft" data-approve-task="${esc(t.id)}" ${effectiveEdit ? '' : 'disabled'}>Одобрить</button>
-                      <button type="button" class="btn btn-xs btn-ghost" data-reject-task="${esc(t.id)}" ${effectiveEdit ? '' : 'disabled'}>Доработать</button>
-                    </div>`
+                  ? `<div style="display:flex;gap:5px" data-stop-card-click="1"><button type="button" class="btn btn-xs btn-success-soft" data-approve-task="${esc(t.id)}" ${effectiveEdit ? '' : 'disabled'}>Одобрить</button><button type="button" class="btn btn-xs btn-ghost" data-reject-task="${esc(t.id)}" ${effectiveEdit ? '' : 'disabled'}>Доработать</button></div>`
                   : `<span style="font-size:11.5px;color:var(--text-muted)">${(t.comments || []).length} комм.</span>`;
 
               return `
                 <tr class="cu-list-row" data-open-task="${esc(t.id)}">
-                  <td>
-                    <div style="display:flex;align-items:center;gap:8px">
-                      <span class="cu-task-code">${esc(t.code)}</span>
-                      <span style="font-weight:600;color:var(--text-primary)">${esc(t.title)}</span>
-                    </div>
-                  </td>
+                  <td><div style="display:flex;align-items:center;gap:8px"><span class="cu-task-code">${esc(t.code)}</span><span style="font-weight:600;color:var(--text-primary)">${esc(t.title)}</span></div></td>
                   <td>${t.source === 'mcp' ? `<span class="mcp-chip">MCP</span>` : `<span style="font-size:11.5px;color:var(--text-muted)">Человек</span>`}</td>
-                  <td>
-                    <div style="display:flex;align-items:center;gap:6px">
-                      <span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span>
-                      <span style="font-size:12px;color:var(--text-secondary)">${esc(assignee.name.split(' ')[0])}</span>
-                    </div>
-                  </td>
+                  <td><div style="display:flex;align-items:center;gap:6px"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12px;color:var(--text-secondary)">${esc(assignee.name.split(' ')[0])}</span></div></td>
                   <td>${priorityFlagHtml(t.priority, true)}</td>
-                  <td data-stop-card-click="1">
-                    ${
-                      firstKb
-                        ? `<button type="button" class="kb-link-quiet" style="max-width:140px" data-open-kb="${esc(firstKb.id)}">${iconSvg('book', 11)} ${esc(firstKb.title.split('—')[0].trim())}</button>`
-                        : `<span style="color:var(--text-muted)">—</span>`
-                    }
-                  </td>
+                  <td data-stop-card-click="1">${firstKb ? `<button type="button" class="kb-link-quiet" style="max-width:140px" data-open-kb="${esc(firstKb.id)}">${iconSvg('book', 11)} ${esc(firstKb.title.split('—')[0].trim())}</button>` : `<span style="color:var(--text-muted)">—</span>`}</td>
                   <td>${actionsCell}</td>
                 </tr>
               `;
@@ -1111,26 +2125,7 @@
           ${
             collapsed
               ? ''
-              : `
-                <table class="cu-list-table">
-                  <thead>
-                    <tr>
-                      <th style="width:38%">Задача</th>
-                      <th>Источник</th>
-                      <th>Ответственный</th>
-                      <th>Приоритет</th>
-                      <th>База знаний</th>
-                      <th>Действия</th>
-                    </tr>
-                  </thead>
-                  <tbody>${rowsHtml}</tbody>
-                </table>
-                <div class="cu-list-add-row">
-                  <button type="button" class="btn btn-ghost btn-xs" data-inline-new-task="${esc(statusId)}" ${editable ? '' : 'disabled'}>
-                    ${iconSvg('plus', 12)} Добавить задачу
-                  </button>
-                </div>
-              `
+              : `<table class="cu-list-table"><thead><tr><th style="width:38%">Задача</th><th>Источник</th><th>Ответственный</th><th>Приоритет</th><th>База знаний</th><th>Действия</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="cu-list-add-row"><button type="button" class="btn btn-ghost btn-xs" data-inline-new-task="${esc(statusId)}" ${editable ? '' : 'disabled'}>${iconSvg('plus', 12)} Добавить задачу</button></div>`
           }
         </section>
       `;
@@ -1140,7 +2135,7 @@
   }
 
   // =========================================================================
-  // View B: Isolated AI Sandbox Board
+  // View B: AI Sandbox, View C: Docs, View D: Chat
   // =========================================================================
 
   function renderAiBoardView(container) {
@@ -1148,42 +2143,29 @@
     const allAi = srv.aiTasks || [];
     const topics = Array.from(new Set(allAi.map((t) => t.topic)));
     let filtered = allAi.slice();
-
     if (state.aiTopicFilter !== 'all') filtered = filtered.filter((t) => t.topic === state.aiTopicFilter);
     if (state.aiModelFilter !== 'all') {
-      filtered = filtered.filter((t) =>
-        String(t.agentModel || '').toLowerCase().includes(state.aiModelFilter.toLowerCase())
-      );
+      filtered = filtered.filter((t) => String(t.agentModel || '').toLowerCase().includes(state.aiModelFilter.toLowerCase()));
     }
 
     const doneCnt = allAi.filter((t) => t.status === 'completed').length;
     const runCnt = allAi.filter((t) => t.status === 'running').length;
     const queueCnt = allAi.filter((t) => t.status === 'queued').length;
-
-    const visibleTopics =
-      state.aiTopicFilter === 'all' ? topics : topics.filter((tp) => tp === state.aiTopicFilter);
+    const visibleTopics = state.aiTopicFilter === 'all' ? topics : topics.filter((tp) => tp === state.aiTopicFilter);
 
     const sectionsHtml = visibleTopics
       .map((topic) => {
         const topicTasks = filtered.filter((t) => t.topic === topic);
         if (!topicTasks.length) return '';
-
         const cardsHtml = topicTasks
           .map((t) => {
             const mClass = getModelClass(t.agentModel);
-            const statusText =
-              t.status === 'completed' ? 'Выполнено' : t.status === 'running' ? 'В работе' : 'В очереди';
-            const kbArt = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find(
-              (a) => a.title === t.kbUpdatedTitle
-            );
-
+            const statusText = t.status === 'completed' ? 'Выполнено' : t.status === 'running' ? 'В работе' : 'В очереди';
+            const kbArt = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.title === t.kbUpdatedTitle);
             return `
               <article class="ai-task-card ${t._fresh ? 'highlight-fresh' : ''}">
                 <div class="cu-card-top">
-                  <div class="cu-code-group">
-                    <span class="cu-task-code">${esc(t.code)}</span>
-                    <span class="model-badge ${mClass}">${esc(t.agentModel)}</span>
-                  </div>
+                  <div class="cu-code-group"><span class="cu-task-code">${esc(t.code)}</span><span class="model-badge ${mClass}">${esc(t.agentModel)}</span></div>
                   <span class="ai-status-${esc(t.status)}" style="font-size:11px;font-weight:600">${statusText} · ${esc(t.duration)}</span>
                 </div>
                 <h3 class="cu-card-title">${esc(t.title)}</h3>
@@ -1191,32 +2173,15 @@
                 <div class="cu-card-footer">
                   <div style="display:flex;align-items:center;gap:8px;min-width:0">
                     ${t.repoCommit ? `<span class="commit-pill">#${esc(t.repoCommit)}</span>` : ''}
-                    ${
-                      kbArt
-                        ? `<button type="button" class="kb-link-quiet" style="max-width:155px" data-open-kb="${esc(kbArt.id)}">${iconSvg('book', 11)} ${esc(kbArt.title.split('—')[0].trim())}</button>`
-                        : ''
-                    }
+                    ${kbArt ? `<button type="button" class="kb-link-quiet" style="max-width:155px" data-open-kb="${esc(kbArt.id)}">${iconSvg('book', 11)} ${esc(kbArt.title.split('—')[0].trim())}</button>` : ''}
                   </div>
-                  ${
-                    t.linkedDevTaskCode
-                      ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(t.linkedDevTaskCode)}">→ ${esc(t.linkedDevTaskCode)}</button>`
-                      : ''
-                  }
+                  ${t.linkedDevTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(t.linkedDevTaskCode)}">→ ${esc(t.linkedDevTaskCode)}</button>` : ''}
                 </div>
               </article>
             `;
           })
           .join('');
-
-        return `
-          <section class="ai-topic-section">
-            <div class="ai-topic-header">
-              <span>${esc(topic)}</span>
-              <span style="color:var(--text-muted);font-weight:500">${topicTasks.length}</span>
-            </div>
-            <div class="ai-cards-grid">${cardsHtml}</div>
-          </section>
-        `;
+        return `<section class="ai-topic-section"><div class="ai-topic-header"><span>${esc(topic)}</span><span style="color:var(--text-muted);font-weight:500">${topicTasks.length}</span></div><div class="ai-cards-grid">${cardsHtml}</div></section>`;
       })
       .join('');
 
@@ -1225,21 +2190,12 @@
         <span>Изолировано для «${esc(srv.shortName)}» · <strong>${allAi.length} задач</strong> · ${doneCnt} готово · ${runCnt} в работе · ${queueCnt} в очереди</span>
         <div class="cu-filter-group">
           <button type="button" class="cu-filter-btn ${state.aiTopicFilter === 'all' ? 'active' : ''}" data-ai-topic="all">Все темы</button>
-          ${topics
-            .map(
-              (tp) =>
-                `<button type="button" class="cu-filter-btn ${state.aiTopicFilter === tp ? 'active' : ''}" data-ai-topic="${esc(tp)}">${esc(tp)}</button>`
-            )
-            .join('')}
+          ${topics.map((tp) => `<button type="button" class="cu-filter-btn ${state.aiTopicFilter === tp ? 'active' : ''}" data-ai-topic="${esc(tp)}">${esc(tp)}</button>`).join('')}
         </div>
       </div>
       ${sectionsHtml || '<div style="padding:36px;text-align:center;color:var(--text-muted)">Нет AI-задач по фильтру.</div>'}
     `;
   }
-
-  // =========================================================================
-  // View C: ClickUp Docs Knowledge Base
-  // =========================================================================
 
   function renderKbView(container) {
     const srv = getActiveServer();
@@ -1249,52 +2205,22 @@
     const q = state.globalSearch.trim().toLowerCase();
 
     const filteredArticles = articles.filter((a) => {
-      const catOk = state.kbCategoryFilter === 'all' || a.categoryId === state.kbCategoryFilter;
-      if (!catOk) return false;
+      if (state.kbCategoryFilter !== 'all' && a.categoryId !== state.kbCategoryFilter) return false;
       if (!q) return true;
-      return (
-        a.title.toLowerCase().includes(q) ||
-        (a.summary || '').toLowerCase().includes(q) ||
-        (a.tags || []).some((tg) => tg.toLowerCase().includes(q))
-      );
+      return a.title.toLowerCase().includes(q) || (a.summary || '').toLowerCase().includes(q);
     });
 
-    let activeArticle =
-      articles.find((a) => a.id === state.activeKbArticleId) || filteredArticles[0] || articles[0];
+    let activeArticle = articles.find((a) => a.id === state.activeKbArticleId) || filteredArticles[0] || articles[0];
     if (activeArticle) state.activeKbArticleId = activeArticle.id;
 
     const catsHtml = `
-      <button type="button" class="cu-docs-cat ${state.kbCategoryFilter === 'all' ? 'active' : ''}" data-kb-cat="all">
-        <span>Все страницы</span>
-        <span style="color:var(--text-muted)">${articles.length}</span>
-      </button>
-      ${categories
-        .map((cat) => {
-          const cnt = articles.filter((a) => a.categoryId === cat.id).length;
-          return `
-            <button type="button" class="cu-docs-cat ${state.kbCategoryFilter === cat.id ? 'active' : ''}" data-kb-cat="${esc(cat.id)}">
-              <span>${esc(cat.name)}</span>
-              <span style="color:var(--text-muted)">${cnt}</span>
-            </button>
-          `;
-        })
-        .join('')}
+      <button type="button" class="cu-docs-cat ${state.kbCategoryFilter === 'all' ? 'active' : ''}" data-kb-cat="all"><span>Все страницы</span><span style="color:var(--text-muted)">${articles.length}</span></button>
+      ${categories.map((cat) => `<button type="button" class="cu-docs-cat ${state.kbCategoryFilter === cat.id ? 'active' : ''}" data-kb-cat="${esc(cat.id)}"><span>${esc(cat.name)}</span><span style="color:var(--text-muted)">${articles.filter((a) => a.categoryId === cat.id).length}</span></button>`).join('')}
     `;
 
     const listHtml = filteredArticles.length
       ? filteredArticles
-          .map((art) => {
-            const active = activeArticle && art.id === activeArticle.id ? 'active' : '';
-            return `
-              <button type="button" class="cu-doc-item ${active}" data-select-kb="${esc(art.id)}">
-                <div class="cu-doc-item-title">${esc(art.title)}</div>
-                <div class="cu-doc-item-meta">
-                  <span>${esc(art.updatedAt)}</span>
-                  ${art._justUpdated ? `<span class="badge-updated-live">Обновлено</span>` : ''}
-                </div>
-              </button>
-            `;
-          })
+          .map((art) => `<button type="button" class="cu-doc-item ${activeArticle && art.id === activeArticle.id ? 'active' : ''}" data-select-kb="${esc(art.id)}"><div class="cu-doc-item-title">${esc(art.title)}</div><div class="cu-doc-item-meta"><span>${esc(art.updatedAt)}</span>${art._justUpdated ? `<span class="badge-updated-live">Обновлено</span>` : ''}</div></button>`)
           .join('')
       : `<div style="padding:10px 4px;font-size:12px;color:var(--text-muted)">Ничего не найдено</div>`;
 
@@ -1305,9 +2231,7 @@
           <div style="display:flex;flex-direction:column;gap:2px">${catsHtml}</div>
           <div class="cu-docs-list">${listHtml}</div>
         </aside>
-        <article class="cu-doc-page">
-          ${activeArticle ? renderKbArticleHtml(activeArticle) : '<p>Выберите страницу.</p>'}
-        </article>
+        <article class="cu-doc-page">${activeArticle ? renderKbArticleHtml(activeArticle) : '<p>Выберите страницу.</p>'}</article>
       </div>
     `;
   }
@@ -1318,14 +2242,7 @@
     const cat = (kb.categories || []).find((c) => c.id === art.categoryId);
 
     const metaHtml = art.meta
-      ? `
-        <div class="event-meta-grid">
-          <div><div class="event-meta-label">Срок проведения</div><div class="event-meta-value">${esc(art.meta.dates)}</div></div>
-          <div><div class="event-meta-label">Количество игроков</div><div class="event-meta-value">${esc(art.meta.playersCount)}</div></div>
-          <div><div class="event-meta-label">Зачем нужен был ивент</div><div class="event-meta-value">${esc(art.meta.goal)}</div></div>
-          <div><div class="event-meta-label">Итоги и выводы</div><div class="event-meta-value">${esc(art.meta.outcome)}</div></div>
-        </div>
-      `
+      ? `<div class="event-meta-grid"><div><div class="event-meta-label">Срок проведения</div><div class="event-meta-value">${esc(art.meta.dates)}</div></div><div><div class="event-meta-label">Количество игроков</div><div class="event-meta-value">${esc(art.meta.playersCount)}</div></div><div><div class="event-meta-label">Зачем нужен был ивент</div><div class="event-meta-value">${esc(art.meta.goal)}</div></div><div><div class="event-meta-label">Итоги и выводы</div><div class="event-meta-value">${esc(art.meta.outcome)}</div></div></div>`
       : '';
 
     let recipeHtml = '';
@@ -1337,223 +2254,59 @@
           const cells = row.cells
             .map((cell, idx) => {
               if (row.updatedByAi && row._previousCells && row._previousCells[idx] !== cell) {
-                const badge =
-                  idx === row.cells.length - 1
-                    ? `<span class="badge-updated-live" style="margin-left:6px">Обновлено агентом</span>`
-                    : '';
+                const badge = idx === row.cells.length - 1 ? `<span class="badge-updated-live" style="margin-left:6px">Обновлено агентом</span>` : '';
                 return `<td><span class="old-val-strike">${esc(row._previousCells[idx])}</span><span class="new-val-green">${esc(cell)}</span>${badge}</td>`;
               }
-              if (row.flagged && idx === row.cells.length - 1) {
-                return `<td><span style="color:var(--cu-red-text);font-weight:600">${esc(cell)}</span></td>`;
-              }
+              if (row.flagged && idx === row.cells.length - 1) return `<td><span style="color:var(--cu-red-text);font-weight:600">${esc(cell)}</span></td>`;
               return `<td>${esc(cell)}</td>`;
             })
             .join('');
           return `<tr class="${rowClass}">${cells}</tr>`;
         })
         .join('');
-
       const matchingScen = (srv.agentDemoScenarios || []).find(
         (s) => s.mutations && s.mutations.kbUpdate && s.mutations.kbUpdate.articleId === art.id && s.mutations.kbUpdate.recipeRowId
       );
-
-      recipeHtml = `
-        <section class="kb-section">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <h3>Таблица параметров и рецептов (живой синк)</h3>
-            ${
-              matchingScen && !srv._executedScenarios.has(matchingScen.id)
-                ? `<button type="button" class="btn btn-xs btn-primary" data-run-scenario="${esc(matchingScen.id)}">✦ Поправить через ИИ</button>`
-                : ''
-            }
-          </div>
-          <div class="kb-table-wrap">
-            <table class="kb-table">
-              <thead><tr>${headers}</tr></thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-        </section>
-      `;
+      recipeHtml = `<section class="kb-section"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>Таблица параметров и рецептов (живой синк)</h3>${matchingScen && !srv._executedScenarios.has(matchingScen.id) ? `<button type="button" class="btn btn-xs btn-primary" data-run-scenario="${esc(matchingScen.id)}">✦ Поправить через ИИ</button>` : ''}</div><div class="kb-table-wrap"><table class="kb-table"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
     }
 
-    const materialsHtml =
-      art.materials && art.materials.length
-        ? `
-          <section class="kb-section">
-            <h3>Материалы и компоненты</h3>
-            <div class="kb-two-col-list">
-              ${art.materials
-                .map(
-                  (m) => `
-                <div>
-                  <div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(m.name)} <span style="color:var(--text-muted);font-weight:500">· ${esc(m.tier)}</span></div>
-                  <div style="font-size:12px;color:var(--text-secondary)">${esc(m.source)} — ${esc(m.note)}</div>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-          </section>
-        `
-        : '';
+    const materialsHtml = art.materials && art.materials.length
+      ? `<section class="kb-section"><h3>Материалы и компоненты</h3><div class="kb-two-col-list">${art.materials.map((m) => `<div><div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(m.name)} <span style="color:var(--text-muted);font-weight:500">· ${esc(m.tier)}</span></div><div style="font-size:12px;color:var(--text-secondary)">${esc(m.source)} — ${esc(m.note)}</div></div>`).join('')}</div></section>`
+      : '';
+    const stationsHtml = art.stations && art.stations.length
+      ? `<section class="kb-section"><h3>Станции и модули</h3><div class="kb-two-col-list">${art.stations.map((st) => `<div><div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(st.name)} <span style="color:var(--text-muted);font-weight:500">· ${esc(st.power)}</span></div><div style="font-size:12px;color:var(--text-secondary)">${esc(st.role)}</div></div>`).join('')}</div></section>`
+      : '';
+    const timelineHtml = art.timeline && art.timeline.length
+      ? `<section class="kb-section"><h3>Хроника</h3><div style="display:flex;flex-direction:column;gap:9px;border-left:2px solid var(--border-card);padding-left:14px">${art.timeline.map((tl) => `<div><div style="font-size:12px;font-weight:650;color:var(--cu-purple-text)">${esc(tl.day)}</div><div style="font-size:13px;color:var(--text-secondary)">${esc(tl.text)}</div></div>`).join('')}</div></section>`
+      : '';
+    const painPointsHtml = art.painPoints && art.painPoints.length
+      ? `<section class="kb-section"><h3>История проблем комьюнити</h3><div style="display:flex;flex-direction:column;gap:11px">${art.painPoints.map((pp) => `<div style="border-left:2.5px solid ${pp.severity === 'high' ? '#ef4444' : pp.severity === 'medium' ? '#f59e0b' : '#3b82f6'};padding-left:12px"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(pp.title)} <span style="font-size:11.5px;color:var(--text-muted);font-weight:500">· ${esc(pp.status)}</span></div><div style="font-size:12.5px;color:var(--text-secondary)">${esc(pp.context)}</div></div>`).join('')}</div></section>`
+      : '';
+    const sectionsHtml = (art.sections || []).map((sec) => `<section class="kb-section"><h3>${esc(sec.heading)}</h3><p>${esc(sec.body)}</p></section>`).join('');
 
-    const stationsHtml =
-      art.stations && art.stations.length
-        ? `
-          <section class="kb-section">
-            <h3>Станции и модули</h3>
-            <div class="kb-two-col-list">
-              ${art.stations
-                .map(
-                  (st) => `
-                <div>
-                  <div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(st.name)} <span style="color:var(--text-muted);font-weight:500">· ${esc(st.power)}</span></div>
-                  <div style="font-size:12px;color:var(--text-secondary)">${esc(st.role)}</div>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-          </section>
-        `
-        : '';
+    const aiLinksHtml = art.aiContextLinks && art.aiContextLinks.length
+      ? `<section class="kb-section"><div class="cu-ai-callout"><div class="cu-ai-callout-title"><span class="cu-sparkle-grad">✦</span> Контекст и связи для ИИ-агентов</div>${art.aiContextLinks.map((lnk) => {
+          const targetArt = (kb.articles || []).find((a) => a.id === lnk.targetArticleId);
+          const isSelf = lnk.targetArticleId === art.id;
+          const scenMatch = (srv.agentDemoScenarios || []).find((s) =>
+            lnk.futureFeature.toLowerCase().includes('пушка') ? s.id === 'sc-cannon-design' : lnk.futureFeature.toLowerCase().includes('алкоголь') ? s.id === 'sc-alcohol-cooking' : false
+          );
+          return `<div class="ai-link-row"><div><div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(lnk.futureFeature)} <span style="color:var(--cu-purple-text);font-weight:550">→ ${esc(lnk.relation)}</span></div><div style="font-size:12.5px;color:var(--text-secondary)">${esc(lnk.hint)}</div></div><div style="display:flex;gap:6px;flex-shrink:0">${scenMatch ? `<button type="button" class="btn btn-xs btn-primary" data-run-scenario="${esc(scenMatch.id)}">Спросить ИИ</button>` : ''}${targetArt && !isSelf ? `<button type="button" class="btn btn-xs" data-open-kb="${esc(targetArt.id)}">Открыть</button>` : ''}</div></div>`;
+        }).join('')}</div></section>`
+      : '';
 
-    const timelineHtml =
-      art.timeline && art.timeline.length
-        ? `
-          <section class="kb-section">
-            <h3>Хроника</h3>
-            <div style="display:flex;flex-direction:column;gap:9px;border-left:2px solid var(--border-card);padding-left:14px">
-              ${art.timeline
-                .map(
-                  (tl) => `
-                <div>
-                  <div style="font-size:12px;font-weight:650;color:var(--cu-purple-text)">${esc(tl.day)}</div>
-                  <div style="font-size:13px;color:var(--text-secondary)">${esc(tl.text)}</div>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-          </section>
-        `
-        : '';
-
-    const painPointsHtml =
-      art.painPoints && art.painPoints.length
-        ? `
-          <section class="kb-section">
-            <h3>История проблем комьюнити</h3>
-            <div style="display:flex;flex-direction:column;gap:11px">
-              ${art.painPoints
-                .map(
-                  (pp) => `
-                <div style="border-left:2.5px solid ${pp.severity === 'high' ? '#ef4444' : pp.severity === 'medium' ? '#f59e0b' : '#3b82f6'};padding-left:12px">
-                  <div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(pp.title)} <span style="font-size:11.5px;color:var(--text-muted);font-weight:500">· ${esc(pp.status)}</span></div>
-                  <div style="font-size:12.5px;color:var(--text-secondary)">${esc(pp.context)}</div>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-          </section>
-        `
-        : '';
-
-    const sectionsHtml = (art.sections || [])
-      .map((sec) => `<section class="kb-section"><h3>${esc(sec.heading)}</h3><p>${esc(sec.body)}</p></section>`)
-      .join('');
-
-    const aiLinksHtml =
-      art.aiContextLinks && art.aiContextLinks.length
-        ? `
-          <section class="kb-section">
-            <div class="cu-ai-callout">
-              <div class="cu-ai-callout-title"><span class="cu-sparkle-grad">✦</span> Контекст и связи для ИИ-агентов</div>
-              ${art.aiContextLinks
-                .map((lnk) => {
-                  const targetArt = (kb.articles || []).find((a) => a.id === lnk.targetArticleId);
-                  const isSelf = lnk.targetArticleId === art.id;
-                  const scenMatch = (srv.agentDemoScenarios || []).find((s) =>
-                    lnk.futureFeature.toLowerCase().includes('пушка')
-                      ? s.id === 'sc-cannon-design'
-                      : lnk.futureFeature.toLowerCase().includes('алкоголь')
-                      ? s.id === 'sc-alcohol-cooking'
-                      : false
-                  );
-
-                  return `
-                    <div class="ai-link-row">
-                      <div>
-                        <div style="font-size:13px;font-weight:600;color:var(--text-primary)">
-                          ${esc(lnk.futureFeature)} <span style="color:var(--cu-purple-text);font-weight:550">→ ${esc(lnk.relation)}</span>
-                        </div>
-                        <div style="font-size:12.5px;color:var(--text-secondary)">${esc(lnk.hint)}</div>
-                      </div>
-                      <div style="display:flex;gap:6px;flex-shrink:0">
-                        ${scenMatch ? `<button type="button" class="btn btn-xs btn-primary" data-run-scenario="${esc(scenMatch.id)}">Спросить ИИ</button>` : ''}
-                        ${targetArt && !isSelf ? `<button type="button" class="btn btn-xs" data-open-kb="${esc(targetArt.id)}">Открыть</button>` : ''}
-                      </div>
-                    </div>
-                  `;
-                })
-                .join('')}
-            </div>
-          </section>
-        `
-        : '';
-
-    const historyHtml = `
-      <section class="kb-section">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <h3>Авто-синхронизация из Git</h3>
-          <span class="mono" style="font-size:11px;color:var(--text-muted)">${esc(art.repoPath || '')}</span>
-        </div>
-        <div>
-          ${(art.autoUpdateHistory || [])
-            .map((entry) => {
-              const mClass = getModelClass(entry.agentModel);
-              return `
-                <div class="auto-update-entry ${entry._isNew ? 'is-new' : ''}">
-                  <span class="commit-pill">#${esc(entry.commit)}</span>
-                  <span class="model-badge ${mClass}">${esc(entry.agentModel)}</span>
-                  <span style="flex:1;color:var(--text-secondary)">${esc(entry.summary)}</span>
-                  <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${esc(entry.date)}</span>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-      </section>
-    `;
+    const historyHtml = `<section class="kb-section"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>Авто-синхронизация из Git</h3><span class="mono" style="font-size:11px;color:var(--text-muted)">${esc(art.repoPath || '')}</span></div><div>${(art.autoUpdateHistory || []).map((entry) => `<div class="auto-update-entry ${entry._isNew ? 'is-new' : ''}"><span class="commit-pill">#${esc(entry.commit)}</span><span class="model-badge ${getModelClass(entry.agentModel)}">${esc(entry.agentModel)}</span><span style="flex:1;color:var(--text-secondary)">${esc(entry.summary)}</span><span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${esc(entry.date)}</span></div>`).join('')}</div></section>`;
 
     return `
       <header class="cu-doc-header">
-        <div class="cu-doc-cover-row">
-          <span>ClickUp Docs / ${cat ? esc(cat.name) : ''}</span>
-          <span>Обновлено: ${esc(art.updatedAt)} · ${esc(art.updatedBy)}</span>
-        </div>
+        <div class="cu-doc-cover-row"><span>CRM-локонио Docs / ${cat ? esc(cat.name) : ''}</span><span>Обновлено: ${esc(art.updatedAt)} · ${esc(art.updatedBy)}</span></div>
         <div class="cu-doc-icon-badge">${iconSvg(cat ? cat.icon : 'book', 17)}</div>
         <h2 class="cu-doc-title">${esc(art.title)}</h2>
         <p class="cu-doc-summary">${esc(art.summary)}</p>
       </header>
-
-      ${metaHtml}
-      ${recipeHtml}
-      ${materialsHtml}
-      ${stationsHtml}
-      ${timelineHtml}
-      ${painPointsHtml}
-      ${sectionsHtml}
-      ${aiLinksHtml}
-      ${historyHtml}
+      ${metaHtml}${recipeHtml}${materialsHtml}${stationsHtml}${timelineHtml}${painPointsHtml}${sectionsHtml}${aiLinksHtml}${historyHtml}
     `;
   }
-
-  // =========================================================================
-  // View D: Team Chat & Activity
-  // =========================================================================
 
   function renderChatMessageHtml(msg) {
     const author = getUser(msg.authorId);
@@ -1564,83 +2317,295 @@
         <div class="chat-msg-body">
           <div class="chat-msg-meta">
             <span class="chat-author">${esc(author.name)}</span>
-            ${
-              author.isAI
-                ? `<span class="model-badge ${getModelClass(msg.modelTag || author.name)}">${esc(msg.modelTag || 'AI')}</span>`
-                : `<span style="font-size:11px;color:var(--text-muted)">${esc(role.name)}</span>`
-            }
+            ${author.isAI ? `<span class="model-badge ${getModelClass(msg.modelTag || author.name)}">${esc(msg.modelTag || 'AI')}</span>` : `<span style="font-size:11px;color:var(--text-muted)">${esc(role.name)}</span>`}
             <span class="chat-time">${esc(msg.time)}</span>
           </div>
           <div class="chat-text">${formatInlineMd(msg.text)}</div>
-          ${
-            msg.linkedTaskCode || msg.linkedKbId
-              ? `<div style="display:flex;gap:10px;margin-top:4px">
-                  ${
-                    msg.linkedTaskCode
-                      ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>`
-                      : ''
-                  }
-                  ${
-                    msg.linkedKbId
-                      ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>`
-                      : ''
-                  }
-                </div>`
-              : ''
-          }
+          ${msg.linkedTaskCode || msg.linkedKbId ? `<div style="display:flex;gap:10px;margin-top:4px">${msg.linkedTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>` : ''}${msg.linkedKbId ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>` : ''}</div>` : ''}
         </div>
       </div>
     `;
   }
 
-  function renderChatView(container, loc, branchAccess) {
+  function renderChatHubView(container) {
     const srv = getActiveServer();
-    const canWrite = canComment(branchAccess);
-    const messagesHtml = (srv.teamChat || []).map(renderChatMessageHtml).join('');
-    const activityHtml = (srv._activityLog || [])
-      .map(
-        (act) => `
-        <div class="activity-item">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-            ${act.model ? `<span class="model-badge ${getModelClass(act.model)}">${esc(act.model)}</span>` : `<span class="mcp-chip">MCP</span>`}
-            <span style="font-size:10.5px;color:var(--text-muted)">${esc(act.time)}</span>
+    const channels = getServerChannels(srv);
+    const voiceChannels = channels.filter((c) => c.kind === 'voice');
+    const textChannels = channels.filter((c) => c.kind === 'text');
+    const activeCh = getActiveChannel(srv);
+    const chAccess = getChannelAccess(activeCh, state.activeRoleId);
+    const canWrite = canComment(chAccess);
+    const connectedVoiceCh = voiceChannels.find((c) => c.id === state.activeVoiceChannelId) || null;
+    const role = getRole(state.activeRoleId);
+
+    // 1. Left Channel List (Voice at top + Text below)
+    const voiceListHtml = voiceChannels
+      .map((vc) => {
+        const vAccess = getChannelAccess(vc, state.activeRoleId);
+        const locked = vAccess === 'none';
+        if (locked && !state.showLockedItems) return '';
+        const isConnected = state.activeVoiceChannelId === vc.id;
+        const isSelected = activeCh && activeCh.id === vc.id;
+        const participants = (vc.activeVoiceUserIds || []).map((uid) => getUser(uid));
+
+        return `
+          <div>
+            <div class="ch-item ${isConnected ? 'is-voice-connected' : isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
+                 data-join-voice="${esc(vc.id)}"
+                 title="${esc(vc.topic || vc.name)} (${ACCESS_LABELS[vAccess]})">
+              <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isConnected ? 'var(--cu-green)' : 'var(--text-muted)'}">
+                ${locked ? iconSvg('lock', 13) : iconSvg('volume', 13)}
+              </span>
+              <span class="tree-label">${esc(vc.name)}</span>
+              ${vc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
+              <div class="ch-item-actions" data-stop-card-click="1">
+                <button type="button" class="space-action-btn" data-edit-channel="${esc(vc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
+                <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(vc.id)}" title="Права канала (Discord RBAC)">${iconSvg('shield', 11)}</button>
+              </div>
+            </div>
+            ${
+              participants.length && !locked
+                ? `<div class="ch-voice-users">
+                    ${participants
+                      .map(
+                        (u) => `
+                        <div class="ch-voice-user-row">
+                          <span class="ch-speaking-dot"></span>
+                          <span class="avatar-circle sm" style="width:17px;height:17px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                          <span class="tree-label">${esc(u.name.split(' ')[0])}</span>
+                        </div>
+                      `
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
           </div>
-          <div style="color:var(--text-secondary)">${esc(act.text)}</div>
-        </div>
-      `
-      )
+        `;
+      })
       .join('');
 
+    const textListHtml = textChannels
+      .map((tc) => {
+        const tAccess = getChannelAccess(tc, state.activeRoleId);
+        const locked = tAccess === 'none';
+        if (locked && !state.showLockedItems) return '';
+        const isSelected = activeCh && activeCh.id === tc.id;
+
+        return `
+          <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
+               data-select-channel="${esc(tc.id)}"
+               title="${esc(tc.topic || tc.name)} (${ACCESS_LABELS[tAccess]})">
+            <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isSelected ? 'var(--cu-purple)' : 'var(--text-muted)'}">
+              ${locked ? iconSvg('lock', 13) : iconSvg('hash', 13)}
+            </span>
+            <span class="tree-label">${esc(tc.name)}</span>
+            ${tc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
+            <div class="ch-item-actions" data-stop-card-click="1">
+              <button type="button" class="space-action-btn" data-edit-channel="${esc(tc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
+              <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(tc.id)}" title="Права канала (Discord RBAC)">${iconSvg('shield', 11)}</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    // 2. Top Voice Stage Bar (Connected Stage vs Quick-Join Strip)
+    let voiceTopBarHtml = '';
+    if (connectedVoiceCh) {
+      const voiceUsers = (connectedVoiceCh.activeVoiceUserIds || []).map((uid) => getUser(uid));
+      voiceTopBarHtml = `
+        <div class="ch-voice-stage">
+          <div class="ch-voice-stage-top">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="ch-speaking-dot"></span>
+              <strong style="font-size:12.5px;color:var(--cu-green-text)">В голосе: ${esc(connectedVoiceCh.name)}</strong>
+              <span id="ch-voice-timer" class="mono" style="font-size:11.5px;color:var(--text-muted)">${formatVoiceTimer(state.voiceSeconds)}</span>
+            </div>
+            <div class="ch-voice-avatars">
+              ${voiceUsers
+                .map(
+                  (u, idx) => `
+                  <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted ? 'is-speaking' : ''}">
+                    <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                    <span>${esc(u.name.split(' ')[0])}</span>
+                  </span>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+          <div class="ch-voice-controls">
+            <button type="button" class="ch-vbtn ${state.voiceMuted ? 'is-off' : ''}" id="voice-mute-btn">
+              ${iconSvg('mic', 12)} <span>${state.voiceMuted ? 'Микрофон выкл.' : 'Микрофон'}</span>
+            </button>
+            <button type="button" class="ch-vbtn ${state.voiceDeafened ? 'is-off' : ''}" id="voice-deafen-btn">
+              ${iconSvg('headphones', 12)} <span>${state.voiceDeafened ? 'Звук выкл.' : 'Звук'}</span>
+            </button>
+            <button type="button" class="ch-vbtn ${state.voiceScreenShare ? 'is-on' : ''}" id="voice-screen-btn">
+              ${iconSvg('monitor', 12)} <span>${state.voiceScreenShare ? 'Экран идёт' : 'Экран'}</span>
+            </button>
+            <button type="button" class="ch-vbtn" id="voice-ai-summary-btn">
+              <span class="cu-sparkle-grad">✦</span> <span>ИИ-конспект</span>
+            </button>
+            <button type="button" class="ch-vbtn is-hangup" id="voice-leave-btn">Отключиться</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const openVoice =
+        voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none' && (v.activeVoiceUserIds || []).length > 0) ||
+        voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
+      if (openVoice) {
+        const cnt = (openVoice.activeVoiceUserIds || []).length;
+        voiceTopBarHtml = `
+          <div class="ch-voice-quickbar">
+            <div class="ch-voice-quick-left">
+              <span style="color:var(--cu-green);display:inline-flex;flex-shrink:0">${iconSvg('volume', 14)}</span>
+              <span class="ch-voice-quick-name" title="${esc(openVoice.name)}">${esc(openVoice.name)}</span>
+              <span class="ch-voice-quick-meta">${cnt > 0 ? `${cnt} в голосе` : 'Свободна'}</span>
+            </div>
+            <button type="button" class="btn btn-xs btn-success-soft" data-join-voice="${esc(openVoice.id)}">Войти в голос</button>
+          </div>
+        `;
+      }
+    }
+
+    // 3. Center Messages or Access Denied
+    let bodyHtml = '';
+    if (!activeCh || chAccess === 'none') {
+      bodyHtml = `
+        <div class="access-denied-card" style="margin:auto">
+          <div class="access-denied-icon">${iconSvg('lock', 22)}</div>
+          <h2>Нет доступа к каналу «${esc(activeCh ? activeCh.name : '')}»</h2>
+          <p>Этот канал закрыт настройками Discord RBAC для роли «${esc(role.name)}». Выберите открытый канал слева или измените права доступа.</p>
+          <div class="access-denied-actions">
+            ${activeCh ? `<button type="button" class="btn btn-primary" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}">${iconSvg('shield', 13)} Настроить права</button>` : ''}
+            <button type="button" class="btn" data-sim-role="owner">Роль «Владелец»</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const msgs = activeCh.messages || [];
+      bodyHtml = `
+        <div class="chat-messages-scroll" id="hub-messages-scroll">
+          ${msgs.length ? msgs.map(renderChatMessageHtml).join('') : `<div style="padding:28px 10px;text-align:center;color:var(--text-muted);font-size:12.5px">В канале ${activeCh.kind === 'voice' ? '🔊 ' : '# '}${esc(activeCh.name)} пока нет сообщений. Напишите первым!</div>`}
+        </div>
+        <div class="cu-brain-dock">
+          <form class="cu-composer-form" id="main-chat-form">
+            <div class="cu-composer-wrap">
+              <input id="main-chat-input" type="text" placeholder="${
+                canWrite
+                  ? `Написать в ${activeCh.kind === 'voice' ? '🔊 ' : '#'}${activeCh.name} (упомяните @AI для ответа)...`
+                  : 'Только чтение — отправка сообщений отключена для вашей роли'
+              }" ${canWrite ? '' : 'disabled'} />
+              <button type="submit" class="btn btn-primary btn-sm" ${canWrite ? '' : 'disabled'}>Отправить</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    // 4. Collapsible Right Member List (Filtered to users with access to this channel)
+    let membersHtml = '';
+    if (state.chatMembersOpen && activeCh) {
+      const activeVoiceIds = new Set((connectedVoiceCh && connectedVoiceCh.activeVoiceUserIds) || []);
+      const allowedHumans = state.users.filter((u) => {
+        if (u.isAI) return false;
+        const r = getRole(u.roleId);
+        if (r && r.isOwner) return true;
+        const ov = (activeCh.userOverrides || []).find((o) => o.userId === u.id);
+        const lvl = ov ? ov.access : (activeCh.permissions && activeCh.permissions[u.roleId]) || 'none';
+        return lvl !== 'none';
+      });
+      const aiBots = state.users.filter((u) => u.isAI);
+      const inVoice = allowedHumans.filter((u) => activeVoiceIds.has(u.id));
+      const inText = allowedHumans.filter((u) => !activeVoiceIds.has(u.id));
+
+      const renderMember = (u) => {
+        const displayU = u.id === 'u-alexey' ? getUser('u-alexey') : u;
+        return `
+          <div class="ch-member-row">
+            <span class="avatar-circle sm ${displayU.isAI ? 'ai-avatar' : ''}" style="background:${esc(displayU.avatarColor)}">${esc(displayU.initials)}</span>
+            <div style="min-width:0;flex:1">
+              <div class="tree-label" style="font-weight:550;color:var(--text-primary)">${esc(displayU.name.split(' ')[0])}</div>
+              <div style="font-size:10px;color:var(--text-muted)">${esc(getRole(displayU.roleId).name)}</div>
+            </div>
+          </div>
+        `;
+      };
+
+      membersHtml = `
+        <aside class="ch-members">
+          ${inVoice.length ? `<div><div class="ch-cat-head"><span>В голосе — ${inVoice.length}</span></div>${inVoice.map(renderMember).join('')}</div>` : ''}
+          <div><div class="ch-cat-head"><span>Команда — ${inText.length}</span></div>${inText.map(renderMember).join('')}</div>
+          <div><div class="ch-cat-head"><span>ИИ-агенты — ${aiBots.length}</span></div>${aiBots.map(renderMember).join('')}</div>
+        </aside>
+      `;
+    }
+
+    const headerVoiceTarget = connectedVoiceCh || voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
+
     container.innerHTML = `
-      <div class="chat-view-grid">
-        <section class="chat-main-card">
-          <div class="card-pane-header">
-            <span># ${esc(loc.branch.name)}</span>
-            <span style="font-weight:450;color:var(--text-muted)">${esc(srv.shortName)}</span>
+      <div class="ch-workspace">
+        <aside class="ch-sidebar">
+          <div class="ch-sidebar-head">
+            <span class="tree-label" style="font-size:12.5px;font-weight:650;color:var(--text-primary)">${esc(srv.shortName)}</span>
+            <button type="button" class="btn btn-xs" id="create-channel-btn" title="Создать текстовый или голосовой канал">+ Канал</button>
           </div>
-          <div class="chat-messages-scroll">${messagesHtml}</div>
-          <div class="cu-brain-dock">
-            <form class="cu-composer-form" id="main-chat-form">
-              <div class="cu-composer-wrap">
-                <input id="main-chat-input" type="text" placeholder="${
-                  canWrite ? 'Написать в командный чат...' : 'Только чтение для текущей роли'
-                }" ${canWrite ? '' : 'disabled'} />
-                <button type="submit" class="btn btn-primary btn-sm" ${canWrite ? '' : 'disabled'}>Отправить</button>
+          <div class="ch-sidebar-scroll">
+            <div>
+              <div class="ch-cat-head">
+                <span>🔊 Голосовые</span>
+                <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="voice" title="Новый голосовой канал">${iconSvg('plus', 11)}</button>
               </div>
-            </form>
+              <div class="ch-list">${voiceListHtml}</div>
+            </div>
+            <div>
+              <div class="ch-cat-head">
+                <span># Текстовые</span>
+                <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="text" title="Новый текстовый канал">${iconSvg('plus', 11)}</button>
+              </div>
+              <div class="ch-list">${textListHtml}</div>
+            </div>
           </div>
+        </aside>
+
+        <section class="ch-main">
+          <div class="ch-header">
+            <div class="ch-header-left">
+              <span style="color:var(--text-muted);display:inline-flex">${activeCh && activeCh.kind === 'voice' ? iconSvg('volume', 15) : iconSvg('hash', 15)}</span>
+              <span class="ch-header-title">${esc(activeCh ? activeCh.name : 'Чат')}</span>
+              ${activeCh && activeCh.topic ? `<span class="ch-header-topic" title="${esc(activeCh.topic)}">${esc(activeCh.topic)}</span>` : ''}
+              ${chAccess !== 'edit' ? `<span class="access-pill access-${chAccess}" style="flex-shrink:0">${ACCESS_LABELS[chAccess]}</span>` : ''}
+            </div>
+            <div class="ch-header-actions">
+              ${
+                connectedVoiceCh
+                  ? `<button type="button" class="btn btn-xs btn-success-soft" data-select-channel="${esc(connectedVoiceCh.id)}">🎙️ В голосе</button>`
+                  : headerVoiceTarget
+                  ? `<button type="button" class="btn btn-xs" data-join-voice="${esc(headerVoiceTarget.id)}">🔊 Голос</button>`
+                  : ''
+              }
+              ${activeCh ? `<button type="button" class="btn btn-xs" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}" title="Права доступа к каналу">${iconSvg('shield', 12)} Права</button>` : ''}
+              <button type="button" class="btn btn-xs ${state.chatMembersOpen ? 'btn-primary' : ''}" id="toggle-chat-members-btn" title="Участники канала">${iconSvg('users', 12)}</button>
+            </div>
+          </div>
+
+          ${voiceTopBarHtml}
+          ${bodyHtml}
         </section>
 
-        <aside class="activity-side-card">
-          <div class="card-pane-header"><span>События · ${esc(srv.shortName)}</span></div>
-          <div class="activity-list">${activityHtml}</div>
-        </aside>
+        ${membersHtml}
       </div>
     `;
+
+    const scrollBox = document.getElementById('hub-messages-scroll');
+    if (scrollBox) scrollBox.scrollTop = scrollBox.scrollHeight;
   }
 
   // =========================================================================
-  // Right Drawer: Antigravity Model Dropdown + Full Embedded Antigravity Widget
+  // Right Drawer: Minimal Antigravity Hover-Effort Model Menu + Embedded Widget
   // =========================================================================
 
   function renderRightPanel() {
@@ -1656,7 +2621,7 @@
     const chatCountEl = document.getElementById('chat-tab-count');
     if (chatCountEl) chatCountEl.textContent = String((srv.teamChat || []).length);
 
-    // 1. Model Dropdown Trigger & Grouped Menu
+    // 1. Minimal Antigravity Trigger Button: [Provider SVG] Model Name (Effort)
     const activeModel = getActiveModel();
     const modelBtn = document.getElementById('model-dropdown-btn');
     const modelMenu = document.getElementById('model-dropdown-menu');
@@ -1667,70 +2632,69 @@
       modelBtn.setAttribute('aria-expanded', String(modelOpen));
       modelBtn.innerHTML = `
         <span class="cu-model-trigger-left">
-          <span class="role-dot" style="background:${esc(activeModel.color)}"></span>
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${isWidgetMode ? '🚀 ' : '✦ '}${esc(activeModel.name)}</span>
-          <span class="cu-effort-badge">${esc(state.activeEffort)}</span>
+          <span class="ag-provider-icon">${providerLogoSvg(activeModel.provider, 16)}</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(activeModel.name)} (${esc(state.activeEffort)})</span>
         </span>
         ${iconSvg('chevron', 13)}
       `;
     }
 
+    // 2. Minimal Flat Dropdown List (NO category breaks, NO inline button clutter, Hover Flyout for Effort!)
     if (modelMenu) {
       modelMenu.classList.toggle('hidden', !modelOpen);
-      modelMenu.innerHTML = state.aiModelGroups
-        .map(
-          (grp) => `
-          <div class="ag-model-group">
-            <div class="ag-model-group-label">${esc(grp.label)}</div>
-            ${(grp.models || [])
-              .map((m) => {
-                const isSelected = m.id === state.activeModelId;
-                return `
-                  <div class="ag-model-row ${isSelected ? 'active' : ''}" data-pick-model="${esc(m.id)}">
-                    <div class="ag-model-row-top">
-                      <span class="ag-model-name-wrap">
-                        <span class="role-dot" style="background:${esc(m.color)}"></span>
-                        <span>${m.requiresGoogleAuth ? '🚀 ' : ''}${esc(m.name)}</span>
-                      </span>
-                      <span class="ag-model-tag">${esc(m.badge)}</span>
-                    </div>
-                    <div class="ag-effort-pills">
-                      ${(m.efforts || [])
+      modelMenu.innerHTML = state.aiModelsFlat
+        .map((m) => {
+          const isSelected = m.id === state.activeModelId;
+          const efforts = m.efforts || [];
+          const hasMulti = efforts.length > 1;
+          const labelText = isSelected ? `${m.name} (${state.activeEffort})` : m.name;
+
+          return `
+            <div class="ag-flat-row ${isSelected ? 'active' : ''}" data-pick-model="${esc(m.id)}">
+              <span class="ag-flat-left">
+                <span class="ag-provider-icon">${providerLogoSvg(m.provider, 15)}</span>
+                <span class="tree-label">${esc(labelText)}</span>
+              </span>
+              <span class="ag-flat-right">
+                ${m.badge ? `<span class="ag-model-tag">${esc(m.badge)}</span>` : ''}
+                ${hasMulti ? `<span class="ag-flat-arrow" title="Наведите для выбора мощности">${iconSvg('chevron-left', 12)}</span>` : ''}
+              </span>
+              ${
+                efforts.length
+                  ? `
+                    <div class="ag-effort-flyout" data-stop-row-click="1">
+                      <div class="ag-flyout-title">Мощность</div>
+                      ${efforts
                         .map((eff) => {
                           const effActive = isSelected && state.activeEffort === eff;
-                          return `<button type="button" class="ag-effort-pill ${effActive ? 'active' : ''}" data-pick-model="${esc(m.id)}" data-pick-effort="${esc(eff)}">${esc(eff)}</button>`;
+                          return `
+                            <button type="button" class="ag-flyout-opt ${effActive ? 'active' : ''}" data-pick-model="${esc(m.id)}" data-pick-effort="${esc(eff)}">
+                              <span>${esc(eff)}</span>
+                              ${effActive ? iconSvg('check', 12) : ''}
+                            </button>
+                          `;
                         })
                         .join('')}
                     </div>
-                    <div class="ag-model-feats">
-                      ${(m.features || []).map((f) => `<span>· ${esc(f)}</span>`).join('')}
-                    </div>
-                  </div>
-                `;
-              })
-              .join('')}
-          </div>
-        `
-        )
+                  `
+                  : ''
+              }
+            </div>
+          `;
+        })
         .join('');
     }
 
-    // 2. AI Feature Toggles Strip
+    // 3. Compact 1-Row Feature Toggles
     const togglesBar = document.getElementById('ai-feature-toggles-bar');
     if (togglesBar) {
       const icons = { kb: '📚', mcp: '🔌', web: '🌐', swarm: '🐝' };
       togglesBar.innerHTML = state.aiFeatureToggles
-        .map(
-          (ft) => `
-          <button type="button" class="ai-feat-toggle ${ft.enabled ? 'active' : ''}" data-toggle-ai-feat="${esc(ft.id)}">
-            ${icons[ft.id] || '•'} ${esc(ft.label)}
-          </button>
-        `
-        )
+        .map((ft) => `<button type="button" class="ai-feat-toggle ${ft.enabled ? 'active' : ''}" data-toggle-ai-feat="${esc(ft.id)}">${icons[ft.id] || '•'} ${esc(ft.label)}</button>`)
         .join('');
     }
 
-    // 3. Moderator RBAC lock check
+    // 4. Moderator RBAC Check
     const aiLoc = findFirstBranchByType('ai-board') || findFirstBranchByType('dev-board');
     const aiLocked = aiLoc ? getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none' : false;
     const currentRole = getRole(state.activeRoleId);
@@ -1745,7 +2709,7 @@
       }
     }
 
-    // 4. Full Embedded Antigravity Widget Shell (with Google Email Verification Gate!)
+    // 5. Embedded Antigravity Full Widget Mode
     const widgetShell = document.getElementById('antigravity-widget-shell');
     const agentFeedEl = document.getElementById('agent-feed');
     const bottomDock = document.getElementById('agent-bottom-dock');
@@ -1757,17 +2721,13 @@
         if (!state.userProfile.googleVerified) {
           widgetShell.innerHTML = `
             <div class="ag-widget-head">
-              <span>🚀 ANTIGRAVITY EMBEDDED · CRM LACONIO</span>
+              <span style="display:inline-flex;align-items:center;gap:6px">${providerLogoSvg('antigravity', 13)} ANTIGRAVITY EMBEDDED · CRM LACONIO</span>
               <span style="opacity:0.75">Google Auth</span>
             </div>
             <div class="ag-widget-body">
               <div class="ag-google-gate">
-                <div style="font-size:12.5px;color:var(--text-primary);font-weight:600">
-                  Доступ к встроенному Antigravity защищён
-                </div>
-                <div style="font-size:11.5px;color:var(--text-secondary)">
-                  Подтвердите Google-почту команды, чтобы открыть встроенный виджет с прямым доступом к серверу <strong>${esc(srv.shortName)}</strong> и режиму Swarm.
-                </div>
+                <div style="font-size:12.5px;color:var(--text-primary);font-weight:600">Доступ к встроенному Antigravity защищён</div>
+                <div style="font-size:11.5px;color:var(--text-secondary)">Подтвердите Google-почту команды для доступа к серверу <strong>${esc(srv.shortName)}</strong> и режиму Swarm.</div>
                 <form id="ag-google-auth-form" style="display:flex;flex-direction:column;gap:8px">
                   <input id="ag-google-email-input" class="form-input" type="email" required value="${esc(state.userProfile.email)}" placeholder="team@laconio.gg" />
                   <button type="submit" class="ag-google-btn" ${state.googleAuthLoading ? 'disabled' : ''}>
@@ -1780,14 +2740,11 @@
         } else {
           widgetShell.innerHTML = `
             <div class="ag-widget-head">
-              <span>🚀 ANTIGRAVITY EMBEDDED · CRM LACONIO</span>
+              <span style="display:inline-flex;align-items:center;gap:6px">${providerLogoSvg('antigravity', 13)} ANTIGRAVITY EMBEDDED · CRM LACONIO</span>
               <button type="button" id="ag-google-logout-btn" style="border:none;background:rgba(255,255,255,0.14);color:#fff;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600">Выйти</button>
             </div>
             <div class="ag-widget-body">
-              <div class="ag-widget-status-strip">
-                <span class="status-dot online"></span>
-                <span>Подключён к ${esc(srv.serverStatus.repo)} · Swarm готов · MCP</span>
-              </div>
+              <div class="ag-widget-status-strip"><span class="status-dot online"></span><span>Подключён к ${esc(srv.serverStatus.repo)} · Swarm готов · MCP</span></div>
               <div style="font-size:11px;color:var(--text-muted)">Аккаунт: <strong style="color:var(--text-primary)">${esc(state.userProfile.email)}</strong></div>
               <div class="cu-sparkle-chips">
                 <button type="button" class="cu-sparkle-chip" data-widget-cmd="/swarm Проверить баланс сервера и обновить БЗ">/swarm</button>
@@ -1805,17 +2762,10 @@
     if (agentFeedEl) agentFeedEl.classList.toggle('hidden', widgetNeedsAuth);
     if (bottomDock) bottomDock.classList.toggle('hidden', widgetNeedsAuth);
 
-    // 5. Quick Sparkle Scenario Chips
     const scenListEl = document.getElementById('agent-scenarios-list');
     if (scenListEl) {
       scenListEl.innerHTML = (srv.agentDemoScenarios || [])
-        .map(
-          (sc) => `
-          <button type="button" class="cu-sparkle-chip" data-run-scenario="${esc(sc.id)}" title="${esc(sc.title)}" ${
-            aiLocked || state.agentBusy ? 'disabled' : ''
-          }>✦ ${esc(sc.shortLabel || sc.title)}</button>
-        `
-        )
+        .map((sc) => `<button type="button" class="cu-sparkle-chip" data-run-scenario="${esc(sc.id)}" title="${esc(sc.title)}" ${aiLocked || state.agentBusy ? 'disabled' : ''}>✦ ${esc(sc.shortLabel || sc.title)}</button>`)
         .join('');
     }
 
@@ -1823,96 +2773,68 @@
     const agentSendBtn = document.getElementById('agent-send-btn');
     if (agentInput) {
       agentInput.disabled = aiLocked || state.agentBusy;
-      agentInput.placeholder = aiLocked
-        ? `Недоступно для роли «${currentRole.name}»`
-        : `Задача для ${srv.shortName} (${activeModel.name})...`;
+      agentInput.placeholder = aiLocked ? `Недоступно для роли «${currentRole.name}»` : `Задача для ${srv.shortName} (${activeModel.name})...`;
     }
     if (agentSendBtn) agentSendBtn.disabled = aiLocked || state.agentBusy;
 
-    // 6. Agent Feed
     if (agentFeedEl && !widgetNeedsAuth) {
       agentFeedEl.innerHTML = (srv._agentMessages || [])
         .map((m) => {
           if (m.role === 'user') return `<div class="agent-bubble user"><div>${esc(m.text)}</div></div>`;
           const mClass = getModelClass(m.modelName || m.modelId);
-          const stepsHtml =
-            m.steps && m.steps.length
-              ? `
-                <div class="trace-steps">
-                  ${m.steps
-                    .map((st) => {
-                      const cls = st.state === 'done' ? 'done' : st.state === 'active' ? 'active' : '';
-                      const ic =
-                        st.state === 'done'
-                          ? `<span style="color:var(--cu-green)">${iconSvg('check', 11)}</span>`
-                          : st.state === 'active'
-                          ? `<span class="spinner-mini"></span>`
-                          : `<span style="width:5px;height:5px;border-radius:50%;background:var(--text-muted)"></span>`;
-                      return `<div class="trace-step ${cls}"><span class="trace-icon">${ic}</span><span>${esc(st.title)}</span></div>`;
-                    })
-                    .join('')}
-                </div>
-              `
-              : '';
-
-          const actionsHtml =
-            m.actions && m.actions.length
-              ? `
-                <div class="agent-result-actions">
-                  ${m.actions
-                    .map((a) => {
-                      if (a.action === 'open-kb') return `<button type="button" class="btn btn-xs btn-primary" data-open-kb="${esc(a.value)}">${esc(a.label)}</button>`;
-                      if (a.action === 'open-task') return `<button type="button" class="btn btn-xs btn-success-soft" data-open-task="${esc(a.value)}">${esc(a.label)}</button>`;
-                      if (a.action === 'open-branch') return `<button type="button" class="btn btn-xs" data-branch-id="${esc(a.value)}">${esc(a.label)}</button>`;
-                      return '';
-                    })
-                    .join('')}
-                </div>
-              `
-              : '';
-
-          return `
-            <div class="agent-bubble assistant">
-              <div class="agent-bubble-header">
-                <span class="model-badge ${mClass}">${esc(m.modelName || 'Gemini 4 Neon')}</span>
-                <span style="color:var(--text-muted)">${esc(m.time)}</span>
-              </div>
-              ${stepsHtml}
-              ${m.text ? `<div>${formatInlineMd(m.text)}</div>` : ''}
-              ${actionsHtml}
-            </div>
-          `;
+          const stepsHtml = m.steps && m.steps.length
+            ? `<div class="trace-steps">${m.steps.map((st) => `<div class="trace-step ${st.state === 'done' ? 'done' : st.state === 'active' ? 'active' : ''}"><span class="trace-icon">${st.state === 'done' ? `<span style="color:var(--cu-green)">${iconSvg('check', 11)}</span>` : st.state === 'active' ? `<span class="spinner-mini"></span>` : `<span style="width:5px;height:5px;border-radius:50%;background:var(--text-muted)"></span>`}</span><span>${esc(st.title)}</span></div>`).join('')}</div>`
+            : '';
+          const actionsHtml = m.actions && m.actions.length
+            ? `<div class="agent-result-actions">${m.actions.map((a) => a.action === 'open-kb' ? `<button type="button" class="btn btn-xs btn-primary" data-open-kb="${esc(a.value)}">${esc(a.label)}</button>` : a.action === 'open-task' ? `<button type="button" class="btn btn-xs btn-success-soft" data-open-task="${esc(a.value)}">${esc(a.label)}</button>` : `<button type="button" class="btn btn-xs" data-branch-id="${esc(a.value)}">${esc(a.label)}</button>`).join('')}</div>`
+            : '';
+          return `<div class="agent-bubble assistant"><div class="agent-bubble-header"><span class="model-badge ${mClass}">${esc(m.modelName || 'Gemini 4 Neon')}</span><span style="color:var(--text-muted)">${esc(m.time)}</span></div>${stepsHtml}${m.text ? `<div>${formatInlineMd(m.text)}</div>` : ''}${actionsHtml}</div>`;
         })
         .join('');
       agentFeedEl.scrollTop = agentFeedEl.scrollHeight;
     }
 
-    // 7. Panel Chat Feed
-    const panelChatFeed = document.getElementById('panel-chat-feed');
-    if (panelChatFeed) {
-      panelChatFeed.innerHTML = (srv.teamChat || []).map(renderChatMessageHtml).join('');
-      panelChatFeed.scrollTop = panelChatFeed.scrollHeight;
+    // Sync Right Drawer Team Chat with active text channel
+    const activeTextCh = getActiveTextChannel(srv);
+    const textChAccess = getChannelAccess(activeTextCh, state.activeRoleId);
+    const canChatWrite = canComment(textChAccess);
+    const panelChBar = document.getElementById('panel-chat-channel-bar');
+    if (panelChBar && activeTextCh) {
+      panelChBar.innerHTML = `
+        <span style="display:inline-flex;align-items:center;gap:5px;min-width:0">
+          ${textChAccess === 'none' ? iconSvg('lock', 12) : iconSvg('hash', 12)}
+          <span class="tree-label">${esc(activeTextCh.name)}</span>
+        </span>
+        <button type="button" class="btn btn-xs btn-ghost" data-open-special="chat-hub" style="padding:1px 6px;font-size:11px">Все каналы →</button>
+      `;
     }
 
-    const chatLoc = findFirstBranchByType('chat');
-    const simUser = getCurrentSimUser();
-    let canChatWrite = true;
-    if (chatLoc) {
-      const userOv = (chatLoc.branch.userOverrides || []).find((o) => o.userId === simUser.id);
-      const chatAccess = userOv ? userOv.access : getBranchEffectiveAccess(chatLoc, state.activeRoleId);
-      canChatWrite = canComment(chatAccess);
+    const panelChatFeed = document.getElementById('panel-chat-feed');
+    if (panelChatFeed) {
+      if (!activeTextCh || textChAccess === 'none') {
+        panelChatFeed.innerHTML = `<div style="padding:24px 12px;text-align:center;color:var(--text-muted);font-size:12px">${iconSvg('lock', 16)}<div style="margin-top:6px">Нет доступа к #${esc(activeTextCh ? activeTextCh.name : '')} для роли «${esc(currentRole.name)}».</div></div>`;
+      } else {
+        panelChatFeed.innerHTML = (activeTextCh.messages || []).map(renderChatMessageHtml).join('');
+        panelChatFeed.scrollTop = panelChatFeed.scrollHeight;
+      }
     }
+
+    const chatCountElSync = document.getElementById('chat-tab-count');
+    if (chatCountElSync && activeTextCh) chatCountElSync.textContent = String((activeTextCh.messages || []).length);
+
     const panelInput = document.getElementById('panel-chat-input');
     const panelSend = document.getElementById('panel-chat-send-btn');
     if (panelInput) {
       panelInput.disabled = !canChatWrite;
-      panelInput.placeholder = canChatWrite ? 'Написать команде...' : `Чат недоступен для роли «${currentRole.name}»`;
+      panelInput.placeholder = canChatWrite
+        ? `Написать в #${activeTextCh ? activeTextCh.name : 'чат'}...`
+        : `Чат недоступен для роли «${currentRole.name}»`;
     }
     if (panelSend) panelSend.disabled = !canChatWrite;
   }
 
   // =========================================================================
-  // Live AI Scenario Execution (Scoped to Active Server!)
+  // Live AI Scenario Execution & Custom Prompt Runner
   // =========================================================================
 
   function runAgentScenario(scenarioId) {
@@ -1939,24 +2861,14 @@
     state.rightTab = 'agent';
     state.agentBusy = true;
 
-    const modelDisplay = `${model.name} (${state.activeEffort})`;
-    srv._agentMessages.push({
-      id: `ag-u-${Date.now()}`,
-      role: 'user',
-      time: 'Только что',
-      text: scenario.prompt
-    });
-
+    srv._agentMessages.push({ id: `ag-u-${Date.now()}`, role: 'user', time: 'Только что', text: scenario.prompt });
     const assistantMsg = {
       id: `ag-a-${Date.now()}`,
       role: 'assistant',
       modelId: model.id,
-      modelName: modelDisplay,
+      modelName: `${model.name} (${state.activeEffort})`,
       time: 'Только что',
-      steps: scenario.steps.map((s, idx) => ({
-        title: s.title,
-        state: idx === 0 ? 'active' : 'pending'
-      })),
+      steps: scenario.steps.map((s, idx) => ({ title: s.title, state: idx === 0 ? 'active' : 'pending' })),
       text: '',
       actions: []
     };
@@ -1971,7 +2883,7 @@
         if (stepIdx < assistantMsg.steps.length) {
           assistantMsg.steps[stepIdx].state = 'active';
           renderRightPanel();
-          setTimeout(tick, 360);
+          setTimeout(tick, 350);
           return;
         }
       }
@@ -2000,7 +2912,7 @@
           : null
       );
     };
-    setTimeout(tick, 360);
+    setTimeout(tick, 350);
   }
 
   function applyScenarioMutations(srv, scenario, model) {
@@ -2008,9 +2920,7 @@
     const actions = [];
 
     if (mut.kbUpdate) {
-      const art = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find(
-        (a) => a.id === mut.kbUpdate.articleId
-      );
+      const art = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === mut.kbUpdate.articleId);
       if (art) {
         if (mut.kbUpdate.recipeRowId && mut.kbUpdate.updatedCells && art.recipeTable) {
           const row = art.recipeTable.rows.find((r) => r.id === mut.kbUpdate.recipeRowId);
@@ -2033,7 +2943,7 @@
           });
         }
         art.updatedAt = 'Только что';
-        art.updatedBy = `${model.name}`;
+        art.updatedBy = model.name;
         art._justUpdated = true;
         actions.push({ label: `Docs: ${art.title.split('—')[0].trim()}`, action: 'open-kb', value: art.id });
       }
@@ -2044,16 +2954,9 @@
       if (t) {
         t.status = mut.devTaskUpdate.newStatus || 'ai_review';
         t._fresh = true;
-        t.aiProposal = Object.assign({}, mut.devTaskUpdate.aiProposal, {
-          agentModel: model.name,
-          awaitingHumanApproval: true
-        });
+        t.aiProposal = Object.assign({}, mut.devTaskUpdate.aiProposal, { agentModel: model.name, awaitingHumanApproval: true });
         t.comments = t.comments || [];
-        t.comments.push({
-          authorId: 'gemini-agent',
-          time: 'Только что',
-          text: `Правка применена (${model.name} · ${state.activeEffort}) и синхронизирована с Docs. Жду одобрения разработчика.`
-        });
+        t.comments.push({ authorId: 'gemini-agent', time: 'Только что', text: `Правка применена (${model.name} · ${state.activeEffort}) и синхронизирована с Docs. Жду одобрения разработчика.` });
         actions.push({ label: `Проверить ${t.code}`, action: 'open-task', value: t.id });
       }
     }
@@ -2078,13 +2981,7 @@
       if (aiBr) actions.push({ label: 'Уголок ИИ', action: 'open-branch', value: aiBr.branch.id });
     }
 
-    srv._activityLog.unshift({
-      id: `act-${Date.now()}`,
-      time: 'Только что',
-      model: model.name,
-      text: `${scenario.shortLabel || scenario.title}: обновлена БЗ и отправлено на проверку.`
-    });
-
+    srv._activityLog.unshift({ id: `act-${Date.now()}`, time: 'Только что', model: model.name, text: `${scenario.shortLabel || scenario.title}: обновлена БЗ и отправлено на проверку.` });
     return actions;
   }
 
@@ -2103,17 +3000,13 @@
       }
     }
 
+    state.rightPanelOpen = true;
+    state.rightTab = 'agent';
     state.agentBusy = true;
     const model = getActiveModel();
     const swarmEnabled = state.aiFeatureToggles.some((f) => f.id === 'swarm' && f.enabled) || lower.startsWith('/swarm');
 
-    srv._agentMessages.push({
-      id: `ag-u-${Date.now()}`,
-      role: 'user',
-      time: 'Только что',
-      text: promptText.trim()
-    });
-
+    srv._agentMessages.push({ id: `ag-u-${Date.now()}`, role: 'user', time: 'Только что', text: promptText.trim() });
     const assistantMsg = {
       id: `ag-a-${Date.now()}`,
       role: 'assistant',
@@ -2121,15 +3014,15 @@
       modelName: `${model.name} (${state.activeEffort})`,
       time: 'Только что',
       steps: [
-        { title: `Чтение Docs сервера «${srv.shortName}»`, state: 'active' },
-        { title: swarmEnabled ? 'Координация Swarm-воркеров по репозиторию' : `Проверка конфигов ${srv.serverStatus.host}`, state: 'pending' },
+        { title: `Чтение Docs и профайлера «${srv.shortName}»`, state: 'active' },
+        { title: swarmEnabled ? 'Координация Swarm-воркеров' : `Анализ узкого места на ${srv.serverStatus.host}`, state: 'pending' },
         { title: 'Фиксация результата в Уголке ИИ', state: 'pending' }
       ],
       text: '',
       actions: []
     };
     srv._agentMessages.push(assistantMsg);
-    renderRightPanel();
+    renderAll();
 
     let idx = 0;
     const stepFn = () => {
@@ -2138,15 +3031,14 @@
       if (idx < assistantMsg.steps.length) {
         assistantMsg.steps[idx].state = 'active';
         renderRightPanel();
-        setTimeout(stepFn, 340);
+        setTimeout(stepFn, 330);
         return;
       }
-
       const nextCode = `AI-${300 + (srv.aiTasks || []).length}`;
       srv.aiTasks.unshift({
         id: `ai-custom-${Date.now()}`,
         code: nextCode,
-        topic: swarmEnabled ? 'Swarm-операции' : 'Прототипы фич',
+        topic: swarmEnabled ? 'Swarm-операции' : 'Авто-рефакторинг и баги',
         title: promptText.trim().slice(0, 68),
         agentModel: model.name,
         status: 'completed',
@@ -2157,18 +3049,17 @@
         linkedDevTaskCode: null,
         _fresh: true
       });
-
       const aiBr = findFirstBranchByType('ai-board');
-      assistantMsg.text = `Готово! Запрос обработан моделью **${model.name}** (\`${state.activeEffort}\`) в контексте **${srv.shortName}** и записан в Уголок ИИ как **${nextCode}**.`;
+      assistantMsg.text = `Готово! Запрос обработан моделью **${model.name}** (\`${state.activeEffort}\`) и записан в Уголок ИИ как **${nextCode}**.`;
       assistantMsg.actions = aiBr ? [{ label: 'Открыть Уголок ИИ', action: 'open-branch', value: aiBr.branch.id }] : [];
       state.agentBusy = false;
       renderAll();
     };
-    setTimeout(stepFn, 340);
+    setTimeout(stepFn, 330);
   }
 
   // =========================================================================
-  // Modals: Permissions, Task Detail, New Task, Profile, Space, New Server, New Branch
+  // Modals (Space Icon Customizer, Profile, Permissions, Task Detail, New Task, New Server, New Branch)
   // =========================================================================
 
   function openModal(modalObj) {
@@ -2180,20 +3071,27 @@
     renderModal();
   }
 
-  function openPermissionsModal(targetSpec) {
-    openModal({ type: 'permissions', target: targetSpec });
-  }
+  function openPermissionsModal(targetSpec) { openModal({ type: 'permissions', target: targetSpec }); }
+  function openTaskDetailModal(taskId) { openModal({ type: 'task-detail', taskId }); }
+  function openNewTaskModal(defaultStatus) { openModal({ type: 'new-task', defaultStatus: defaultStatus || 'backlog' }); }
+  function openProfileModal() { openModal({ type: 'profile', draftColor: state.userProfile.avatarColor }); }
+  function openNewServerModal() { openModal({ type: 'new-server', draftColor: '#3b82f6' }); }
+  function openNewBranchModal(spaceId, folderId) { openModal({ type: 'new-branch', spaceId, folderId }); }
 
-  function openTaskDetailModal(taskId) {
-    openModal({ type: 'task-detail', taskId });
-  }
-
-  function openNewTaskModal(defaultStatus) {
-    openModal({ type: 'new-task', defaultStatus: defaultStatus || 'backlog' });
-  }
-
-  function openProfileModal() {
-    openModal({ type: 'profile', draftColor: state.userProfile.avatarColor });
+  function openChannelModal(channelId, defaultKind) {
+    const srv = getActiveServer();
+    const existing = channelId ? getServerChannels(srv).find((c) => c.id === channelId) : null;
+    openModal({
+      type: 'channel',
+      channelId: channelId || null,
+      draftKind: existing ? existing.kind : defaultKind || 'text',
+      draftName: existing ? existing.name : '',
+      draftTopic: existing ? existing.topic || '' : '',
+      draftPrivate: existing ? Boolean(existing.isPrivate) : false,
+      draftPerms: existing
+        ? JSON.parse(JSON.stringify(existing.permissions))
+        : { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' }
+    });
   }
 
   function openSpaceModal(spaceId) {
@@ -2202,28 +3100,23 @@
     openModal({
       type: 'space',
       spaceId: spaceId || null,
-      draftColor: existing ? getSpaceVisual(existing).color : '#7b68ee',
+      draftName: existing ? existing.name : '',
+      draftDesc: existing ? existing.description || '' : '',
+      draftColor: existing ? existing.color || '#7b68ee' : '#7b68ee',
+      draftIconTab: existing ? (existing.iconType === 'image' ? 'image' : existing.iconType === 'letter' ? 'letter' : 'icon') : 'icon',
+      draftIconValue: existing ? existing.iconValue || 'lightbulb' : 'lightbulb',
+      draftLetter: existing ? existing.shortLetter || existing.name[0] : 'Н',
+      draftImageUrl: existing ? existing.imageDataUrl || null : null,
       draftPerms: existing
         ? JSON.parse(JSON.stringify(existing.permissions))
         : { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'view' }
     });
   }
 
-  function openNewServerModal() {
-    openModal({ type: 'new-server', draftColor: '#3b82f6' });
-  }
-
-  function openNewBranchModal(spaceId, folderId) {
-    openModal({ type: 'new-branch', spaceId, folderId });
-  }
-
   function closeModal() {
     state.modal = null;
     const root = document.getElementById('modal-root');
-    if (root) {
-      root.classList.add('hidden');
-      root.innerHTML = '';
-    }
+    if (root) { root.classList.add('hidden'); root.innerHTML = ''; }
   }
 
   function resolvePermissionTarget(target) {
@@ -2245,6 +3138,10 @@
       const task = (srv.devTasks || []).find((t) => t.id === target.taskId);
       return { entity: task, label: 'Задача', name: task ? `${task.code}: ${task.title}` : '' };
     }
+    if (target.kind === 'channel') {
+      const ch = getServerChannels(srv).find((c) => c.id === target.channelId);
+      return { entity: ch, label: ch && ch.kind === 'voice' ? 'Голосовой канал' : 'Текстовый канал', name: ch ? ch.name : '' };
+    }
     return null;
   }
 
@@ -2260,184 +3157,68 @@
     else if (state.modal.type === 'space') renderSpaceModalHtml(root);
     else if (state.modal.type === 'new-server') renderNewServerModalHtml(root);
     else if (state.modal.type === 'new-branch') renderNewBranchModalHtml(root);
+    else if (state.modal.type === 'channel') renderChannelModalHtml(root);
   }
 
-  function renderProfileModalHtml(root) {
-    const p = state.userProfile;
-    const draftColor = state.modal.draftColor || p.avatarColor;
-    const allModels = getAllModelsFlat();
-
-    root.innerHTML = `
-      <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <h2 class="modal-title">${iconSvg('cog', 16)} Настройки профиля</h2>
-            <p class="modal-subtitle">Аккаунт, внешний вид и предпочтения CRM Laconio</p>
-          </div>
-          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
-        </div>
-
-        <form id="profile-settings-form">
-          <div class="modal-body">
-            <div style="display:flex;align-items:center;gap:14px">
-              <span class="avatar-circle" style="width:44px;height:44px;font-size:15px;background:${esc(draftColor)}">${esc(computeInitials(p.name))}</span>
-              <div style="flex:1">
-                <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет аватара</div>
-                <div class="color-swatch-row">
-                  ${SWATCH_COLORS_6.map(
-                    (c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`
-                  ).join('')}
-                </div>
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-field">
-                <label for="prof-name">Имя</label>
-                <input id="prof-name" class="form-input" type="text" required value="${esc(p.name)}" />
-              </div>
-              <div class="form-field">
-                <label for="prof-status">Статус</label>
-                <select id="prof-status" class="form-select">
-                  ${Object.entries(USER_STATUS_META)
-                    .map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${v.label}</option>`)
-                    .join('')}
-                </select>
-              </div>
-            </div>
-
-            <!-- Google Account Sync Block -->
-            <div class="cu-private-toggle-bar">
-              <div style="display:flex;align-items:center;gap:9px">
-                ${iconSvg('google', 16)}
-                <div>
-                  <div style="font-weight:600;color:var(--text-primary)">Google-аккаунт (Antigravity Widget)</div>
-                  <div style="font-size:11.5px;color:${p.googleVerified ? 'var(--cu-green-text)' : 'var(--text-muted)'}">
-                    ${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}
-                  </div>
-                </div>
-              </div>
-              <button type="button" class="btn btn-xs ${p.googleVerified ? '' : 'btn-primary'}" id="profile-toggle-google-btn">
-                ${p.googleVerified ? 'Отключить' : 'Подтвердить'}
-              </button>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-field">
-                <label for="prof-theme">Тема интерфейса</label>
-                <select id="prof-theme" class="form-select">
-                  <option value="light" ${state.theme === 'light' ? 'selected' : ''}>Светлая ClickUp</option>
-                  <option value="dark" ${state.theme === 'dark' ? 'selected' : ''}>Тёмная ClickUp</option>
-                </select>
-              </div>
-              <div class="form-field">
-                <label for="prof-default-model">ИИ-модель по умолчанию</label>
-                <select id="prof-default-model" class="form-select">
-                  ${allModels
-                    .map((m) => `<option value="${esc(m.id)}" ${p.defaultModelId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`)
-                    .join('')}
-                </select>
-              </div>
-            </div>
-
-            <div style="display:flex;flex-direction:column;gap:6px">
-              <label class="pref-toggle-row">
-                <span>Уведомления о задачах ИИ на проверке</span>
-                <input id="prof-pref-ai" type="checkbox" ${p.prefs.notifyAiApproval ? 'checked' : ''} />
-              </label>
-              <label class="pref-toggle-row">
-                <span>Звук сообщений в командном чате</span>
-                <input id="prof-pref-sound" type="checkbox" ${p.prefs.notifyChatSound ? 'checked' : ''} />
-              </label>
-              <label class="pref-toggle-row">
-                <span>Компактные карточки на доске</span>
-                <input id="prof-pref-compact" type="checkbox" ${p.prefs.compactCards ? 'checked' : ''} />
-              </label>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button>
-            <button type="submit" class="btn btn-primary">Сохранить</button>
-          </div>
-        </form>
-      </div>
-    `;
-  }
-
-  function renderSpaceModalHtml(root) {
+  function renderChannelModalHtml(root) {
     const srv = getActiveServer();
-    const isEdit = Boolean(state.modal.spaceId);
-    const existing = isEdit ? (srv.spaces || []).find((s) => s.id === state.modal.spaceId) : null;
-    const draftColor = state.modal.draftColor || '#7b68ee';
-    const draftPerms = state.modal.draftPerms || {};
-
+    const m = state.modal;
+    const isEdit = Boolean(m.channelId);
     const levels = [
       { id: 'none', label: 'Нет' },
       { id: 'view', label: 'Просмотр' },
-      { id: 'comment', label: 'Коммент.' },
-      { id: 'edit', label: 'Редакт.' }
+      { id: 'comment', label: 'Писать' },
+      { id: 'edit', label: 'Управление' }
     ];
 
     root.innerHTML = `
       <div class="modal-card wide">
         <div class="modal-header">
           <div>
-            <h2 class="modal-title">${isEdit ? 'Редактировать пространство' : 'Создать пространство'}</h2>
-            <p class="modal-subtitle">Сервер: ${esc(srv.name)} · ClickUp Space + права ролей</p>
+            <h2 class="modal-title">${isEdit ? 'Редактировать канал' : 'Создать канал'} · ${esc(srv.shortName)}</h2>
+            <p class="modal-subtitle">Текстовые и голосовые каналы с правами Discord RBAC</p>
           </div>
           <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
         </div>
 
-        <form id="space-editor-form">
+        <form id="channel-editor-form">
           <div class="modal-body">
+            <div class="form-field">
+              <label>Тип канала</label>
+              <div class="sp-picker-tabs" style="margin:0">
+                <button type="button" class="sp-picker-tab ${m.draftKind === 'text' ? 'active' : ''}" data-ch-draft-kind="text"># Текстовый канал</button>
+                <button type="button" class="sp-picker-tab ${m.draftKind === 'voice' ? 'active' : ''}" data-ch-draft-kind="voice">🔊 Голосовой канал</button>
+              </div>
+            </div>
+
             <div class="form-grid-2">
               <div class="form-field">
-                <label for="sp-name">Название пространства</label>
-                <input id="sp-name" class="form-input" type="text" required value="${esc(existing ? existing.name : '')}" placeholder="Например: Экономика и донат" />
+                <label for="ch-name-input">Название канала</label>
+                <input id="ch-name-input" class="form-input" type="text" required value="${esc(m.draftName)}" placeholder="${m.draftKind === 'voice' ? 'Например: Штаб разработки' : 'Например: релизы-и-патчи'}" />
               </div>
               <div class="form-field">
-                <label for="sp-letter">Короткая буква / метка (1–2 симв.)</label>
-                <input id="sp-letter" class="form-input" type="text" maxlength="2" value="${esc(existing ? getSpaceVisual(existing).letter : '')}" placeholder="Э" />
+                <label for="ch-topic-input">Тема / Описание</label>
+                <input id="ch-topic-input" class="form-input" type="text" value="${esc(m.draftTopic)}" placeholder="Для чего нужен этот канал..." />
               </div>
             </div>
 
-            <div class="form-field">
-              <label>Цвет пространства</label>
-              <div class="color-swatch-row">
-                ${SWATCH_COLORS_8.map(
-                  (c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`
-                ).join('')}
+            <div class="cu-private-toggle-bar">
+              <div style="display:flex;align-items:center;gap:8px">
+                ${iconSvg('lock', 14)}
+                <span><strong>Закрытый канал:</strong> ${m.draftPrivate ? 'Доступ только выбранным ролям' : 'Открыт команде по умолчанию'}</span>
               </div>
+              <button type="button" class="btn btn-xs" id="ch-toggle-private-btn">${m.draftPrivate ? 'Сделать открытым' : '🔒 Сделать закрытым'}</button>
             </div>
-
-            <div class="form-field">
-              <label for="sp-desc">Описание</label>
-              <input id="sp-desc" class="form-input" type="text" value="${esc(existing ? existing.description || '' : '')}" placeholder="За что отвечает это пространство..." />
-            </div>
-
-            ${
-              !isEdit
-                ? `<div class="form-field">
-                    <label for="sp-init-branch">Стартовая ветка (создастся в папке «Основное»)</label>
-                    <input id="sp-init-branch" class="form-input" type="text" value="Борда задач" />
-                  </div>`
-                : ''
-            }
 
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-                <div class="rbac-section-title" style="margin:0">Быстрые права по ролям</div>
-                ${
-                  isEdit
-                    ? `<button type="button" class="btn btn-xs" data-open-perms="space" data-space-id="${esc(existing.id)}">${iconSvg('shield', 12)} Полная матрица + исключения</button>`
-                    : ''
-                }
+                <div class="rbac-section-title" style="margin:0">Права доступа по ролям</div>
+                ${isEdit ? `<button type="button" class="btn btn-xs" data-open-perms="channel" data-channel-id="${esc(m.channelId)}">${iconSvg('shield', 12)} Матрица + исключения</button>` : ''}
               </div>
               <div class="rbac-rows">
                 ${state.roles
                   .map((role) => {
-                    const curLvl = role.isOwner ? 'edit' : draftPerms[role.id] || 'none';
+                    const curLvl = role.isOwner ? 'edit' : m.draftPerms[role.id] || 'none';
                     return `
                       <div class="rbac-row">
                         <div class="rbac-entity">
@@ -2447,16 +3228,139 @@
                         <div class="rbac-segment">
                           ${levels
                             .map(
-                              (lv) => `
-                              <button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}"
-                                      data-draft-space-perm="${esc(role.id)}" data-perm-level="${lv.id}"
-                                      ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>
-                            `
+                              (lv) => `<button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}" data-ch-draft-perm="${esc(role.id)}" data-perm-level="${lv.id}" ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>`
                             )
                             .join('')}
                         </div>
                       </div>
                     `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button>
+            <button type="submit" class="btn btn-primary">${isEdit ? 'Сохранить канал' : 'Создать канал'}</button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
+  function renderSpaceModalHtml(root) {
+    const srv = getActiveServer();
+    const m = state.modal;
+    const isEdit = Boolean(m.spaceId);
+    const levels = [{ id: 'none', label: 'Нет' }, { id: 'view', label: 'Просмотр' }, { id: 'comment', label: 'Коммент.' }, { id: 'edit', label: 'Редакт.' }];
+
+    const previewSpace = {
+      name: m.draftName || 'Новое пространство',
+      color: m.draftColor,
+      iconType: m.draftIconTab,
+      iconValue: m.draftIconValue,
+      shortLetter: m.draftLetter,
+      imageDataUrl: m.draftImageUrl
+    };
+
+    let tabBodyHtml = '';
+    if (m.draftIconTab === 'icon') {
+      const presets = state.spaceIconPresets.length
+        ? state.spaceIconPresets
+        : ['lightbulb', 'code', 'book', 'shield', 'palette', 'flame', 'cpu', 'rocket', 'star', 'crown', 'bug', 'server', 'trophy', 'map', 'lock', 'bolt', 'compass', 'wrench', 'layers', 'sparkles'].map((id) => ({ id, name: id }));
+      tabBodyHtml = `
+        <div class="sp-icon-grid">
+          ${presets
+            .map(
+              (ic) => `
+              <button type="button" class="sp-icon-opt ${m.draftIconValue === ic.id ? 'active' : ''}" data-pick-sp-icon="${esc(ic.id)}" title="${esc(ic.name)}" style="color:${esc(m.draftColor)}">
+                ${iconSvg(ic.id, 17)}
+              </button>
+            `
+            )
+            .join('')}
+        </div>
+      `;
+    } else if (m.draftIconTab === 'letter') {
+      tabBodyHtml = `
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <input id="sp-letter-input" class="form-input" style="width:90px;text-align:center;font-weight:700" type="text" maxlength="2" value="${esc(m.draftLetter)}" placeholder="A" />
+            <span style="font-size:12px;color:var(--text-muted)">Введите 1–2 буквы или выберите эмодзи:</span>
+          </div>
+          <div class="sp-icon-grid">
+            ${EMOJI_PRESETS.map((em) => `<button type="button" class="sp-icon-opt ${m.draftLetter === em ? 'active' : ''}" data-pick-sp-emoji="${esc(em)}" style="font-size:16px">${em}</button>`).join('')}
+          </div>
+        </div>
+      `;
+    } else {
+      tabBodyHtml = `
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm" id="sp-upload-img-btn">Загрузить PNG / JPG / SVG</button>
+          <input id="sp-img-file-input" type="file" accept="image/*" class="hidden" />
+          ${m.draftImageUrl ? `<button type="button" class="btn btn-xs btn-ghost" id="sp-reset-img-btn">Сбросить фото</button>` : `<span style="font-size:12px;color:var(--text-muted)">Изображение отобразится в боковом меню и крошках</span>`}
+        </div>
+      `;
+    }
+
+    root.innerHTML = `
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title">${isEdit ? 'Редактировать пространство' : 'Создать пространство'}</h2>
+            <p class="modal-subtitle">Сервер: ${esc(srv.name)} · CRM-локонио Icon Customizer + RBAC</p>
+          </div>
+          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
+        </div>
+
+        <form id="space-editor-form">
+          <div class="modal-body">
+            <!-- Live Preview + Color Swatches -->
+            <div class="sp-preview-bar">
+              ${renderSpaceAvatarHtml(previewSpace, 44)}
+              <div style="flex:1;min-width:0">
+                <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет иконки и пространства</div>
+                <div class="color-swatch-row" style="align-items:center">
+                  ${state.spaceColorPresets.map((c) => `<button type="button" class="color-swatch-btn ${m.draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}
+                  <input id="sp-custom-color" class="sp-custom-color-input" type="color" value="${esc(m.draftColor)}" title="Свой цвет" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 3-Tab CRM-локонио Icon Picker -->
+            <div>
+              <div class="sp-picker-tabs">
+                <button type="button" class="sp-picker-tab ${m.draftIconTab === 'icon' ? 'active' : ''}" data-sp-icon-tab="icon">Иконки (20)</button>
+                <button type="button" class="sp-picker-tab ${m.draftIconTab === 'letter' ? 'active' : ''}" data-sp-icon-tab="letter">Буква / Эмодзи</button>
+                <button type="button" class="sp-picker-tab ${m.draftIconTab === 'image' ? 'active' : ''}" data-sp-icon-tab="image">Своё фото</button>
+              </div>
+              ${tabBodyHtml}
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="sp-name">Название пространства</label>
+                <input id="sp-name" class="form-input" type="text" required value="${esc(m.draftName)}" placeholder="Например: Экономика и донат" />
+              </div>
+              <div class="form-field">
+                <label for="sp-desc">Описание</label>
+                <input id="sp-desc" class="form-input" type="text" value="${esc(m.draftDesc)}" placeholder="За что отвечает пространство..." />
+              </div>
+            </div>
+
+            ${!isEdit ? `<div class="form-field"><label for="sp-init-branch">Стартовая ветка (в папке «Основное»)</label><input id="sp-init-branch" class="form-input" type="text" value="Борда задач" /></div>` : ''}
+
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                <div class="rbac-section-title" style="margin:0">Быстрые права по ролям</div>
+                ${isEdit ? `<button type="button" class="btn btn-xs" data-open-perms="space" data-space-id="${esc(m.spaceId)}">${iconSvg('shield', 12)} Полная матрица + исключения</button>` : ''}
+              </div>
+              <div class="rbac-rows">
+                ${state.roles
+                  .map((role) => {
+                    const curLvl = role.isOwner ? 'edit' : m.draftPerms[role.id] || 'none';
+                    return `<div class="rbac-row"><div class="rbac-entity"><span class="role-dot" style="background:${esc(role.color)}"></span><span style="font-size:12.5px;font-weight:600">${esc(role.name)}</span></div><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}" data-draft-space-perm="${esc(role.id)}" data-perm-level="${lv.id}" ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>`).join('')}</div></div>`;
                   })
                   .join('')}
               </div>
@@ -2472,46 +3376,63 @@
     `;
   }
 
+  function renderProfileModalHtml(root) {
+    const p = state.userProfile;
+    const draftColor = state.modal.draftColor || p.avatarColor;
+    root.innerHTML = `
+      <div class="modal-card">
+        <div class="modal-header">
+          <div><h2 class="modal-title">${iconSvg('cog', 16)} Настройки профиля</h2><p class="modal-subtitle">Аккаунт, внешний вид и предпочтения CRM Laconio</p></div>
+          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
+        </div>
+        <form id="profile-settings-form">
+          <div class="modal-body">
+            <div style="display:flex;align-items:center;gap:14px">
+              <span class="avatar-circle" style="width:44px;height:44px;font-size:15px;background:${esc(draftColor)}">${esc(computeInitials(p.name))}</span>
+              <div style="flex:1">
+                <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет аватара</div>
+                <div class="color-swatch-row">${SWATCH_COLORS_6.map((c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}</div>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-field"><label for="prof-name">Имя</label><input id="prof-name" class="form-input" type="text" required value="${esc(p.name)}" /></div>
+              <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+            </div>
+            <div class="cu-private-toggle-bar">
+              <div style="display:flex;align-items:center;gap:9px">${iconSvg('google', 16)}<div><div style="font-weight:600;color:var(--text-primary)">Google-аккаунт (Antigravity Widget)</div><div style="font-size:11.5px;color:${p.googleVerified ? 'var(--cu-green-text)' : 'var(--text-muted)'}">${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}</div></div></div>
+              <button type="button" class="btn btn-xs ${p.googleVerified ? '' : 'btn-primary'}" id="profile-toggle-google-btn">${p.googleVerified ? 'Отключить' : 'Подтвердить'}</button>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-field"><label for="prof-theme">Тема интерфейса</label><select id="prof-theme" class="form-select"><option value="light" ${state.theme === 'light' ? 'selected' : ''}>Светлая CRM-локонио</option><option value="dark" ${state.theme === 'dark' ? 'selected' : ''}>Тёмная CRM-локонио</option></select></div>
+              <div class="form-field"><label for="prof-default-model">ИИ-модель по умолчанию</label><select id="prof-default-model" class="form-select">${state.aiModelsFlat.map((m) => `<option value="${esc(m.id)}" ${p.defaultModelId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <label class="pref-toggle-row"><span>Уведомления о задачах ИИ на проверке</span><input id="prof-pref-ai" type="checkbox" ${p.prefs.notifyAiApproval ? 'checked' : ''} /></label>
+              <label class="pref-toggle-row"><span>Звук сообщений в командном чате</span><input id="prof-pref-sound" type="checkbox" ${p.prefs.notifyChatSound ? 'checked' : ''} /></label>
+              <label class="pref-toggle-row"><span>Компактные карточки на доске</span><input id="prof-pref-compact" type="checkbox" ${p.prefs.compactCards ? 'checked' : ''} /></label>
+            </div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Сохранить</button></div>
+        </form>
+      </div>
+    `;
+  }
+
   function renderNewServerModalHtml(root) {
     const draftColor = state.modal.draftColor || '#3b82f6';
     root.innerHTML = `
       <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <h2 class="modal-title">${iconSvg('plus', 16)} Подключить новый сервер</h2>
-            <p class="modal-subtitle">Создаст полностью изолированное рабочее пространство (свои борды, БЗ и чат)</p>
-          </div>
-          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
-        </div>
+        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} Подключить новый сервер</h2><p class="modal-subtitle">Создаст полностью изолированное рабочее пространство</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <form id="new-server-form">
           <div class="modal-body">
-            <div class="form-field">
-              <label for="ns-name">Название сервера</label>
-              <input id="ns-name" class="form-input" type="text" required placeholder="Например: Laconio SkyBlock (Сервер 4)" />
-            </div>
+            <div class="form-field"><label for="ns-name">Название сервера</label><input id="ns-name" class="form-input" type="text" required placeholder="Например: Laconio SkyBlock (Сервер 4)" /></div>
             <div class="form-grid-2">
-              <div class="form-field">
-                <label for="ns-host">Локальный хост</label>
-                <input id="ns-host" class="form-input mono" type="text" value="localhost:25568" />
-              </div>
-              <div class="form-field">
-                <label for="ns-repo">Репозиторий</label>
-                <input id="ns-repo" class="form-input mono" type="text" value="laconio-skyblock (main)" />
-              </div>
+              <div class="form-field"><label for="ns-host">Локальный хост</label><input id="ns-host" class="form-input mono" type="text" value="localhost:25568" /></div>
+              <div class="form-field"><label for="ns-repo">Репозиторий</label><input id="ns-repo" class="form-input mono" type="text" value="laconio-skyblock (main)" /></div>
             </div>
-            <div class="form-field">
-              <label>Цвет проекта</label>
-              <div class="color-swatch-row">
-                ${SWATCH_COLORS_6.map(
-                  (c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`
-                ).join('')}
-              </div>
-            </div>
+            <div class="form-field"><label>Цвет проекта</label><div class="color-swatch-row">${SWATCH_COLORS_6.map((c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}</div></div>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button>
-            <button type="submit" class="btn btn-primary">Подключить сервер</button>
-          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Подключить сервер</button></div>
         </form>
       </div>
     `;
@@ -2520,32 +3441,13 @@
   function renderNewBranchModalHtml(root) {
     root.innerHTML = `
       <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <h2 class="modal-title">${iconSvg('plus', 16)} Новая ветка в папке</h2>
-            <p class="modal-subtitle">Добавит новую рабочую доску, страницу Docs или чат</p>
-          </div>
-          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
-        </div>
+        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} Новая ветка в папке</h2><p class="modal-subtitle">Добавит новую рабочую доску, страницу Docs или чат</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <form id="new-branch-form">
           <div class="modal-body">
-            <div class="form-field">
-              <label for="nb-name">Название ветки</label>
-              <input id="nb-name" class="form-input" type="text" required placeholder="Например: Баланс боссов" />
-            </div>
-            <div class="form-field">
-              <label for="nb-type">Тип ветки</label>
-              <select id="nb-type" class="form-select">
-                <option value="dev-board">Борда задач (Доска + Список)</option>
-                <option value="kb">База знаний (ClickUp Docs)</option>
-                <option value="chat">Канал чата</option>
-              </select>
-            </div>
+            <div class="form-field"><label for="nb-name">Название ветки</label><input id="nb-name" class="form-input" type="text" required placeholder="Например: Баланс боссов" /></div>
+            <div class="form-field"><label for="nb-type">Тип ветки</label><select id="nb-type" class="form-select"><option value="dev-board">Борда задач (Доска + Список)</option><option value="kb">База знаний (CRM-локонио Docs)</option><option value="chat">Канал чата</option></select></div>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button>
-            <button type="submit" class="btn btn-primary">Создать ветку</button>
-          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать ветку</button></div>
         </form>
       </div>
     `;
@@ -2553,144 +3455,36 @@
 
   function renderPermissionsModalHtml(root, target) {
     const resolved = resolvePermissionTarget(target);
-    if (!resolved || !resolved.entity) {
-      closeModal();
-      return;
-    }
+    if (!resolved || !resolved.entity) { closeModal(); return; }
     const entity = resolved.entity;
-    entity.permissions = entity.permissions || {
-      owner: 'edit',
-      partner: 'view',
-      coder: 'edit',
-      designer: 'view',
-      moderator: 'view'
-    };
+    entity.permissions = entity.permissions || { owner: 'edit', partner: 'view', coder: 'edit', designer: 'view', moderator: 'view' };
     entity.userOverrides = entity.userOverrides || [];
-
     const isPrivate = Object.entries(entity.permissions).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
+    const levels = [{ id: 'none', label: 'Нет' }, { id: 'view', label: 'Просмотр' }, { id: 'comment', label: 'Коммент.' }, { id: 'edit', label: 'Редакт.' }];
 
-    const levels = [
-      { id: 'none', label: 'Нет' },
-      { id: 'view', label: 'Просмотр' },
-      { id: 'comment', label: 'Коммент.' },
-      { id: 'edit', label: 'Редакт.' }
-    ];
-
-    const roleRowsHtml = state.roles
-      .map((role) => {
-        const currentLvl = role.isOwner ? 'edit' : entity.permissions[role.id] || 'none';
-        return `
-          <div class="rbac-row">
-            <div class="rbac-entity">
-              <span class="role-dot" style="background:${esc(role.color)};width:8px;height:8px"></span>
-              <div>
-                <div style="font-weight:600;font-size:13px">${esc(role.name)}</div>
-                <div style="font-size:10.5px;color:var(--text-muted)">${esc(role.badge)}</div>
-              </div>
-            </div>
-            <div class="rbac-segment">
-              ${levels
-                .map(
-                  (lv) => `
-                  <button type="button" class="rbac-seg-btn ${currentLvl === lv.id ? `active-${lv.id}` : ''}"
-                          data-set-role-perm="${esc(role.id)}" data-perm-level="${lv.id}"
-                          ${role.isOwner ? 'disabled title="Владелец всегда имеет полный доступ"' : ''}>${lv.label}</button>
-                `
-                )
-                .join('')}
-            </div>
-          </div>
-        `;
-      })
-      .join('');
+    const roleRowsHtml = state.roles.map((role) => {
+      const curLvl = role.isOwner ? 'edit' : entity.permissions[role.id] || 'none';
+      return `<div class="rbac-row"><div class="rbac-entity"><span class="role-dot" style="background:${esc(role.color)};width:8px;height:8px"></span><div><div style="font-weight:600;font-size:13px">${esc(role.name)}</div><div style="font-size:10.5px;color:var(--text-muted)">${esc(role.badge)}</div></div></div><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}" data-set-role-perm="${esc(role.id)}" data-perm-level="${lv.id}" ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>`).join('')}</div></div>`;
+    }).join('');
 
     const humanUsers = state.users.filter((u) => !u.isAI);
     const overridesHtml = entity.userOverrides.length
-      ? entity.userOverrides
-          .map((ov) => {
-            const u = getUser(ov.userId);
-            return `
-              <div class="rbac-row">
-                <div class="rbac-entity">
-                  <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
-                  <div>
-                    <div style="font-weight:600;font-size:12.5px">${esc(u.name)}</div>
-                    <div style="font-size:10.5px;color:var(--text-muted)">${esc(getRole(u.roleId).name)}</div>
-                  </div>
-                </div>
-                <div style="display:flex;align-items:center;gap:6px">
-                  <div class="rbac-segment">
-                    ${levels
-                      .map(
-                        (lv) => `
-                        <button type="button" class="rbac-seg-btn ${ov.access === lv.id ? `active-${lv.id}` : ''}"
-                                data-set-user-perm="${esc(ov.userId)}" data-perm-level="${lv.id}">${lv.label}</button>
-                      `
-                      )
-                      .join('')}
-                  </div>
-                  <button type="button" class="cu-icon-btn" data-remove-user-perm="${esc(ov.userId)}" title="Удалить">${iconSvg('close', 13)}</button>
-                </div>
-              </div>
-            `;
-          })
-          .join('')
+      ? entity.userOverrides.map((ov) => {
+          const u = getUser(ov.userId);
+          return `<div class="rbac-row"><div class="rbac-entity"><span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span><div><div style="font-weight:600;font-size:12.5px">${esc(u.name)}</div><div style="font-size:10.5px;color:var(--text-muted)">${esc(getRole(u.roleId).name)}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${ov.access === lv.id ? `active-${lv.id}` : ''}" data-set-user-perm="${esc(ov.userId)}" data-perm-level="${lv.id}">${lv.label}</button>`).join('')}</div><button type="button" class="cu-icon-btn" data-remove-user-perm="${esc(ov.userId)}">${iconSvg('close', 13)}</button></div></div>`;
+        }).join('')
       : `<div style="font-size:12px;color:var(--text-muted)">Индивидуальных исключений нет — действуют права ролей.</div>`;
 
     const availableUsers = humanUsers.filter((u) => !entity.userOverrides.some((ov) => ov.userId === u.id));
-
     root.innerHTML = `
       <div class="modal-card wide">
-        <div class="modal-header">
-          <div>
-            <h2 class="modal-title">${iconSvg('shield', 16)} Поделиться и права доступа</h2>
-            <p class="modal-subtitle">${esc(resolved.label)}: <strong style="color:var(--text-primary)">${esc(resolved.name)}</strong></p>
-          </div>
-          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
-        </div>
-
+        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('shield', 16)} Поделиться и права доступа</h2><p class="modal-subtitle">${esc(resolved.label)}: <strong style="color:var(--text-primary)">${esc(resolved.name)}</strong></p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <div class="modal-body">
-          <div class="cu-private-toggle-bar">
-            <div style="display:flex;align-items:center;gap:8px">
-              ${iconSvg('lock', 14)}
-              <span><strong>Приватность (Discord RBAC):</strong> ${isPrivate ? 'Ограничено для части ролей' : 'Открыто всем ролям'}</span>
-            </div>
-            <button type="button" class="btn btn-xs" id="toggle-private-lock-btn">${isPrivate ? 'Открыть всем' : 'Сделать приватным'}</button>
-          </div>
-
-          <div>
-            <div class="rbac-section-title">Права по ролям</div>
-            <div class="rbac-rows">${roleRowsHtml}</div>
-          </div>
-
-          <div>
-            <div class="rbac-section-title">Индивидуальные исключения (пользователи)</div>
-            <div class="rbac-rows">${overridesHtml}</div>
-            ${
-              availableUsers.length
-                ? `
-                  <div class="override-add-row">
-                    <select id="override-user-select" class="form-select" style="flex:1">
-                      ${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(getRole(u.roleId).name)})</option>`).join('')}
-                    </select>
-                    <select id="override-level-select" class="form-select">
-                      <option value="edit">Редактирование</option>
-                      <option value="comment" selected>Комментарии</option>
-                      <option value="view">Только просмотр</option>
-                      <option value="none">Нет доступа</option>
-                    </select>
-                    <button type="button" class="btn btn-primary btn-sm" id="add-override-btn">+ Добавить</button>
-                  </div>
-                `
-                : ''
-            }
-          </div>
+          <div class="cu-private-toggle-bar"><div style="display:flex;align-items:center;gap:8px">${iconSvg('lock', 14)}<span><strong>Приватность (Discord RBAC):</strong> ${isPrivate ? 'Ограничено для части ролей' : 'Открыто всем ролям'}</span></div><button type="button" class="btn btn-xs" id="toggle-private-lock-btn">${isPrivate ? 'Открыть всем' : 'Сделать приватным'}</button></div>
+          <div><div class="rbac-section-title">Права по ролям</div><div class="rbac-rows">${roleRowsHtml}</div></div>
+          <div><div class="rbac-section-title">Индивидуальные исключения</div><div class="rbac-rows">${overridesHtml}</div>${availableUsers.length ? `<div class="override-add-row"><select id="override-user-select" class="form-select" style="flex:1">${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(getRole(u.roleId).name)})</option>`).join('')}</select><select id="override-level-select" class="form-select"><option value="edit">Редактирование</option><option value="comment" selected>Комментарии</option><option value="view">Только просмотр</option><option value="none">Нет доступа</option></select><button type="button" class="btn btn-primary btn-sm" id="add-override-btn">+ Добавить</button></div>` : ''}</div>
         </div>
-
-        <div class="modal-footer">
-          <span style="font-size:11.5px;color:var(--text-muted);margin-right:auto">Изменения применяются в реальном времени.</span>
-          <button type="button" class="btn btn-primary" data-close-modal="1">Готово</button>
-        </div>
+        <div class="modal-footer"><span style="font-size:11.5px;color:var(--text-muted);margin-right:auto">Изменения применяются в реальном времени.</span><button type="button" class="btn btn-primary" data-close-modal="1">Готово</button></div>
       </div>
     `;
   }
@@ -2698,11 +3492,7 @@
   function renderTaskDetailModalHtml(root, taskId) {
     const srv = getActiveServer();
     const task = (srv.devTasks || []).find((t) => t.id === taskId);
-    if (!task) {
-      closeModal();
-      return;
-    }
-
+    if (!task) { closeModal(); return; }
     const loc = findBranchLocation(state.activeBranchId);
     const branchAccess = getBranchEffectiveAccess(loc, state.activeRoleId);
     const taskAccess = getEffectiveAccess(task, state.activeRoleId);
@@ -2710,106 +3500,48 @@
     const commentable = canComment(branchAccess) && canComment(taskAccess);
     const assignee = getUser(task.assigneeId);
 
-    const linkedKbHtml = (task.linkedKbIds || [])
-      .map((kbId) => {
-        const art = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === kbId);
-        if (!art) return '';
-        return `<button type="button" class="kb-link-chip" data-open-kb="${esc(kbId)}" data-close-after="1">${iconSvg('book', 11)} ${esc(art.title)}</button>`;
-      })
-      .join('');
+    const linkedKbHtml = (task.linkedKbIds || []).map((kbId) => {
+      const art = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === kbId);
+      return art ? `<button type="button" class="kb-link-chip" data-open-kb="${esc(kbId)}" data-close-after="1">${iconSvg('book', 11)} ${esc(art.title)}</button>` : '';
+    }).join('');
+
+    const subtasksHtml = (task.subtasks || []).length
+      ? `<div><div class="rbac-section-title">Подзадачи (${task.subtasks.filter((s) => s.done).length}/${task.subtasks.length})</div><div style="display:flex;flex-direction:column;gap:5px">${task.subtasks.map((st) => `<label class="pref-toggle-row" style="justify-content:flex-start;gap:8px;cursor:pointer"><input type="checkbox" ${st.done ? 'checked' : ''} data-toggle-subtask="${esc(st.id)}" data-parent-task="${esc(task.id)}" style="accent-color:var(--cu-purple)" /><span class="cu-task-code">${esc(st.code)}</span><span style="${st.done ? 'text-decoration:line-through;opacity:0.6' : ''}">${esc(st.title)}</span></label>`).join('')}</div></div>`
+      : '';
 
     const aiBlockHtml = task.aiProposal
-      ? `
-        <div class="modal-ai-proposal">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-            <span class="model-badge ${getModelClass(task.aiProposal.agentModel)}">Предложение от ${esc(task.aiProposal.agentModel)}</span>
-            <span style="font-size:11px;font-weight:600;color:var(--cu-amber-text)">${
-              task.status === 'ai_review'
-                ? 'Ожидает одобрения разработчика'
-                : task.aiProposal.approvedBy
-                ? `Одобрено: ${esc(task.aiProposal.approvedBy)}`
-                : 'На доработке'
-            }</span>
-          </div>
-          <div style="font-size:13px;color:var(--text-primary)">${esc(task.aiProposal.summary)}</div>
-          <div class="cu-diff-line" style="white-space:normal">${esc(task.aiProposal.repoDiffSummary)}</div>
-          ${task.aiProposal.kbUpdatePreview ? `<div style="font-size:12px;color:var(--text-secondary)"><strong>Docs превью:</strong> ${esc(task.aiProposal.kbUpdatePreview)}</div>` : ''}
-          ${
-            task.status === 'ai_review'
-              ? `
-                <div style="display:flex;gap:8px;margin-top:4px">
-                  <button type="button" class="btn btn-success" data-approve-task="${esc(task.id)}" ${editable ? '' : 'disabled'}>Одобрить и закрыть</button>
-                  <button type="button" class="btn" data-reject-task="${esc(task.id)}" ${editable ? '' : 'disabled'}>Вернуть на доработку</button>
-                </div>
-              `
-              : ''
-          }
-        </div>
-      `
+      ? `<div class="modal-ai-proposal"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="model-badge ${getModelClass(task.aiProposal.agentModel)}">Предложение от ${esc(task.aiProposal.agentModel)}</span><span style="font-size:11px;font-weight:600;color:var(--cu-amber-text)">${task.status === 'ai_review' ? 'Ожидает одобрения разработчика' : task.aiProposal.approvedBy ? `Одобрено: ${esc(task.aiProposal.approvedBy)}` : 'На доработке'}</span></div><div style="font-size:13px;color:var(--text-primary)">${esc(task.aiProposal.summary)}</div><div class="cu-diff-line" style="white-space:normal">${esc(task.aiProposal.repoDiffSummary)}</div>${task.status === 'ai_review' ? `<div style="display:flex;gap:8px;margin-top:4px"><button type="button" class="btn btn-success" data-approve-task="${esc(task.id)}" ${editable ? '' : 'disabled'}>Одобрить и закрыть</button><button type="button" class="btn" data-reject-task="${esc(task.id)}" ${editable ? '' : 'disabled'}>Вернуть на доработку</button></div>` : ''}</div>`
       : '';
 
     const commentsHtml = (task.comments || []).length
-      ? task.comments
-          .map((c) => {
-            const author = getUser(c.authorId);
-            return `
-              <div class="comment-item">
-                <div class="chat-msg-meta">
-                  <span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)}">${esc(author.initials)}</span>
-                  <span class="chat-author">${esc(author.name)}</span>
-                  <span class="chat-time">${esc(c.time)}</span>
-                </div>
-                <div class="chat-text">${esc(c.text)}</div>
-              </div>
-            `;
-          })
-          .join('')
+      ? task.comments.map((c) => {
+          const author = getUser(c.authorId);
+          return `<div class="comment-item"><div class="chat-msg-meta"><span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)}">${esc(author.initials)}</span><span class="chat-author">${esc(author.name)}</span><span class="chat-time">${esc(c.time)}</span></div><div class="chat-text">${esc(c.text)}</div></div>`;
+        }).join('')
       : `<div style="font-size:12px;color:var(--text-muted)">Комментариев пока нет.</div>`;
 
     root.innerHTML = `
       <div class="modal-card wide">
         <div class="modal-header">
           <div>
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
-              <span class="cu-task-code">${esc(task.code)}</span>
-              ${task.source === 'mcp' ? `<span class="mcp-chip">Создано через MCP</span>` : `<span style="font-size:11px;color:var(--text-muted)">Создано человеком</span>`}
-              ${priorityFlagHtml(task.priority, true)}
-            </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span class="cu-task-code">${esc(task.code)}</span>${task.source === 'mcp' ? `<span class="mcp-chip">Создано через MCP</span>` : `<span style="font-size:11px;color:var(--text-muted)">Создано человеком</span>`}${priorityFlagHtml(task.priority, true)}</div>
             <h2 class="modal-title">${esc(task.title)}</h2>
           </div>
-          <div style="display:flex;gap:6px">
-            <button type="button" class="btn btn-xs" data-open-perms="task" data-task-id="${esc(task.id)}">${iconSvg('shield', 12)} Права</button>
-            <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
-          </div>
+          <div style="display:flex;gap:6px"><button type="button" class="btn btn-xs" data-open-perms="task" data-task-id="${esc(task.id)}">${iconSvg('shield', 12)} Права</button><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         </div>
-
         <div class="modal-body">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--bg-subtle);border-radius:8px">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span>
-              <span style="font-size:12.5px;font-weight:600">${esc(assignee.name)}</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px">
-              <label style="font-size:12px;color:var(--text-muted)" for="detail-status-select">Статус:</label>
-              <select id="detail-status-select" class="form-select" data-task-status-change="${esc(task.id)}" ${editable ? '' : 'disabled'}>
-                ${STATUS_COLUMNS.map((col) => `<option value="${col.id}" ${task.status === col.id ? 'selected' : ''}>${esc(col.title)}</option>`).join('')}
-              </select>
-            </div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12.5px;font-weight:600">${esc(assignee.name)}</span></div>
+            <div style="display:flex;align-items:center;gap:8px"><label style="font-size:12px;color:var(--text-muted)" for="detail-status-select">Статус:</label><select id="detail-status-select" class="form-select" data-task-status-change="${esc(task.id)}" ${editable ? '' : 'disabled'}>${STATUS_COLUMNS.map((col) => `<option value="${col.id}" ${task.status === col.id ? 'selected' : ''}>${esc(col.title)}</option>`).join('')}</select></div>
           </div>
-
           <div style="font-size:13.5px;color:var(--text-secondary);line-height:1.6">${esc(task.description)}</div>
+          ${subtasksHtml}
           ${linkedKbHtml ? `<div><div class="rbac-section-title">Связанные страницы Docs</div><div style="display:flex;flex-wrap:wrap;gap:6px">${linkedKbHtml}</div></div>` : ''}
           ${aiBlockHtml}
-
           <div>
             <div class="rbac-section-title">Комментарии (${(task.comments || []).length})</div>
             <div class="comments-list">${commentsHtml}</div>
-            <form id="task-comment-form" data-comment-task-id="${esc(task.id)}" style="margin-top:10px;display:flex;gap:8px">
-              <input id="task-comment-input" class="form-input" style="flex:1" type="text"
-                     placeholder="${commentable ? 'Добавить комментарий...' : 'Комментирование недоступно для роли'}"
-                     ${commentable ? '' : 'disabled'} />
-              <button type="submit" class="btn btn-primary btn-sm" ${commentable ? '' : 'disabled'}>Отправить</button>
-            </form>
+            <form id="task-comment-form" data-comment-task-id="${esc(task.id)}" style="margin-top:10px;display:flex;gap:8px"><input id="task-comment-input" class="form-input" style="flex:1" type="text" placeholder="${commentable ? 'Добавить комментарий...' : 'Комментирование недоступно'}" ${commentable ? '' : 'disabled'} /><button type="submit" class="btn btn-primary btn-sm" ${commentable ? '' : 'disabled'}>Отправить</button></form>
           </div>
         </div>
       </div>
@@ -2820,78 +3552,31 @@
     const srv = getActiveServer();
     const humanUsers = state.users.filter((u) => !u.isAI);
     const kbOptions = (srv.knowledgeBase && srv.knowledgeBase.articles) || [];
-
     root.innerHTML = `
       <div class="modal-card">
-        <div class="modal-header">
-          <div>
-            <h2 class="modal-title">${iconSvg('plus', 16)} Новая задача · ${esc(srv.shortName)}</h2>
-            <p class="modal-subtitle">Создайте вручную или симулируйте входящее событие через MCP</p>
-          </div>
-          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
-        </div>
-
+        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} Новая задача · ${esc(srv.shortName)}</h2><p class="modal-subtitle">Создайте вручную или симулируйте входящее событие через MCP</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <form id="create-task-form">
           <div class="modal-body">
-            <div class="form-field">
-              <label for="nt-source">Источник</label>
-              <select id="nt-source" class="form-select">
-                <option value="human">Создано человеком</option>
-                <option value="mcp">Симулировать входящую через MCP</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label for="nt-title">Название задачи</label>
-              <input id="nt-title" class="form-input" type="text" required placeholder="Например: Оптимизировать расход пара в Прессе Т2" />
-            </div>
-            <div class="form-field">
-              <label for="nt-desc">Описание</label>
-              <textarea id="nt-desc" class="form-textarea" rows="3" placeholder="Детали задачи или MCP-алерта..."></textarea>
+            <div class="form-field"><label for="nt-source">Источник</label><select id="nt-source" class="form-select"><option value="human">Создано человеком</option><option value="mcp">Симулировать входящую через MCP</option></select></div>
+            <div class="form-field"><label for="nt-title">Название задачи</label><input id="nt-title" class="form-input" type="text" required placeholder="Например: Оптимизировать расход пара в Прессе Т2" /></div>
+            <div class="form-field"><label for="nt-desc">Описание</label><textarea id="nt-desc" class="form-textarea" rows="3"></textarea></div>
+            <div class="form-grid-2">
+              <div class="form-field"><label for="nt-priority">Приоритет</label><select id="nt-priority" class="form-select"><option value="critical">Критично</option><option value="high" selected>Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option></select></div>
+              <div class="form-field"><label for="nt-assignee">Ответственный</label><select id="nt-assignee" class="form-select">${humanUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div>
             </div>
             <div class="form-grid-2">
-              <div class="form-field">
-                <label for="nt-priority">Приоритет</label>
-                <select id="nt-priority" class="form-select">
-                  <option value="critical">Критично</option>
-                  <option value="high" selected>Высокий</option>
-                  <option value="medium">Средний</option>
-                  <option value="low">Низкий</option>
-                </select>
-              </div>
-              <div class="form-field">
-                <label for="nt-assignee">Ответственный</label>
-                <select id="nt-assignee" class="form-select">
-                  ${humanUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-            <div class="form-grid-2">
-              <div class="form-field">
-                <label for="nt-status">Статус</label>
-                <select id="nt-status" class="form-select">
-                  ${STATUS_COLUMNS.map((c) => `<option value="${c.id}" ${defaultStatus === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}
-                </select>
-              </div>
-              <div class="form-field">
-                <label for="nt-kb">Связать с Docs</label>
-                <select id="nt-kb" class="form-select">
-                  <option value="">Без привязки</option>
-                  ${kbOptions.map((a) => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}
-                </select>
-              </div>
+              <div class="form-field"><label for="nt-status">Статус</label><select id="nt-status" class="form-select">${STATUS_COLUMNS.map((c) => `<option value="${c.id}" ${defaultStatus === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></div>
+              <div class="form-field"><label for="nt-kb">Связать с Docs</label><select id="nt-kb" class="form-select"><option value="">Без привязки</option>${kbOptions.map((a) => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}</select></div>
             </div>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button>
-            <button type="submit" class="btn btn-primary">Создать задачу</button>
-          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать задачу</button></div>
         </form>
       </div>
     `;
   }
 
   // =========================================================================
-  // Navigation, Server Switch & Task Actions
+  // Navigation & Actions
   // =========================================================================
 
   function switchServer(serverId) {
@@ -2903,8 +3588,10 @@
     state.aiTopicFilter = 'all';
     state.aiModelFilter = 'all';
     state.kbCategoryFilter = 'all';
+    state.obsZoom = 1;
+    state.obsPanX = 0;
+    state.obsPanY = 0;
 
-    // Select first dev-board or first branch in this server
     const firstDev = findFirstBranchByType('dev-board');
     if (firstDev) {
       state.activeBranchId = firstDev.branch.id;
@@ -2915,7 +3602,17 @@
       if (fl && fl.branches && fl.branches[0]) state.activeBranchId = fl.branches[0].id;
     }
     const firstKbArt = srv.knowledgeBase && srv.knowledgeBase.articles && srv.knowledgeBase.articles[0];
-    if (firstKbArt) state.activeKbArticleId = firstKbArt.id;
+    if (firstKbArt) {
+      state.activeKbArticleId = firstKbArt.id;
+      state.obsSelectedNodeId = firstKbArt.id;
+    }
+    // Reset active chat & voice channel to the new server's channels
+    if (voiceTimerHandle) { clearInterval(voiceTimerHandle); voiceTimerHandle = null; }
+    state.activeVoiceChannelId = null;
+    state.voiceSeconds = 0;
+    const srvChannels = getServerChannels(srv);
+    const firstText = srvChannels.find((c) => c.kind === 'text') || srvChannels[0];
+    state.activeChannelId = firstText ? firstText.id : null;
 
     showToast(`Переключён проект: ${srv.name}`, 'info');
     renderAll();
@@ -2923,21 +3620,33 @@
 
   function selectBranch(branchId) {
     const loc = findBranchLocation(branchId);
+    state.specialView = null;
     state.activeBranchId = loc.branch.id;
     state.expandedSpaceId = loc.space.id;
     state.openPopover = null;
     state.collapsedFolders.delete(loc.folder.id);
-
     if (loc.branch.type === 'kb') {
       if (loc.branch.articleId) state.activeKbArticleId = loc.branch.articleId;
       state.kbCategoryFilter = 'all';
     }
     if (loc.branch.type === 'dev-board') state.devFilter = 'all';
+    if (loc.branch.type === 'chat') {
+      const srv = getActiveServer();
+      const chs = getServerChannels(srv);
+      if (loc.branch.id === 'b-mod-chat') {
+        const modCh = chs.find((c) => c.id === 'ch-rpg-mod');
+        if (modCh) state.activeChannelId = modCh.id;
+      } else {
+        const genCh = chs.find((c) => c.kind === 'text');
+        if (genCh) state.activeChannelId = genCh.id;
+      }
+    }
     renderAll();
   }
 
   function openKbArticle(articleId) {
     const srv = getActiveServer();
+    state.specialView = null;
     state.activeKbArticleId = articleId;
     state.kbCategoryFilter = 'all';
     let targetBranchId = null;
@@ -2962,18 +3671,10 @@
     const simUser = getCurrentSimUser();
     task.status = 'done';
     task._fresh = true;
-    if (task.aiProposal) {
-      task.aiProposal.awaitingHumanApproval = false;
-      task.aiProposal.approvedBy = simUser.name;
-    }
+    if (task.aiProposal) { task.aiProposal.awaitingHumanApproval = false; task.aiProposal.approvedBy = simUser.name; }
     task.comments = task.comments || [];
     task.comments.push({ authorId: simUser.id, time: 'Только что', text: `Одобрено и закрыто разработчиком (${simUser.name}).` });
-    srv._activityLog.unshift({
-      id: `act-${Date.now()}`,
-      time: 'Только что',
-      model: task.aiProposal ? task.aiProposal.agentModel : null,
-      text: `${simUser.name} одобрил и закрыл ${task.code}.`
-    });
+    srv._activityLog.unshift({ id: `act-${Date.now()}`, time: 'Только что', model: task.aiProposal ? task.aiProposal.agentModel : null, text: `${simUser.name} одобрил и закрыл ${task.code}.` });
     showToast(`Задача ${task.code} одобрена и переведена в «Готово»`, 'success');
     renderAll();
     if (state.modal && state.modal.type === 'task-detail') renderModal();
@@ -2993,20 +3694,36 @@
     if (state.modal && state.modal.type === 'task-detail') renderModal();
   }
 
-  function addTeamChatMessage(text) {
+  function addTeamChatMessage(text, fromPanel) {
     const trimmed = text.trim();
     if (!trimmed) return;
     const srv = getActiveServer();
     const simUser = getCurrentSimUser();
-    srv.teamChat.push({
+    const targetCh = fromPanel ? getActiveTextChannel(srv) : getActiveChannel(srv);
+    if (!targetCh) return;
+    targetCh.messages = targetCh.messages || [];
+    targetCh.messages.push({
       id: `msg-${Date.now()}`,
-      channelId: 'chat',
       authorId: simUser.id,
       time: 'Только что',
       text: trimmed,
+      isAI: false,
       linkedTaskCode: null,
       linkedKbId: null
     });
+
+    // Quick AI reply when mentioning @AI or @Gemini in channel chat
+    if (/@(ai|ии|gemini|claude|gpt)/i.test(trimmed)) {
+      const m = getActiveModel();
+      targetCh.messages.push({
+        id: `msg-ai-${Date.now() + 1}`,
+        authorId: 'gemini-agent',
+        time: 'Только что',
+        modelTag: m.name,
+        isAI: true,
+        text: `Принял в канале **#${targetCh.name}** (${srv.shortName})! Модель **${m.name}** сверила контекст Базы знаний — если нужно применить правки на сервере, запустите задачу в правой панели ИИ-Агента.`
+      });
+    }
     renderAll();
   }
 
@@ -3018,92 +3735,253 @@
   }
 
   // =========================================================================
-  // Global Event Delegation
+  // Obsidian Graph Drag / Pan & Telemetry Hover Listeners
+  // =========================================================================
+
+  let dragState = null;
+
+  document.addEventListener('pointerdown', (e) => {
+    const nodeG = e.target.closest('[data-obs-drag]');
+    if (nodeG && state.specialView === 'obsidian-graph' && currentObsGraphCache) {
+      const id = nodeG.getAttribute('data-obs-drag');
+      const p = currentObsGraphCache.positions[id];
+      if (p) {
+        dragState = { kind: 'node', id, startX: e.clientX, startY: e.clientY, origX: p.x, origY: p.y, moved: false };
+      }
+      return;
+    }
+    if (e.target.id === 'obs-svg' && state.specialView === 'obsidian-graph') {
+      dragState = { kind: 'pan', startX: e.clientX, startY: e.clientY, origX: state.obsPanX, origY: state.obsPanY, moved: false };
+      e.target.classList.add('is-panning');
+    }
+  });
+
+  document.addEventListener('pointermove', (e) => {
+    // 24h Telemetry Chart Tooltip
+    const chartRect = e.target.closest('[data-chart-idx]');
+    const tip = document.getElementById('srv-chart-tooltip');
+    if (chartRect && tip) {
+      const stage = chartRect.closest('.srv-chart-stage');
+      if (stage) {
+        const box = stage.getBoundingClientRect();
+        tip.classList.remove('hidden');
+        tip.innerHTML = `<strong>${esc(chartRect.dataset.chartTime)}</strong> · TPS <span style="color:#4ade80">${esc(chartRect.dataset.chartTps)}</span> · MSPT ${esc(chartRect.dataset.chartMspt)}ms · Онлайн <span style="color:#a5b4fc">${esc(chartRect.dataset.chartOnline)}</span>`;
+        const lx = Math.min(box.width - 240, Math.max(8, e.clientX - box.left + 10));
+        tip.style.left = `${lx}px`;
+        tip.style.top = '8px';
+      }
+    } else if (tip && !tip.classList.contains('hidden')) {
+      tip.classList.add('hidden');
+    }
+
+    if (!dragState) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragState.moved = true;
+
+    if (dragState.kind === 'pan') {
+      state.obsPanX = dragState.origX + dx;
+      state.obsPanY = dragState.origY + dy;
+      const vp = document.getElementById('obs-viewport');
+      if (vp) vp.setAttribute('transform', `translate(${state.obsPanX}, ${state.obsPanY}) scale(${state.obsZoom})`);
+    } else if (dragState.kind === 'node') {
+      const srv = getActiveServer();
+      const nx = dragState.origX + dx / state.obsZoom;
+      const ny = dragState.origY + dy / state.obsZoom;
+      srv._obsPositions[dragState.id] = { x: nx, y: ny };
+      if (currentObsGraphCache) currentObsGraphCache.positions[dragState.id] = { x: nx, y: ny };
+      renderObsidianGraphView(document.getElementById('canvas-content'));
+    }
+  });
+
+  document.addEventListener('pointerup', () => {
+    const svg = document.getElementById('obs-svg');
+    if (svg) svg.classList.remove('is-panning');
+    if (dragState && dragState.moved) {
+      setTimeout(() => { dragState = null; }, 20);
+    } else {
+      dragState = null;
+    }
+  });
+
+  document.addEventListener('mouseover', (e) => {
+    if (state.specialView !== 'obsidian-graph') return;
+    const nEl = e.target.closest('[data-obs-node]');
+    if (nEl) applyObsidianHoverFocus(nEl.getAttribute('data-obs-node'));
+    else if (e.target.id === 'obs-svg') applyObsidianHoverFocus(null);
+  });
+
+  // =========================================================================
+  // Global Click / Change / Input / Submit Delegation
   // =========================================================================
 
   document.addEventListener('click', (e) => {
     const target = e.target;
 
-    // Laconio Logo Placeholder Upload Trigger
+    // Laconio Logo Placeholder Upload
     if (target.closest('#laconio-logo-btn')) {
       const fileInp = document.getElementById('laconio-logo-file');
       if (fileInp) fileInp.click();
       return;
     }
 
-    // Profile Settings Modal Trigger
-    if (target.closest('#sidebar-user-footer')) {
-      openProfileModal();
+    // Special Views (Server Analytics / Obsidian Graph)
+    const specBtn = target.closest('[data-open-special]');
+    if (specBtn) {
+      state.specialView = specBtn.dataset.openSpecial;
+      state.openPopover = null;
+      renderAll();
+      return;
+    }
+    if (target.closest('#exit-obsidian-btn')) {
+      state.specialView = null;
+      renderAll();
       return;
     }
 
-    // Create / Edit Space triggers
-    if (target.closest('#create-space-btn')) {
-      openSpaceModal(null);
+    // Server Analytics: Console Filter & Optimize with AI
+    const conFilterBtn = target.closest('[data-console-filter]');
+    if (conFilterBtn) {
+      state.consoleFilter = conFilterBtn.dataset.consoleFilter;
+      renderMainCanvas();
       return;
     }
+    const optBtn = target.closest('[data-optimize-consumer]');
+    if (optBtn) {
+      const targetName = optBtn.dataset.optimizeConsumer;
+      runCustomAgentPrompt(`Проведи профилирование и оптимизируй нагрузку «${targetName}» на сервере ${getActiveServer().shortName}, затем предложи патч на ревью.`);
+      return;
+    }
+
+    // Obsidian Controls (Mode / Theme / Layer / Zoom / Node Select)
+    const obsModeBtn = target.closest('[data-obs-mode]');
+    if (obsModeBtn) {
+      state.obsMode = obsModeBtn.dataset.obsMode;
+      renderMainCanvas();
+      return;
+    }
+    const obsThemeBtn = target.closest('[data-obs-theme]');
+    if (obsThemeBtn) {
+      state.obsDarkCanvas = obsThemeBtn.dataset.obsTheme === 'dark';
+      renderMainCanvas();
+      return;
+    }
+    const obsLayerBtn = target.closest('[data-obs-layer]');
+    if (obsLayerBtn) {
+      state.obsLayer = obsLayerBtn.dataset.obsLayer;
+      renderMainCanvas();
+      return;
+    }
+    const obsZoomBtn = target.closest('[data-obs-zoom]');
+    if (obsZoomBtn) {
+      const z = obsZoomBtn.dataset.obsZoom;
+      if (z === 'in') state.obsZoom = Math.min(1.8, +(state.obsZoom + 0.15).toFixed(2));
+      else if (z === 'out') state.obsZoom = Math.max(0.55, +(state.obsZoom - 0.15).toFixed(2));
+      else { state.obsZoom = 1; state.obsPanX = 0; state.obsPanY = 0; }
+      renderMainCanvas();
+      return;
+    }
+    if (target.closest('#close-obs-inspector-btn')) {
+      state.obsInspectorOpen = false;
+      renderMainCanvas();
+      return;
+    }
+    if (target.closest('#toggle-obs-inspector-btn')) {
+      state.obsInspectorOpen = !state.obsInspectorOpen;
+      renderMainCanvas();
+      return;
+    }
+    const obsNodeEl = target.closest('[data-obs-node]');
+    if (obsNodeEl && !target.closest('[data-toggle-subtask]') && !(dragState && dragState.moved)) {
+      state.obsSelectedNodeId = obsNodeEl.getAttribute('data-obs-node');
+      state.obsInspectorOpen = true;
+      renderMainCanvas();
+      return;
+    }
+
+    // Profile Settings Modal
+    if (target.closest('#sidebar-user-footer')) { openProfileModal(); return; }
+
+    // Create / Edit Space
+    if (target.closest('#create-space-btn')) { openSpaceModal(null); return; }
     const editSpaceBtn = target.closest('[data-edit-space]');
-    if (editSpaceBtn) {
-      e.stopPropagation();
-      openSpaceModal(editSpaceBtn.dataset.editSpace);
+    if (editSpaceBtn) { e.stopPropagation(); openSpaceModal(editSpaceBtn.dataset.editSpace); return; }
+
+    // Space Icon Customizer Tabs / Icons / Emoji / Upload
+    const spTabBtn = target.closest('[data-sp-icon-tab]');
+    if (spTabBtn && state.modal && state.modal.type === 'space') {
+      const nameInp = document.getElementById('sp-name');
+      const descInp = document.getElementById('sp-desc');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (descInp) state.modal.draftDesc = descInp.value;
+      state.modal.draftIconTab = spTabBtn.dataset.spIconTab;
+      renderModal();
+      return;
+    }
+    const spIconPick = target.closest('[data-pick-sp-icon]');
+    if (spIconPick && state.modal && state.modal.type === 'space') {
+      const nameInp = document.getElementById('sp-name');
+      const descInp = document.getElementById('sp-desc');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (descInp) state.modal.draftDesc = descInp.value;
+      state.modal.draftIconValue = spIconPick.dataset.pickSpIcon;
+      renderModal();
+      return;
+    }
+    const spEmojiPick = target.closest('[data-pick-sp-emoji]');
+    if (spEmojiPick && state.modal && state.modal.type === 'space') {
+      const nameInp = document.getElementById('sp-name');
+      const descInp = document.getElementById('sp-desc');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (descInp) state.modal.draftDesc = descInp.value;
+      state.modal.draftLetter = spEmojiPick.dataset.pickSpEmoji;
+      renderModal();
+      return;
+    }
+    if (target.closest('#sp-upload-img-btn')) {
+      const f = document.getElementById('sp-img-file-input');
+      if (f) f.click();
+      return;
+    }
+    if (target.closest('#sp-reset-img-btn') && state.modal && state.modal.type === 'space') {
+      state.modal.draftImageUrl = null;
+      state.modal.draftIconTab = 'icon';
+      renderModal();
       return;
     }
 
-    // New Server Modal trigger
-    if (target.closest('#open-new-server-btn')) {
-      openNewServerModal();
-      return;
-    }
-
-    // New Branch from Breadcrumb Folder Menu
+    // New Server & New Branch
+    if (target.closest('#open-new-server-btn')) { openNewServerModal(); return; }
     const newBranchBtn = target.closest('[data-new-branch-folder]');
-    if (newBranchBtn) {
-      openNewBranchModal(newBranchBtn.dataset.spaceId, newBranchBtn.dataset.newBranchFolder);
-      return;
-    }
+    if (newBranchBtn) { openNewBranchModal(newBranchBtn.dataset.spaceId, newBranchBtn.dataset.newBranchFolder); return; }
 
-    // Popover Toggles (Server Switcher, Role Switcher, Model Dropdown, Breadcrumbs)
-    if (target.closest('#server-status-btn')) {
-      state.openPopover = state.openPopover === 'server' ? null : 'server';
-      renderAll();
-      return;
-    }
-    if (target.closest('#role-dropdown-btn')) {
-      state.openPopover = state.openPopover === 'role' ? null : 'role';
-      renderAll();
-      return;
-    }
-    if (target.closest('#model-dropdown-btn')) {
-      state.openPopover = state.openPopover === 'model' ? null : 'model';
-      renderAll();
-      return;
-    }
+    // Popover Toggles
+    if (target.closest('#server-status-btn')) { state.openPopover = state.openPopover === 'server' ? null : 'server'; renderAll(); return; }
+    if (target.closest('#role-dropdown-btn')) { state.openPopover = state.openPopover === 'role' ? null : 'role'; renderAll(); return; }
+    if (target.closest('#model-dropdown-btn')) { state.openPopover = state.openPopover === 'model' ? null : 'model'; renderAll(); return; }
     const crumbToggle = target.closest('[data-toggle-crumb]');
     if (crumbToggle) {
-      const which = crumbToggle.dataset.toggleCrumb;
-      state.openPopover = state.openPopover === which ? null : which;
+      const w = crumbToggle.dataset.toggleCrumb;
+      state.openPopover = state.openPopover === w ? null : w;
       renderAll();
       return;
     }
 
-    // Switch Active Server
+    // Server Switch
     const swServerBtn = target.closest('[data-switch-server]');
-    if (swServerBtn) {
-      switchServer(swServerBtn.dataset.switchServer);
-      return;
-    }
+    if (swServerBtn) { switchServer(swServerBtn.dataset.switchServer); return; }
 
-    // Model + Effort Selection inside Antigravity Model Dropdown
+    // Minimal Antigravity Model + Hover-Effort Flyout Selection
     const pickModelEl = target.closest('[data-pick-model]');
     if (pickModelEl) {
       const mId = pickModelEl.dataset.pickModel;
       const eff = pickModelEl.dataset.pickEffort;
-      const found = getAllModelsFlat().find((m) => m.id === mId);
+      const found = state.aiModelsFlat.find((m) => m.id === mId);
       if (found) {
         state.activeModelId = found.id;
         state.activeEffort = eff || (found.efforts && found.efforts.includes(state.activeEffort) ? state.activeEffort : found.defaultEffort);
         state.openPopover = null;
-        showToast(`Выбрана модель: ${found.name} (${state.activeEffort})`, 'info');
+        showToast(`${found.name} (${state.activeEffort})`, 'info');
         renderAll();
       }
       return;
@@ -3113,10 +3991,7 @@
     const featToggleBtn = target.closest('[data-toggle-ai-feat]');
     if (featToggleBtn) {
       const ft = state.aiFeatureToggles.find((f) => f.id === featToggleBtn.dataset.toggleAiFeat);
-      if (ft) {
-        ft.enabled = !ft.enabled;
-        renderRightPanel();
-      }
+      if (ft) { ft.enabled = !ft.enabled; renderRightPanel(); }
       return;
     }
 
@@ -3128,48 +4003,47 @@
       return;
     }
     const widgetCmdBtn = target.closest('[data-widget-cmd]');
-    if (widgetCmdBtn) {
-      runCustomAgentPrompt(widgetCmdBtn.dataset.widgetCmd);
-      return;
-    }
+    if (widgetCmdBtn) { runCustomAgentPrompt(widgetCmdBtn.dataset.widgetCmd); return; }
 
-    // Close open popover when clicking outside popovers
+    // Close open popover when clicking outside
     if (state.openPopover && !target.closest('.cu-popover') && !target.closest('.popover-anchor')) {
       state.openPopover = null;
       renderAll();
     }
 
-    // Modal Backdrop / Close
-    if (target.id === 'modal-root' || target.closest('[data-close-modal]')) {
-      closeModal();
-      return;
-    }
+    // Modal close
+    if (target.id === 'modal-root' || target.closest('[data-close-modal]')) { closeModal(); return; }
 
-    // Swatch Picker inside Profile / Space / New Server Modals
+    // Swatch Picker inside Modals
     const swatchBtn = target.closest('[data-pick-swatch]');
     if (swatchBtn && state.modal) {
+      if (state.modal.type === 'space') {
+        const nameInp = document.getElementById('sp-name');
+        const descInp = document.getElementById('sp-desc');
+        if (nameInp) state.modal.draftName = nameInp.value;
+        if (descInp) state.modal.draftDesc = descInp.value;
+      }
       state.modal.draftColor = swatchBtn.dataset.pickSwatch;
       renderModal();
       return;
     }
 
-    // Draft Space Permissions inside Create/Edit Space Modal
+    // Draft Space Permissions
     const draftPermBtn = target.closest('[data-draft-space-perm]');
     if (draftPermBtn && state.modal && state.modal.type === 'space') {
+      const nameInp = document.getElementById('sp-name');
+      const descInp = document.getElementById('sp-desc');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (descInp) state.modal.draftDesc = descInp.value;
       state.modal.draftPerms[draftPermBtn.dataset.draftSpacePerm] = draftPermBtn.dataset.permLevel;
       renderModal();
       return;
     }
 
-    // Toggle Google Verified inside Profile Modal
+    // Profile Google Verification toggle
     if (target.closest('#profile-toggle-google-btn')) {
       state.userProfile.googleVerified = !state.userProfile.googleVerified;
-      showToast(
-        state.userProfile.googleVerified
-          ? `Google-почта ${state.userProfile.email} подтверждена`
-          : 'Google-аккаунт отключён',
-        state.userProfile.googleVerified ? 'success' : 'info'
-      );
+      showToast(state.userProfile.googleVerified ? `Google-почта ${state.userProfile.email} подтверждена` : 'Google-аккаунт отключён', state.userProfile.googleVerified ? 'success' : 'info');
       renderModal();
       renderRightPanel();
       return;
@@ -3179,11 +4053,11 @@
     if (target.closest('#theme-toggle-btn')) {
       state.theme = state.theme === 'light' ? 'dark' : 'light';
       renderTopbar();
-      showToast(state.theme === 'dark' ? 'Включена тёмная тема ClickUp' : 'Включена светлая тема ClickUp', 'info');
+      showToast(state.theme === 'dark' ? 'Включена тёмная тема CRM-локонио' : 'Включена светлая тема CRM-локонио', 'info');
       return;
     }
 
-    // Role Switcher
+    // Role Switch
     const roleBtn = target.closest('[data-sim-role]');
     if (roleBtn) {
       state.activeRoleId = roleBtn.dataset.simRole;
@@ -3194,14 +4068,108 @@
     }
 
     // Right Drawer Toggle
-    if (target.closest('#toggle-right-panel-btn')) {
-      state.rightPanelOpen = !state.rightPanelOpen;
-      renderTopbar();
+    if (target.closest('#toggle-right-panel-btn')) { state.rightPanelOpen = !state.rightPanelOpen; renderTopbar(); return; }
+    if (target.closest('#close-right-panel-btn')) { state.rightPanelOpen = false; renderTopbar(); return; }
+
+    // Chat & Voice Hub Controls
+    if (target.closest('#create-channel-btn') || target.closest('#create-channel-btn-top')) {
+      openChannelModal(null, 'text');
       return;
     }
-    if (target.closest('#close-right-panel-btn')) {
-      state.rightPanelOpen = false;
-      renderTopbar();
+    const createChBtn = target.closest('[data-create-channel]');
+    if (createChBtn) {
+      e.stopPropagation();
+      openChannelModal(null, createChBtn.dataset.createChannel || 'text');
+      return;
+    }
+    const editChBtn = target.closest('[data-edit-channel]');
+    if (editChBtn) {
+      e.stopPropagation();
+      openChannelModal(editChBtn.dataset.editChannel);
+      return;
+    }
+    const joinVoiceEl = target.closest('[data-join-voice]');
+    if (joinVoiceEl && !target.closest('[data-stop-card-click]')) {
+      joinVoiceChannel(joinVoiceEl.dataset.joinVoice);
+      return;
+    }
+    const selectChEl = target.closest('[data-select-channel]');
+    if (selectChEl && !target.closest('[data-stop-card-click]')) {
+      state.activeChannelId = selectChEl.dataset.selectChannel;
+      renderAll();
+      return;
+    }
+    if (target.closest('#voice-mute-btn')) {
+      state.voiceMuted = !state.voiceMuted;
+      if (!state.voiceMuted && state.voiceDeafened) state.voiceDeafened = false;
+      renderMainCanvas();
+      return;
+    }
+    if (target.closest('#voice-deafen-btn')) {
+      state.voiceDeafened = !state.voiceDeafened;
+      if (state.voiceDeafened) state.voiceMuted = true;
+      renderMainCanvas();
+      return;
+    }
+    if (target.closest('#voice-screen-btn')) {
+      state.voiceScreenShare = !state.voiceScreenShare;
+      showToast(state.voiceScreenShare ? 'Трансляция экрана запущена' : 'Трансляция экрана остановлена', 'info');
+      renderMainCanvas();
+      return;
+    }
+    if (target.closest('#voice-ai-summary-btn')) {
+      postAiVoiceSummary();
+      return;
+    }
+    if (target.closest('#voice-leave-btn')) {
+      leaveVoiceChannel();
+      return;
+    }
+    if (target.closest('#toggle-chat-members-btn')) {
+      state.chatMembersOpen = !state.chatMembersOpen;
+      renderMainCanvas();
+      return;
+    }
+
+    // Channel Editor Modal Controls
+    const chKindBtn = target.closest('[data-ch-draft-kind]');
+    if (chKindBtn && state.modal && state.modal.type === 'channel') {
+      const nameInp = document.getElementById('ch-name-input');
+      const topicInp = document.getElementById('ch-topic-input');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (topicInp) state.modal.draftTopic = topicInp.value;
+      state.modal.draftKind = chKindBtn.dataset.chDraftKind;
+      renderModal();
+      return;
+    }
+    if (target.closest('#ch-toggle-private-btn') && state.modal && state.modal.type === 'channel') {
+      const nameInp = document.getElementById('ch-name-input');
+      const topicInp = document.getElementById('ch-topic-input');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (topicInp) state.modal.draftTopic = topicInp.value;
+      state.modal.draftPrivate = !state.modal.draftPrivate;
+      if (state.modal.draftPrivate) {
+        state.modal.draftPerms.designer = 'none';
+        state.modal.draftPerms.moderator = 'none';
+      } else {
+        for (const r of state.roles) {
+          if (!r.isOwner && state.modal.draftPerms[r.id] === 'none') {
+            state.modal.draftPerms[r.id] = 'comment';
+          }
+        }
+      }
+      renderModal();
+      return;
+    }
+    const chDraftPermBtn = target.closest('[data-ch-draft-perm]');
+    if (chDraftPermBtn && state.modal && state.modal.type === 'channel') {
+      const nameInp = document.getElementById('ch-name-input');
+      const topicInp = document.getElementById('ch-topic-input');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (topicInp) state.modal.draftTopic = topicInp.value;
+      state.modal.draftPerms[chDraftPermBtn.dataset.chDraftPerm] = chDraftPermBtn.dataset.permLevel;
+      state.modal.draftPrivate = Object.entries(state.modal.draftPerms).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
+      renderModal();
       return;
     }
 
@@ -3214,18 +4182,14 @@
         spaceId: permBtn.dataset.spaceId,
         folderId: permBtn.dataset.folderId,
         branchId: permBtn.dataset.branchId,
-        taskId: permBtn.dataset.taskId
+        taskId: permBtn.dataset.taskId,
+        channelId: permBtn.dataset.channelId
       });
       return;
     }
     if (target.closest('#branch-perms-btn')) {
       const loc = findBranchLocation(state.activeBranchId);
-      openPermissionsModal({
-        kind: 'branch',
-        spaceId: loc.space.id,
-        folderId: loc.folder.id,
-        branchId: loc.branch.id
-      });
+      openPermissionsModal({ kind: 'branch', spaceId: loc.space.id, folderId: loc.folder.id, branchId: loc.branch.id });
       return;
     }
 
@@ -3236,16 +4200,16 @@
         const isPrivate = Object.entries(resolved.entity.permissions).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
         const nextLevel = isPrivate ? 'view' : 'none';
         for (const r of state.roles) {
-          if (!r.isOwner && (isPrivate ? resolved.entity.permissions[r.id] === 'none' : r.id !== 'coder')) {
-            resolved.entity.permissions[r.id] = nextLevel;
-          }
+          if (!r.isOwner && (isPrivate ? resolved.entity.permissions[r.id] === 'none' : r.id !== 'coder')) resolved.entity.permissions[r.id] = nextLevel;
+        }
+        if (state.modal.target.kind === 'channel') {
+          resolved.entity.isPrivate = !isPrivate;
         }
         renderModal();
         renderAll();
       }
       return;
     }
-
     const setRolePermBtn = target.closest('[data-set-role-perm]');
     if (setRolePermBtn && state.modal && state.modal.type === 'permissions') {
       const roleId = setRolePermBtn.dataset.setRolePerm;
@@ -3254,7 +4218,9 @@
       if (resolved && resolved.entity) {
         const prevLevel = resolved.entity.permissions[roleId];
         resolved.entity.permissions[roleId] = level;
-
+        if (state.modal.target.kind === 'channel') {
+          resolved.entity.isPrivate = Object.entries(resolved.entity.permissions).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
+        }
         if (state.modal.target.kind === 'space') {
           for (const fl of resolved.entity.folders || []) {
             if (level === 'none' || fl.permissions[roleId] === prevLevel || fl.permissions[roleId] === 'none') fl.permissions[roleId] = level;
@@ -3274,7 +4240,6 @@
       }
       return;
     }
-
     const setUserPermBtn = target.closest('[data-set-user-perm]');
     if (setUserPermBtn && state.modal && state.modal.type === 'permissions') {
       const resolved = resolvePermissionTarget(state.modal.target);
@@ -3286,7 +4251,6 @@
       }
       return;
     }
-
     const remUserBtn = target.closest('[data-remove-user-perm]');
     if (remUserBtn && state.modal && state.modal.type === 'permissions') {
       const resolved = resolvePermissionTarget(state.modal.target);
@@ -3297,7 +4261,6 @@
       }
       return;
     }
-
     if (target.closest('#add-override-btn') && state.modal && state.modal.type === 'permissions') {
       const userSel = document.getElementById('override-user-select');
       const levelSel = document.getElementById('override-level-select');
@@ -3319,7 +4282,6 @@
       renderSidebar();
       return;
     }
-
     const folderToggle = target.closest('[data-toggle-folder]');
     if (folderToggle && !target.closest('[data-open-perms]')) {
       const flId = folderToggle.dataset.toggleFolder;
@@ -3328,36 +4290,24 @@
       renderSidebar();
       return;
     }
-
     const branchEl = target.closest('[data-branch-id]');
-    if (branchEl && !target.closest('[data-open-perms]')) {
-      selectBranch(branchEl.dataset.branchId);
-      return;
-    }
+    if (branchEl && !target.closest('[data-open-perms]')) { selectBranch(branchEl.dataset.branchId); return; }
 
     if (target.closest('[data-jump-accessible]')) {
       const srv = getActiveServer();
       for (const sp of srv.spaces || []) {
         for (const fl of sp.folders || []) {
           for (const br of fl.branches || []) {
-            if (getBranchEffectiveAccess({ space: sp, folder: fl, branch: br }, state.activeRoleId) !== 'none') {
-              selectBranch(br.id);
-              return;
-            }
+            if (getBranchEffectiveAccess({ space: sp, folder: fl, branch: br }, state.activeRoleId) !== 'none') { selectBranch(br.id); return; }
           }
         }
       }
       return;
     }
 
-    // ClickUp View Mode Switch & List Groups
+    // View Modes, Filters, Approvals, Jump Links
     const viewModeBtn = target.closest('[data-dev-view]');
-    if (viewModeBtn) {
-      state.devViewMode = viewModeBtn.dataset.devView;
-      renderMainCanvas();
-      return;
-    }
-
+    if (viewModeBtn) { state.devViewMode = viewModeBtn.dataset.devView; renderMainCanvas(); return; }
     const listGroupHdr = target.closest('[data-toggle-list-group]');
     if (listGroupHdr) {
       const sid = listGroupHdr.dataset.toggleListGroup;
@@ -3366,48 +4316,20 @@
       renderMainCanvas();
       return;
     }
-
     const inlineAddBtn = target.closest('[data-inline-new-task]');
-    if (inlineAddBtn) {
-      openNewTaskModal(inlineAddBtn.dataset.inlineNewTask);
-      return;
-    }
-
+    if (inlineAddBtn) { openNewTaskModal(inlineAddBtn.dataset.inlineNewTask); return; }
     const devFilterBtn = target.closest('[data-dev-filter]');
-    if (devFilterBtn) {
-      state.devFilter = devFilterBtn.dataset.devFilter;
-      renderMainCanvas();
-      return;
-    }
-    if (target.closest('#new-task-btn')) {
-      openNewTaskModal('backlog');
-      return;
-    }
+    if (devFilterBtn) { state.devFilter = devFilterBtn.dataset.devFilter; renderMainCanvas(); return; }
+    if (target.closest('#new-task-btn')) { openNewTaskModal('backlog'); return; }
 
-    // Approve / Reject AI Task
     const approveBtn = target.closest('[data-approve-task]');
-    if (approveBtn) {
-      e.stopPropagation();
-      approveTask(approveBtn.dataset.approveTask);
-      return;
-    }
+    if (approveBtn) { e.stopPropagation(); approveTask(approveBtn.dataset.approveTask); return; }
     const rejectBtn = target.closest('[data-reject-task]');
-    if (rejectBtn) {
-      e.stopPropagation();
-      rejectTask(rejectBtn.dataset.rejectTask);
-      return;
-    }
+    if (rejectBtn) { e.stopPropagation(); rejectTask(rejectBtn.dataset.rejectTask); return; }
 
-    // Open KB Article
     const openKbBtn = target.closest('[data-open-kb]');
-    if (openKbBtn) {
-      e.stopPropagation();
-      if (openKbBtn.dataset.closeAfter) closeModal();
-      openKbArticle(openKbBtn.dataset.openKb);
-      return;
-    }
+    if (openKbBtn) { e.stopPropagation(); if (openKbBtn.dataset.closeAfter) closeModal(); openKbArticle(openKbBtn.dataset.openKb); return; }
 
-    // Jump to Task by Code
     const jumpCodeBtn = target.closest('[data-jump-task-code]');
     if (jumpCodeBtn) {
       const srv = getActiveServer();
@@ -3429,100 +4351,111 @@
       return;
     }
 
-    // Open Task Detail
     const openTaskEl = target.closest('[data-open-task]');
-    if (openTaskEl && !target.closest('[data-stop-card-click]')) {
-      openTaskDetailModal(openTaskEl.dataset.openTask);
-      return;
-    }
+    if (openTaskEl && !target.closest('[data-stop-card-click]')) { openTaskDetailModal(openTaskEl.dataset.openTask); return; }
 
-    // AI Board & KB Filters
     const aiTopicBtn = target.closest('[data-ai-topic]');
-    if (aiTopicBtn) {
-      state.aiTopicFilter = aiTopicBtn.dataset.aiTopic;
-      renderMainCanvas();
-      return;
-    }
+    if (aiTopicBtn) { state.aiTopicFilter = aiTopicBtn.dataset.aiTopic; renderMainCanvas(); return; }
     const aiModelFilterBtn = target.closest('[data-ai-model-filter]');
-    if (aiModelFilterBtn) {
-      state.aiModelFilter = aiModelFilterBtn.dataset.aiModelFilter;
-      renderMainCanvas();
-      return;
-    }
+    if (aiModelFilterBtn) { state.aiModelFilter = aiModelFilterBtn.dataset.aiModelFilter; renderMainCanvas(); return; }
     const kbCatBtn = target.closest('[data-kb-cat]');
-    if (kbCatBtn) {
-      state.kbCategoryFilter = kbCatBtn.dataset.kbCat;
-      renderMainCanvas();
-      return;
-    }
+    if (kbCatBtn) { state.kbCategoryFilter = kbCatBtn.dataset.kbCat; renderMainCanvas(); return; }
     const selKbBtn = target.closest('[data-select-kb]');
-    if (selKbBtn) {
-      state.activeKbArticleId = selKbBtn.dataset.selectKb;
-      renderMainCanvas();
-      return;
-    }
+    if (selKbBtn) { state.activeKbArticleId = selKbBtn.dataset.selectKb; renderMainCanvas(); return; }
 
-    // Right Tabs & Scenarios
     const rightTabBtn = target.closest('[data-right-tab]');
-    if (rightTabBtn) {
-      state.rightTab = rightTabBtn.dataset.rightTab;
-      renderRightPanel();
-      return;
-    }
+    if (rightTabBtn) { state.rightTab = rightTabBtn.dataset.rightTab; renderRightPanel(); return; }
     const scenBtn = target.closest('[data-run-scenario]');
-    if (scenBtn) {
-      runAgentScenario(scenBtn.dataset.runScenario);
-      return;
-    }
+    if (scenBtn) { runAgentScenario(scenBtn.dataset.runScenario); return; }
   });
 
-  // Change listeners (Logo File Upload, Locked Toggle, Status Select)
+  // Change listeners
   document.addEventListener('change', (e) => {
+    // Subtask Checkbox Toggle (works live in Obsidian Tree, Inspector, AND Task Detail Modal!)
+    if (e.target.matches('[data-toggle-subtask]')) {
+      const srv = getActiveServer();
+      const t = (srv.devTasks || []).find((x) => x.id === e.target.dataset.parentTask);
+      const st = t && (t.subtasks || []).find((s) => s.id === e.target.dataset.toggleSubtask);
+      if (st) {
+        st.done = e.target.checked;
+        showToast(`${st.code}: ${st.done ? 'выполнена' : 'возвращена в работу'}`, 'info');
+        renderMainCanvas();
+        if (state.modal && state.modal.type === 'task-detail') renderModal();
+      }
+      return;
+    }
+
     if (e.target.id === 'laconio-logo-file') {
       const file = e.target.files && e.target.files[0];
       if (file) {
         const reader = new FileReader();
-        reader.onload = () => {
-          state.customLogoDataUrl = reader.result;
-          renderTopbar();
-          showToast('Логотип CRM Laconio обновлён', 'success');
-        };
+        reader.onload = () => { state.customLogoDataUrl = reader.result; renderTopbar(); showToast('Логотип CRM Laconio обновлён', 'success'); };
         reader.readAsDataURL(file);
       }
       return;
     }
-    if (e.target.id === 'show-locked-toggle') {
-      state.showLockedItems = e.target.checked;
-      renderSidebar();
+
+    if (e.target.id === 'sp-img-file-input' && state.modal && state.modal.type === 'space') {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => { state.modal.draftImageUrl = reader.result; state.modal.draftIconTab = 'image'; renderModal(); };
+        reader.readAsDataURL(file);
+      }
       return;
     }
+
+    if (e.target.id === 'show-locked-toggle') {
+      state.showLockedItems = e.target.checked;
+      if (!state.showLockedItems) {
+        const srv = getActiveServer();
+        const curCh = getActiveChannel(srv);
+        if (curCh && getChannelAccess(curCh, state.activeRoleId) === 'none') {
+          const fallback = getServerChannels(srv).find((c) => c.kind === 'text' && getChannelAccess(c, state.activeRoleId) !== 'none') || getServerChannels(srv).find((c) => getChannelAccess(c, state.activeRoleId) !== 'none');
+          if (fallback) state.activeChannelId = fallback.id;
+        }
+      }
+      renderAll();
+      return;
+    }
+
     if (e.target.matches('[data-task-status-change]')) {
       const srv = getActiveServer();
       const task = (srv.devTasks || []).find((t) => t.id === e.target.dataset.taskStatusChange);
-      if (task) {
-        task.status = e.target.value;
-        showToast(`Статус ${task.code} обновлён`, 'info');
-        renderAll();
-      }
+      if (task) { task.status = e.target.value; showToast(`Статус ${task.code} обновлён`, 'info'); renderAll(); }
     }
   });
 
   document.addEventListener('input', (e) => {
-    if (e.target.id === 'global-search-input') {
-      state.globalSearch = e.target.value;
+    if (e.target.id === 'global-search-input') { state.globalSearch = e.target.value; renderMainCanvas(); return; }
+    if (e.target.id === 'obs-search-input') {
+      state.obsSearch = e.target.value;
+      const pos = e.target.selectionStart;
       renderMainCanvas();
+      const r = document.getElementById('obs-search-input');
+      if (r) { r.focus(); r.setSelectionRange(pos, pos); }
+      return;
+    }
+    if (e.target.id === 'sp-custom-color' && state.modal && state.modal.type === 'space') {
+      state.modal.draftColor = e.target.value;
+      const nameInp = document.getElementById('sp-name');
+      const descInp = document.getElementById('sp-desc');
+      if (nameInp) state.modal.draftName = nameInp.value;
+      if (descInp) state.modal.draftDesc = descInp.value;
+      renderModal();
+      return;
+    }
+    if (e.target.id === 'sp-letter-input' && state.modal && state.modal.type === 'space') {
+      state.modal.draftLetter = e.target.value || 'S';
     }
   });
 
   // Form Submissions
   document.addEventListener('submit', (e) => {
-    // Embedded Antigravity Google Verification Gate
     if (e.target.id === 'ag-google-auth-form') {
       e.preventDefault();
       const emailInp = document.getElementById('ag-google-email-input');
-      if (emailInp && emailInp.value.trim()) {
-        state.userProfile.email = emailInp.value.trim();
-      }
+      if (emailInp && emailInp.value.trim()) state.userProfile.email = emailInp.value.trim();
       state.googleAuthLoading = true;
       renderRightPanel();
       setTimeout(() => {
@@ -3534,56 +4467,52 @@
       return;
     }
 
-    // Profile Settings Save
     if (e.target.id === 'profile-settings-form') {
       e.preventDefault();
       const nameVal = document.getElementById('prof-name').value.trim();
-      const statusVal = document.getElementById('prof-status').value;
-      const themeVal = document.getElementById('prof-theme').value;
-      const defModelVal = document.getElementById('prof-default-model').value;
-
-      if (nameVal) {
-        state.userProfile.name = nameVal;
-        state.userProfile.initials = computeInitials(nameVal);
-      }
-      state.userProfile.status = statusVal;
+      if (nameVal) { state.userProfile.name = nameVal; state.userProfile.initials = computeInitials(nameVal); }
+      state.userProfile.status = document.getElementById('prof-status').value;
       state.userProfile.avatarColor = state.modal.draftColor || state.userProfile.avatarColor;
-      state.theme = themeVal;
+      state.theme = document.getElementById('prof-theme').value;
+      const defModelVal = document.getElementById('prof-default-model').value;
       state.userProfile.defaultModelId = defModelVal;
       state.activeModelId = defModelVal;
-      const mObj = getAllModelsFlat().find((m) => m.id === defModelVal);
+      const mObj = state.aiModelsFlat.find((m) => m.id === defModelVal);
       if (mObj) state.activeEffort = mObj.defaultEffort;
-
       state.userProfile.prefs.notifyAiApproval = document.getElementById('prof-pref-ai').checked;
       state.userProfile.prefs.notifyChatSound = document.getElementById('prof-pref-sound').checked;
       state.userProfile.prefs.compactCards = document.getElementById('prof-pref-compact').checked;
-
       closeModal();
       renderAll();
       showToast('Настройки профиля сохранены', 'success');
       return;
     }
 
-    // Create / Edit Space Form
     if (e.target.id === 'space-editor-form') {
       e.preventDefault();
       const srv = getActiveServer();
+      const m = state.modal;
       const name = document.getElementById('sp-name').value.trim();
-      const letterRaw = document.getElementById('sp-letter').value.trim();
       const desc = document.getElementById('sp-desc').value.trim();
       if (!name) return;
 
-      const shortLetter = (letterRaw || name[0]).toUpperCase();
-      const color = state.modal.draftColor || '#7b68ee';
-      const perms = Object.assign({ owner: 'edit' }, state.modal.draftPerms);
+      const color = m.draftColor || '#7b68ee';
+      const iconType = m.draftIconTab === 'image' && m.draftImageUrl ? 'image' : m.draftIconTab === 'letter' ? 'letter' : 'icon';
+      const iconValue = m.draftIconValue || 'lightbulb';
+      const shortLetter = (m.draftLetter || name[0]).toUpperCase();
+      const imageDataUrl = m.draftImageUrl || null;
+      const perms = Object.assign({ owner: 'edit' }, m.draftPerms);
 
-      if (state.modal.spaceId) {
-        const sp = (srv.spaces || []).find((s) => s.id === state.modal.spaceId);
+      if (m.spaceId) {
+        const sp = (srv.spaces || []).find((s) => s.id === m.spaceId);
         if (sp) {
           sp.name = name;
-          sp.shortLetter = shortLetter;
-          sp.color = color;
           sp.description = desc;
+          sp.color = color;
+          sp.iconType = iconType;
+          sp.iconValue = iconValue;
+          sp.shortLetter = shortLetter;
+          sp.imageDataUrl = imageDataUrl;
           sp.permissions = perms;
           for (const fl of sp.folders || []) {
             for (const r of state.roles) {
@@ -3601,14 +4530,17 @@
         const spId = `sp-${Date.now()}`;
         const flId = `fl-${Date.now()}`;
         const brId = `br-${Date.now()}`;
-        const initBranchName = (document.getElementById('sp-init-branch').value || '').trim() || 'Борда задач';
+        const initBranchName = ((document.getElementById('sp-init-branch') || {}).value || '').trim() || 'Борда задач';
 
         srv.spaces.push({
           id: spId,
           name,
           shortLetter,
           color,
-          icon: 'folder',
+          iconType,
+          iconValue,
+          imageDataUrl,
+          icon: iconValue,
           description: desc,
           permissions: perms,
           userOverrides: [],
@@ -3633,7 +4565,6 @@
             }
           ]
         });
-
         closeModal();
         selectBranch(brId);
         showToast(`Пространство «${name}» создано`, 'success');
@@ -3641,7 +4572,6 @@
       return;
     }
 
-    // Connect New Server Form
     if (e.target.id === 'new-server-form') {
       e.preventDefault();
       const name = document.getElementById('ns-name').value.trim();
@@ -3666,23 +4596,16 @@
         shortName,
         badge: 'Новый',
         color,
-        serverStatus: {
-          host,
-          repo,
-          playersOnline: 0,
-          maxPlayers: 100,
-          tps: 20.0,
-          mcpConnected: true,
-          syncState: 'Repo Synced • MCP Active'
-        },
+        serverStatus: { host, repo, playersOnline: 0, maxPlayers: 100, tps: 20.0, mcpConnected: true, syncState: 'Repo Synced • MCP Active' },
         spaces: [
           {
             id: spDev,
             name: 'Разработка сервера',
             shortLetter: shortName[0].toUpperCase(),
             color,
-            icon: 'terminal',
-            description: `Изолированная разработка для ${name}.`,
+            iconType: 'icon',
+            iconValue: 'code',
+            icon: 'code',
             permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' },
             userOverrides: [],
             folders: [
@@ -3704,6 +4627,8 @@
             name: 'База знаний проекта',
             shortLetter: 'Б',
             color: '#10b981',
+            iconType: 'icon',
+            iconValue: 'book',
             icon: 'book',
             permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'view' },
             userOverrides: [],
@@ -3713,75 +4638,44 @@
                 name: 'Документация',
                 permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'view' },
                 userOverrides: [],
-                branches: [
-                  { id: brKb, name: 'Стартовая спецификация', type: 'kb', articleId: artId, icon: 'book', permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'view' }, userOverrides: [] }
-                ]
+                branches: [{ id: brKb, name: 'Стартовая спецификация', type: 'kb', articleId: artId, icon: 'book', permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'view' }, userOverrides: [] }]
               }
             ]
           }
         ],
-        devTasks: [
-          {
-            id: `${id}-t1`,
-            code: 'NEW-101',
-            title: `Настроить базовый конфиг и MCP-мост для ${shortName}`,
-            description: `Первичная настройка локального репозитория ${repo} на хосте ${host}.`,
-            status: 'backlog',
-            priority: 'high',
-            branchId: brBoard,
-            spaceId: spDev,
-            source: 'mcp',
-            assigneeId: 'u-ivan',
-            aiProposal: null,
-            permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' },
-            userOverrides: [],
-            tags: ['старт', 'mcp'],
-            comments: [],
-            linkedKbIds: [artId]
-          }
-        ],
-        aiTasks: [
-          {
-            id: `${id}-ai1`,
-            code: 'AI-101',
-            topic: 'Синхронизация БЗ',
-            title: `Инициализация индекса Docs для ${shortName}`,
-            agentModel: 'Gemini 4 Neon',
-            status: 'completed',
-            duration: '5 сек',
-            repoCommit: 'init001',
-            kbUpdatedTitle: `Стартовая спецификация ${shortName}`,
-            summary: `Создана изолированная структура проекта без смешивания с другими серверами CRM Laconio.`,
-            linkedDevTaskCode: 'NEW-101'
-          }
-        ],
+        devTasks: [{ id: `${id}-t1`, code: 'NEW-101', title: `Настроить MCP-мост для ${shortName}`, description: `Подключение ${repo} (${host}).`, status: 'backlog', priority: 'high', branchId: brBoard, spaceId: spDev, source: 'mcp', assigneeId: 'u-ivan', aiProposal: null, permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' }, userOverrides: [], tags: ['старт'], comments: [], linkedKbIds: [artId], subtasks: [] }],
+        aiTasks: [{ id: `${id}-ai1`, code: 'AI-101', topic: 'Синхронизация БЗ', title: `Инициализация Docs для ${shortName}`, agentModel: 'Gemini 4 Neon', status: 'completed', duration: '5 сек', repoCommit: 'init001', kbUpdatedTitle: `Стартовая спецификация ${shortName}`, summary: 'Создана изолированная структура проекта.', linkedDevTaskCode: 'NEW-101' }],
+        futureConcepts: [],
+        obsidianLinks: [],
         knowledgeBase: {
           categories: [{ id: 'mechanics', name: 'Механики сервера', icon: 'cog' }],
-          articles: [
-            {
-              id: artId,
-              categoryId: 'mechanics',
-              title: `Стартовая спецификация ${shortName}`,
-              updatedAt: 'Только что',
-              updatedBy: state.userProfile.name,
-              repoPath: `${repo}/config.yml`,
-              summary: `Изолированная база знаний для сервера ${name}. Готова к авто-синхронизации с локальным репозиторием.`,
-              sections: [{ heading: 'Подключение', body: `Хост: ${host}, репозиторий: ${repo}.` }],
-              aiContextLinks: [],
-              autoUpdateHistory: [{ commit: 'init001', agentModel: 'Gemini', date: 'Только что', summary: 'Создана стартовая страница Docs.' }]
-            }
-          ]
+          articles: [{ id: artId, categoryId: 'mechanics', title: `Стартовая спецификация ${shortName}`, updatedAt: 'Только что', updatedBy: state.userProfile.name, repoPath: `${repo}/config.yml`, summary: `Изолированная база знаний для ${name}.`, sections: [], aiContextLinks: [], autoUpdateHistory: [{ commit: 'init001', agentModel: 'Gemini 4 Neon', date: 'Только что', summary: 'Создана стартовая страница.' }] }]
         },
-        teamChat: [
+        teamChat: [{ id: `${id}-m1`, channelId: brChat, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к CRM Laconio (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }],
+        chatChannels: [
           {
-            id: `${id}-m1`,
-            channelId: brChat,
-            authorId: 'gemini-agent',
-            time: 'Только что',
-            modelTag: 'Gemini',
-            text: `Изолированный проект **${name}** подключён к CRM Laconio (\`${host}\`). Готов к работе!`,
-            linkedTaskCode: 'NEW-101',
-            linkedKbId: artId
+            id: `${id}-v-general`,
+            name: 'Общий штаб',
+            kind: 'voice',
+            category: 'Голосовые',
+            topic: `Голосовой созвон команды ${shortName}`,
+            isPrivate: false,
+            permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' },
+            userOverrides: [],
+            activeVoiceUserIds: [],
+            messages: [{ id: `${id}-vm1`, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Голосовая комната **Общий штаб** готова для ${name}.` }]
+          },
+          {
+            id: `${id}-ch-general`,
+            name: 'общий-чат',
+            kind: 'text',
+            category: 'Текстовые',
+            topic: `Командный чат сервера ${shortName}`,
+            isPrivate: false,
+            permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' },
+            userOverrides: [],
+            activeVoiceUserIds: [],
+            messages: [{ id: `${id}-m1`, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к CRM Laconio (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }]
           }
         ],
         agentDemoScenarios: []
@@ -3793,28 +4687,17 @@
       return;
     }
 
-    // New Branch inside Folder Form
     if (e.target.id === 'new-branch-form') {
       e.preventDefault();
       const srv = getActiveServer();
       const name = document.getElementById('nb-name').value.trim();
       const type = document.getElementById('nb-type').value;
       if (!name) return;
-
       const sp = (srv.spaces || []).find((s) => s.id === state.modal.spaceId);
       const fl = sp && (sp.folders || []).find((f) => f.id === state.modal.folderId);
       if (sp && fl) {
         const brId = `br-${Date.now()}`;
-        const iconMap = { 'dev-board': 'kanban', kb: 'book', chat: 'message' };
-        fl.branches.push({
-          id: brId,
-          name,
-          type,
-          icon: iconMap[type] || 'kanban',
-          spaceFilter: type === 'dev-board' ? sp.id : undefined,
-          permissions: Object.assign({}, fl.permissions),
-          userOverrides: []
-        });
+        fl.branches.push({ id: brId, name, type, icon: type === 'kb' ? 'book' : type === 'chat' ? 'message' : 'kanban', spaceFilter: type === 'dev-board' ? sp.id : undefined, permissions: Object.assign({}, fl.permissions), userOverrides: [] });
         closeModal();
         selectBranch(brId);
         showToast(`Ветка «${name}» добавлена`, 'success');
@@ -3822,39 +4705,88 @@
       return;
     }
 
-    // Agent Composer
     if (e.target.id === 'agent-form') {
       e.preventDefault();
       const inp = document.getElementById('agent-input');
-      if (inp && inp.value.trim()) {
-        const val = inp.value;
-        inp.value = '';
-        runCustomAgentPrompt(val);
+      if (inp && inp.value.trim()) { const val = inp.value; inp.value = ''; runCustomAgentPrompt(val); }
+      return;
+    }
+
+    if (e.target.id === 'channel-editor-form') {
+      e.preventDefault();
+      const srv = getActiveServer();
+      const m = state.modal;
+      const rawName = (document.getElementById('ch-name-input').value || '').trim();
+      const topic = (document.getElementById('ch-topic-input').value || '').trim();
+      if (!rawName) return;
+
+      const kind = m.draftKind === 'voice' ? 'voice' : 'text';
+      const cleanName = kind === 'text' ? rawName.toLowerCase().replace(/\s+/g, '-') : rawName;
+      const perms = Object.assign({ owner: 'edit' }, m.draftPerms);
+      const isPrivate = Object.entries(perms).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
+      const channels = getServerChannels(srv);
+
+      if (m.channelId) {
+        const ch = channels.find((c) => c.id === m.channelId);
+        if (ch) {
+          ch.name = cleanName;
+          ch.kind = kind;
+          ch.category = kind === 'voice' ? 'Голосовые' : 'Текстовые';
+          ch.topic = topic;
+          ch.isPrivate = isPrivate;
+          ch.permissions = perms;
+        }
+        closeModal();
+        renderAll();
+        showToast(`Канал «${cleanName}» обновлён`, 'success');
+      } else {
+        const newCh = {
+          id: `ch-${Date.now()}`,
+          name: cleanName,
+          kind,
+          category: kind === 'voice' ? 'Голосовые' : 'Текстовые',
+          topic: topic || (kind === 'voice' ? 'Голосовой канал команды' : 'Текстовый канал команды'),
+          isPrivate,
+          permissions: perms,
+          userOverrides: [],
+          activeVoiceUserIds: [],
+          messages: [
+            {
+              id: `m-${Date.now()}`,
+              authorId: 'gemini-agent',
+              time: 'Только что',
+              modelTag: 'Gemini',
+              text: `Создан ${kind === 'voice' ? 'голосовой' : 'текстовый'} канал **${cleanName}**${isPrivate ? ' (закрытый доступ RBAC)' : ''}.`
+            }
+          ]
+        };
+        channels.push(newCh);
+        state.activeChannelId = newCh.id;
+        closeModal();
+        renderAll();
+        showToast(`Канал ${kind === 'voice' ? '🔊 ' : '#'}${cleanName} создан`, 'success');
       }
       return;
     }
 
-    // Team Chat Composers
     if (e.target.id === 'panel-chat-form' || e.target.id === 'main-chat-form') {
       e.preventDefault();
       const inp = e.target.querySelector('input');
       if (inp && inp.value.trim()) {
-        addTeamChatMessage(inp.value);
+        addTeamChatMessage(inp.value, e.target.id === 'panel-chat-form');
         inp.value = '';
       }
       return;
     }
 
-    // Task Comment Form
     if (e.target.id === 'task-comment-form') {
       e.preventDefault();
       const srv = getActiveServer();
       const task = (srv.devTasks || []).find((t) => t.id === e.target.dataset.commentTaskId);
       const inp = document.getElementById('task-comment-input');
       if (task && inp && inp.value.trim()) {
-        const simUser = getCurrentSimUser();
         task.comments = task.comments || [];
-        task.comments.push({ authorId: simUser.id, time: 'Только что', text: inp.value.trim() });
+        task.comments.push({ authorId: getCurrentSimUser().id, time: 'Только что', text: inp.value.trim() });
         inp.value = '';
         renderModal();
         renderMainCanvas();
@@ -3862,7 +4794,6 @@
       return;
     }
 
-    // Create New Task Form
     if (e.target.id === 'create-task-form') {
       e.preventDefault();
       const srv = getActiveServer();
@@ -3874,7 +4805,6 @@
       const assigneeId = document.getElementById('nt-assignee').value;
       const status = document.getElementById('nt-status').value;
       const kbId = document.getElementById('nt-kb').value;
-
       if (!title) return;
       const nextNum = 110 + (srv.devTasks || []).length;
       const newTask = {
@@ -3888,25 +4818,15 @@
         spaceId: loc.branch.spaceFilter || loc.space.id,
         source,
         assigneeId,
-        aiProposal:
-          status === 'ai_review'
-            ? {
-                agentModel: getActiveModel().name,
-                summary: 'Подготовлен патч через Antigravity. Требуется одобрение разработчика.',
-                repoDiffSummary: 'plugins/Core/config.yml (+12 / -4)',
-                kbArticleId: kbId || null,
-                kbUpdatePreview: 'Обновление Docs готово к публикации.',
-                awaitingHumanApproval: true
-              }
-            : null,
+        aiProposal: status === 'ai_review' ? { agentModel: getActiveModel().name, summary: 'Подготовлен патч через Antigravity. Требуется одобрение разработчика.', repoDiffSummary: 'plugins/Core/config.yml (+12 / -4)', kbArticleId: kbId || null, kbUpdatePreview: 'Обновление Docs готово к публикации.', awaitingHumanApproval: true } : null,
         permissions: Object.assign({}, loc.branch.permissions),
         userOverrides: [],
         tags: [source === 'mcp' ? 'mcp' : 'ручная'],
         comments: [],
         linkedKbIds: kbId ? [kbId] : [],
+        subtasks: [],
         _fresh: true
       };
-
       srv.devTasks.unshift(newTask);
       closeModal();
       renderAll();
@@ -3923,10 +4843,7 @@
     }
     if (e.key === 'Escape') {
       if (state.modal) closeModal();
-      else if (state.openPopover) {
-        state.openPopover = null;
-        renderAll();
-      }
+      else if (state.openPopover) { state.openPopover = null; renderAll(); }
     }
   });
 
