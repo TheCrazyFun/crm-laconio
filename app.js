@@ -2884,8 +2884,6 @@
             </div>
           </div>
 
-          ${pinnedBannerHtml}
-
           <svg id="obs-svg" class="obs-svg" viewBox="0 0 960 700" preserveAspectRatio="xMidYMid meet">
             <g id="obs-viewport" transform="translate(${state.obsPanX}, ${state.obsPanY}) scale(${state.obsZoom})">
               ${edgesSvg}
@@ -2895,15 +2893,17 @@
 
           ${inspectorHtml}
 
-          <div class="obs-micro-hint">Клик — обзор · Удержание или 2× клик — закрепить связи · Клик по фону — сброс</div>
-
-          <div class="obs-legend">
-            <span class="obs-legend-item"><span class="role-dot" style="background:#10b981"></span>Механики</span>
-            <span class="obs-legend-item"><span class="role-dot" style="background:#f59e0b"></span>Ивенты/БЗ</span>
-            <span class="obs-legend-item"><span class="role-dot" style="background:#7b68ee"></span>Задачи</span>
-            ${state.obsShowSubtasks ? `<span class="obs-legend-item"><span class="role-dot" style="background:#818cf8"></span>Подзадачи</span>` : ''}
-            <span class="obs-legend-item"><span class="role-dot" style="background:#ec4899"></span>Концепты</span>
-            <span class="obs-legend-item"><span class="role-dot" style="background:#38bdf8"></span>ИИ</span>
+          <div class="obs-bottom-stack">
+            ${pinnedBannerHtml}
+            <div class="obs-micro-hint">Клик — обзор · Удержание или 2× клик — закрепить связи · Клик по фону — сброс</div>
+            <div class="obs-legend">
+              <span class="obs-legend-item"><span class="role-dot" style="background:#10b981"></span>Механики</span>
+              <span class="obs-legend-item"><span class="role-dot" style="background:#f59e0b"></span>Ивенты/БЗ</span>
+              <span class="obs-legend-item"><span class="role-dot" style="background:#7b68ee"></span>Задачи</span>
+              ${state.obsShowSubtasks ? `<span class="obs-legend-item"><span class="role-dot" style="background:#818cf8"></span>Подзадачи</span>` : ''}
+              <span class="obs-legend-item"><span class="role-dot" style="background:#ec4899"></span>Концепты</span>
+              <span class="obs-legend-item"><span class="role-dot" style="background:#38bdf8"></span>ИИ</span>
+            </div>
           </div>
         </section>
       </div>
