@@ -1420,6 +1420,31 @@ button:disabled {
   font-weight: 700;
   color: #ffffff;
   flex-shrink: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.avatar-circle-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar-emoji-sprite {
+  width: 68%;
+  height: 68%;
+  display: block;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+}
+
+.avatar-emoji-native {
+  font-size: 1.28em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .avatar-circle.sm {
@@ -6917,4 +6942,136 @@ body.compact-cards .ai-task-card {
   justify-content: center;
   color: var(--cu-purple);
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Profile Avatar Studio (Emoji, Image/Logo Upload, Circular Cropper & Webcam)
+   ========================================================================== */
+
+.prof-avatar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.prof-avatar-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.prof-avatar-preview-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.avatar-crop-card,
+.avatar-cam-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+}
+
+.avatar-crop-stage {
+  position: relative;
+  width: min(192px, 58vw);
+  height: min(192px, 58vw);
+  border-radius: 10px;
+  background: #0f172a;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-crop-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.avatar-crop-img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.avatar-crop-mask {
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.56);
+  pointer-events: none;
+}
+
+.avatar-crop-controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar-crop-controls input[type="range"] {
+  flex: 1;
+  accent-color: var(--cu-purple);
+}
+
+.avatar-crop-zoom-val {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  min-width: 38px;
+  text-align: right;
+}
+
+.avatar-crop-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.avatar-cam-stage {
+  position: relative;
+  width: min(192px, 58vw);
+  height: min(192px, 58vw);
+  border-radius: 50%;
+  background: #0f172a;
+  border: 2px solid var(--cu-purple);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatar-cam-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar-cam-placeholder {
+  padding: 14px;
+  text-align: center;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.4;
 }

@@ -113,30 +113,30 @@
     });
   }
 
-  async function saveLogoToIndexedDb(dataUrl) {
+  async function saveAssetToIndexedDb(key, val) {
     try {
       const db = await openLogoAssetDb();
       await new Promise((resolve, reject) => {
         const tx = db.transaction('kv', 'readwrite');
         const store = tx.objectStore('kv');
-        if (dataUrl) store.put(dataUrl, 'customLogoDataUrl');
-        else store.delete('customLogoDataUrl');
+        if (val) store.put(val, key);
+        else store.delete(key);
         tx.oncomplete = () => { db.close(); resolve(); };
         tx.onerror = () => { db.close(); reject(tx.error); };
       });
     } catch (_) {}
   }
 
-  async function loadLogoFromIndexedDb() {
+  async function loadAssetFromIndexedDb(key) {
     try {
       const db = await openLogoAssetDb();
       return await new Promise((resolve) => {
         const tx = db.transaction('kv', 'readonly');
-        const req = tx.objectStore('kv').get('customLogoDataUrl');
+        const req = tx.objectStore('kv').get(key);
         req.onsuccess = () => {
           const val = req.result;
           db.close();
-          resolve(typeof val === 'string' && val.startsWith('data:image/') ? val : null);
+          resolve(val !== undefined ? val : null);
         };
         req.onerror = () => { db.close(); resolve(null); };
       });
@@ -169,18 +169,50 @@
     });
   }
 
+  const USER_AVATAR_STORAGE_KEY = 'crm_laconio_user_avatar_v1';
+
+  function loadUserAvatarFromLocalStorage() {
+    try {
+      const raw = window.localStorage.getItem(USER_AVATAR_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function persistUserAvatar(profile) {
+    if (!profile) return;
+    const payload = {
+      avatarType: profile.avatarType || 'initials',
+      avatarColor: profile.avatarColor || '#f59e0b',
+      avatarEmojiChar: profile.avatarEmojiChar || '',
+      avatarEmojiImage: profile.avatarEmojiImage || '',
+      avatarImageUrl: typeof profile.avatarImageUrl === 'string' && profile.avatarImageUrl.startsWith('data:image/') ? profile.avatarImageUrl : ''
+    };
+    saveAssetToIndexedDb('userProfileAvatar', payload);
+    try {
+      window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(payload));
+    } catch (_) {
+      // Fallback: keep non-image or compact avatar metadata
+      try {
+        window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify({ ...payload, avatarImageUrl: '' }));
+      } catch (__) {}
+    }
+  }
+
   async function persistCustomLogo(dataUrl) {
     if (!dataUrl) {
       try { window.localStorage.removeItem(CUSTOM_LOGO_STORAGE_KEY); } catch (_) {}
-      await saveLogoToIndexedDb(null);
+      await saveAssetToIndexedDb('customLogoDataUrl', null);
       return true;
     }
-    await saveLogoToIndexedDb(dataUrl);
+    await saveAssetToIndexedDb('customLogoDataUrl', dataUrl);
     try {
       window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, dataUrl);
       return true;
     } catch (_) {
-      // Fallback for large high-res uploads (>2-5MB): cache crisp 256px PNG in localStorage while IndexedDB holds the full original
       const compact = await buildCompactLogoThumbnail(dataUrl);
       if (compact) {
         try {
@@ -193,11 +225,19 @@
   }
 
   async function hydrateCustomLogoFromDb() {
-    const dbLogo = await loadLogoFromIndexedDb();
-    if (dbLogo && dbLogo !== state.customLogoDataUrl) {
+    let updated = false;
+    const dbLogo = await loadAssetFromIndexedDb('customLogoDataUrl');
+    if (typeof dbLogo === 'string' && dbLogo.startsWith('data:image/') && dbLogo !== state.customLogoDataUrl) {
       state.customLogoDataUrl = dbLogo;
-      renderTopbar();
+      updated = true;
     }
+    const dbAv = await loadAssetFromIndexedDb('userProfileAvatar');
+    const localAv = loadUserAvatarFromLocalStorage();
+    if (dbAv && typeof dbAv === 'object' && (!localAv || (dbAv.avatarImageUrl && dbAv.avatarImageUrl !== localAv.avatarImageUrl))) {
+      Object.assign(state.userProfile, dbAv);
+      updated = true;
+    }
+    if (updated) renderAll();
   }
 
   const state = {
@@ -228,21 +268,24 @@
         ]
       )
     ),
-    userProfile: JSON.parse(
-      JSON.stringify(
-        RAW.userProfile || {
-          name: 'Алексей Волков',
-          initials: 'АВ',
-          title: 'Основатель и геймдиректор',
-          status: 'online',
-          avatarColor: '#f59e0b',
-          email: 'alexey.volkov@laconio.gg',
-          googleVerified: false,
-          defaultModelId: 'gemini-4-neon',
-          defaultEffort: 'Medium',
-          prefs: { notifyAiApproval: true, notifyChatSound: true, compactCards: false }
-        }
-      )
+    userProfile: Object.assign(
+      JSON.parse(
+        JSON.stringify(
+          RAW.userProfile || {
+            name: 'Алексей Волков',
+            initials: 'АВ',
+            title: 'Основатель и геймдиректор',
+            status: 'online',
+            avatarColor: '#f59e0b',
+            email: 'alexey.volkov@laconio.gg',
+            googleVerified: false,
+            defaultModelId: 'gemini-4-neon',
+            defaultEffort: 'Medium',
+            prefs: { notifyAiApproval: true, notifyChatSound: true, compactCards: false }
+          }
+        )
+      ),
+      loadUserAvatarFromLocalStorage() || {}
     ),
     customLogoDataUrl: readCustomLogoFromLocalStorage(),
 
@@ -465,6 +508,43 @@
     }
     if (catId === 'Popular') return getPopularAppleEmojis();
     return APPLE_EMOJIS.filter((row) => row[2] === catId);
+  }
+
+  function findAppleEmojiRow(char, imgName) {
+    if (!APPLE_EMOJIS.length) return null;
+    if (imgName) {
+      const byImg = APPLE_EMOJIS.find((r) => r[5] === imgName);
+      if (byImg) return byImg;
+    }
+    if (char) {
+      return APPLE_EMOJIS.find((r) => r[0] === char) || APPLE_EMOJIS.find((r) => r[0].replace(/\uFE0F/g, '') === String(char).replace(/\uFE0F/g, '')) || null;
+    }
+    return null;
+  }
+
+  function renderAvatarCircleHtml(user, opts) {
+    const o = opts || {};
+    const u = user || {};
+    const bg = o.bgColor || u.avatarColor || '#7b68ee';
+    const cls = `avatar-circle${o.sm ? ' sm' : ''}${u.isAI ? ' ai-avatar' : ''}${o.extraClass ? ` ${o.extraClass}` : ''}`;
+    const sizeStyles = o.sizePx ? `width:${o.sizePx}px;height:${o.sizePx}px;font-size:${o.fontSizePx || Math.max(9, Math.round(o.sizePx * 0.34))}px;` : '';
+    const styleStr = `${sizeStyles}background:${esc(bg)};${o.styleExtra || ''}`;
+    const type = u.avatarType || (u.avatarImageUrl ? 'image' : u.avatarEmojiChar || u.avatarEmojiImage ? 'emoji' : 'initials');
+
+    let inner = esc(u.initials || computeInitials(u.name || '?'));
+    if (type === 'image' && u.avatarImageUrl) {
+      inner = `<img class="avatar-circle-img" src="${esc(u.avatarImageUrl)}" alt="" />`;
+    } else if (type === 'emoji' && (u.avatarEmojiChar || u.avatarEmojiImage)) {
+      const row = findAppleEmojiRow(u.avatarEmojiChar, u.avatarEmojiImage);
+      if (appleSheetAvailable && APPLE_SHEET.url32 && row && row[5]) {
+        const px = (row[3] * 100) / 63;
+        const py = (row[4] * 100) / 63;
+        inner = `<span class="avatar-emoji-sprite" style="background-image:url('${esc(APPLE_SHEET.url32)}');background-size:6400% 6400%;background-position:${px.toFixed(4)}% ${py.toFixed(4)}%" aria-hidden="true"></span>`;
+      } else {
+        inner = `<span class="avatar-emoji-native">${esc(u.avatarEmojiChar || '🙂')}</span>`;
+      }
+    }
+    return `<span class="${cls}" style="${styleStr}"${o.attrs ? ` ${o.attrs}` : ''}>${inner}</span>`;
   }
 
   function renderAppleEmojiSpriteHtml(row) {
@@ -915,7 +995,7 @@
       <div class="uhc-body">
         <div class="uhc-header-row">
           <span class="uhc-avatar-wrap">
-            <span class="avatar-circle ${user.isAI ? 'ai-avatar' : ''}" style="width:42px;height:42px;font-size:14px;background:${esc(user.avatarColor)}">${esc(user.initials)}</span>
+            ${renderAvatarCircleHtml(user, { sizePx: 42, fontSizePx: 14 })}
             <span class="uhc-status-dot ${statusMeta.cls}"></span>
           </span>
         </div>
@@ -1086,6 +1166,10 @@
         initials: state.userProfile.initials,
         roleId: 'owner',
         avatarColor: state.userProfile.avatarColor,
+        avatarType: state.userProfile.avatarType || 'initials',
+        avatarEmojiChar: state.userProfile.avatarEmojiChar || '',
+        avatarEmojiImage: state.userProfile.avatarEmojiImage || '',
+        avatarImageUrl: state.userProfile.avatarImageUrl || '',
         status: state.userProfile.status || 'online',
         title: state.userProfile.title || 'Основатель и геймдиректор',
         isAI: false
@@ -1924,7 +2008,7 @@
                  .map(
                    (cu) => `
                    <button type="button" class="cu-role-option ${state.activeUserId === cu.id ? 'active' : ''}" data-sim-user="${esc(cu.id)}">
-                     <span class="avatar-circle sm" style="background:${esc(cu.avatarColor)}">${esc(cu.initials)}</span>
+                     ${renderAvatarCircleHtml(cu, { sm: true })}
                      <div style="flex:1;min-width:0">
                        <div class="cu-role-option-top"><span style="font-size:12px;font-weight:600">${esc(cu.name)}</span><span class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(cu.username)}</span></div>
                      </div>
@@ -2715,7 +2799,7 @@
       footerEl.dataset.userHover = displayUser.id;
       footerEl.innerHTML = `
         <span class="cu-footer-avatar-wrap">
-          <span class="avatar-circle" style="background:${esc(avatarBg)}">${esc(displayUser.initials)}</span>
+          ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
           <span class="cu-user-status-dot ${isPrimaryProfile ? statusMeta.cls : 'st-online'}"></span>
         </span>
         <div style="flex:1;min-width:0">
@@ -4129,7 +4213,7 @@
           <div class="cu-card-meta">
             ${subTotal ? `<span title="Подзадачи">☑ ${subDone}/${subTotal}</span>` : ''}
             ${(task.comments || []).length ? `<span>${iconSvg('message', 11)} ${task.comments.length}</span>` : ''}
-            <span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)};cursor:pointer" data-user-hover="${esc(assignee.id)}" data-stop-card-click="1" title="${esc(assignee.name)}">${esc(assignee.initials)}</span>
+            ${renderAvatarCircleHtml(assignee, { sm: true, styleExtra: 'cursor:pointer', attrs: `data-user-hover="${esc(assignee.id)}" data-stop-card-click="1" title="${esc(assignee.name)}"` })}
           </div>
         </div>
       </article>
@@ -4181,7 +4265,7 @@
                 <tr class="cu-list-row" data-open-task="${esc(t.id)}" data-ctx="task" data-ctx-id="${esc(t.id)}">
                   <td><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="cu-task-code">${esc(t.code)}</span><span style="font-weight:600;color:var(--text-primary)">${esc(t.title)}</span>${subToggleBtn}</div></td>
                   <td>${t.source === 'mcp' ? `<span class="mcp-chip">MCP</span>` : `<span style="font-size:11.5px;color:var(--text-muted)">Человек</span>`}</td>
-                  <td><div style="display:inline-flex;align-items:center;gap:6px;cursor:pointer" data-user-hover="${esc(assignee.id)}" data-stop-card-click="1"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12px;color:var(--text-secondary)">${esc(assignee.name.split(' ')[0])}</span></div></td>
+                  <td><div style="display:inline-flex;align-items:center;gap:6px;cursor:pointer" data-user-hover="${esc(assignee.id)}" data-stop-card-click="1">${renderAvatarCircleHtml(assignee, { sm: true })}<span style="font-size:12px;color:var(--text-secondary)">${esc(assignee.name.split(' ')[0])}</span></div></td>
                   <td>${priorityFlagHtml(t.priority, true)}</td>
                   <td data-stop-card-click="1">${firstKb ? `<button type="button" class="kb-link-quiet" style="max-width:140px" data-open-kb="${esc(firstKb.id)}">${iconSvg('book', 11)} ${esc(firstKb.title.split('—')[0].trim())}</button>` : `<span style="color:var(--text-muted)">—</span>`}</td>
                   <td>${actionsCell}</td>
@@ -4395,7 +4479,7 @@
     const showEmbeds = !state.userProfile.chatSettings || state.userProfile.chatSettings.showEmbeds !== false;
     return `
       <div class="chat-msg chat-msg-card" data-ctx="message" data-ctx-id="${esc(msg.id || '')}" data-ctx-author="${esc(displayName)}" data-ctx-author-id="${esc(author.id)}" data-ctx-channel-id="${esc(ch ? ch.id : '')}">
-        <span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)};margin-top:2px;cursor:pointer" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${esc(author.name)} (@${esc(author.username)})">${esc(author.initials)}</span>
+        ${renderAvatarCircleHtml(author, { sm: true, styleExtra: 'margin-top:2px;cursor:pointer', attrs: `data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${esc(author.name)} (@${esc(author.username)})"` })}
         <div class="chat-msg-body">
           <div class="chat-msg-meta">
             <button type="button" class="chat-author-btn" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${hasChNick ? `Ник в канале · Основной: ${esc(author.name)} (@${esc(author.username)})` : `@${esc(author.username)}`}">${esc(displayName)}</button>
@@ -4464,7 +4548,7 @@
                         return `
                           <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(vc.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(vc.id)}" style="cursor:pointer" title="${esc(u.name)} · ПКМ — действия и роли">
                             <span class="ch-speaking-dot" style="${sMuted || sDeaf ? 'background:var(--cu-red);box-shadow:none' : ''}"></span>
-                            <span class="avatar-circle sm" style="width:17px;height:17px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                            ${renderAvatarCircleHtml(u, { sm: true, sizePx: 17, fontSizePx: 8 })}
                             <span class="tree-label">${esc(getChannelDisplayName(u, vc))}</span>
                             ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">🎙️✕</span>` : ''}
                             ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">🎧✕</span>` : ''}
@@ -4541,7 +4625,7 @@
                       : '';
                   return `
                     <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted && !sMuted ? 'is-speaking' : ''}" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(connectedVoiceCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(connectedVoiceCh.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(connectedVoiceCh.id)}" style="cursor:pointer">
-                      <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                      ${renderAvatarCircleHtml(u, { sm: true })}
                       <span>${esc(getChannelDisplayName(u, connectedVoiceCh))}</span>
                       ${sMuted ? `<span class="ch-mod-flag">Mute</span>` : ''}
                       ${sDeaf ? `<span class="ch-mod-flag">Deaf</span>` : ''}
@@ -4660,7 +4744,7 @@
         const sDeaf = modState.deafenedUserIds.includes(u.id);
         return `
           <div class="ch-member-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(activeCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(activeCh.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(activeCh.id)}" style="cursor:pointer" title="${esc(displayU.name)} · Наведите или ПКМ для ролей">
-            <span class="avatar-circle sm ${displayU.isAI ? 'ai-avatar' : ''}" style="background:${esc(displayU.avatarColor)}">${esc(displayU.initials)}</span>
+            ${renderAvatarCircleHtml(displayU, { sm: true })}
             <div style="min-width:0;flex:1">
               <div class="tree-label" style="font-weight:550;color:var(--text-primary)">${esc(chName)}</div>
               <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayU.username || 'user')}</span></div>
@@ -5247,11 +5331,31 @@
   function openNewTaskModal(defaultStatus) { openModal({ type: 'new-task', defaultStatus: defaultStatus || 'backlog' }); }
   function openProfileModal(initialTab) {
     stopMicTest();
+    stopAvatarCameraStream();
     state.pttListening = false;
+    const curUser = getCurrentSimUser();
+    const curType = curUser.avatarType || (curUser.avatarImageUrl ? 'image' : curUser.avatarEmojiChar || curUser.avatarEmojiImage ? 'emoji' : 'initials');
     openModal({
       type: 'profile',
       activeTab: initialTab || 'profile',
-      draftColor: state.userProfile.avatarColor,
+      draftColor: curUser.avatarColor || state.userProfile.avatarColor,
+      draftAvatarTab: curType,
+      draftAvatarType: curType,
+      draftEmojiChar: curUser.avatarEmojiChar || '🔥',
+      draftEmojiImage: curUser.avatarEmojiImage || '',
+      draftEmojiCat: 'Popular',
+      draftEmojiSearch: '',
+      draftImageUrl: curUser.avatarImageUrl || null,
+      draftCropSrc: null,
+      cropPanX: 0,
+      cropPanY: 0,
+      cropZoom: 1,
+      cropFitW: 172,
+      cropFitH: 172,
+      cropCircleD: 172,
+      cameraFacing: 'user',
+      cameraActive: false,
+      cameraError: '',
       draftTheme: state.theme,
       themeDropdownOpen: false
     });
@@ -5456,8 +5560,179 @@
     });
   }
 
+  let activeAvatarCameraStream = null;
+
+  function stopAvatarCameraStream() {
+    if (activeAvatarCameraStream) {
+      try {
+        activeAvatarCameraStream.getTracks().forEach((tr) => tr.stop());
+      } catch (_) {}
+      activeAvatarCameraStream = null;
+    }
+    const vid = document.getElementById('prof-camera-video');
+    if (vid) vid.srcObject = null;
+  }
+
+  async function startAvatarCamera() {
+    if (!state.modal || state.modal.type !== 'profile') return;
+    stopAvatarCameraStream();
+    state.modal.cameraError = '';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      state.modal.cameraError = 'Браузер не поддерживает прямой доступ к камере — нажмите «Камера телефона / Файл».';
+      renderModal();
+      return;
+    }
+    try {
+      const facing = state.modal.cameraFacing || 'user';
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 720 } },
+        audio: false
+      });
+      if (!state.modal || state.modal.type !== 'profile' || state.modal.draftAvatarTab !== 'camera') {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      activeAvatarCameraStream = stream;
+      state.modal.cameraActive = true;
+      renderModal();
+      const vid = document.getElementById('prof-camera-video');
+      if (vid) {
+        vid.srcObject = stream;
+        vid.play().catch(() => {});
+      }
+    } catch (_) {
+      if (state.modal && state.modal.type === 'profile') {
+        state.modal.cameraActive = false;
+        state.modal.cameraError = 'Доступ к веб-камере отклонён или камера не найдена. Нажмите «Камера телефона / Файл», чтобы выбрать снимок или снять через систему.';
+        renderModal();
+      }
+    }
+  }
+
+  function captureAvatarFromCamera() {
+    if (!state.modal || state.modal.type !== 'profile') return;
+    const vid = document.getElementById('prof-camera-video');
+    if (!vid || !vid.videoWidth || !vid.videoHeight) {
+      showToast('Камера ещё инициализируется', 'warning');
+      return;
+    }
+    const w = vid.videoWidth;
+    const h = vid.videoHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if ((state.modal.cameraFacing || 'user') === 'user') {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(vid, 0, 0, w, h);
+    const snapUrl = canvas.toDataURL('image/png');
+    stopAvatarCameraStream();
+    state.modal.cameraActive = false;
+    state.modal.draftCropSrc = snapUrl;
+    state.modal.cropPanX = 0;
+    state.modal.cropPanY = 0;
+    state.modal.cropZoom = 1;
+    state.modal.draftAvatarTab = 'image';
+    state.modal.draftAvatarType = 'image';
+    renderModal();
+    initAvatarCropperLayout();
+    showToast('Снимок сделан — подтяните положение и масштаб', 'info');
+  }
+
+  function getCropStageMetrics() {
+    const stage = document.getElementById('prof-avatar-cropper');
+    const S = (stage && stage.clientWidth) || 192;
+    const D = Math.max(80, S - 20);
+    return { stage, S, D };
+  }
+
+  function clampAvatarCropState(m) {
+    if (!m) return;
+    const fitW = m.cropFitW || 172;
+    const fitH = m.cropFitH || 172;
+    const D = m.cropCircleD || 172;
+    const z = Math.min(3, Math.max(0.65, Number(m.cropZoom) || 1));
+    m.cropZoom = z;
+    const curW = fitW * z;
+    const curH = fitH * z;
+    const maxX = Math.max(32, Math.abs(curW - D) / 2);
+    const maxY = Math.max(32, Math.abs(curH - D) / 2);
+    m.cropPanX = Math.min(maxX, Math.max(-maxX, Number(m.cropPanX) || 0));
+    m.cropPanY = Math.min(maxY, Math.max(-maxY, Number(m.cropPanY) || 0));
+  }
+
+  function updateCropperDomOnly() {
+    if (!state.modal || state.modal.type !== 'profile') return;
+    const m = state.modal;
+    clampAvatarCropState(m);
+    const imgEl = document.getElementById('prof-crop-img');
+    if (imgEl) {
+      if (m.cropFitW && m.cropFitH) {
+        imgEl.style.width = `${m.cropFitW}px`;
+        imgEl.style.height = `${m.cropFitH}px`;
+      }
+      imgEl.style.transform = `translate(-50%, -50%) translate(${m.cropPanX}px, ${m.cropPanY}px) scale(${m.cropZoom})`;
+    }
+    const zSlider = document.getElementById('prof-crop-zoom');
+    if (zSlider && Math.abs(Number(zSlider.value) - m.cropZoom) > 0.005) zSlider.value = String(m.cropZoom);
+    const zLabel = document.getElementById('prof-crop-zoom-val');
+    if (zLabel) zLabel.textContent = `${Math.round(m.cropZoom * 100)}%`;
+  }
+
+  function initAvatarCropperLayout() {
+    const imgEl = document.getElementById('prof-crop-img');
+    if (!imgEl || !state.modal || state.modal.type !== 'profile') return;
+    const applyDims = () => {
+      if (!state.modal || state.modal.type !== 'profile') return;
+      const { D } = getCropStageMetrics();
+      const natW = imgEl.naturalWidth || 256;
+      const natH = imgEl.naturalHeight || 256;
+      const baseScale = Math.max(D / natW, D / natH);
+      state.modal.cropCircleD = D;
+      state.modal.cropFitW = natW * baseScale;
+      state.modal.cropFitH = natH * baseScale;
+      updateCropperDomOnly();
+    };
+    if (imgEl.complete && imgEl.naturalWidth) applyDims();
+    else imgEl.onload = applyDims;
+  }
+
+  function bakeCroppedAvatarToDataUrl() {
+    if (!state.modal || state.modal.type !== 'profile' || !state.modal.draftCropSrc) return null;
+    const imgEl = document.getElementById('prof-crop-img');
+    if (!imgEl || !imgEl.naturalWidth) return state.modal.draftCropSrc;
+    const m = state.modal;
+    const outSize = 256;
+    const D = m.cropCircleD || 172;
+    const ratio = outSize / D;
+    const fitW = m.cropFitW || D;
+    const fitH = m.cropFitH || D;
+    const z = m.cropZoom || 1;
+    const outW = fitW * z * ratio;
+    const outH = fitH * z * ratio;
+    const drawX = outSize / 2 + (m.cropPanX || 0) * ratio - outW / 2;
+    const drawY = outSize / 2 + (m.cropPanY || 0) * ratio - outH / 2;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = outSize;
+    canvas.height = outSize;
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(outSize / 2, outSize / 2, outSize / 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = m.draftColor || state.userProfile.avatarColor || '#7b68ee';
+    ctx.fillRect(0, 0, outSize, outSize);
+    ctx.drawImage(imgEl, drawX, drawY, outW, outH);
+    ctx.restore();
+    return canvas.toDataURL('image/png');
+  }
+
   function closeModal() {
     stopMicTest();
+    stopAvatarCameraStream();
     state.pttListening = false;
     state.modal = null;
     const root = document.getElementById('modal-root');
@@ -5499,7 +5774,14 @@
     if (state.modal.type === 'permissions') renderPermissionsModalHtml(root, state.modal.target);
     else if (state.modal.type === 'task-detail') renderTaskDetailModalHtml(root, state.modal.taskId);
     else if (state.modal.type === 'new-task') renderNewTaskModalHtml(root, state.modal.defaultStatus);
-    else if (state.modal.type === 'profile') renderProfileModalHtml(root);
+    else if (state.modal.type === 'profile') {
+      renderProfileModalHtml(root);
+      if (state.modal.draftCropSrc) initAvatarCropperLayout();
+      if (activeAvatarCameraStream) {
+        const vid = document.getElementById('prof-camera-video');
+        if (vid) { vid.srcObject = activeAvatarCameraStream; vid.play().catch(() => {}); }
+      }
+    }
     else if (state.modal.type === 'space') renderSpaceModalHtml(root);
     else if (state.modal.type === 'new-server') renderNewServerModalHtml(root);
     else if (state.modal.type === 'new-branch') renderNewBranchModalHtml(root);
@@ -5642,7 +5924,7 @@
                     (u) => `
                     <div class="rbac-row" style="padding:6px 9px">
                       <div class="rbac-entity" data-user-hover="${esc(u.id)}" style="cursor:pointer">
-                        <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                        ${renderAvatarCircleHtml(u, { sm: true })}
                         <div>
                           <div style="font-size:12.5px;font-weight:600">${esc(u.name)}</div>
                           <div class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(u.username || 'user')}</div>
@@ -5750,7 +6032,7 @@
           <!-- TOP: Primary Global Identity -->
           <div class="up-card-top">
             <div class="up-card-avatar-ring">
-              <span class="avatar-circle ${user.isAI ? 'ai-avatar' : ''}" style="width:54px;height:54px;font-size:18px;background:${esc(user.avatarColor)}">${esc(user.initials)}</span>
+              ${renderAvatarCircleHtml(user, { sizePx: 54, fontSizePx: 18 })}
             </div>
             <div style="flex:1;min-width:0;padding-top:26px">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -5938,7 +6220,7 @@
           <div class="audit-row">
             <div class="audit-row-top">
               <div style="display:flex;align-items:center;gap:7px;min-width:0">
-                <span class="avatar-circle sm" style="width:18px;height:18px;font-size:8.5px;background:${esc(actor.avatarColor)}">${esc(actor.initials)}</span>
+                ${renderAvatarCircleHtml(actor, { sm: true, sizePx: 18, fontSizePx: 8.5 })}
                 <strong style="font-size:12px;color:var(--text-primary)">${esc(actor.name)}</strong>
                 <span class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(actor.username || 'user')}</span>
                 <span class="audit-cat-badge audit-cat-${esc(e.category || 'system')}">${esc(catLabels[e.category] || 'Система')}</span>
@@ -6038,28 +6320,7 @@
           </div>
         `;
       } else if (m.draftIconTab === 'emoji') {
-        const filteredEmojis = filterAppleEmojis(m.draftEmojiCat || 'Popular', m.draftEmojiSearch || '');
-        iconPickerBody = `
-          <div class="sp-emoji-panel">
-            <div class="sp-emoji-search-row">
-              <input id="sp-emoji-search" class="form-input" type="search" value="${esc(m.draftEmojiSearch || '')}" placeholder="Поиск среди ${APPLE_EMOJIS.length || 1895} эмодзи (огонь, меч, rocket)..." autocomplete="off" />
-              <span id="sp-emoji-count-label" class="sp-emoji-count">${m.draftEmojiSearch ? `Найдено: ${filteredEmojis.length}` : `${filteredEmojis.length} / ${APPLE_EMOJIS.length || filteredEmojis.length}`}</span>
-            </div>
-            <div class="sp-emoji-cats">
-              ${APPLE_CATEGORIES.map(
-                (cat) => `<button type="button" class="sp-emoji-cat-btn ${(m.draftEmojiCat || 'Popular') === cat.id && !m.draftEmojiSearch ? 'active' : ''}" data-sp-emoji-cat="${esc(cat.id)}">${esc(cat.label)}</button>`
-              ).join('')}
-            </div>
-            <div id="sp-emoji-grid-box" class="sp-emoji-grid">
-              ${filteredEmojis
-                .map((row) => {
-                  const isActive = m.draftEmojiImage ? m.draftEmojiImage === row[5] : m.draftEmojiChar === row[0];
-                  return `<button type="button" class="sp-emoji-btn ${isActive ? 'active' : ''}" data-pick-apple-emoji="${esc(row[0])}" data-pick-apple-img="${esc(row[5])}" title="${esc(row[1] || row[0])}">${renderAppleEmojiSpriteHtml(row)}</button>`;
-                })
-                .join('')}
-            </div>
-          </div>
-        `;
+        iconPickerBody = renderAppleEmojiPickerHtml(m);
       } else if (m.draftIconTab === 'letter') {
         iconPickerBody = `
           <div style="display:flex;align-items:center;gap:10px;padding:6px 2px">
@@ -6188,7 +6449,7 @@
                       return `
                         <div class="rbac-row">
                           <div class="rbac-entity" data-user-hover="${esc(u.id)}" style="cursor:pointer">
-                            <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                            ${renderAvatarCircleHtml(u, { sm: true })}
                             <span style="font-size:12.5px;font-weight:600">${esc(u.name)}</span>
                           </div>
                           <div style="display:flex;align-items:center;gap:6px">
@@ -6414,8 +6675,37 @@
     `;
   }
 
+  function renderAppleEmojiPickerHtml(m) {
+    const filteredEmojis = filterAppleEmojis(m.draftEmojiCat || 'Popular', m.draftEmojiSearch || '');
+    return `
+      <div class="sp-emoji-panel">
+        <div class="sp-emoji-search-row">
+          <input id="sp-emoji-search" class="form-input" type="search" value="${esc(m.draftEmojiSearch || '')}" placeholder="Поиск среди ${APPLE_EMOJIS.length || 1895} Apple эмодзи (огонь, меч, rocket, game)..." autocomplete="off" />
+          <span id="sp-emoji-count-label" class="sp-emoji-count">${m.draftEmojiSearch ? `Найдено: ${filteredEmojis.length}` : `${filteredEmojis.length} / ${APPLE_EMOJIS.length || filteredEmojis.length}`}</span>
+        </div>
+        <div class="sp-emoji-cats">
+          ${APPLE_CATEGORIES.map(
+            (cat) => `<button type="button" class="sp-emoji-cat-btn ${(m.draftEmojiCat || 'Popular') === cat.id && !m.draftEmojiSearch ? 'active' : ''}" data-sp-emoji-cat="${esc(cat.id)}">${esc(cat.label)}</button>`
+          ).join('')}
+        </div>
+        <div id="sp-emoji-grid-box" class="sp-emoji-grid">
+          ${
+            filteredEmojis.length
+              ? filteredEmojis
+                  .map((row) => {
+                    const isActive = m.draftEmojiImage ? m.draftEmojiImage === row[5] : m.draftEmojiChar === row[0];
+                    return `<button type="button" class="sp-emoji-btn ${isActive ? 'active' : ''}" data-pick-apple-emoji="${esc(row[0])}" data-pick-apple-img="${esc(row[5])}" title="${esc(row[1] || row[0])}">${renderAppleEmojiSpriteHtml(row)}</button>`;
+                  })
+                  .join('')
+              : `<div style="grid-column:1/-1;padding:18px;text-align:center;font-size:12px;color:var(--text-muted)">Эмодзи не найдены</div>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
   function renderSpaceEmojiGridOnly() {
-    if (!state.modal || (state.modal.type !== 'space' && state.modal.type !== 'chat-space')) return;
+    if (!state.modal || (state.modal.type !== 'space' && state.modal.type !== 'chat-space' && state.modal.type !== 'profile')) return;
     const m = state.modal;
     const gridEl = document.getElementById('sp-emoji-grid-box');
     const countEl = document.getElementById('sp-emoji-count-label');
@@ -6473,32 +6763,7 @@
         </div>
       `;
     } else if (m.draftIconTab === 'emoji') {
-      const filteredEmojis = filterAppleEmojis(m.draftEmojiCat || 'Popular', m.draftEmojiSearch || '');
-      tabBodyHtml = `
-        <div class="sp-emoji-panel">
-          <div class="sp-emoji-search-row">
-            <input id="sp-emoji-search" class="form-input" type="search" value="${esc(m.draftEmojiSearch || '')}" placeholder="Поиск среди ${APPLE_EMOJIS.length || 1895} Apple эмодзи (огонь, меч, rocket, game)..." autocomplete="off" />
-            <span id="sp-emoji-count-label" class="sp-emoji-count">${m.draftEmojiSearch ? `Найдено: ${filteredEmojis.length}` : `${filteredEmojis.length} / ${APPLE_EMOJIS.length || filteredEmojis.length}`}</span>
-          </div>
-          <div class="sp-emoji-cats">
-            ${APPLE_CATEGORIES.map(
-              (cat) => `<button type="button" class="sp-emoji-cat-btn ${(m.draftEmojiCat || 'Popular') === cat.id && !m.draftEmojiSearch ? 'active' : ''}" data-sp-emoji-cat="${esc(cat.id)}">${esc(cat.label)}</button>`
-            ).join('')}
-          </div>
-          <div id="sp-emoji-grid-box" class="sp-emoji-grid">
-            ${
-              filteredEmojis.length
-                ? filteredEmojis
-                    .map((row) => {
-                      const isActive = m.draftEmojiImage ? m.draftEmojiImage === row[5] : m.draftEmojiChar === row[0];
-                      return `<button type="button" class="sp-emoji-btn ${isActive ? 'active' : ''}" data-pick-apple-emoji="${esc(row[0])}" data-pick-apple-img="${esc(row[5])}" title="${esc(row[1] || row[0])}">${renderAppleEmojiSpriteHtml(row)}</button>`;
-                    })
-                    .join('')
-                : `<div style="grid-column:1/-1;padding:18px;text-align:center;font-size:12px;color:var(--text-muted)">Эмодзи не найдены</div>`
-            }
-          </div>
-        </div>
-      `;
+      tabBodyHtml = renderAppleEmojiPickerHtml(m);
     } else if (m.draftIconTab === 'letter') {
       tabBodyHtml = `
         <div style="display:flex;align-items:center;gap:10px;padding:6px 2px">
@@ -6609,13 +6874,125 @@
         ? `<div id="prof-username-status" class="username-status-line is-err">✕ Юзернейм @${esc(draftUname)} уже занят</div>`
         : `<div id="prof-username-status" class="username-status-line is-ok">✓ @${esc(draftUname)} свободен</div>`;
 
-      tabBody = `
-        <div style="display:flex;align-items:center;gap:14px">
-          <span class="avatar-circle" style="width:44px;height:44px;font-size:15px;background:${esc(draftColor)}">${esc(computeInitials(draftDispName))}</span>
-          <div style="flex:1">
-            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет аватара</div>
-            <div class="color-swatch-row">${SWATCH_COLORS_6.map((c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}</div>
+      const m = state.modal;
+      const avTab = m.draftAvatarTab || 'initials';
+      const avType = m.draftAvatarType || 'initials';
+      const previewDraftUser = {
+        name: draftDispName,
+        initials: computeInitials(draftDispName),
+        avatarColor: draftColor,
+        avatarType: avType === 'image' && m.draftCropSrc && !m.draftImageUrl ? 'initials' : avType,
+        avatarEmojiChar: m.draftEmojiChar,
+        avatarEmojiImage: m.draftEmojiImage,
+        avatarImageUrl: m.draftImageUrl || m.draftCropSrc
+      };
+      if (avType === 'image' && (m.draftImageUrl || m.draftCropSrc)) {
+        previewDraftUser.avatarType = 'image';
+        previewDraftUser.avatarImageUrl = m.draftImageUrl || m.draftCropSrc;
+      }
+
+      const colorPaletteHtml = `
+        <div class="color-swatch-row">
+          ${SWATCH_COLORS_6.map((c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}
+          <label class="color-swatch-custom" title="Свой цвет фона">
+            <input id="prof-custom-color" type="color" value="${esc(draftColor)}" />
+            <span>+</span>
+          </label>
+        </div>
+      `;
+
+      let avatarStudioBody = '';
+      if (avTab === 'initials') {
+        avatarStudioBody = `
+          <div>
+            <div style="font-size:11.5px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет фона инициалов</div>
+            ${colorPaletteHtml}
           </div>
+        `;
+      } else if (avTab === 'emoji') {
+        avatarStudioBody = `
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <span style="font-size:11.5px;font-weight:600;color:var(--text-secondary)">Фон под эмодзи</span>
+              ${colorPaletteHtml}
+            </div>
+            ${renderAppleEmojiPickerHtml(m)}
+          </div>
+        `;
+      } else if (avTab === 'image') {
+        const cropZ = m.cropZoom || 1;
+        avatarStudioBody = `
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-sm btn-primary" id="prof-avatar-upload-btn">📁 Выбрать файл / логотип</button>
+              <input id="prof-avatar-file" type="file" accept="image/*" class="hidden" />
+              ${m.draftCropSrc ? `<button type="button" class="btn btn-sm btn-success-soft" id="prof-apply-crop-btn">✓ Применить кадр</button>` : ''}
+              ${m.draftCropSrc ? `<button type="button" class="btn btn-xs btn-ghost" id="prof-reset-crop-btn">↺ Сбросить масштаб</button>` : ''}
+              ${m.draftImageUrl || m.draftCropSrc ? `<button type="button" class="btn btn-xs" style="color:var(--cu-red-text)" id="prof-clear-avatar-img-btn">Удалить фото</button>` : ''}
+            </div>
+            ${
+              m.draftCropSrc
+                ? `<div class="avatar-crop-card">
+                     <div id="prof-avatar-cropper" class="avatar-crop-stage">
+                       <img id="prof-crop-img" class="avatar-crop-img" src="${esc(m.draftCropSrc)}" alt="" draggable="false" />
+                       <div class="avatar-crop-mask"></div>
+                     </div>
+                     <div class="avatar-crop-controls">
+                       <button type="button" class="btn btn-xs" data-crop-zoom-step="-0.15" title="Уменьшить">−</button>
+                       <input id="prof-crop-zoom" type="range" min="0.65" max="3" step="0.02" value="${cropZ}" />
+                       <button type="button" class="btn btn-xs" data-crop-zoom-step="0.15" title="Приблизить">+</button>
+                       <span id="prof-crop-zoom-val" class="avatar-crop-zoom-val">${Math.round(cropZ * 100)}%</span>
+                     </div>
+                     <div class="avatar-crop-hint">Потяните изображение пальцем или мышью внутри круга · колёсико и ползунок меняют размер</div>
+                   </div>`
+                : `<div style="font-size:12px;color:var(--text-muted)">Загрузите PNG, JPG, WebP или SVG-логотип — сразу откроется кадрирование с изменением масштаба и перетаскиванием.</div>`
+            }
+          </div>
+        `;
+      } else {
+        const camOn = Boolean(m.cameraActive && activeAvatarCameraStream);
+        avatarStudioBody = `
+          <div class="avatar-cam-card">
+            <div class="avatar-cam-stage">
+              <video id="prof-camera-video" class="avatar-cam-video ${camOn ? '' : 'hidden'}" style="transform:${(m.cameraFacing || 'user') === 'user' ? 'scaleX(-1)' : 'none'}" autoplay playsinline muted></video>
+              ${
+                camOn
+                  ? ''
+                  : `<div class="avatar-cam-placeholder">${m.cameraError ? esc(m.cameraError) : 'Нажмите «Включить камеру» или выберите системную камеру телефона / файл.'}</div>`
+              }
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap">
+              ${
+                camOn
+                  ? `<button type="button" class="btn btn-sm btn-primary" id="prof-cam-snap-btn">📸 Сделать фото</button>
+                     <button type="button" class="btn btn-xs" id="prof-cam-flip-btn">🔄 Камера (${m.cameraFacing === 'environment' ? 'Задняя' : 'Фронтальная'})</button>
+                     <button type="button" class="btn btn-xs btn-ghost" id="prof-cam-stop-btn">Выключить</button>`
+                  : `<button type="button" class="btn btn-sm btn-primary" id="prof-cam-start-btn">📸 Включить камеру</button>
+                     <button type="button" class="btn btn-sm" id="prof-cam-native-btn">📱 Камера телефона / Файл</button>`
+              }
+              <input id="prof-camera-native-file" type="file" accept="image/*" capture="user" class="hidden" />
+            </div>
+          </div>
+        `;
+      }
+
+      tabBody = `
+        <div class="prof-avatar-card">
+          <div class="prof-avatar-top">
+            <div class="prof-avatar-preview-wrap">
+              ${renderAvatarCircleHtml(previewDraftUser, { sizePx: 56, fontSizePx: 19 })}
+            </div>
+            <div style="flex:1;min-width:190px">
+              <div style="font-size:12px;font-weight:650;color:var(--text-primary);margin-bottom:6px">Аватар профиля</div>
+              <div class="sp-picker-tabs" style="margin:0">
+                <button type="button" class="sp-picker-tab ${avTab === 'initials' ? 'active' : ''}" data-prof-avatar-tab="initials">Буквы</button>
+                <button type="button" class="sp-picker-tab ${avTab === 'emoji' ? 'active' : ''}" data-prof-avatar-tab="emoji">Эмодзи</button>
+                <button type="button" class="sp-picker-tab ${avTab === 'image' ? 'active' : ''}" data-prof-avatar-tab="image">Файл / Лого</button>
+                <button type="button" class="sp-picker-tab ${avTab === 'camera' ? 'active' : ''}" data-prof-avatar-tab="camera">📸 Камера</button>
+              </div>
+            </div>
+          </div>
+          ${avatarStudioBody}
         </div>
         <div class="form-grid-2">
           <div class="form-field"><label for="prof-name">Имя (Основной никнейм)</label><input id="prof-name" class="form-input" type="text" required value="${esc(draftDispName)}" /></div>
@@ -6908,7 +7285,7 @@
                 return `
                   <div style="display:flex;align-items:center;gap:3px">
                     <button type="button" class="discord-rbac-entity-btn ${activeEntityId === u.id ? 'active' : ''}" data-rbac-pick-entity="${esc(u.id)}" data-user-hover="${esc(u.id)}" style="flex:1">
-                      <span class="avatar-circle sm" style="width:18px;height:18px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                      ${renderAvatarCircleHtml(u, { sm: true, sizePx: 18, fontSizePx: 8 })}
                       <span class="tree-label">${esc(u.name.split(' ')[0])}</span>
                     </button>
                     <button type="button" class="cu-icon-btn" style="width:20px;height:20px" data-remove-discord-user-override="${esc(u.id)}" title="Удалить исключение">${iconSvg('close', 11)}</button>
@@ -7004,7 +7381,7 @@
     const overridesHtml = entity.userOverrides.length
       ? entity.userOverrides.map((ov) => {
           const u = getUser(ov.userId);
-          return `<div class="rbac-row"><div class="rbac-entity" data-user-hover="${esc(u.id)}" style="cursor:pointer"><span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span><div><div style="font-weight:600;font-size:12.5px">${esc(u.name)}</div><div class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(u.username || 'user')}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${ov.access === lv.id ? `active-${lv.id}` : ''}" data-set-user-perm="${esc(ov.userId)}" data-perm-level="${lv.id}">${lv.label}</button>`).join('')}</div><button type="button" class="cu-icon-btn" data-remove-user-perm="${esc(ov.userId)}">${iconSvg('close', 13)}</button></div></div>`;
+          return `<div class="rbac-row"><div class="rbac-entity" data-user-hover="${esc(u.id)}" style="cursor:pointer">${renderAvatarCircleHtml(u, { sm: true })}<div><div style="font-weight:600;font-size:12.5px">${esc(u.name)}</div><div class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(u.username || 'user')}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${ov.access === lv.id ? `active-${lv.id}` : ''}" data-set-user-perm="${esc(ov.userId)}" data-perm-level="${lv.id}">${lv.label}</button>`).join('')}</div><button type="button" class="cu-icon-btn" data-remove-user-perm="${esc(ov.userId)}">${iconSvg('close', 13)}</button></div></div>`;
         }).join('')
       : `<div style="font-size:12px;color:var(--text-muted)">Индивидуальных прав пользователей пока нет — действуют права ролей.</div>`;
 
@@ -7061,7 +7438,7 @@
         <div class="ctx-user-card-head">
           <div class="ctx-user-card-top">
             <span class="uhc-avatar-wrap" style="padding:0;background:transparent">
-              <span class="avatar-circle sm ${cu.isAI ? 'ai-avatar' : ''}" style="width:28px;height:28px;font-size:11px;background:${esc(cu.avatarColor)}">${esc(cu.initials)}</span>
+              ${renderAvatarCircleHtml(cu, { sm: true, sizePx: 28, fontSizePx: 11 })}
               <span class="uhc-status-dot ${statusMeta.cls}" style="width:8px;height:8px;right:-1px;bottom:-1px"></span>
             </span>
             <div style="min-width:0;flex:1">
@@ -7507,7 +7884,7 @@
     const commentsHtml = (task.comments || []).length
       ? task.comments.map((c) => {
           const author = getUser(c.authorId);
-          return `<div class="comment-item"><div class="chat-msg-meta"><span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)};cursor:pointer" data-open-user-profile="${esc(author.id)}" data-user-hover="${esc(author.id)}">${esc(author.initials)}</span><button type="button" class="chat-author-btn" data-open-user-profile="${esc(author.id)}" data-user-hover="${esc(author.id)}">${esc(author.name)}</button><span class="chat-time">${esc(c.time)}</span></div><div class="chat-text">${esc(c.text)}</div></div>`;
+          return `<div class="comment-item"><div class="chat-msg-meta">${renderAvatarCircleHtml(author, { sm: true, styleExtra: 'cursor:pointer', attrs: `data-open-user-profile="${esc(author.id)}" data-user-hover="${esc(author.id)}"` })}<button type="button" class="chat-author-btn" data-open-user-profile="${esc(author.id)}" data-user-hover="${esc(author.id)}">${esc(author.name)}</button><span class="chat-time">${esc(c.time)}</span></div><div class="chat-text">${esc(c.text)}</div></div>`;
         }).join('')
       : `<div style="font-size:12px;color:var(--text-muted)">Комментариев пока нет.</div>`;
 
@@ -7522,7 +7899,7 @@
         </div>
         <div class="modal-body">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--bg-subtle);border-radius:8px">
-            <div style="display:flex;align-items:center;gap:8px;cursor:pointer" data-open-user-profile="${esc(assignee.id)}" data-user-hover="${esc(assignee.id)}"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12.5px;font-weight:600">${esc(assignee.name)}</span></div>
+            <div style="display:flex;align-items:center;gap:8px;cursor:pointer" data-open-user-profile="${esc(assignee.id)}" data-user-hover="${esc(assignee.id)}">${renderAvatarCircleHtml(assignee, { sm: true })}<span style="font-size:12.5px;font-weight:600">${esc(assignee.name)}</span></div>
             <div style="display:flex;align-items:center;gap:8px"><label style="font-size:12px;color:var(--text-muted)" for="detail-status-select">Статус:</label><select id="detail-status-select" class="form-select" data-task-status-change="${esc(task.id)}" ${editable ? '' : 'disabled'}>${STATUS_COLUMNS.map((col) => `<option value="${col.id}" ${task.status === col.id ? 'selected' : ''}>${esc(col.title)}</option>`).join('')}</select></div>
           </div>
           <div style="font-size:13.5px;color:var(--text-secondary);line-height:1.6">${esc(task.description)}</div>
@@ -8238,8 +8615,8 @@
       closeQuickSearch(false);
     }
 
-    // Space & Chat-Space 4-Tab Icon Customizer Tabs / Icons / Apple Emoji / Upload
-    const isIconModal = state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space');
+    // Space, Chat-Space & Profile Avatar Icon/Emoji Customizer
+    const isIconModal = state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space' || (state.modal.type === 'profile' && state.modal.activeTab === 'profile'));
     const syncIconModalDrafts = () => {
       if (!state.modal) return;
       if (state.modal.type === 'space') {
@@ -8260,6 +8637,11 @@
         if (afkInp) state.modal.draftAfkMin = Math.max(0, Number(afkInp.value) || 0);
         if (afkCh) state.modal.draftAfkCh = afkCh.value;
         if (sysCh) state.modal.draftSystemCh = sysCh.value;
+      } else if (state.modal.type === 'profile') {
+        const nInp = document.getElementById('prof-name');
+        const uInp = document.getElementById('prof-username');
+        if (nInp) state.modal.draftDisplayName = nInp.value;
+        if (uInp) state.modal.draftUsername = uInp.value;
       }
     };
     const spTabBtn = target.closest('[data-sp-icon-tab]');
@@ -8289,7 +8671,12 @@
       syncIconModalDrafts();
       state.modal.draftEmojiChar = spApplePick.dataset.pickAppleEmoji;
       state.modal.draftEmojiImage = spApplePick.dataset.pickAppleImg || '';
-      state.modal.draftIconTab = 'emoji';
+      if (state.modal.type === 'profile') {
+        state.modal.draftAvatarTab = 'emoji';
+        state.modal.draftAvatarType = 'emoji';
+      } else {
+        state.modal.draftIconTab = 'emoji';
+      }
       renderModal();
       return;
     }
@@ -8394,6 +8781,11 @@
         if (nInp) state.modal.draftName = nInp.value;
         if (lInp) state.modal.draftLetter = lInp.value;
         if (dInp) state.modal.draftDesc = dInp.value;
+      } else if (state.modal.type === 'profile') {
+        const nInp = document.getElementById('prof-name');
+        const uInp = document.getElementById('prof-username');
+        if (nInp) state.modal.draftDisplayName = nInp.value;
+        if (uInp) state.modal.draftUsername = uInp.value;
       }
       state.modal.draftColor = swatchBtn.dataset.pickSwatch;
       renderModal();
@@ -8416,9 +8808,92 @@
     const settingsTabBtn = target.closest('[data-settings-tab]');
     if (settingsTabBtn && state.modal && state.modal.type === 'profile') {
       stopMicTest();
+      stopAvatarCameraStream();
+      state.modal.cameraActive = false;
       state.pttListening = false;
       state.modal.activeTab = settingsTabBtn.dataset.settingsTab;
       renderModal();
+      return;
+    }
+    const profAvTabBtn = target.closest('[data-prof-avatar-tab]');
+    if (profAvTabBtn && state.modal && state.modal.type === 'profile') {
+      syncIconModalDrafts();
+      const nextTab = profAvTabBtn.dataset.profAvatarTab;
+      if (nextTab !== 'camera') {
+        stopAvatarCameraStream();
+        state.modal.cameraActive = false;
+      }
+      state.modal.draftAvatarTab = nextTab;
+      if (nextTab === 'initials' || nextTab === 'emoji') {
+        state.modal.draftAvatarType = nextTab;
+      } else if (nextTab === 'image' && (state.modal.draftImageUrl || state.modal.draftCropSrc)) {
+        state.modal.draftAvatarType = 'image';
+      }
+      renderModal();
+      return;
+    }
+    if (target.closest('#prof-avatar-upload-btn')) {
+      const f = document.getElementById('prof-avatar-file');
+      if (f) f.click();
+      return;
+    }
+    if (target.closest('#prof-cam-native-btn')) {
+      const f = document.getElementById('prof-camera-native-file');
+      if (f) f.click();
+      return;
+    }
+    if (target.closest('#prof-apply-crop-btn') && state.modal && state.modal.type === 'profile') {
+      syncIconModalDrafts();
+      const baked = bakeCroppedAvatarToDataUrl();
+      if (baked) {
+        state.modal.draftImageUrl = baked;
+        state.modal.draftCropSrc = null;
+        state.modal.draftAvatarType = 'image';
+        renderModal();
+        showToast('Кадр применён — нажмите «Сохранить настройки»', 'success');
+      }
+      return;
+    }
+    if (target.closest('#prof-reset-crop-btn') && state.modal && state.modal.type === 'profile') {
+      state.modal.cropPanX = 0;
+      state.modal.cropPanY = 0;
+      state.modal.cropZoom = 1;
+      updateCropperDomOnly();
+      return;
+    }
+    const zoomStepBtn = target.closest('[data-crop-zoom-step]');
+    if (zoomStepBtn && state.modal && state.modal.type === 'profile') {
+      const step = Number(zoomStepBtn.dataset.cropZoomStep) || 0;
+      state.modal.cropZoom = Math.min(3, Math.max(0.65, (Number(state.modal.cropZoom) || 1) + step));
+      updateCropperDomOnly();
+      return;
+    }
+    if (target.closest('#prof-clear-avatar-img-btn') && state.modal && state.modal.type === 'profile') {
+      syncIconModalDrafts();
+      state.modal.draftImageUrl = null;
+      state.modal.draftCropSrc = null;
+      state.modal.draftAvatarType = 'initials';
+      state.modal.draftAvatarTab = 'initials';
+      renderModal();
+      return;
+    }
+    if (target.closest('#prof-cam-start-btn') && state.modal && state.modal.type === 'profile') {
+      startAvatarCamera();
+      return;
+    }
+    if (target.closest('#prof-cam-stop-btn') && state.modal && state.modal.type === 'profile') {
+      stopAvatarCameraStream();
+      state.modal.cameraActive = false;
+      renderModal();
+      return;
+    }
+    if (target.closest('#prof-cam-flip-btn') && state.modal && state.modal.type === 'profile') {
+      state.modal.cameraFacing = state.modal.cameraFacing === 'environment' ? 'user' : 'environment';
+      startAvatarCamera();
+      return;
+    }
+    if (target.closest('#prof-cam-snap-btn') && state.modal && state.modal.type === 'profile') {
+      captureAvatarFromCamera();
       return;
     }
     if (target.closest('#toggle-mic-test-btn') && state.modal && state.modal.type === 'profile') {
@@ -9293,6 +9768,34 @@
       }
       return;
     }
+    if ((e.target.id === 'prof-avatar-file' || e.target.id === 'prof-camera-native-file') && state.modal && state.modal.type === 'profile') {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+            const nInp = document.getElementById('prof-name');
+            const uInp = document.getElementById('prof-username');
+            if (nInp) state.modal.draftDisplayName = nInp.value;
+            if (uInp) state.modal.draftUsername = uInp.value;
+            stopAvatarCameraStream();
+            state.modal.cameraActive = false;
+            state.modal.draftCropSrc = dataUrl;
+            state.modal.cropPanX = 0;
+            state.modal.cropPanY = 0;
+            state.modal.cropZoom = 1;
+            state.modal.draftAvatarTab = 'image';
+            state.modal.draftAvatarType = 'image';
+            renderModal();
+            initAvatarCropperLayout();
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+      e.target.value = '';
+      return;
+    }
     if (e.target.matches('[data-toggle-role-perm]') && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
       const r = getRole(state.modal.studioRoleId);
       if (r && !r.isOwner) {
@@ -9390,9 +9893,23 @@
       renderMainCanvas();
       return;
     }
-    if (e.target.id === 'sp-emoji-search' && state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space')) {
+    if (e.target.id === 'sp-emoji-search' && state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space' || state.modal.type === 'profile')) {
       state.modal.draftEmojiSearch = e.target.value;
       renderSpaceEmojiGridOnly();
+      return;
+    }
+    if (e.target.id === 'prof-custom-color' && state.modal && state.modal.type === 'profile') {
+      const nInp = document.getElementById('prof-name');
+      const uInp = document.getElementById('prof-username');
+      if (nInp) state.modal.draftDisplayName = nInp.value;
+      if (uInp) state.modal.draftUsername = uInp.value;
+      state.modal.draftColor = e.target.value;
+      renderModal();
+      return;
+    }
+    if (e.target.id === 'prof-crop-zoom' && state.modal && state.modal.type === 'profile') {
+      state.modal.cropZoom = Number(e.target.value) || 1;
+      updateCropperDomOnly();
       return;
     }
     if (e.target.id === 'role-name-input' && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
@@ -9631,12 +10148,38 @@
             if (unameVal) uRec.username = unameVal;
           }
           state.userProfile.avatarColor = (state.modal && state.modal.draftColor) || state.userProfile.avatarColor;
+          if (state.modal && state.modal.draftCropSrc) {
+            state.modal.draftImageUrl = bakeCroppedAvatarToDataUrl() || state.modal.draftCropSrc;
+            state.modal.draftCropSrc = null;
+          }
+          const finalAvType = (state.modal && state.modal.draftAvatarType) || 'initials';
+          state.userProfile.avatarType = finalAvType;
+          state.userProfile.avatarEmojiChar = (state.modal && state.modal.draftEmojiChar) || '';
+          state.userProfile.avatarEmojiImage = (state.modal && state.modal.draftEmojiImage) || '';
+          state.userProfile.avatarImageUrl = finalAvType === 'image' && state.modal ? state.modal.draftImageUrl || '' : '';
+          if (uRec) {
+            uRec.avatarColor = state.userProfile.avatarColor;
+            uRec.avatarType = state.userProfile.avatarType;
+            uRec.avatarEmojiChar = state.userProfile.avatarEmojiChar;
+            uRec.avatarEmojiImage = state.userProfile.avatarEmojiImage;
+            uRec.avatarImageUrl = state.userProfile.avatarImageUrl;
+          }
+          persistUserAvatar(state.userProfile);
         } else {
           const uRec = state.users.find((u) => u.id === curUser.id);
           if (uRec) {
             if (nameVal) { uRec.name = nameVal; uRec.initials = computeInitials(nameVal); }
             if (unameVal) uRec.username = unameVal;
             uRec.avatarColor = (state.modal && state.modal.draftColor) || uRec.avatarColor;
+            if (state.modal && state.modal.draftCropSrc) {
+              state.modal.draftImageUrl = bakeCroppedAvatarToDataUrl() || state.modal.draftCropSrc;
+              state.modal.draftCropSrc = null;
+            }
+            const finalAvType = (state.modal && state.modal.draftAvatarType) || 'initials';
+            uRec.avatarType = finalAvType;
+            uRec.avatarEmojiChar = (state.modal && state.modal.draftEmojiChar) || '';
+            uRec.avatarEmojiImage = (state.modal && state.modal.draftEmojiImage) || '';
+            uRec.avatarImageUrl = finalAvType === 'image' && state.modal ? state.modal.draftImageUrl || '' : '';
           }
         }
         const stEl = document.getElementById('prof-status');
@@ -10373,7 +10916,7 @@
         const chName = getChannelDisplayName(u, ch);
         return `
           <button type="button" class="mention-opt ${idx === mentionState.activeIdx ? 'active' : ''}" data-mention-pick="${esc(u.username || 'user')}" data-mention-input="${esc(mentionState.inputId)}">
-            <span class="avatar-circle sm ${u.isAI ? 'ai-avatar' : ''}" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+            ${renderAvatarCircleHtml(u, { sm: true })}
             <span class="tree-label" style="font-weight:600">${esc(chName)}</span>
             <span class="mention-opt-handle">@${esc(u.username || 'user')}</span>
             ${u.isAI ? `<span class="ag-model-tag">AI</span>` : ''}
@@ -10529,6 +11072,52 @@
     if (mqDark.addEventListener) mqDark.addEventListener('change', onSysThemeChange);
     else if (mqDark.addListener) mqDark.addListener(onSysThemeChange);
   }
+
+  // Profile Avatar Circular Cropper Drag & Wheel Zoom
+  let avatarCropDrag = null;
+  document.addEventListener('pointerdown', (e) => {
+    const stage = e.target.closest('#prof-avatar-cropper');
+    if (!stage || !state.modal || state.modal.type !== 'profile') return;
+    e.preventDefault();
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    stage.classList.add('is-dragging');
+    avatarCropDrag = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      basePanX: state.modal.cropPanX || 0,
+      basePanY: state.modal.cropPanY || 0
+    };
+  });
+
+  document.addEventListener('pointermove', (e) => {
+    if (!avatarCropDrag || e.pointerId !== avatarCropDrag.pointerId || !state.modal || state.modal.type !== 'profile') return;
+    state.modal.cropPanX = avatarCropDrag.basePanX + (e.clientX - avatarCropDrag.startX);
+    state.modal.cropPanY = avatarCropDrag.basePanY + (e.clientY - avatarCropDrag.startY);
+    updateCropperDomOnly();
+  });
+
+  const endAvatarCropDrag = (e) => {
+    if (!avatarCropDrag || (e && e.pointerId !== avatarCropDrag.pointerId)) return;
+    const stage = document.getElementById('prof-avatar-cropper');
+    if (stage) stage.classList.remove('is-dragging');
+    avatarCropDrag = null;
+  };
+  document.addEventListener('pointerup', endAvatarCropDrag);
+  document.addEventListener('pointercancel', endAvatarCropDrag);
+
+  document.addEventListener(
+    'wheel',
+    (e) => {
+      const stage = e.target.closest('#prof-avatar-cropper');
+      if (!stage || !state.modal || state.modal.type !== 'profile' || !state.modal.draftCropSrc) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      state.modal.cropZoom = Math.min(3, Math.max(0.65, (Number(state.modal.cropZoom) || 1) + delta));
+      updateCropperDomOnly();
+    },
+    { passive: false }
+  );
 
   renderAll();
   hydrateCustomLogoFromDb();
