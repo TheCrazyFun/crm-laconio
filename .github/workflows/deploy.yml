@@ -1,0 +1,51 @@
+name: Deploy CRM Laconio
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: thecrazyfun/crm-laconio
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push
+        run: |
+          docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest .
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+
+      # CI ходит на сервер как deploy: без docker, только sudo на /usr/local/sbin/laconio-ci.
+      # Контейнер пересоздаёт она (порт, сеть, образ — там); токен GHCR идёт через stdin,
+      # ключ хоста сервера проверяется (алиас laconio, ключ ниже — публичный).
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.SERVER_HOST }}
+          PORT: ${{ secrets.SERVER_PORT }}
+          USER: ${{ secrets.SERVER_USER }}
+          KEY: ${{ secrets.SERVER_SSH_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy
+          echo 'laconio ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKy4k5LtVWQZoR69at50ikzDFHGTy7qsGMHoI+00cqOb' > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
+          printf 'GHCR_USER=%s\nGHCR_TOKEN=%s\n' "$GITHUB_ACTOR" "$GHCR_TOKEN" \
+            | ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes -o HostKeyAlias=laconio -o StrictHostKeyChecking=yes \
+                -p "$PORT" "$USER@$HOST" "sudo -n /usr/local/sbin/laconio-ci app crm-laconio"

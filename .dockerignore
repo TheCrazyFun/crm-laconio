@@ -1,0 +1,12 @@
+.git
+.github
+.gitignore
+.dockerignore
+.vscode
+.idea
+Dockerfile
+nginx.conf
+*.md
+*.ps1
+*.log
+node_modules
