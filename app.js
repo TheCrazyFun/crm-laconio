@@ -150,6 +150,7 @@
     obsSearch: '',
     obsSelectedNodeId: 'kb-factories',
     obsPinnedNodeId: null,
+    obsPinnedEdge: null,
     obsIsolatePinned: false,
     obsShowSubtasks: false,
     obsHoveredNodeId: null,
@@ -2829,6 +2830,7 @@
   function pinObsidianNode(nodeId, isolateOpt) {
     if (!nodeId || !currentObsGraphCache || !currentObsGraphCache.allNodes[nodeId]) return;
     state.obsPinnedNodeId = nodeId;
+    state.obsPinnedEdge = null;
     state.obsSelectedNodeId = nodeId;
     if (typeof isolateOpt === 'boolean') state.obsIsolatePinned = isolateOpt;
     const node = currentObsGraphCache.allNodes[nodeId];
@@ -2836,9 +2838,19 @@
     renderMainCanvas();
   }
 
-  function unpinObsidianNode() {
-    if (!state.obsPinnedNodeId) return;
+  function pinObsidianEdge(source, target, label) {
+    if (!source || !target) return;
+    state.obsPinnedEdge = { source, target, label: label || 'связь' };
     state.obsPinnedNodeId = null;
+    state.obsSelectedNodeId = source;
+    showToast(`📌 Закреплена связь: ${label || 'линия'}`, 'info');
+    renderMainCanvas();
+  }
+
+  function unpinObsidianNode() {
+    if (!state.obsPinnedNodeId && !state.obsPinnedEdge) return;
+    state.obsPinnedNodeId = null;
+    state.obsPinnedEdge = null;
     state.obsIsolatePinned = false;
     if (state.obsMode === 'focus') state.obsMode = 'graph';
     renderMainCanvas();
@@ -2973,8 +2985,9 @@
             ? `M${p1.x},${p1.y} C${mx},${p1.y} ${mx},${p2.y} ${p2.x},${p2.y}`
             : `M${p1.x},${p1.y} Q${mx},${my} ${p2.x},${p2.y}`;
         return `
-          <g class="obs-edge" data-edge-src="${esc(e.source)}" data-edge-dst="${esc(e.target)}" data-edge-idx="${idx}">
-            <path d="${pathD}" fill="none" stroke="${edgeColor}" stroke-width="1.5"/>
+          <g class="obs-edge" data-edge-src="${esc(e.source)}" data-edge-dst="${esc(e.target)}" data-edge-label="${esc(e.label)}" data-edge-idx="${idx}">
+            <path class="obs-edge-hit" d="${pathD}" fill="none" stroke="transparent" stroke-width="12"/>
+            <path class="obs-edge-line" d="${pathD}" fill="none" stroke="${edgeColor}" stroke-width="1.5"/>
             <text x="${mx.toFixed(1)}" y="${(my - 3).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#9ca6ba" class="obs-edge-label" style="opacity:0;pointer-events:none">${esc(e.label)}</text>
           </g>
         `;
@@ -3012,7 +3025,19 @@
 
     // Pinned Status Pill inside .obs-graph-stage
     let pinnedBannerHtml = '';
-    if (pinnedNode) {
+    if (state.obsPinnedEdge) {
+      const sNode = graph.allNodes[state.obsPinnedEdge.source];
+      const tNode = graph.allNodes[state.obsPinnedEdge.target];
+      const edgeText = `${sNode ? sNode.label : state.obsPinnedEdge.source} ↔ ${tNode ? tNode.label : state.obsPinnedEdge.target}`;
+      pinnedBannerHtml = `
+        <div class="obs-pinned-bar" id="obs-pinned-bar">
+          <span>📌 Связь:</span>
+          <span class="obs-pinned-title" title="${esc(edgeText)}">${esc(edgeText)}</span>
+          <button type="button" class="obs-pinned-btn ${state.obsIsolatePinned ? 'active' : ''}" id="obs-toggle-isolate-btn">Скрыть остальные</button>
+          <button type="button" class="obs-pinned-btn" id="obs-unpin-btn">Открепить ×</button>
+        </div>
+      `;
+    } else if (pinnedNode) {
       const pinDeg = graph.edges.filter((e) => e.source === pinnedNode.id || e.target === pinnedNode.id).length;
       pinnedBannerHtml = `
         <div class="obs-pinned-bar" id="obs-pinned-bar">
@@ -3211,7 +3236,44 @@
   function applyObsidianFocusState() {
     const svg = document.getElementById('obs-svg');
     if (!svg || !currentObsGraphCache) return;
-    const focusId = state.obsHoveredNodeId || state.obsPinnedNodeId;
+
+    // 1. Pinned single edge focus: keep ONLY this link + its 2 endpoint nodes bright
+    if (state.obsPinnedEdge) {
+      const pe = state.obsPinnedEdge;
+      const endNodes = new Set([pe.source, pe.target]);
+      svg.querySelectorAll('.obs-node-group').forEach((g) => {
+        const id = g.getAttribute('data-obs-node');
+        const isEnd = endNodes.has(id);
+        g.classList.toggle('obs-hidden-node', !isEnd && state.obsIsolatePinned);
+        g.classList.toggle('obs-deep-dimmed', !isEnd && !state.obsIsolatePinned);
+        g.classList.remove('obs-dimmed');
+        const t = g.querySelector('.obs-node-label');
+        if (t) {
+          if (isEnd && t.dataset.fullLabel) t.textContent = t.dataset.fullLabel;
+          else if (t.dataset.shortLabel) t.textContent = t.dataset.shortLabel;
+        }
+      });
+      svg.querySelectorAll('.obs-edge').forEach((g) => {
+        const s = g.getAttribute('data-edge-src');
+        const d = g.getAttribute('data-edge-dst');
+        const isMatch = (s === pe.source && d === pe.target) || (s === pe.target && d === pe.source);
+        g.classList.toggle('obs-hidden-node', !isMatch && state.obsIsolatePinned);
+        g.classList.toggle('obs-deep-dimmed', !isMatch && !state.obsIsolatePinned);
+        g.classList.remove('obs-dimmed');
+        const lbl = g.querySelector('.obs-edge-label');
+        const path = g.querySelector('.obs-edge-line');
+        if (lbl) lbl.style.opacity = isMatch ? '1' : '0';
+        if (path) {
+          path.setAttribute('stroke-width', isMatch ? '2.8' : '1.5');
+          if (isMatch) path.style.stroke = '#9f90ff';
+          else path.style.stroke = '';
+        }
+      });
+      return;
+    }
+
+    // 2. Pinned node/task branch takes priority over hover so clicked connections stay preserved when moving cursor away
+    const focusId = state.obsPinnedNodeId || state.obsHoveredNodeId;
     const isPinActive = Boolean(state.obsPinnedNodeId && focusId === state.obsPinnedNodeId);
 
     if (!focusId) {
@@ -3222,7 +3284,7 @@
         if (t.dataset.shortLabel) t.textContent = t.dataset.shortLabel;
       });
       svg.querySelectorAll('.obs-edge-label').forEach((el) => { el.style.opacity = '0'; });
-      svg.querySelectorAll('.obs-edge path').forEach((p) => { p.setAttribute('stroke-width', '1.5'); });
+      svg.querySelectorAll('.obs-edge .obs-edge-line').forEach((p) => { p.setAttribute('stroke-width', '1.5'); p.style.stroke = ''; });
       return;
     }
 
@@ -3252,9 +3314,12 @@
       g.classList.toggle('obs-deep-dimmed', !connected && isPinActive && !state.obsIsolatePinned);
       g.classList.toggle('obs-dimmed', !connected && !isPinActive);
       const lbl = g.querySelector('.obs-edge-label');
-      const path = g.querySelector('path');
+      const path = g.querySelector('.obs-edge-line');
       if (lbl) lbl.style.opacity = connected ? '1' : '0';
-      if (path) path.setAttribute('stroke-width', connected ? '2.5' : '1.5');
+      if (path) {
+        path.setAttribute('stroke-width', connected ? '2.5' : '1.5');
+        path.style.stroke = connected && isPinActive ? '#9f90ff' : '';
+      }
     });
   }
 
@@ -6622,15 +6687,26 @@
       return;
     }
     if (target.id === 'obs-svg' && state.specialView === 'obsidian-graph' && !(dragState && dragState.moved)) {
-      if (state.obsPinnedNodeId) {
+      if (state.obsPinnedNodeId || state.obsPinnedEdge) {
         unpinObsidianNode();
       }
       return;
     }
+    const obsEdgeEl = target.closest('.obs-edge');
+    if (obsEdgeEl && state.specialView === 'obsidian-graph') {
+      pinObsidianEdge(obsEdgeEl.getAttribute('data-edge-src'), obsEdgeEl.getAttribute('data-edge-dst'), obsEdgeEl.getAttribute('data-edge-label'));
+      return;
+    }
     const obsNodeEl = target.closest('[data-obs-node]');
     if (obsNodeEl && !target.closest('[data-toggle-subtask]') && !target.closest('[data-obs-toggle-task-subs]') && !(dragState && (dragState.moved || dragState.holdPinned))) {
-      state.obsSelectedNodeId = obsNodeEl.getAttribute('data-obs-node');
-      state.obsInspectorOpen = true;
+      const clickedId = obsNodeEl.getAttribute('data-obs-node');
+      state.obsSelectedNodeId = clickedId;
+      state.obsPinnedNodeId = clickedId;
+      state.obsPinnedEdge = null;
+      state.obsHoveredNodeId = null;
+      if (obsNodeEl.closest('#obs-svg') && window.innerWidth >= 1180) {
+        state.obsInspectorOpen = true;
+      }
       renderMainCanvas();
       return;
     }
@@ -8441,7 +8517,7 @@
       if (state.contextMenu) closeContextMenu();
       else if (state.modal) closeModal();
       else if (state.openPopover) { state.openPopover = null; renderAll(); }
-      else if (state.specialView === 'obsidian-graph' && state.obsPinnedNodeId) unpinObsidianNode();
+      else if (state.specialView === 'obsidian-graph' && (state.obsPinnedNodeId || state.obsPinnedEdge)) unpinObsidianNode();
     }
   });
 

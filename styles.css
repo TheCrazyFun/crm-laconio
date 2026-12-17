@@ -3740,6 +3740,12 @@ body.compact-cards .ai-task-card {
 .obs-node-group,
 .obs-edge {
   transition: opacity 0.18s ease;
+  cursor: pointer;
+}
+
+.obs-edge:hover .obs-edge-line {
+  stroke: #9f90ff;
+  stroke-width: 2.3;
 }
 
 .obs-node-group.obs-deep-dimmed,
