@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#080808" />
+  <title>CRM Laconio — Доступ ограничен</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%; width: 100%; overflow: hidden;
+      background: #050505; color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .bg {
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(60vmax 60vmax at 20% 25%, rgba(255, 200, 8, 0.22), transparent 60%),
+        radial-gradient(55vmax 55vmax at 82% 78%, rgba(255, 200, 8, 0.16), transparent 60%),
+        linear-gradient(125deg, #000000 0%, #0d0a02 40%, #201702 55%, #000000 100%);
+      background-size: 180% 180%;
+      animation: bgShift 14s ease-in-out infinite alternate;
+    }
+    @keyframes bgShift {
+      0% { background-position: 0% 20%; }
+      100% { background-position: 100% 80%; }
+    }
+    .stage {
+      position: relative; z-index: 2; height: 100%; width: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; padding: 24px; text-align: center;
+    }
+    .code {
+      font-size: 14px; font-weight: 700; letter-spacing: 0.14em;
+      color: #ffc808; text-transform: uppercase;
+    }
+    .msg {
+      max-width: 420px; font-size: 15px; line-height: 1.5;
+      color: rgba(255, 255, 255, 0.78);
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 13px 26px; border-radius: 14px;
+      border: 1px solid rgba(255, 200, 8, 0.45);
+      background: rgba(10, 10, 10, 0.75);
+      backdrop-filter: blur(16px);
+      color: #ffffff; text-decoration: none;
+      font-size: 15px; font-weight: 600;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      border-color: #ffc808;
+      box-shadow: 0 0 36px rgba(255, 200, 8, 0.28);
+    }
+  </style>
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+  <main class="stage">
+    <div class="code">Ошибка {{.StatusCode}}</div>
+    <p class="msg">{{if eq .StatusCode 403}}У этого Google-аккаунта нет доступа к CRM Laconio.{{else}}{{.Message}}{{end}}</p>
+    <a class="btn" href="{{.ProxyPrefix}}/sign_in{{if .Redirect}}?rd={{.Redirect}}{{end}}">Выбрать другой аккаунт</a>
+  </main>
+</body>
+</html>
