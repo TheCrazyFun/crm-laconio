@@ -3428,17 +3428,11 @@ body.compact-cards .ai-task-card {
   min-height: 0;
   background: #111318;
   color: #e6e9f0;
-  animation: obsFadeIn 0.24s ease;
 }
 
 .obs-workspace.obs-light {
   background: #f5f6fa;
   color: #292d34;
-}
-
-@keyframes obsFadeIn {
-  from { opacity: 0.45; transform: scale(0.992); }
-  to { opacity: 1; transform: scale(1); }
 }
 
 .obs-tree-pane {
@@ -3799,8 +3793,42 @@ body.compact-cards .ai-task-card {
 }
 
 .obs-pin-ring {
+  display: none;
   animation: obsPinPulse 1.9s ease-in-out infinite;
   pointer-events: none;
+}
+
+.obs-sel-halo {
+  display: none;
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.obs-node-group.is-pinned .obs-pin-ring,
+.obs-node-group.is-selected .obs-sel-halo,
+.obs-node-group.is-pinned .obs-sel-halo {
+  display: block;
+}
+
+.obs-node-group.is-selected .obs-node-core {
+  stroke: #ffffff !important;
+  stroke-width: 2.1 !important;
+}
+
+.obs-node-group.is-pinned .obs-node-core {
+  stroke: #ffffff !important;
+  stroke-width: 2.5 !important;
+}
+
+.obs-workspace.obs-light .obs-node-group.is-selected .obs-node-core,
+.obs-workspace.obs-light .obs-node-group.is-pinned .obs-node-core {
+  stroke: #292d34 !important;
+}
+
+.obs-node-group.is-selected .obs-node-label,
+.obs-node-group.is-pinned .obs-node-label {
+  font-weight: 700;
+  opacity: 1 !important;
 }
 
 .obs-pinned-bar {

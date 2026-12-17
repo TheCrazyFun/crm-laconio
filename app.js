@@ -3768,15 +3768,231 @@
 
   let currentObsGraphCache = null;
 
+  function buildObsidianPinnedHtml(graph) {
+    if (!graph) return '';
+    if (state.obsPinnedEdge) {
+      const sNode = graph.allNodes[state.obsPinnedEdge.source];
+      const tNode = graph.allNodes[state.obsPinnedEdge.target];
+      const edgeText = `${sNode ? sNode.label : state.obsPinnedEdge.source} ↔ ${tNode ? tNode.label : state.obsPinnedEdge.target}`;
+      return `
+        <div class="obs-pinned-bar" id="obs-pinned-bar">
+          <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('pin', 12, 'amber')} Связь:</span>
+          <span class="obs-pinned-title" title="${esc(edgeText)}">${esc(edgeText)}</span>
+          <button type="button" class="obs-pinned-btn ${state.obsIsolatePinned ? 'active' : ''}" id="obs-toggle-isolate-btn">Скрыть остальные</button>
+          <button type="button" class="obs-pinned-btn" id="obs-unpin-btn">Открепить ×</button>
+        </div>
+      `;
+    }
+    const pinnedNode = state.obsPinnedNodeId ? graph.allNodes[state.obsPinnedNodeId] : null;
+    if (!pinnedNode) return '';
+    const pinDeg = graph.edges.filter((e) => e.source === pinnedNode.id || e.target === pinnedNode.id).length;
+    return `
+      <div class="obs-pinned-bar" id="obs-pinned-bar">
+        <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('pin', 12, 'amber')} Закреплено:</span>
+        <span class="obs-pinned-title" title="${esc(pinnedNode.fullTitle)}">«${esc(pinnedNode.label)}»</span>
+        <span style="opacity:0.72">· ${pinDeg} связей</span>
+        <button type="button" class="obs-pinned-btn ${state.obsIsolatePinned ? 'active' : ''}" id="obs-toggle-isolate-btn">Скрыть остальные</button>
+        <button type="button" class="obs-pinned-btn" id="obs-unpin-btn">Открепить ×</button>
+      </div>
+    `;
+  }
+
+  function buildObsidianInspectorHtml(srv, graph) {
+    if (!graph || !state.obsInspectorOpen) return '';
+    const selectedNode = graph.allNodes[state.obsSelectedNodeId] || graph.nodes[0];
+    if (!selectedNode) return '';
+    const incoming = graph.allEdges.filter((e) => e.target === selectedNode.id);
+    const outgoing = graph.allEdges.filter((e) => e.source === selectedNode.id);
+    const isPinnedSel = state.obsPinnedNodeId === selectedNode.id;
+    const taskObj =
+      selectedNode.refType === 'task'
+        ? (srv.devTasks || []).find((t) => t.id === selectedNode.refId)
+        : selectedNode.refType === 'subtask'
+        ? (srv.devTasks || []).find((t) => t.id === selectedNode.parentTaskId)
+        : null;
+
+    const openTargetBtn =
+      selectedNode.refType === 'kb'
+        ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-open-kb="${esc(selectedNode.refId)}">Открыть в Базе знаний</button>`
+        : taskObj
+        ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-jump-task-code="${esc(taskObj.code)}">Открыть ${esc(taskObj.code)} на доске</button>`
+        : selectedNode.refType === 'ai'
+        ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-branch-id="${esc((findFirstBranchByType('ai-board') || { branch: { id: state.activeBranchId } }).branch.id)}">Открыть в Уголке ИИ</button>`
+        : '';
+
+    return `
+      <aside class="obs-inspector">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <span class="cu-status-badge" style="background:${OBS_TYPE_COLORS[selectedNode.type] || '#7b68ee'}">${esc(selectedNode.badge)}</span>
+          <button type="button" class="cu-icon-btn" id="close-obs-inspector-btn" title="Скрыть инспектор" style="color:inherit">${iconSvg('close', 14)}</button>
+        </div>
+        <h3 style="margin:0;font-size:14px;line-height:1.35">${esc(selectedNode.fullTitle)}</h3>
+        <p style="margin:0;font-size:12px;opacity:0.84;line-height:1.48">${esc(selectedNode.summary || '')}</p>
+
+        <button type="button" class="btn btn-xs ${isPinnedSel ? 'btn-primary' : ''}" style="width:100%" data-obs-pin-toggle="${esc(selectedNode.id)}">
+          ${colorIconSvg('pin', 12, isPinnedSel ? 'amber' : 'purple')} <span>${isPinnedSel ? 'Открепить связи' : 'Закрепить только эти связи'}</span>
+        </button>
+
+        ${
+          taskObj && (taskObj.subtasks || []).length
+            ? `<div>
+                <div class="obs-tree-group-title" style="padding-left:0">Подзадачи (${taskObj.subtasks.filter((s) => s.done).length}/${taskObj.subtasks.length})</div>
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  ${taskObj.subtasks
+                    .map(
+                      (st) => `
+                      <label class="obs-subtask-row ${st.done ? 'is-done' : ''}">
+                        <input type="checkbox" ${st.done ? 'checked' : ''} data-toggle-subtask="${esc(st.id)}" data-parent-task="${esc(taskObj.id)}" style="accent-color:#7b68ee;margin:0" />
+                        <span>${esc(st.code)} ${esc(st.title)}</span>
+                      </label>
+                    `
+                    )
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+
+        ${
+          incoming.length
+            ? `<div>
+                <div class="obs-tree-group-title" style="padding-left:0">Входящие связи (Backlinks · ${incoming.length})</div>
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  ${incoming
+                    .map((e) => {
+                      const nb = graph.allNodes[e.source];
+                      if (!nb) return '';
+                      return `<button type="button" class="obs-insp-link" data-obs-node="${esc(nb.id)}"><span class="tree-label">← ${esc(nb.label)}</span><span style="font-size:10px;opacity:0.65">${esc(e.label)}</span></button>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+
+        ${
+          outgoing.length
+            ? `<div>
+                <div class="obs-tree-group-title" style="padding-left:0">Исходящие связи (${outgoing.length})</div>
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  ${outgoing
+                    .map((e) => {
+                      const nb = graph.allNodes[e.target];
+                      if (!nb) return '';
+                      return `<button type="button" class="obs-insp-link" data-obs-node="${esc(nb.id)}"><span class="tree-label">→ ${esc(nb.label)}</span><span style="font-size:10px;opacity:0.65">${esc(e.label)}</span></button>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+
+        <div style="margin-top:auto;padding-top:6px">${openTargetBtn}</div>
+      </aside>
+    `;
+  }
+
+  function updateObsidianNodeDragDom(nodeId, nx, ny) {
+    const svg = document.getElementById('obs-svg');
+    if (!svg || !currentObsGraphCache) return;
+    const nodeG = svg.querySelector(`.obs-node-group[data-obs-node="${nodeId}"]`);
+    if (nodeG) nodeG.setAttribute('transform', `translate(${nx.toFixed(1)}, ${ny.toFixed(1)})`);
+    const isTree = state.obsMode === 'tree';
+    svg.querySelectorAll('.obs-edge').forEach((edgeG) => {
+      const s = edgeG.getAttribute('data-edge-src');
+      const d = edgeG.getAttribute('data-edge-dst');
+      if (s !== nodeId && d !== nodeId) return;
+      const p1 = currentObsGraphCache.positions[s];
+      const p2 = currentObsGraphCache.positions[d];
+      if (!p1 || !p2) return;
+      const mx = (p1.x + p2.x) / 2;
+      const my = (p1.y + p2.y) / 2 - (isTree ? 0 : 14);
+      const pathD = isTree ? `M${p1.x},${p1.y} C${mx},${p1.y} ${mx},${p2.y} ${p2.x},${p2.y}` : `M${p1.x},${p1.y} Q${mx},${my} ${p2.x},${p2.y}`;
+      const hit = edgeG.querySelector('.obs-edge-hit');
+      const line = edgeG.querySelector('.obs-edge-line');
+      const lbl = edgeG.querySelector('.obs-edge-label');
+      if (hit) hit.setAttribute('d', pathD);
+      if (line) line.setAttribute('d', pathD);
+      if (lbl) {
+        lbl.setAttribute('x', mx.toFixed(1));
+        lbl.setAttribute('y', (my - 3).toFixed(1));
+      }
+    });
+  }
+
+  function syncObsidianSelectionUi() {
+    const ws = document.getElementById('obs-workspace');
+    if (!ws || !currentObsGraphCache) {
+      if (state.specialView === 'obsidian-graph') renderMainCanvas();
+      return;
+    }
+    const srv = getActiveServer();
+    ws.classList.toggle('obs-light', !state.obsDarkCanvas);
+    ws.classList.toggle('mobile-obs-tree-open', Boolean(state.mobileObsTreeOpen));
+
+    const mobTreeBtn = document.getElementById('obs-mobile-tree-btn');
+    if (mobTreeBtn) mobTreeBtn.classList.toggle('active', Boolean(state.mobileObsTreeOpen));
+    const inspToggleBtn = document.getElementById('toggle-obs-inspector-btn');
+    if (inspToggleBtn) inspToggleBtn.classList.toggle('active', Boolean(state.obsInspectorOpen));
+
+    ws.querySelectorAll('[data-obs-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.obsMode === state.obsMode);
+    });
+    ws.querySelectorAll('[data-obs-theme]').forEach((btn) => {
+      const darkBtn = btn.dataset.obsTheme === 'dark';
+      btn.classList.toggle('active', darkBtn === Boolean(state.obsDarkCanvas));
+    });
+
+    const vp = document.getElementById('obs-viewport');
+    if (vp) vp.setAttribute('transform', `translate(${state.obsPanX}, ${state.obsPanY}) scale(${state.obsZoom})`);
+
+    // Sync left tree highlights & pin buttons in-place (preserving exact scroll position)
+    ws.querySelectorAll('.obs-tree-item[data-obs-node]').forEach((el) => {
+      const nid = el.getAttribute('data-obs-node');
+      const isPin = state.obsPinnedNodeId === nid;
+      el.classList.toggle('active', state.obsSelectedNodeId === nid);
+      el.classList.toggle('is-pinned', isPin);
+      const pinBtn = el.querySelector('.obs-tree-pin-btn');
+      if (pinBtn) {
+        pinBtn.title = isPin ? 'Открепить связи' : 'Закрепить связи';
+        pinBtn.innerHTML = colorIconSvg('pin', 11, isPin ? 'amber' : 'slate');
+      }
+    });
+
+    // Sync SVG node halos, pin rings & theme label colors in-place
+    const labelColor = state.obsDarkCanvas ? '#dce2f0' : '#292d34';
+    ws.querySelectorAll('.obs-node-group[data-obs-node]').forEach((g) => {
+      const nid = g.getAttribute('data-obs-node');
+      const isSel = state.obsSelectedNodeId === nid;
+      const isPin = state.obsPinnedNodeId === nid;
+      g.classList.toggle('is-selected', isSel);
+      g.classList.toggle('is-pinned', isPin);
+      const t = g.querySelector('.obs-node-label');
+      if (t) t.setAttribute('fill', labelColor);
+    });
+
+    // Sync edge stroke base color + hover focus dimming
+    const edgeColor = state.obsDarkCanvas ? 'rgba(180, 192, 218, 0.28)' : 'rgba(71, 85, 105, 0.32)';
+    ws.querySelectorAll('.obs-edge .obs-edge-line').forEach((p) => {
+      p.setAttribute('stroke', edgeColor);
+    });
+
+    const pinSlot = document.getElementById('obs-pinned-slot');
+    if (pinSlot) pinSlot.innerHTML = buildObsidianPinnedHtml(currentObsGraphCache);
+
+    const inspSlot = document.getElementById('obs-inspector-slot');
+    if (inspSlot) inspSlot.innerHTML = buildObsidianInspectorHtml(srv, currentObsGraphCache);
+
+    applyObsidianFocusState();
+  }
+
   function pinObsidianNode(nodeId, isolateOpt) {
     if (!nodeId || !currentObsGraphCache || !currentObsGraphCache.allNodes[nodeId]) return;
     state.obsPinnedNodeId = nodeId;
     state.obsPinnedEdge = null;
     state.obsSelectedNodeId = nodeId;
     if (typeof isolateOpt === 'boolean') state.obsIsolatePinned = isolateOpt;
-    const node = currentObsGraphCache.allNodes[nodeId];
-    showToast(`Закреплены связи: «${node.label}»`, 'info');
-    renderMainCanvas();
+    syncObsidianSelectionUi();
   }
 
   function pinObsidianEdge(source, target, label) {
@@ -3784,8 +4000,7 @@
     state.obsPinnedEdge = { source, target, label: label || 'связь' };
     state.obsPinnedNodeId = null;
     state.obsSelectedNodeId = source;
-    showToast(`Закреплена связь: ${label || 'линия'}`, 'info');
-    renderMainCanvas();
+    syncObsidianSelectionUi();
   }
 
   function unpinObsidianNode() {
@@ -3794,19 +4009,20 @@
     state.obsPinnedEdge = null;
     state.obsIsolatePinned = false;
     if (state.obsMode === 'focus') state.obsMode = 'graph';
-    renderMainCanvas();
+    syncObsidianSelectionUi();
   }
 
   function togglePinObsidianNode(nodeId) {
     if (state.obsPinnedNodeId === nodeId) {
       unpinObsidianNode();
-      showToast('Закрепление связей снято', 'info');
     } else {
       pinObsidianNode(nodeId);
     }
   }
 
   function renderObsidianGraphView(container) {
+    const prevTreeEl = container ? container.querySelector('.obs-tree-scroll') : null;
+    const prevTreeScroll = prevTreeEl ? prevTreeEl.scrollTop : 0;
     const srv = getActiveServer();
     const graph = buildObsidianGraph(srv);
     currentObsGraphCache = graph;
@@ -3948,149 +4164,27 @@
         const displayLabel = isLeaf && !isSel && !isPinned && state.obsZoom < 1.25 ? (n.shortCode || n.label) : n.label;
         const labelOpacity = isLeaf && !isSel && !isPinned && state.obsZoom < 1.25 ? 0.74 : 1;
         return `
-          <g class="obs-node-group" data-obs-drag="${esc(n.id)}" data-obs-node="${esc(n.id)}" transform="translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)})">
-            <title>${esc(n.fullTitle)} (${deg} связей — удерживайте или 2× клик, чтобы закрепить)</title>
-            ${
-              isPinned
-                ? `<circle class="obs-pin-ring" r="${(r + 11).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 3"/><circle r="${(r + 6).toFixed(1)}" fill="${col}" opacity="0.24"/>`
-                : isSel
-                ? `<circle r="${(r + 6).toFixed(1)}" fill="${col}" opacity="0.24"/>`
-                : ''
-            }
-            <circle r="${r.toFixed(1)}" fill="${col}" stroke="${isPinned || isSel ? '#ffffff' : 'rgba(0,0,0,0.4)'}" stroke-width="${isPinned ? 2.5 : isSel ? 2.1 : 1.2}"/>
-            <text class="obs-node-label" y="${(r + 14).toFixed(1)}" text-anchor="middle" font-size="${isLeaf ? 10 : 12}" font-weight="${isPinned || isSel ? 700 : 550}" fill="${labelColor}" opacity="${labelOpacity}" data-full-label="${esc(n.label)}" data-short-label="${esc(displayLabel)}" style="pointer-events:none">${esc(displayLabel)}</text>
+          <g class="obs-node-group ${isSel ? 'is-selected' : ''} ${isPinned ? 'is-pinned' : ''}" data-obs-drag="${esc(n.id)}" data-obs-node="${esc(n.id)}" transform="translate(${p.x.toFixed(1)}, ${p.y.toFixed(1)})">
+            <title>${esc(n.fullTitle)} (${deg} связей — клик или 2× клик для выбора связей)</title>
+            <circle class="obs-pin-ring" r="${(r + 11).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 3"/>
+            <circle class="obs-sel-halo" r="${(r + 6).toFixed(1)}" fill="${col}"/>
+            <circle class="obs-node-core" r="${r.toFixed(1)}" fill="${col}" stroke="rgba(0,0,0,0.4)" stroke-width="1.2"/>
+            <text class="obs-node-label" y="${(r + 14).toFixed(1)}" text-anchor="middle" font-size="${isLeaf ? 10 : 12}" font-weight="550" fill="${labelColor}" opacity="${labelOpacity}" data-full-label="${esc(n.label)}" data-short-label="${esc(displayLabel)}" style="pointer-events:none">${esc(displayLabel)}</text>
           </g>
         `;
       })
       .join('');
 
-    // Pinned Status Pill inside .obs-graph-stage
-    let pinnedBannerHtml = '';
-    if (state.obsPinnedEdge) {
-      const sNode = graph.allNodes[state.obsPinnedEdge.source];
-      const tNode = graph.allNodes[state.obsPinnedEdge.target];
-      const edgeText = `${sNode ? sNode.label : state.obsPinnedEdge.source} ↔ ${tNode ? tNode.label : state.obsPinnedEdge.target}`;
-      pinnedBannerHtml = `
-        <div class="obs-pinned-bar" id="obs-pinned-bar">
-          <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('pin', 12, 'amber')} Связь:</span>
-          <span class="obs-pinned-title" title="${esc(edgeText)}">${esc(edgeText)}</span>
-          <button type="button" class="obs-pinned-btn ${state.obsIsolatePinned ? 'active' : ''}" id="obs-toggle-isolate-btn">Скрыть остальные</button>
-          <button type="button" class="obs-pinned-btn" id="obs-unpin-btn">Открепить ×</button>
-        </div>
-      `;
-    } else if (pinnedNode) {
-      const pinDeg = graph.edges.filter((e) => e.source === pinnedNode.id || e.target === pinnedNode.id).length;
-      pinnedBannerHtml = `
-        <div class="obs-pinned-bar" id="obs-pinned-bar">
-          <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('pin', 12, 'amber')} Закреплено:</span>
-          <span class="obs-pinned-title" title="${esc(pinnedNode.fullTitle)}">«${esc(pinnedNode.label)}»</span>
-          <span style="opacity:0.72">· ${pinDeg} связей</span>
-          <button type="button" class="obs-pinned-btn ${state.obsIsolatePinned ? 'active' : ''}" id="obs-toggle-isolate-btn">Скрыть остальные</button>
-          <button type="button" class="obs-pinned-btn" id="obs-unpin-btn">Открепить ×</button>
-        </div>
-      `;
-    }
-
-    // Right Floating Collapsible Node Inspector Overlay HTML
-    let inspectorHtml = '';
-    if (selectedNode && state.obsInspectorOpen) {
-      const incoming = graph.allEdges.filter((e) => e.target === selectedNode.id);
-      const outgoing = graph.allEdges.filter((e) => e.source === selectedNode.id);
-      const isPinnedSel = state.obsPinnedNodeId === selectedNode.id;
-      const taskObj =
-        selectedNode.refType === 'task'
-          ? (srv.devTasks || []).find((t) => t.id === selectedNode.refId)
-          : selectedNode.refType === 'subtask'
-          ? (srv.devTasks || []).find((t) => t.id === selectedNode.parentTaskId)
-          : null;
-
-      const openTargetBtn =
-        selectedNode.refType === 'kb'
-          ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-open-kb="${esc(selectedNode.refId)}">Открыть в Базе знаний</button>`
-          : taskObj
-          ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-jump-task-code="${esc(taskObj.code)}">Открыть ${esc(taskObj.code)} на доске</button>`
-          : selectedNode.refType === 'ai'
-          ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-branch-id="${esc((findFirstBranchByType('ai-board') || { branch: { id: state.activeBranchId } }).branch.id)}">Открыть в Уголке ИИ</button>`
-          : '';
-
-      inspectorHtml = `
-        <aside class="obs-inspector">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-            <span class="cu-status-badge" style="background:${OBS_TYPE_COLORS[selectedNode.type] || '#7b68ee'}">${esc(selectedNode.badge)}</span>
-            <button type="button" class="cu-icon-btn" id="close-obs-inspector-btn" title="Скрыть инспектор" style="color:inherit">${iconSvg('close', 14)}</button>
-          </div>
-          <h3 style="margin:0;font-size:14px;line-height:1.35">${esc(selectedNode.fullTitle)}</h3>
-          <p style="margin:0;font-size:12px;opacity:0.84;line-height:1.48">${esc(selectedNode.summary || '')}</p>
-
-          <button type="button" class="btn btn-xs ${isPinnedSel ? 'btn-primary' : ''}" style="width:100%" data-obs-pin-toggle="${esc(selectedNode.id)}">
-            ${colorIconSvg('pin', 12, isPinnedSel ? 'amber' : 'purple')} <span>${isPinnedSel ? 'Открепить связи' : 'Закрепить только эти связи'}</span>
-          </button>
-
-          ${
-            taskObj && (taskObj.subtasks || []).length
-              ? `<div>
-                  <div class="obs-tree-group-title" style="padding-left:0">Подзадачи (${taskObj.subtasks.filter((s) => s.done).length}/${taskObj.subtasks.length})</div>
-                  <div style="display:flex;flex-direction:column;gap:4px">
-                    ${taskObj.subtasks
-                      .map(
-                        (st) => `
-                        <label class="obs-subtask-row ${st.done ? 'is-done' : ''}">
-                          <input type="checkbox" ${st.done ? 'checked' : ''} data-toggle-subtask="${esc(st.id)}" data-parent-task="${esc(taskObj.id)}" style="accent-color:#7b68ee;margin:0" />
-                          <span>${esc(st.code)} ${esc(st.title)}</span>
-                        </label>
-                      `
-                      )
-                      .join('')}
-                  </div>
-                </div>`
-              : ''
-          }
-
-          ${
-            incoming.length
-              ? `<div>
-                  <div class="obs-tree-group-title" style="padding-left:0">Входящие связи (Backlinks · ${incoming.length})</div>
-                  <div style="display:flex;flex-direction:column;gap:4px">
-                    ${incoming
-                      .map((e) => {
-                        const nb = graph.allNodes[e.source];
-                        if (!nb) return '';
-                        return `<button type="button" class="obs-insp-link" data-obs-node="${esc(nb.id)}"><span class="tree-label">← ${esc(nb.label)}</span><span style="font-size:10px;opacity:0.65">${esc(e.label)}</span></button>`;
-                      })
-                      .join('')}
-                  </div>
-                </div>`
-              : ''
-          }
-
-          ${
-            outgoing.length
-              ? `<div>
-                  <div class="obs-tree-group-title" style="padding-left:0">Исходящие связи (${outgoing.length})</div>
-                  <div style="display:flex;flex-direction:column;gap:4px">
-                    ${outgoing
-                      .map((e) => {
-                        const nb = graph.allNodes[e.target];
-                        if (!nb) return '';
-                        return `<button type="button" class="obs-insp-link" data-obs-node="${esc(nb.id)}"><span class="tree-label">→ ${esc(nb.label)}</span><span style="font-size:10px;opacity:0.65">${esc(e.label)}</span></button>`;
-                      })
-                      .join('')}
-                  </div>
-                </div>`
-              : ''
-          }
-
-          <div style="margin-top:auto;padding-top:6px">${openTargetBtn}</div>
-        </aside>
-      `;
-    }
+    // Pinned Status Pill & Inspector Slot inside .obs-graph-stage
+    const pinnedBannerHtml = buildObsidianPinnedHtml(graph);
+    const inspectorHtml = buildObsidianInspectorHtml(srv, graph);
 
     const secWikiOpen = !state.obsCollapsedSections.has('wiki');
     const secTasksOpen = !state.obsCollapsedSections.has('tasks');
     const secConceptsOpen = !state.obsCollapsedSections.has('concepts');
 
     container.innerHTML = `
-      <div class="obs-workspace ${state.obsDarkCanvas ? '' : 'obs-light'} ${state.mobileObsTreeOpen ? 'mobile-obs-tree-open' : ''}">
+      <div id="obs-workspace" class="obs-workspace ${state.obsDarkCanvas ? '' : 'obs-light'} ${state.mobileObsTreeOpen ? 'mobile-obs-tree-open' : ''}">
         <aside class="obs-tree-pane">
           <div class="obs-tree-head">
             <div style="display:flex;align-items:center;gap:6px">
@@ -4159,11 +4253,11 @@
             </g>
           </svg>
 
-          ${inspectorHtml}
+          <div id="obs-inspector-slot">${inspectorHtml}</div>
 
           <div class="obs-bottom-stack">
-            ${pinnedBannerHtml}
-            <div class="obs-micro-hint">Клик — обзор · Удержание или 2× клик — закрепить связи · Клик по фону — сброс</div>
+            <div id="obs-pinned-slot">${pinnedBannerHtml}</div>
+            <div class="obs-micro-hint">Клик по узлу или линии — выбрать связи · Клик по фону — сброс</div>
             <div class="obs-legend">
               <span class="obs-legend-item"><span class="role-dot" style="background:#10b981"></span>Механики</span>
               <span class="obs-legend-item"><span class="role-dot" style="background:#f59e0b"></span>Ивенты/БЗ</span>
@@ -4177,6 +4271,8 @@
       </div>
     `;
 
+    const nextTreeEl = container ? container.querySelector('.obs-tree-scroll') : null;
+    if (nextTreeEl && prevTreeScroll) nextTreeEl.scrollTop = prevTreeScroll;
     applyObsidianFocusState();
   }
 
@@ -8593,7 +8689,7 @@
       const ny = dragState.origY + dy / state.obsZoom;
       srv._obsPositions[dragState.id] = { x: nx, y: ny };
       if (currentObsGraphCache) currentObsGraphCache.positions[dragState.id] = { x: nx, y: ny };
-      renderObsidianGraphView(document.getElementById('canvas-content'));
+      updateObsidianNodeDragDom(dragState.id, nx, ny);
     }
   });
 
@@ -8629,7 +8725,7 @@
     const nEl = e.target.closest('[data-obs-node]');
     if (nEl && !e.target.closest('[data-toggle-subtask]') && !e.target.closest('[data-obs-toggle-task-subs]')) {
       e.preventDefault();
-      togglePinObsidianNode(nEl.getAttribute('data-obs-node'));
+      pinObsidianNode(nEl.getAttribute('data-obs-node'));
     }
   });
 
@@ -8952,12 +9048,12 @@
     }
     if (target.closest('#obs-toggle-isolate-btn')) {
       state.obsIsolatePinned = !state.obsIsolatePinned;
-      renderMainCanvas();
+      syncObsidianSelectionUi();
       return;
     }
     if (target.closest('#obs-toggle-subtasks-btn')) {
       state.obsShowSubtasks = !state.obsShowSubtasks;
-      renderMainCanvas();
+      renderObsidianGraphView(document.getElementById('canvas-content'));
       return;
     }
     const obsSecToggle = target.closest('[data-obs-toggle-section]');
@@ -8965,7 +9061,7 @@
       const sec = obsSecToggle.dataset.obsToggleSection;
       if (state.obsCollapsedSections.has(sec)) state.obsCollapsedSections.delete(sec);
       else state.obsCollapsedSections.add(sec);
-      renderMainCanvas();
+      renderObsidianGraphView(document.getElementById('canvas-content'));
       return;
     }
     const obsTaskSubToggle = target.closest('[data-obs-toggle-task-subs]');
@@ -8974,11 +9070,12 @@
       const tid = obsTaskSubToggle.dataset.obsToggleTaskSubs;
       if (state.obsExpandedTasks.has(tid)) state.obsExpandedTasks.delete(tid);
       else state.obsExpandedTasks.add(tid);
-      renderMainCanvas();
+      renderObsidianGraphView(document.getElementById('canvas-content'));
       return;
     }
     const obsModeBtn = target.closest('[data-obs-mode]');
     if (obsModeBtn) {
+      const prevMode = state.obsMode;
       const nextMode = obsModeBtn.dataset.obsMode;
       state.obsMode = nextMode;
       if (nextMode === 'focus') {
@@ -8991,19 +9088,20 @@
       } else {
         state.obsIsolatePinned = false;
       }
-      renderMainCanvas();
+      if (prevMode === 'tree' || nextMode === 'tree') renderObsidianGraphView(document.getElementById('canvas-content'));
+      else syncObsidianSelectionUi();
       return;
     }
     const obsThemeBtn = target.closest('[data-obs-theme]');
     if (obsThemeBtn) {
       state.obsDarkCanvas = obsThemeBtn.dataset.obsTheme === 'dark';
-      renderMainCanvas();
+      syncObsidianSelectionUi();
       return;
     }
     const obsLayerBtn = target.closest('[data-obs-layer]');
     if (obsLayerBtn) {
       state.obsLayer = obsLayerBtn.dataset.obsLayer;
-      renderMainCanvas();
+      renderObsidianGraphView(document.getElementById('canvas-content'));
       return;
     }
     const obsZoomBtn = target.closest('[data-obs-zoom]');
@@ -9012,29 +9110,29 @@
       if (z === 'in') state.obsZoom = Math.min(1.8, +(state.obsZoom + 0.15).toFixed(2));
       else if (z === 'out') state.obsZoom = Math.max(0.55, +(state.obsZoom - 0.15).toFixed(2));
       else { state.obsZoom = 1; state.obsPanX = 0; state.obsPanY = 0; }
-      renderMainCanvas();
+      syncObsidianSelectionUi();
       return;
     }
     if (target.closest('#obs-mobile-tree-btn') || target.closest('[data-obs-mobile-tree]')) {
       state.mobileObsTreeOpen = !state.mobileObsTreeOpen;
       if (state.mobileObsTreeOpen && window.innerWidth <= 900) state.obsInspectorOpen = false;
-      renderMainCanvas();
+      syncObsidianSelectionUi();
       return;
     }
     if (target.closest('#obs-mobile-tree-close-btn')) {
       state.mobileObsTreeOpen = false;
-      renderMainCanvas();
+      syncObsidianSelectionUi();
       return;
     }
     if (target.closest('#close-obs-inspector-btn')) {
       state.obsInspectorOpen = false;
-      renderMainCanvas();
+      syncObsidianSelectionUi();
       return;
     }
     if (target.closest('#toggle-obs-inspector-btn')) {
       state.obsInspectorOpen = !state.obsInspectorOpen;
       if (state.obsInspectorOpen && window.innerWidth <= 900) state.mobileObsTreeOpen = false;
-      renderMainCanvas();
+      syncObsidianSelectionUi();
       return;
     }
     if (target.id === 'obs-svg' && state.specialView === 'obsidian-graph' && !(dragState && dragState.moved)) {
@@ -9055,13 +9153,10 @@
       state.obsPinnedNodeId = clickedId;
       state.obsPinnedEdge = null;
       state.obsHoveredNodeId = null;
-      if (obsNodeEl.closest('#obs-svg') && window.innerWidth >= 1180) {
-        state.obsInspectorOpen = true;
-      }
       if (obsNodeEl.closest('.obs-tree-pane') && window.innerWidth <= 900) {
         state.mobileObsTreeOpen = false;
       }
-      renderMainCanvas();
+      syncObsidianSelectionUi();
       return;
     }
 
@@ -10291,7 +10386,8 @@
       if (st) {
         st.done = e.target.checked;
         showToast(`${st.code}: ${st.done ? 'выполнена' : 'возвращена в работу'}`, 'info');
-        renderMainCanvas();
+        if (state.specialView === 'obsidian-graph') renderObsidianGraphView(document.getElementById('canvas-content'));
+        else renderMainCanvas();
         if (state.modal && state.modal.type === 'task-detail') renderModal();
       }
       return;
@@ -10565,7 +10661,7 @@
     if (e.target.id === 'obs-search-input') {
       state.obsSearch = e.target.value;
       const pos = e.target.selectionStart;
-      renderMainCanvas();
+      renderObsidianGraphView(document.getElementById('canvas-content'));
       const r = document.getElementById('obs-search-input');
       if (r) { r.focus(); r.setSelectionRange(pos, pos); }
       return;
