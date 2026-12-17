@@ -148,6 +148,9 @@ html, body {
   line-height: 1.48;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+  touch-action: manipulation;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button, input, textarea, select {
@@ -197,6 +200,7 @@ button:disabled {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
+  height: var(--app-vh, 100dvh);
   width: 100%;
   max-width: 100vw;
   overflow: hidden;
@@ -7074,4 +7078,119 @@ body.compact-cards .ai-task-card {
   font-size: 11.5px;
   color: #cbd5e1;
   line-height: 1.4;
+}
+
+/* ==========================================================================
+   Real Mobile Browser & Touch Compatibility (iOS Safari / Android Chrome)
+   ========================================================================== */
+
+.ag-flat-arrow-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 5px;
+  border-radius: 5px;
+}
+
+.ag-flat-arrow-btn:hover {
+  background: var(--bg-subtle);
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
+  .cu-model-popover {
+    max-height: min(60dvh, 400px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ag-flat-row {
+    flex-wrap: wrap;
+  }
+
+  .ag-flat-arrow-btn {
+    padding: 5px 8px;
+    background: var(--bg-subtle);
+    opacity: 0.9 !important;
+  }
+
+  .ag-flat-row.flyout-open .ag-flat-arrow-btn svg {
+    transform: rotate(-90deg);
+  }
+
+  .ag-flat-row:hover > .ag-effort-flyout {
+    display: none;
+  }
+
+  .ag-flat-row.flyout-open > .ag-effort-flyout {
+    display: flex;
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+    padding: 5px;
+    box-shadow: none;
+    background: var(--bg-subtle);
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .ag-effort-flyout::after {
+    display: none;
+  }
+
+  .ag-flyout-title {
+    width: 100%;
+    padding: 1px 4px 2px;
+  }
+
+  .ag-flyout-opt {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 62px;
+    min-height: 34px;
+    justify-content: center;
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .space-row-actions,
+  .ch-item-actions {
+    opacity: 0.85;
+    pointer-events: auto;
+    position: static;
+    transform: none;
+    flex-shrink: 0;
+  }
+
+  .space-action-btn {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Prevent iOS Safari auto-zoom on form field focus (<16px) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select,
+  .form-input,
+  .form-select,
+  .form-textarea,
+  #global-search-input,
+  #agent-input,
+  #panel-chat-input,
+  #main-chat-input {
+    font-size: 16px;
+  }
+
+  .cu-composer-wrap textarea,
+  .cu-composer-wrap input {
+    min-height: 38px;
+    line-height: 1.35;
+  }
 }

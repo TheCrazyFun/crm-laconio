@@ -303,6 +303,7 @@
 
     // Popovers & Quick Switcher Search
     openPopover: null,
+    openModelFlyoutId: null,
     searchOpen: false,
     searchCategory: 'all', // 'all' | 'ui' | 'spaces' | 'channels' | 'tasks' | 'wiki'
     searchActiveIndex: 0,
@@ -4898,14 +4899,14 @@
           const labelText = isSelected ? `${m.name} (${state.activeEffort})` : m.name;
 
           return `
-            <div class="ag-flat-row ${isSelected ? 'active' : ''}" data-pick-model="${esc(m.id)}">
+            <div class="ag-flat-row ${isSelected ? 'active' : ''} ${state.openModelFlyoutId === m.id ? 'flyout-open' : ''}" data-pick-model="${esc(m.id)}">
               <span class="ag-flat-left">
                 <span class="ag-provider-icon">${providerLogoSvg(m.provider, 15)}</span>
                 <span class="tree-label">${esc(labelText)}</span>
               </span>
               <span class="ag-flat-right">
                 ${m.badge ? `<span class="ag-model-tag">${esc(m.badge)}</span>` : ''}
-                ${hasMulti ? `<span class="ag-flat-arrow" title="Наведите для выбора мощности">${iconSvg('chevron-left', 12)}</span>` : ''}
+                ${hasMulti ? `<button type="button" class="ag-flat-arrow ag-flat-arrow-btn" data-toggle-model-flyout="${esc(m.id)}" title="Выбрать мощность">${iconSvg('chevron-left', 12)}</button>` : ''}
               </span>
               ${
                 efforts.length
@@ -8232,7 +8233,66 @@
   // Global Click / Change / Input / Submit Delegation
   // =========================================================================
 
-  // Universal Right-Click Context Menu & User Hover Mini-Card Listeners
+  // Universal Right-Click / Touch Long-Press Context Menu & User Hover Mini-Card Listeners
+  let lastTouchInteractionTs = 0;
+  let suppressNextTouchClickTs = 0;
+  let touchLongPressTimer = null;
+  let touchStartInfo = null;
+
+  function cancelTouchLongPress() {
+    if (touchLongPressTimer) {
+      clearTimeout(touchLongPressTimer);
+      touchLongPressTimer = null;
+    }
+    touchStartInfo = null;
+  }
+
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      lastTouchInteractionTs = Date.now();
+      cancelTouchLongPress();
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const targetEl = e.target;
+      const hoverUserEl = targetEl && targetEl.closest ? targetEl.closest('[data-user-hover], [data-user-hover-select]') : null;
+      const ctxEl = targetEl && targetEl.closest ? targetEl.closest('[data-ctx]') : null;
+      if (!ctxEl && !hoverUserEl) return;
+      touchStartInfo = { x: t.clientX, y: t.clientY, ctxEl, hoverUserEl };
+      touchLongPressTimer = setTimeout(() => {
+        if (!touchStartInfo) return;
+        const { x, y, ctxEl: cEl, hoverUserEl: hEl } = touchStartInfo;
+        touchStartInfo = null;
+        touchLongPressTimer = null;
+        suppressNextTouchClickTs = Date.now() + 450;
+        if (hEl && (!cEl || (cEl !== hEl && cEl.contains(hEl) && cEl.dataset.ctx !== 'member'))) {
+          const info = resolveHoverUserTarget(hEl);
+          if (info && info.userId) {
+            closeContextMenu();
+            openUserHoverCard(info.userId, info.channelId, { clientX: x, clientY: y }, { pinned: true });
+            return;
+          }
+        }
+        if (cEl) buildContextMenuForElement(cEl, x, y);
+      }, 480);
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!touchStartInfo || !e.touches || !e.touches[0]) return;
+      const dx = Math.abs(e.touches[0].clientX - touchStartInfo.x);
+      const dy = Math.abs(e.touches[0].clientY - touchStartInfo.y);
+      if (dx > 10 || dy > 10) cancelTouchLongPress();
+    },
+    { passive: true }
+  );
+
+  document.addEventListener('touchend', cancelTouchLongPress, { passive: true });
+  document.addEventListener('touchcancel', cancelTouchLongPress, { passive: true });
+
   function resolveHoverUserTarget(el) {
     if (!el) return null;
     if (el.dataset && el.dataset.userHoverSelect !== undefined) {
@@ -8245,6 +8305,7 @@
   }
 
   document.addEventListener('mouseover', (e) => {
+    if (Date.now() - lastTouchInteractionTs < 700) return;
     if (e.target.closest('#user-hover-card')) {
       clearUserHoverTimers();
       return;
@@ -8258,6 +8319,7 @@
   });
 
   document.addEventListener('mouseout', (e) => {
+    if (Date.now() - lastTouchInteractionTs < 700) return;
     if (e.target.closest('#user-hover-card')) {
       const next = e.relatedTarget;
       const card = document.getElementById('user-hover-card');
@@ -8300,6 +8362,11 @@
   }, true);
 
   document.addEventListener('click', (e) => {
+    if (Date.now() < suppressNextTouchClickTs) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const target = e.target;
 
     // Top Roles Dropdown toggle inside Mini-Card, Context Menu, or Full Profile Modal
@@ -8351,6 +8418,17 @@
     }
     if (state.contextMenu && !target.closest('#context-menu')) {
       closeContextMenu();
+    }
+
+    const hoverTapOnlyEl = target.closest('[data-user-hover]');
+    if (hoverTapOnlyEl && !hoverTapOnlyEl.closest('[data-open-user-profile]') && !hoverTapOnlyEl.closest('[data-ctx="member"]') && ((window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches) || Date.now() - lastTouchInteractionTs < 900)) {
+      const info = resolveHoverUserTarget(hoverTapOnlyEl);
+      if (info && info.userId) {
+        e.preventDefault();
+        e.stopPropagation();
+        openUserHoverCard(info.userId, info.channelId, hoverTapOnlyEl.getBoundingClientRect(), { pinned: true });
+        return;
+      }
     }
 
     // Laconio Logo Placeholder Upload
@@ -8723,15 +8801,31 @@
     const swServerBtn = target.closest('[data-switch-server]');
     if (swServerBtn) { switchServer(swServerBtn.dataset.switchServer); return; }
 
-    // Minimal Antigravity Model + Hover-Effort Flyout Selection
+    // Minimal Antigravity Model + Touch/Hover Effort Flyout Selection
+    const toggleFlyoutBtn = target.closest('[data-toggle-model-flyout]');
+    if (toggleFlyoutBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const fmId = toggleFlyoutBtn.dataset.toggleModelFlyout;
+      state.openModelFlyoutId = state.openModelFlyoutId === fmId ? null : fmId;
+      renderRightPanel();
+      return;
+    }
     const pickModelEl = target.closest('[data-pick-model]');
     if (pickModelEl) {
       const mId = pickModelEl.dataset.pickModel;
       const eff = pickModelEl.dataset.pickEffort;
       const found = state.aiModelsFlat.find((m) => m.id === mId);
+      const isTouchMode = (window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches) || window.innerWidth <= 900;
+      if (found && !eff && isTouchMode && (found.efforts || []).length > 1 && state.openModelFlyoutId !== found.id) {
+        state.openModelFlyoutId = found.id;
+        renderRightPanel();
+        return;
+      }
       if (found) {
         state.activeModelId = found.id;
         state.activeEffort = eff || (found.efforts && found.efforts.includes(state.activeEffort) ? state.activeEffort : found.defaultEffort);
+        state.openModelFlyoutId = null;
         state.openPopover = null;
         showToast(`${found.name} (${state.activeEffort})`, 'info');
         renderAll();
@@ -11118,6 +11212,16 @@
     },
     { passive: false }
   );
+
+  // Mobile Virtual Keyboard / VisualViewport height sync
+  if (window.visualViewport) {
+    const syncVisualViewportHeight = () => {
+      document.documentElement.style.setProperty('--app-vh', `${Math.round(window.visualViewport.height)}px`);
+    };
+    syncVisualViewportHeight();
+    window.visualViewport.addEventListener('resize', syncVisualViewportHeight);
+    window.visualViewport.addEventListener('scroll', syncVisualViewportHeight);
+  }
 
   renderAll();
   hydrateCustomLogoFromDb();
