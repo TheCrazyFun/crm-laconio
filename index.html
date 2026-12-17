@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRM Laconio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b2e3b'/%3E%3Crect x='4.5' y='4.5' width='23' height='23' rx='5' fill='none' stroke='%23a5b4fc' stroke-width='1.8' stroke-dasharray='3 2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='14' fill='%23ffffff'%3EL%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ClickUp 3.0 Global Top Bar (44px) -->
+    <header class="cu-topbar">
+      <div class="cu-topbar-left">
+        <!-- Laconio Logo Placeholder (clickable to upload custom server logo) -->
+        <div class="cu-brand">
+          <button id="laconio-logo-btn" class="cu-logo-placeholder" type="button" title="Логотип сервера Локония (нажмите, чтобы загрузить)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+          </button>
+          <input id="laconio-logo-file" type="file" accept="image/*" class="hidden" />
+          <span id="workspace-name" class="cu-workspace-name">CRM Laconio</span>
+        </div>
+
+        <!-- Multi-Server Project Switcher Dropdown -->
+        <div class="popover-anchor">
+          <button id="server-status-btn" class="cu-status-pill" type="button" aria-expanded="false">
+            <span id="server-status-dot" class="status-dot online"></span>
+            <span id="server-status-label">Laconio RPG • MCP</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div id="server-status-popover" class="cu-popover cu-server-menu hidden"></div>
+        </div>
+      </div>
+
+      <!-- Center ClickUp Command Bar -->
+      <div class="cu-topbar-center">
+        <div class="cu-command-bar">
+          <svg class="cu-cmd-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="global-search-input" type="search" placeholder="Поиск по задачам и БЗ..." autocomplete="off" />
+          <kbd class="cu-kbd">⌘K</kbd>
+        </div>
+      </div>
+
+      <!-- Right Controls: Role Switcher Dropdown, Theme Toggle, AI Agent Toggle -->
+      <div class="cu-topbar-right">
+        <div class="popover-anchor">
+          <button id="role-dropdown-btn" class="cu-top-btn cu-role-trigger" type="button" aria-expanded="false">
+            <span id="role-trigger-dot" class="role-dot"></span>
+            <span class="cu-role-prefix">Роль:</span>
+            <span id="role-trigger-name">Владелец</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div id="role-dropdown-menu" class="cu-popover cu-role-menu hidden"></div>
+        </div>
+
+        <button id="theme-toggle-btn" class="cu-top-btn cu-icon-only" type="button" title="Переключить светлую / тёмную тему ClickUp">
+          <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
+        </button>
+
+        <button id="toggle-right-panel-btn" class="cu-top-btn cu-brain-btn active" type="button" title="Открыть или скрыть ИИ-Агент Antigravity">
+          <span class="cu-sparkle-grad">✦</span>
+          <span>ИИ-Агент</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main ClickUp 3.0 Body -->
+    <div class="cu-body">
+      <!-- Left ClickUp 3.0 Sidebar (252px) -->
+      <aside class="cu-sidebar" aria-label="Навигация рабочего пространства">
+        <div id="sidebar-quick-links" class="cu-quick-links"></div>
+
+        <div class="cu-sidebar-divider"></div>
+
+        <div class="cu-spaces-header">
+          <span class="cu-section-label">Пространства</span>
+          <div class="cu-spaces-header-actions">
+            <label class="cu-locks-toggle" title="Показывать закрытые ветки с иконкой замка">
+              <input id="show-locked-toggle" type="checkbox" checked />
+              <span>Замки</span>
+            </label>
+            <button id="create-space-btn" class="cu-icon-btn cu-add-space-btn" type="button" title="Создать пространство">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="sidebar-rbac-notice" class="cu-rbac-notice hidden"></div>
+
+        <nav id="sidebar-spaces-tree" class="cu-spaces-tree"></nav>
+
+        <button id="sidebar-user-footer" class="cu-sidebar-footer" type="button" title="Настройки профиля и аккаунта"></button>
+      </aside>
+
+      <!-- Main Workspace Canvas -->
+      <main class="cu-canvas">
+        <div id="cu-views-header" class="cu-views-header"></div>
+        <div id="canvas-content" class="cu-canvas-content"></div>
+      </main>
+
+      <!-- Right ClickUp Brain / Antigravity Drawer (336px) -->
+      <aside id="right-panel" class="cu-brain-drawer" aria-label="ИИ-Агент Antigravity и чат команды">
+        <div class="cu-brain-gradient-bar"></div>
+
+        <div class="cu-brain-header">
+          <div class="cu-brain-tabs" role="tablist">
+            <button class="cu-brain-tab active" data-right-tab="agent" type="button">
+              <span class="cu-sparkle-grad">✦</span>
+              <span>ИИ-Агент</span>
+            </button>
+            <button class="cu-brain-tab" data-right-tab="chat" type="button">
+              <span>Чат команды</span>
+              <span id="chat-tab-count" class="cu-tab-badge">6</span>
+            </button>
+          </div>
+          <button id="close-right-panel-btn" class="cu-icon-btn" type="button" title="Свернуть панель">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Tab 1: Antigravity Model Selector + Embedded Widget / AI Chat -->
+        <div id="right-tab-agent" class="cu-brain-pane active">
+          <div class="cu-model-row">
+            <div class="popover-anchor" style="width:100%">
+              <button id="model-dropdown-btn" class="cu-model-trigger" type="button" aria-expanded="false"></button>
+              <div id="model-dropdown-menu" class="cu-popover cu-model-popover hidden"></div>
+            </div>
+            <div id="ai-feature-toggles-bar" class="ai-feature-toggles-bar"></div>
+          </div>
+
+          <div id="agent-rbac-lock" class="cu-rbac-notice hidden" style="margin:10px 12px 0"></div>
+
+          <!-- Embedded Antigravity Full Widget Header / Google Verification Gate -->
+          <div id="antigravity-widget-shell" class="ag-widget-shell hidden"></div>
+
+          <div id="agent-feed" class="cu-brain-feed"></div>
+
+          <div id="agent-bottom-dock" class="cu-brain-dock">
+            <div id="agent-scenarios-list" class="cu-sparkle-chips"></div>
+            <form id="agent-form" class="cu-composer-form">
+              <div class="cu-composer-wrap">
+                <textarea id="agent-input" rows="2" placeholder="Поручите задачу локальному серверу или БЗ..."></textarea>
+                <button id="agent-send-btn" class="btn btn-primary btn-sm" type="submit">Запустить</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Tab 2: Team Chat -->
+        <div id="right-tab-chat" class="cu-brain-pane">
+          <div id="panel-chat-feed" class="cu-brain-feed"></div>
+          <div class="cu-brain-dock">
+            <form id="panel-chat-form" class="cu-composer-form">
+              <div class="cu-composer-wrap">
+                <input id="panel-chat-input" type="text" placeholder="Написать команде..." />
+                <button id="panel-chat-send-btn" class="btn btn-primary btn-sm" type="submit">Отправить</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Dynamic Modals (Share & Permissions, Task Detail, New Task, Create/Edit Space, New Server, Profile Settings) -->
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Toast Notifications (capped to max 2) -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
