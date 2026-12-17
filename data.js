@@ -4566,6 +4566,29 @@
       { id: "manageNicknames", category: "nicknames", group: "Никнеймы", label: "Управление никами других участников", description: "Менять или сбрасывать канальные ники участников ниже по рангу" }
     ],
 
+    rolePermissionDefs: [
+      { id: "admin", group: "Сервер и управление", label: "Администратор (полный доступ ко всему)", description: "Полный контроль над всеми серверами, каналами, ролями и рабочими пространствами." },
+      { id: "manageServer", group: "Сервер и управление", label: "Управление настройками сервера", description: "Изменять название, иконку, системный канал и параметры AFK сервера." },
+      { id: "manageRoles", group: "Сервер и управление", label: "Создание и управление ролями (ниже своей)", description: "Создавать, редактировать, переставлять и назначать роли ниже своего ранга." },
+      { id: "manageChannels", group: "Сервер и управление", label: "Создание, редактирование и удаление каналов", description: "Добавлять и настраивать текстовые и голосовые каналы сервера." },
+      { id: "viewAuditLog", group: "Сервер и управление", label: "Просмотр и очистка журнала действий", description: "Просматривать историю событий сервера и очищать журнал." },
+      { id: "manageWorkspace", group: "Проекты и рабочие доски", label: "Управление пространствами, папками и листами", description: "Создавать и редактировать пространства, папки, листы и задачи проектов." },
+      { id: "approveAiTasks", group: "Проекты и рабочие доски", label: "Одобрение и закрытие задач от ИИ", description: "Подтверждать и закрывать предложения ИИ-агентов в колонке проверки." },
+      { id: "aiAgentAccess", group: "Проекты и рабочие доски", label: "Доступ к встроенному ИИ-агенту (локальный сервер)", description: "Запускать сценарии и команды встроенного ИИ-агента на локальном сервере." },
+      { id: "viewChannel", group: "Текстовые каналы", label: "Просмотр каналов", description: "Видеть открытые каналы и историю сообщений." },
+      { id: "sendMessages", group: "Текстовые каналы", label: "Отправка сообщений", description: "Писать и отвечать в текстовых каналах." },
+      { id: "manageMessages", group: "Текстовые каналы", label: "Управление и удаление сообщений", description: "Удалять и закреплять сообщения других участников." },
+      { id: "mentionAll", group: "Текстовые каналы", label: "Упоминания @all / @role", description: "Упоминать всех участников канала или отдельные роли." },
+      { id: "connect", group: "Голосовые каналы и ники", label: "Подключение к голосу", description: "Входить в доступные голосовые комнаты." },
+      { id: "speak", group: "Голосовые каналы и ники", label: "Говорить в голосе", description: "Передавать голос с микрофона в голосовой комнате." },
+      { id: "streamScreen", group: "Голосовые каналы и ники", label: "Демонстрация экрана", description: "Транслировать экран и окна игры в голосе." },
+      { id: "muteMembers", group: "Голосовые каналы и ники", label: "Мутить участников (Server Mute)", description: "Отключать микрофон участникам ниже по рангу." },
+      { id: "deafenMembers", group: "Голосовые каналы и ники", label: "Глушить участников (Server Deafen)", description: "Отключать звук участникам ниже по рангу." },
+      { id: "kickMembers", group: "Голосовые каналы и ники", label: "Выгонять / перемещать из голоса", description: "Отключать или перемещать участников между голосовыми каналами." },
+      { id: "changeNickname", group: "Голосовые каналы и ники", label: "Смена своего ника в канале", description: "Задавать себе отображаемый никнейм внутри канала." },
+      { id: "manageNicknames", group: "Голосовые каналы и ники", label: "Управление никами других участников", description: "Менять или сбрасывать канальные ники участников ниже по рангу." }
+    ],
+
     roles: [
       {
         id: "owner",
@@ -4574,7 +4597,32 @@
         badge: "OWNER",
         rank: 100,
         isOwner: true,
-        description: "Полный доступ ко всем пространствам, правам доступа, репозиторию сервера и одобрению задач."
+        hoist: true,
+        mentionable: true,
+        defaultWorkspaceAccess: "edit",
+        description: "Полный доступ ко всем пространствам, правам доступа, репозиторию сервера и одобрению задач.",
+        perms: {
+          admin: true,
+          manageServer: true,
+          manageRoles: true,
+          manageChannels: true,
+          viewAuditLog: true,
+          manageWorkspace: true,
+          approveAiTasks: true,
+          aiAgentAccess: true,
+          viewChannel: true,
+          sendMessages: true,
+          manageMessages: true,
+          mentionAll: true,
+          connect: true,
+          speak: true,
+          streamScreen: true,
+          muteMembers: true,
+          deafenMembers: true,
+          kickMembers: true,
+          changeNickname: true,
+          manageNicknames: true
+        }
       },
       {
         id: "partner",
@@ -4583,7 +4631,32 @@
         badge: "PARTNER",
         rank: 80,
         isOwner: false,
-        description: "Выборочный доступ: управление комьюнити и хроникой, комментирование разработки и экономики."
+        hoist: true,
+        mentionable: true,
+        defaultWorkspaceAccess: "comment",
+        description: "Выборочный доступ: управление комьюнити и хроникой, комментирование разработки и экономики.",
+        perms: {
+          admin: false,
+          manageServer: true,
+          manageRoles: true,
+          manageChannels: true,
+          viewAuditLog: true,
+          manageWorkspace: true,
+          approveAiTasks: true,
+          aiAgentAccess: true,
+          viewChannel: true,
+          sendMessages: true,
+          manageMessages: true,
+          mentionAll: true,
+          connect: true,
+          speak: true,
+          streamScreen: true,
+          muteMembers: true,
+          deafenMembers: true,
+          kickMembers: true,
+          changeNickname: true,
+          manageNicknames: true
+        }
       },
       {
         id: "coder",
@@ -4592,16 +4665,32 @@
         badge: "DEV",
         rank: 60,
         isOwner: false,
-        description: "Полный доступ к разработке, локальному серверу, MCP и ИИ-агентам. Просмотр дизайна и жалоб."
-      },
-      {
-        id: "designer",
-        name: "Дизайнер",
-        color: "#ec4899",
-        badge: "DESIGN",
-        rank: 40,
-        isOwner: false,
-        description: "Полный доступ к дизайну и ивентам, комментирование механик. Нет доступа к конфигам сервера и жалобам."
+        hoist: true,
+        mentionable: true,
+        defaultWorkspaceAccess: "edit",
+        description: "Полный доступ к разработке, локальному серверу, MCP и ИИ-агентам. Просмотр дизайна и жалоб.",
+        perms: {
+          admin: false,
+          manageServer: false,
+          manageRoles: false,
+          manageChannels: true,
+          viewAuditLog: true,
+          manageWorkspace: true,
+          approveAiTasks: true,
+          aiAgentAccess: true,
+          viewChannel: true,
+          sendMessages: true,
+          manageMessages: false,
+          mentionAll: true,
+          connect: true,
+          speak: true,
+          streamScreen: true,
+          muteMembers: false,
+          deafenMembers: false,
+          kickMembers: false,
+          changeNickname: true,
+          manageNicknames: false
+        }
       },
       {
         id: "moderator",
@@ -4610,7 +4699,66 @@
         badge: "MOD",
         rank: 50,
         isOwner: false,
-        description: "Полный доступ к жалобам, тикетам и комьюнити, просмотр механик. Скрыты бэкенд-ветки и ИИ-борда."
+        hoist: false,
+        mentionable: true,
+        defaultWorkspaceAccess: "view",
+        description: "Полный доступ к жалобам, тикетам и комьюнити, просмотр механик. Скрыты бэкенд-ветки и ИИ-борда.",
+        perms: {
+          admin: false,
+          manageServer: false,
+          manageRoles: false,
+          manageChannels: false,
+          viewAuditLog: true,
+          manageWorkspace: false,
+          approveAiTasks: false,
+          aiAgentAccess: false,
+          viewChannel: true,
+          sendMessages: true,
+          manageMessages: true,
+          mentionAll: true,
+          connect: true,
+          speak: true,
+          streamScreen: true,
+          muteMembers: true,
+          deafenMembers: true,
+          kickMembers: true,
+          changeNickname: true,
+          manageNicknames: true
+        }
+      },
+      {
+        id: "designer",
+        name: "Дизайнер",
+        color: "#ec4899",
+        badge: "DESIGN",
+        rank: 40,
+        isOwner: false,
+        hoist: false,
+        mentionable: true,
+        defaultWorkspaceAccess: "comment",
+        description: "Полный доступ к дизайну и ивентам, комментирование механик. Нет доступа к конфигам сервера и жалобам.",
+        perms: {
+          admin: false,
+          manageServer: false,
+          manageRoles: false,
+          manageChannels: false,
+          viewAuditLog: false,
+          manageWorkspace: false,
+          approveAiTasks: false,
+          aiAgentAccess: true,
+          viewChannel: true,
+          sendMessages: true,
+          manageMessages: false,
+          mentionAll: false,
+          connect: true,
+          speak: true,
+          streamScreen: true,
+          muteMembers: false,
+          deafenMembers: false,
+          kickMembers: false,
+          changeNickname: true,
+          manageNicknames: false
+        }
       }
     ],
 
@@ -5727,6 +5875,9 @@
       });
     });
     srv.chatChannels = flatChannels;
+  });
+  (window.ORGANIZER_DATA.users || []).forEach(function (u) {
+    if (!Array.isArray(u.extraRoleIds)) u.extraRoleIds = [];
   });
   window.ORGANIZER_DATA.voiceModerationState = srvLaconioRpg.voiceModerationState;
   window.ORGANIZER_DATA.chatSpaces = srvLaconioRpg.chatSpaces;

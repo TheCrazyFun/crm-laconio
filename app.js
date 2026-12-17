@@ -68,6 +68,7 @@
     aiModelsFlat: flatModelsInit,
     aiFeatureToggles: JSON.parse(JSON.stringify(RAW.aiFeatureToggles || [])),
     discordPermissionDefs: JSON.parse(JSON.stringify(RAW.discordPermissionDefs || [])),
+    rolePermissionDefs: JSON.parse(JSON.stringify(RAW.rolePermissionDefs || [])),
     audioDevices: JSON.parse(
       JSON.stringify(
         RAW.audioDevices || {
@@ -613,6 +614,122 @@
     return state.roles.find((r) => r.id === roleId) || state.roles[0];
   }
 
+  function getSortedRoles() {
+    return state.roles.slice().sort((a, b) => (b.rank || 0) - (a.rank || 0));
+  }
+
+  function hasRolePerm(roleId, permId) {
+    const r = getRole(roleId || state.activeRoleId);
+    if (!r) return false;
+    if (r.isOwner || (r.perms && r.perms.admin)) return true;
+    return Boolean(r.perms && r.perms[permId]);
+  }
+
+  function canUseAiAgent(roleId) {
+    return hasRolePerm(roleId || state.activeRoleId, 'aiAgentAccess');
+  }
+
+  function getUserRoles(user) {
+    if (!user) return [];
+    const ids = [user.roleId, ...(user.extraRoleIds || [])].filter(Boolean);
+    const seen = new Set();
+    const out = [];
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const r = state.roles.find((x) => x.id === id);
+      if (r) out.push(r);
+    }
+    return out.sort((a, b) => (b.rank || 0) - (a.rank || 0));
+  }
+
+  function getUsersWithRole(roleId) {
+    return state.users
+      .filter((u) => !u.isAI && (u.roleId === roleId || (u.extraRoleIds || []).includes(roleId)))
+      .map((u) => (u.id === 'u-alexey' ? getUser('u-alexey') : u));
+  }
+
+  function createCustomRole() {
+    const nonOwners = getSortedRoles().filter((r) => !r.isOwner);
+    const minRank = nonOwners.length ? Math.min(...nonOwners.map((r) => r.rank || 10)) : 40;
+    const newRank = Math.max(1, minRank - 5);
+    const palette = ['#06b6d4', '#8b5cf6', '#f97316', '#22c55e', '#ec4899', '#eab308', '#3b82f6'];
+    const customCount = state.roles.filter((r) => !['owner', 'partner', 'coder', 'moderator', 'designer'].includes(r.id)).length + 1;
+    const newRole = {
+      id: `role-${Date.now()}`,
+      name: customCount === 1 ? 'Новая роль' : `Новая роль ${customCount}`,
+      color: palette[state.roles.length % palette.length],
+      badge: 'NEW',
+      rank: newRank,
+      isOwner: false,
+      hoist: false,
+      mentionable: true,
+      defaultWorkspaceAccess: 'view',
+      description: 'Пользовательская роль с гибкой настройкой прав.',
+      perms: {
+        admin: false,
+        manageServer: false,
+        manageRoles: false,
+        manageChannels: false,
+        viewAuditLog: false,
+        manageWorkspace: false,
+        approveAiTasks: false,
+        aiAgentAccess: false,
+        viewChannel: true,
+        sendMessages: true,
+        manageMessages: false,
+        mentionAll: false,
+        connect: true,
+        speak: true,
+        streamScreen: true,
+        muteMembers: false,
+        deafenMembers: false,
+        kickMembers: false,
+        changeNickname: true,
+        manageNicknames: false
+      }
+    };
+    state.roles.push(newRole);
+    const cs = getActiveChatSpace(getActiveServer());
+    if (cs) appendChatAuditLog(cs, 'members', newRole.name, 'Создание роли', `Создана новая роль «${newRole.name}» (ранг ${newRole.rank}).`);
+    return newRole;
+  }
+
+  function moveRoleRank(roleId, delta) {
+    const sorted = getSortedRoles();
+    const idx = sorted.findIndex((r) => r.id === roleId);
+    if (idx === -1 || sorted[idx].isOwner) return;
+    const swapIdx = idx + delta;
+    if (swapIdx < 0 || swapIdx >= sorted.length || sorted[swapIdx].isOwner) return;
+    const tmp = sorted[idx].rank;
+    sorted[idx].rank = sorted[swapIdx].rank;
+    sorted[swapIdx].rank = tmp;
+    if (sorted[idx].rank === sorted[swapIdx].rank) {
+      sorted[idx].rank = delta < 0 ? sorted[swapIdx].rank + 5 : Math.max(1, sorted[swapIdx].rank - 5);
+    }
+  }
+
+  function deleteCustomRole(roleId) {
+    const target = state.roles.find((r) => r.id === roleId);
+    if (!target || target.isOwner || state.roles.length <= 2) return false;
+    state.roles = state.roles.filter((r) => r.id !== roleId);
+    const sorted = getSortedRoles();
+    const fallbackRole = sorted[sorted.length - 1] || sorted[0];
+    for (const u of state.users) {
+      if (u.extraRoleIds) u.extraRoleIds = u.extraRoleIds.filter((id) => id !== roleId);
+      if (u.roleId === roleId && fallbackRole) {
+        u.roleId = (u.extraRoleIds && u.extraRoleIds.shift()) || fallbackRole.id;
+      }
+    }
+    if (state.activeRoleId === roleId) {
+      state.activeRoleId = 'owner';
+      state.activeUserId = null;
+    }
+    const cs = getActiveChatSpace(getActiveServer());
+    if (cs) appendChatAuditLog(cs, 'members', target.name, 'Удаление роли', `Роль «${target.name}» удалена; участники переведены на «${fallbackRole ? fallbackRole.name : 'базовую'}».`);
+    return true;
+  }
+
   function getUser(userId) {
     if (userId === 'u-alexey') {
       return {
@@ -697,28 +814,31 @@
 
   function getEffectiveAccess(entity, roleId) {
     const role = getRole(roleId);
-    if (role && role.isOwner) return 'edit';
+    if (role && (role.isOwner || (role.perms && role.perms.admin))) return 'edit';
     if (!entity) return 'view';
     const simUser = getCurrentSimUser();
     const ov = (entity.userOverrides || []).find((o) => o.userId === simUser.id);
     if (ov) return ov.access;
-    if (!entity.permissions) return 'view';
-    return entity.permissions[roleId] || 'none';
+    if (!entity.permissions) return (role && role.defaultWorkspaceAccess) || 'view';
+    if (entity.permissions[roleId] !== undefined) return entity.permissions[roleId];
+    const isRestricted = Object.entries(entity.permissions).some(([rid, lvl]) => rid !== 'owner' && lvl === 'none');
+    if (isRestricted) return 'none';
+    return (role && role.defaultWorkspaceAccess) || 'view';
   }
 
   function getBranchEffectiveAccess(loc, roleId) {
     const role = getRole(roleId);
-    if (role && role.isOwner) return 'edit';
+    if (role && (role.isOwner || (role.perms && role.perms.admin))) return 'edit';
     const simUser = getCurrentSimUser();
     if (loc.branch) {
       const bOv = (loc.branch.userOverrides || []).find((o) => o.userId === simUser.id);
       if (bOv) return bOv.access;
-      if (loc.branch.permissions && loc.branch.permissions[roleId]) return loc.branch.permissions[roleId];
+      if (loc.branch.permissions && loc.branch.permissions[roleId] !== undefined) return loc.branch.permissions[roleId];
     }
     if (loc.folder) {
       const fOv = (loc.folder.userOverrides || []).find((o) => o.userId === simUser.id);
       if (fOv) return fOv.access;
-      if (loc.folder.permissions && loc.folder.permissions[roleId]) return loc.folder.permissions[roleId];
+      if (loc.folder.permissions && loc.folder.permissions[roleId] !== undefined) return loc.folder.permissions[roleId];
     }
     return getEffectiveAccess(loc.space, roleId);
   }
@@ -739,7 +859,7 @@
   function hasChannelPerm(ch, permId, roleId, userId) {
     const rId = roleId || state.activeRoleId;
     const role = getRole(rId);
-    if (role && role.isOwner) return true;
+    if (role && (role.isOwner || (role.perms && role.perms.admin))) return true;
     if (!ch) return false;
     const uid = userId || getCurrentSimUser().id;
     const uOv = (ch.discordUserOverrides || []).find((o) => o.userId === uid);
@@ -749,10 +869,14 @@
     if (ch.discordPerms && ch.discordPerms[rId] && typeof ch.discordPerms[rId][permId] === 'boolean') {
       return ch.discordPerms[rId][permId];
     }
-    const base = (ch.permissions && ch.permissions[rId]) || 'none';
-    if (permId === 'viewChannel' || permId === 'connect') return base !== 'none';
-    if (permId === 'sendMessages' || permId === 'speak' || permId === 'streamScreen') return base === 'comment' || base === 'edit';
-    return base === 'edit';
+    if (ch.permissions && ch.permissions[rId] !== undefined) {
+      const base = ch.permissions[rId];
+      if (permId === 'viewChannel' || permId === 'connect') return base !== 'none';
+      if (permId === 'sendMessages' || permId === 'speak' || permId === 'streamScreen') return base === 'comment' || base === 'edit';
+      return base === 'edit';
+    }
+    if (ch.isPrivate) return false;
+    return hasRolePerm(rId, permId);
   }
 
   function syncChannelAccessFromDiscordPerms(ch) {
@@ -1024,13 +1148,18 @@
   }
 
   function getChatSpaceAccess(cs, roleId) {
-    const role = getRole(roleId || state.activeRoleId);
-    if (role && role.isOwner) return 'edit';
+    const rId = roleId || state.activeRoleId;
+    const role = getRole(rId);
+    if (role && (role.isOwner || (role.perms && role.perms.admin))) return 'edit';
     if (!cs) return 'none';
     const simUser = getCurrentSimUser();
     const ov = (cs.userOverrides || []).find((o) => o.userId === simUser.id);
     if (ov) return ov.access;
-    return (cs.permissions && cs.permissions[roleId || state.activeRoleId]) || 'none';
+    if (cs.permissions && cs.permissions[rId] !== undefined) return cs.permissions[rId];
+    if (cs.isPrivate) return 'none';
+    if (role && role.perms && role.perms.manageServer) return 'edit';
+    if (role && role.perms && role.perms.sendMessages) return 'comment';
+    return (role && role.defaultWorkspaceAccess) || 'view';
   }
 
   function getActiveChatSpace(srv) {
@@ -1159,7 +1288,7 @@
 
   function getChannelAccess(ch, roleId) {
     const role = getRole(roleId);
-    if (role && role.isOwner) return 'edit';
+    if (role && (role.isOwner || (role.perms && role.perms.admin))) return 'edit';
     if (!ch) return 'none';
     const simUser = getCurrentSimUser();
     const dOv = (ch.discordUserOverrides || []).find((o) => o.userId === simUser.id);
@@ -1178,7 +1307,12 @@
       if (dp.sendMessages || dp.speak) return 'comment';
       return 'view';
     }
-    return (ch.permissions && ch.permissions[roleId]) || 'none';
+    if (ch.permissions && ch.permissions[roleId] !== undefined) return ch.permissions[roleId];
+    if (ch.isPrivate) return 'none';
+    if (hasRolePerm(roleId, 'manageChannels')) return 'edit';
+    if (hasRolePerm(roleId, 'sendMessages') || hasRolePerm(roleId, 'speak')) return 'comment';
+    if (hasRolePerm(roleId, 'viewChannel')) return 'view';
+    return 'none';
   }
 
   function getActiveChannel(srv) {
@@ -1405,16 +1539,16 @@
       roleMenu.classList.toggle('hidden', !roleOpen);
       roleMenu.innerHTML = `
         <div class="cu-role-menu-title">Симулятор роли (RBAC)</div>
-        ${state.roles
+        ${getSortedRoles()
           .map((r) => {
-            const active = r.id === state.activeRoleId;
+            const active = r.id === state.activeRoleId && !state.activeUserId;
             return `
               <button type="button" class="cu-role-option ${active ? 'active' : ''}" data-sim-role="${esc(r.id)}">
                 <span class="role-dot" style="background:${esc(r.color)};margin-top:5px"></span>
                 <div style="flex:1;min-width:0">
                   <div class="cu-role-option-name">
                     <span>${esc(r.name)}</span>
-                    ${active ? `<span style="color:var(--cu-purple-text);font-size:11px">Активна</span>` : ''}
+                    <span class="ag-model-tag" style="margin-left:auto">${esc(r.badge)} · ${r.rank || 0}</span>
                   </div>
                   <div class="cu-role-option-desc">${esc(r.description)}</div>
                 </div>
@@ -1442,6 +1576,9 @@
             : '';
         })()}
         <div class="cu-crumb-menu-divider"></div>
+        <button type="button" class="ch-srv-menu-item" style="font-weight:600" id="open-roles-studio-btn">
+          ${iconSvg('cog', 13)} <span>Настроить и создать роли</span>
+        </button>
         <button type="button" class="ch-srv-menu-item" style="color:var(--cu-purple-text);font-weight:600" id="open-register-user-btn">
           ${iconSvg('plus', 13)} <span>Новый пользователь (@${esc(getNextFreeUsername(state.users))})</span>
         </button>
@@ -3488,6 +3625,7 @@
     const srv = getActiveServer();
     const taskAccess = getEffectiveAccess(task, state.activeRoleId);
     const effectiveEdit = canEdit(branchAccess) && canEdit(taskAccess);
+    const canApprove = effectiveEdit && hasRolePerm(state.activeRoleId, 'approveAiTasks');
     const assignee = getUser(task.assigneeId);
     const isAiReview = task.status === 'ai_review' && task.aiProposal;
 
@@ -3512,8 +3650,8 @@
           <p class="cu-ai-summary">${esc(task.aiProposal.summary)}</p>
           <div class="cu-diff-line" title="${esc(task.aiProposal.repoDiffSummary)}">${esc(task.aiProposal.repoDiffSummary)}</div>
           <div class="cu-approval-row" data-stop-card-click="1">
-            <button type="button" class="btn btn-success-soft" data-approve-task="${esc(task.id)}" ${effectiveEdit ? '' : 'disabled title="Нужны права редактирования"'}>Одобрить</button>
-            <button type="button" class="btn btn-ghost" data-reject-task="${esc(task.id)}" ${effectiveEdit ? '' : 'disabled'}>Доработать</button>
+            <button type="button" class="btn btn-success-soft" data-approve-task="${esc(task.id)}" ${canApprove ? '' : 'disabled title="Нужно право Одобрение задач от ИИ"'}>Одобрить</button>
+            <button type="button" class="btn btn-ghost" data-reject-task="${esc(task.id)}" ${canApprove ? '' : 'disabled'}>Доработать</button>
           </div>
         </article>
       `;
@@ -3554,6 +3692,7 @@
               const assignee = getUser(t.assigneeId);
               const taskAccess = getEffectiveAccess(t, state.activeRoleId);
               const effectiveEdit = canEdit(branchAccess) && canEdit(taskAccess);
+    const canApprove = effectiveEdit && hasRolePerm(state.activeRoleId, 'approveAiTasks');
               const firstKbId = (t.linkedKbIds || [])[0];
               const firstKb = firstKbId ? ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === firstKbId) : null;
               const actionsCell =
@@ -4261,9 +4400,9 @@
         .join('');
     }
 
-    // 4. Moderator RBAC Check
+    // 4. Role RBAC Check for Embedded AI Agent (uses dynamic role.perms.aiAgentAccess)
     const aiLoc = findFirstBranchByType('ai-board') || findFirstBranchByType('dev-board');
-    const aiLocked = aiLoc ? getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none' : false;
+    const aiLocked = !canUseAiAgent(state.activeRoleId) || (aiLoc ? getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none' : false);
     const currentRole = getRole(state.activeRoleId);
 
     const lockNoticeEl = document.getElementById('agent-rbac-lock');
@@ -4672,6 +4811,16 @@
       draftRoleId: 'coder'
     });
   }
+  function openRolesModal(selectedRoleId) {
+    const sorted = getSortedRoles();
+    const defId = selectedRoleId || (sorted[1] ? sorted[1].id : sorted[0].id);
+    openModal({
+      type: 'roles-studio',
+      studioRoleId: defId,
+      studioSubTab: 'display',
+      studioPermSearch: ''
+    });
+  }
 
   function openChatSpaceModal(chatSpaceId, initialTab) {
     const srv = getActiveServer();
@@ -4718,7 +4867,11 @@
       auditUser: 'all',
       auditCategory: 'all',
       confirmDeleteOpen: false,
-      confirmDeleteText: ''
+      confirmDeleteText: '',
+      csRolesSubMode: 'constructor', // 'constructor' | 'server-access'
+      studioRoleId: (getSortedRoles()[1] || getSortedRoles()[0]).id,
+      studioSubTab: 'display',
+      studioPermSearch: ''
     });
   }
 
@@ -4895,6 +5048,217 @@
     else if (state.modal.type === 'chat-space') renderChatSpaceModalHtml(root);
     else if (state.modal.type === 'user-profile-card') renderUserProfileCardModalHtml(root);
     else if (state.modal.type === 'register-user') renderRegisterUserModalHtml(root);
+    else if (state.modal.type === 'roles-studio') renderRolesStudioModalHtml(root);
+  }
+
+  function renderRoleStudioBodyHtml(m) {
+    const sorted = getSortedRoles();
+    if (!sorted.some((r) => r.id === m.studioRoleId)) {
+      m.studioRoleId = (sorted[1] || sorted[0]).id;
+    }
+    const selRole = getRole(m.studioRoleId);
+    const subTab = m.studioSubTab || 'display';
+    const membersWithRole = getUsersWithRole(selRole.id);
+    const isOwnerRole = Boolean(selRole.isOwner);
+    const canDeleteRole = !isOwnerRole && state.roles.length > 2;
+
+    const leftListHtml = sorted
+      .map((r, idx) => {
+        const cnt = getUsersWithRole(r.id).length;
+        const canUp = !r.isOwner && idx > 0 && !sorted[idx - 1].isOwner;
+        const canDown = !r.isOwner && idx < sorted.length - 1;
+        return `
+          <div class="role-studio-item ${r.id === selRole.id ? 'active' : ''}" data-studio-pick-role="${esc(r.id)}">
+            <div class="role-reorder-col" data-stop-card-click="1">
+              <button type="button" class="role-reorder-btn" data-role-move="${esc(r.id)}" data-move-dir="-1" ${canUp ? '' : 'disabled'} title="Выше в иерархии">▲</button>
+              <button type="button" class="role-reorder-btn" data-role-move="${esc(r.id)}" data-move-dir="1" ${canDown ? '' : 'disabled'} title="Ниже в иерархии">▼</button>
+            </div>
+            <span class="role-dot" style="background:${esc(r.color)};flex-shrink:0"></span>
+            <div style="flex:1;min-width:0">
+              <div class="tree-label" style="font-size:12px;font-weight:650;color:var(--text-primary)">${esc(r.name)}</div>
+              <div style="font-size:10px;color:var(--text-muted)">Ранг ${r.rank || 0} · ${cnt} уч.</div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    let rightSubHtml = '';
+    if (subTab === 'display') {
+      const wsOpts = [
+        { id: 'edit', label: 'Редактирование' },
+        { id: 'comment', label: 'Комментирование' },
+        { id: 'view', label: 'Просмотр' },
+        { id: 'none', label: 'Скрыто' }
+      ];
+      rightSubHtml = `
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="role-name-input">Название роли</label>
+            <input id="role-name-input" class="form-input" type="text" value="${esc(selRole.name)}" ${isOwnerRole ? 'disabled' : ''} />
+          </div>
+          <div class="form-field">
+            <label for="role-badge-input">Короткий бейдж (например QA)</label>
+            <input id="role-badge-input" class="form-input mono" type="text" maxlength="10" value="${esc(selRole.badge || '')}" ${isOwnerRole ? 'disabled' : ''} />
+          </div>
+        </div>
+        <div class="form-field">
+          <label>Цвет роли</label>
+          <div class="color-swatch-row" style="align-items:center">
+            ${state.spaceColorPresets.map((c) => `<button type="button" class="color-swatch-btn ${selRole.color === c ? 'active' : ''}" style="background:${c}" data-role-swatch="${c}"></button>`).join('')}
+            <input id="role-custom-color" class="sp-custom-color-input" type="color" value="${esc(selRole.color || '#7b68ee')}" title="Свой цвет" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="role-desc-input">Описание роли</label>
+          <input id="role-desc-input" class="form-input" type="text" value="${esc(selRole.description || '')}" placeholder="За что отвечает эта роль..." />
+        </div>
+        <div class="form-field">
+          <label for="role-default-ws">Доступ по умолчанию к рабочим доскам и пространствам</label>
+          <select id="role-default-ws" class="form-select" ${isOwnerRole ? 'disabled' : ''}>
+            ${wsOpts.map((o) => `<option value="${o.id}" ${(selRole.defaultWorkspaceAccess || 'view') === o.id ? 'selected' : ''}>${o.label}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <label class="pref-toggle-row"><span>Показывать отдельно в списке участников</span><input id="role-hoist-chk" type="checkbox" ${selRole.hoist ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Разрешить упоминание @${esc(selRole.name)}</span><input id="role-mention-chk" type="checkbox" ${selRole.mentionable !== false ? 'checked' : ''} /></label>
+        </div>
+      `;
+    } else if (subTab === 'perms') {
+      const q = String(m.studioPermSearch || '').trim().toLowerCase();
+      const defs = (state.rolePermissionDefs || []).filter(
+        (d) => !q || d.label.toLowerCase().includes(q) || (d.group || '').toLowerCase().includes(q) || (d.description || '').toLowerCase().includes(q)
+      );
+      const groups = [];
+      const seenG = new Set();
+      for (const d of defs) {
+        if (!seenG.has(d.group)) { seenG.add(d.group); groups.push(d.group); }
+      }
+      rightSubHtml = `
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <input id="role-perm-search" class="form-input" style="flex:1;min-width:140px;padding:5px 8px;font-size:12px" type="search" value="${esc(m.studioPermSearch || '')}" placeholder="Поиск права..." autocomplete="off" />
+          ${
+            !isOwnerRole
+              ? `<button type="button" class="btn btn-xs" data-role-preset="all">Все права</button>
+                 <button type="button" class="btn btn-xs" data-role-preset="basic">Базовый</button>
+                 <button type="button" class="btn btn-xs" data-role-preset="readonly">Чтение</button>`
+              : ''
+          }
+        </div>
+        <div id="role-perms-list-box" style="display:flex;flex-direction:column;gap:8px">
+          ${groups
+            .map(
+              (g) => `
+              <div>
+                <div class="role-perm-group-title">${esc(g)}</div>
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  ${defs
+                    .filter((d) => d.group === g)
+                    .map((d) => {
+                      const checked = isOwnerRole || Boolean(selRole.perms && selRole.perms[d.id]);
+                      return `
+                        <label class="role-perm-toggle-row" title="${esc(d.description || d.label)}">
+                          <span>${esc(d.label)}</span>
+                          <input type="checkbox" ${checked ? 'checked' : ''} ${isOwnerRole ? 'disabled' : ''} data-toggle-role-perm="${esc(d.id)}" />
+                        </label>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </div>
+            `
+            )
+            .join('')}
+        </div>
+      `;
+    } else {
+      const availToAssign = state.users.filter((u) => !u.isAI && u.roleId !== selRole.id && !(u.extraRoleIds || []).includes(selRole.id));
+      rightSubHtml = `
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${
+            membersWithRole.length
+              ? membersWithRole
+                  .map(
+                    (u) => `
+                    <div class="rbac-row" style="padding:6px 9px">
+                      <div class="rbac-entity">
+                        <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                        <div>
+                          <div style="font-size:12.5px;font-weight:600">${esc(u.name)}</div>
+                          <div class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(u.username || 'user')}</div>
+                        </div>
+                      </div>
+                      ${
+                        !isOwnerRole && u.id !== 'u-alexey'
+                          ? `<button type="button" class="btn btn-xs btn-ghost" data-role-unassign-user="${esc(u.id)}" title="Снять роль">Снять</button>`
+                          : `<span class="ag-model-tag">Основная</span>`
+                      }
+                    </div>
+                  `
+                  )
+                  .join('')
+              : `<div style="font-size:12px;color:var(--text-muted);padding:10px 4px">У этой роли пока нет участников — назначьте ниже.</div>`
+          }
+        </div>
+        ${
+          availToAssign.length
+            ? `<div class="override-add-row">
+                 <select id="role-assign-user-select" class="form-select" style="flex:1">
+                   ${availToAssign.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (@${esc(u.username || 'user')})</option>`).join('')}
+                 </select>
+                 <button type="button" class="btn btn-primary btn-sm" id="role-assign-user-btn">+ Назначить участнику</button>
+               </div>`
+            : ''
+        }
+      `;
+    }
+
+    return `
+      <div class="role-studio-split">
+        <div class="role-studio-left">
+          <button type="button" class="btn btn-primary btn-xs" id="create-role-btn" style="width:100%">${iconSvg('plus', 12)} <span>Создать роль</span></button>
+          <div class="role-studio-list">${leftListHtml}</div>
+        </div>
+        <div class="role-studio-right">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:7px">
+              <span class="role-dot" style="background:${esc(selRole.color)};width:10px;height:10px"></span>
+              <strong style="font-size:14px">${esc(selRole.name)}</strong>
+              <span class="ag-model-tag">Ранг ${selRole.rank || 0}</span>
+            </div>
+            ${canDeleteRole ? `<button type="button" class="btn btn-xs" style="color:var(--cu-red-text)" id="delete-role-btn">Удалить роль</button>` : ''}
+          </div>
+          <div class="sp-picker-tabs" style="margin:0">
+            <button type="button" class="sp-picker-tab ${subTab === 'display' ? 'active' : ''}" data-role-subtab="display">Внешний вид</button>
+            <button type="button" class="sp-picker-tab ${subTab === 'perms' ? 'active' : ''}" data-role-subtab="perms">Права (${(state.rolePermissionDefs || []).length})</button>
+            <button type="button" class="sp-picker-tab ${subTab === 'members' ? 'active' : ''}" data-role-subtab="members">Участники (${membersWithRole.length})</button>
+          </div>
+          ${rightSubHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRolesStudioModalHtml(root) {
+    const m = state.modal;
+    root.innerHTML = `
+      <div class="modal-card wide" style="max-width:780px">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title">${iconSvg('shield', 16)} Конструктор ролей и иерархия (RBAC)</h2>
+            <p class="modal-subtitle">Создавайте роли, настраивайте ранги, разрешения для серверов и досок, назначайте участникам</p>
+          </div>
+          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
+        </div>
+        <div class="modal-body">
+          ${renderRoleStudioBodyHtml(m)}
+        </div>
+        <div class="modal-footer">
+          <span style="font-size:11.5px;color:var(--text-muted);margin-right:auto">Все изменения ролей и рангов применяются мгновенно.</span>
+          <button type="button" class="btn btn-primary" data-close-modal="1">Готово</button>
+        </div>
+      </div>
+    `;
   }
 
   function renderUserProfileCardModalHtml(root) {
@@ -4928,9 +5292,13 @@
               <span class="avatar-circle ${user.isAI ? 'ai-avatar' : ''}" style="width:54px;height:54px;font-size:18px;background:${esc(user.avatarColor)}">${esc(user.initials)}</span>
             </div>
             <div style="flex:1;min-width:0;padding-top:26px">
-              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                 <h2 class="up-card-primary-name">${esc(user.name)}</h2>
-                <span class="ag-model-tag" style="background:${esc(role.color)}22;color:${esc(role.color)};border-color:${esc(role.color)}44">${esc(role.name)}</span>
+                ${getUserRoles(user)
+                  .map(
+                    (ur) => `<span class="ag-model-tag" style="background:${esc(ur.color)}22;color:${esc(ur.color)};border-color:${esc(ur.color)}44">${esc(ur.name)}</span>`
+                  )
+                  .join('')}
               </div>
               <div style="display:flex;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap">
                 <span class="up-card-username">@${esc(user.username || 'user')}</span>
@@ -4938,6 +5306,38 @@
               </div>
             </div>
           </div>
+
+          ${(() => {
+            const actorRole = getRole(state.activeRoleId);
+            const canEditRoles =
+              !user.isAI &&
+              user.id !== 'u-alexey' &&
+              hasRolePerm(state.activeRoleId, 'manageRoles') &&
+              (actorRole.isOwner || (actorRole.rank || 0) > (role.rank || 0));
+            if (!canEditRoles) return '';
+            const assignedIds = new Set(getUserRoles(user).map((r) => r.id));
+            const assignable = getSortedRoles().filter((r) => !r.isOwner && !assignedIds.has(r.id) && (actorRole.isOwner || (actorRole.rank || 0) > (r.rank || 0)));
+            return `
+              <div style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--border-hairline)">
+                <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--text-muted)">Роли участника</div>
+                <div style="display:flex;flex-wrap:wrap;gap:5px">
+                  ${getUserRoles(user)
+                    .map(
+                      (ur) => `<span class="role-member-pill"><span class="role-dot" style="background:${esc(ur.color)}"></span>${esc(ur.name)}${getUserRoles(user).length > 1 ? `<button type="button" style="border:none;background:transparent;cursor:pointer;padding:0 2px;color:var(--text-muted)" data-up-remove-role="${esc(ur.id)}" data-up-user="${esc(user.id)}">×</button>` : ''}</span>`
+                    )
+                    .join('')}
+                </div>
+                ${
+                  assignable.length
+                    ? `<div style="display:flex;gap:6px">
+                         <select id="up-role-select" class="form-select" style="flex:1;padding:4px 7px;font-size:11.5px">${assignable.map((r) => `<option value="${esc(r.id)}">${esc(r.name)} (Ранг ${r.rank || 0})</option>`).join('')}</select>
+                         <button type="button" class="btn btn-xs btn-primary" id="up-assign-role-btn" data-up-user="${esc(user.id)}">+ Роль</button>
+                       </div>`
+                    : ''
+                }
+              </div>
+            `;
+          })()}
 
           ${user.title ? `<div style="font-size:12.5px;color:var(--text-secondary)">${esc(user.title)}</div>` : ''}
 
@@ -5294,20 +5694,22 @@
         </div>
       `;
     } else if (tab === 'roles') {
+      const subMode = m.csRolesSubMode || 'constructor';
       const humanUsers = state.users.filter((u) => !u.isAI);
       const availUsers = humanUsers.filter((u) => !(m.draftUserOverrides || []).some((o) => o.userId === u.id));
-      tabHtml = `
+      const serverAccessHtml = `
         <div>
-          <div class="rbac-section-title">Доступ по ролям к серверу</div>
+          <div class="rbac-section-title">Доступ по ролям к этому серверу</div>
           <div class="rbac-rows">
-            ${state.roles
+            ${getSortedRoles()
               .map((role) => {
-                const curLvl = role.isOwner ? 'edit' : m.draftPerms[role.id] || 'none';
+                const curLvl = role.isOwner ? 'edit' : m.draftPerms[role.id] !== undefined ? m.draftPerms[role.id] : 'none';
                 return `
                   <div class="rbac-row">
                     <div class="rbac-entity">
                       <span class="role-dot" style="background:${esc(role.color)}"></span>
                       <span style="font-size:12.5px;font-weight:600">${esc(role.name)}</span>
+                      <span style="font-size:10px;color:var(--text-muted)">Ранг ${role.rank || 0}</span>
                     </div>
                     <div class="rbac-segment">
                       ${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}" data-cs-draft-perm="${esc(role.id)}" data-perm-level="${lv.id}" ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>`).join('')}
@@ -5360,9 +5762,17 @@
           <label class="pref-toggle-row"><span>Разрешить упоминания @all / @here</span><input id="cs-allow-mention" type="checkbox" ${m.draftAllowMentionAll ? 'checked' : ''} /></label>
         </div>
       `;
+
+      tabHtml = `
+        <div class="sp-picker-tabs" style="margin:0">
+          <button type="button" class="sp-picker-tab ${subMode === 'constructor' ? 'active' : ''}" data-cs-roles-submode="constructor">Роли и иерархия (${state.roles.length})</button>
+          <button type="button" class="sp-picker-tab ${subMode === 'server-access' ? 'active' : ''}" data-cs-roles-submode="server-access">Доступ к этому серверу</button>
+        </div>
+        ${subMode === 'constructor' ? renderRoleStudioBodyHtml(m) : serverAccessHtml}
+      `;
     } else {
       const filteredAudit = filterChatAuditLog(existing, m);
-      const canClearLog = existing && canEdit(getChatSpaceAccess(existing, state.activeRoleId));
+      const canClearLog = existing && (canEdit(getChatSpaceAccess(existing, state.activeRoleId)) || hasRolePerm(state.activeRoleId, 'viewAuditLog'));
       const allHumans = state.users.filter((u) => !u.isAI);
       const ranges = [
         { id: 'all', label: 'Всё время' },
@@ -5997,7 +6407,7 @@
       const availableUsers = humanUsers.filter((u) => !entity.discordUserOverrides.some((o) => o.userId === u.id));
       const entitiesSidebarHtml =
         rbacTab === 'roles'
-          ? state.roles
+          ? getSortedRoles()
               .map(
                 (r) => `
                 <button type="button" class="discord-rbac-entity-btn ${activeEntityId === r.id ? 'active' : ''}" data-rbac-pick-entity="${esc(r.id)}">
@@ -6007,7 +6417,8 @@
                 </button>
               `
               )
-              .join('')
+              .join('') +
+            `<div style="margin-top:6px;border-top:1px solid var(--border-hairline);padding-top:6px"><button type="button" class="btn btn-xs" style="width:100%" id="open-roles-studio-btn">+ Новая роль</button></div>`
           : `
             ${entity.discordUserOverrides
               .map((ov) => {
@@ -6100,9 +6511,9 @@
     const isPrivate = Object.entries(entity.permissions).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
     const levels = [{ id: 'none', label: 'Нет' }, { id: 'view', label: 'Просмотр' }, { id: 'comment', label: 'Коммент.' }, { id: 'edit', label: 'Редакт.' }];
 
-    const roleRowsHtml = state.roles.map((role) => {
-      const curLvl = role.isOwner ? 'edit' : entity.permissions[role.id] || 'none';
-      return `<div class="rbac-row"><div class="rbac-entity"><span class="role-dot" style="background:${esc(role.color)};width:8px;height:8px"></span><div><div style="font-weight:600;font-size:13px">${esc(role.name)}</div><div style="font-size:10.5px;color:var(--text-muted)">${esc(role.badge)}</div></div></div><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}" data-set-role-perm="${esc(role.id)}" data-perm-level="${lv.id}" ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>`).join('')}</div></div>`;
+    const roleRowsHtml = getSortedRoles().map((role) => {
+      const curLvl = role.isOwner ? 'edit' : entity.permissions[role.id] !== undefined ? entity.permissions[role.id] : (isPrivate ? 'none' : role.defaultWorkspaceAccess || 'view');
+      return `<div class="rbac-row"><div class="rbac-entity"><span class="role-dot" style="background:${esc(role.color)};width:8px;height:8px"></span><div><div style="font-weight:600;font-size:13px">${esc(role.name)}</div><div style="font-size:10.5px;color:var(--text-muted)">${esc(role.badge)} · Ранг ${role.rank || 0}</div></div></div><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}" data-set-role-perm="${esc(role.id)}" data-perm-level="${lv.id}" ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>`).join('')}</div></div>`;
     }).join('');
 
     const overridesHtml = entity.userOverrides.length
@@ -6124,7 +6535,7 @@
           </div>
           ${
             rbacTab === 'roles'
-              ? `<div><div class="rbac-section-title">Права по ролям</div><div class="rbac-rows">${roleRowsHtml}</div></div>`
+              ? `<div><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><div class="rbac-section-title" style="margin:0">Права по ролям</div><button type="button" class="btn btn-xs" id="open-roles-studio-btn">+ Новая роль</button></div><div class="rbac-rows">${roleRowsHtml}</div></div>`
               : `<div><div class="rbac-section-title">Индивидуальные права конкретных пользователей</div><div class="rbac-rows">${overridesHtml}</div>${availableUsers.length ? `<div class="override-add-row"><select id="override-user-select" class="form-select" style="flex:1">${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(getRole(u.roleId).name)})</option>`).join('')}</select><select id="override-level-select" class="form-select"><option value="edit">Редактирование</option><option value="comment" selected>Комментарии</option><option value="view">Только просмотр</option><option value="none">Нет доступа</option></select><button type="button" class="btn btn-primary btn-sm" id="add-override-btn">+ Добавить пользователя</button></div>` : ''}</div>`
           }
         </div>
@@ -7340,6 +7751,142 @@
       openRegisterUserModal();
       return;
     }
+    if (target.closest('#open-roles-studio-btn')) {
+      openRolesModal();
+      return;
+    }
+
+    // Flexible Role Constructor Studio Controls (works in both standalone modal AND Server Settings Tab 2!)
+    const csRolesSubBtn = target.closest('[data-cs-roles-submode]');
+    if (csRolesSubBtn && state.modal && state.modal.type === 'chat-space') {
+      state.modal.csRolesSubMode = csRolesSubBtn.dataset.csRolesSubmode;
+      renderModal();
+      return;
+    }
+    if (target.closest('#create-role-btn') && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const nr = createCustomRole();
+      state.modal.studioRoleId = nr.id;
+      state.modal.studioSubTab = 'display';
+      renderModal();
+      renderTopbar();
+      showToast(`Создана роль «${nr.name}»`, 'success');
+      return;
+    }
+    const moveRoleBtn = target.closest('[data-role-move]');
+    if (moveRoleBtn && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      e.stopPropagation();
+      moveRoleRank(moveRoleBtn.dataset.roleMove, Number(moveRoleBtn.dataset.moveDir));
+      renderModal();
+      renderTopbar();
+      return;
+    }
+    const pickStudioRole = target.closest('[data-studio-pick-role]');
+    if (pickStudioRole && !target.closest('[data-stop-card-click]') && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      state.modal.studioRoleId = pickStudioRole.dataset.studioPickRole;
+      renderModal();
+      return;
+    }
+    const roleSubBtn = target.closest('[data-role-subtab]');
+    if (roleSubBtn && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      state.modal.studioSubTab = roleSubBtn.dataset.roleSubtab;
+      renderModal();
+      return;
+    }
+    const roleSwatchBtn = target.closest('[data-role-swatch]');
+    if (roleSwatchBtn && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r) { r.color = roleSwatchBtn.dataset.roleSwatch; renderModal(); renderAll(); }
+      return;
+    }
+    const rolePresetBtn = target.closest('[data-role-preset]');
+    if (rolePresetBtn && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r && !r.isOwner) {
+        const preset = rolePresetBtn.dataset.rolePreset;
+        r.perms = r.perms || {};
+        for (const d of state.rolePermissionDefs || []) {
+          if (preset === 'all') r.perms[d.id] = true;
+          else if (preset === 'basic') r.perms[d.id] = ['viewChannel', 'sendMessages', 'connect', 'speak', 'streamScreen', 'changeNickname'].includes(d.id);
+          else r.perms[d.id] = d.id === 'viewChannel' || d.id === 'connect';
+        }
+        renderModal();
+        renderAll();
+        showToast(`Пресет прав применён к роли «${r.name}»`, 'info');
+      }
+      return;
+    }
+    if (target.closest('#role-assign-user-btn') && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const sel = document.getElementById('role-assign-user-select');
+      const r = getRole(state.modal.studioRoleId);
+      if (sel && sel.value && r) {
+        const u = state.users.find((x) => x.id === sel.value);
+        if (u) {
+          u.extraRoleIds = u.extraRoleIds || [];
+          if (u.roleId !== r.id && !u.extraRoleIds.includes(r.id)) u.extraRoleIds.push(r.id);
+          showToast(`Роль «${r.name}» назначена ${u.name}`, 'success');
+          renderModal();
+          renderAll();
+        }
+      }
+      return;
+    }
+    const unassignRoleBtn = target.closest('[data-role-unassign-user]');
+    if (unassignRoleBtn && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const uid = unassignRoleBtn.dataset.roleUnassignUser;
+      const rid = state.modal.studioRoleId;
+      const u = state.users.find((x) => x.id === uid);
+      if (u) {
+        if (u.extraRoleIds && u.extraRoleIds.includes(rid)) {
+          u.extraRoleIds = u.extraRoleIds.filter((x) => x !== rid);
+        } else if (u.roleId === rid) {
+          const fallback = getSortedRoles().find((x) => x.id !== rid && !x.isOwner) || getSortedRoles()[0];
+          u.roleId = (u.extraRoleIds && u.extraRoleIds.shift()) || fallback.id;
+        }
+        renderModal();
+        renderAll();
+      }
+      return;
+    }
+    if (target.closest('#delete-role-btn') && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r && !r.isOwner && window.confirm(`Удалить роль «${r.name}»?`)) {
+        deleteCustomRole(r.id);
+        state.modal.studioRoleId = (getSortedRoles()[1] || getSortedRoles()[0]).id;
+        renderModal();
+        renderAll();
+        showToast(`Роль «${r.name}» удалена`, 'warning');
+      }
+      return;
+    }
+    // Profile Card Role Assign / Remove
+    const upAssignBtn = target.closest('#up-assign-role-btn');
+    if (upAssignBtn) {
+      const sel = document.getElementById('up-role-select');
+      const u = state.users.find((x) => x.id === upAssignBtn.dataset.upUser);
+      if (sel && sel.value && u) {
+        u.extraRoleIds = u.extraRoleIds || [];
+        if (u.roleId !== sel.value && !u.extraRoleIds.includes(sel.value)) u.extraRoleIds.push(sel.value);
+        showToast(`Роль «${getRole(sel.value).name}» назначена ${u.name}`, 'success');
+        renderModal();
+        renderAll();
+      }
+      return;
+    }
+    const upRemRoleBtn = target.closest('[data-up-remove-role]');
+    if (upRemRoleBtn) {
+      const u = state.users.find((x) => x.id === upRemRoleBtn.dataset.upUser);
+      const rid = upRemRoleBtn.dataset.upRemoveRole;
+      if (u) {
+        if (u.extraRoleIds && u.extraRoleIds.includes(rid)) {
+          u.extraRoleIds = u.extraRoleIds.filter((x) => x !== rid);
+        } else if (u.roleId === rid && u.extraRoleIds && u.extraRoleIds.length) {
+          u.roleId = u.extraRoleIds.shift();
+        }
+        renderModal();
+        renderAll();
+      }
+      return;
+    }
     if (target.closest('#prof-random-username-btn') && state.modal && state.modal.type === 'profile') {
       const nameInp = document.getElementById('prof-name');
       if (nameInp) state.modal.draftDisplayName = nameInp.value;
@@ -7947,6 +8494,28 @@
       }
       return;
     }
+    if (e.target.matches('[data-toggle-role-perm]') && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r && !r.isOwner) {
+        r.perms = r.perms || {};
+        r.perms[e.target.dataset.toggleRolePerm] = e.target.checked;
+        renderAll();
+      }
+      return;
+    }
+    if (e.target.id === 'role-default-ws' && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r && !r.isOwner) { r.defaultWorkspaceAccess = e.target.value; renderAll(); }
+      return;
+    }
+    if ((e.target.id === 'role-hoist-chk' || e.target.id === 'role-mention-chk') && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r) {
+        if (e.target.id === 'role-hoist-chk') r.hoist = e.target.checked;
+        else r.mentionable = e.target.checked;
+      }
+      return;
+    }
     if (e.target.id === 'audit-user-filter' && state.modal && state.modal.type === 'chat-space') {
       state.modal.auditUser = e.target.value;
       renderChatSpaceAuditListOnly();
@@ -8017,6 +8586,39 @@
     if (e.target.id === 'sp-emoji-search' && state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space')) {
       state.modal.draftEmojiSearch = e.target.value;
       renderSpaceEmojiGridOnly();
+      return;
+    }
+    if (e.target.id === 'role-name-input' && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r && !r.isOwner && e.target.value.trim()) {
+        r.name = e.target.value.trim();
+        renderTopbar();
+        const activeLeft = document.querySelector(`.role-studio-item[data-studio-pick-role="${r.id}"] .tree-label`);
+        if (activeLeft) activeLeft.textContent = r.name;
+      }
+      return;
+    }
+    if (e.target.id === 'role-badge-input' && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r && !r.isOwner) { r.badge = e.target.value.trim().toUpperCase(); renderTopbar(); }
+      return;
+    }
+    if (e.target.id === 'role-desc-input' && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r) r.description = e.target.value;
+      return;
+    }
+    if (e.target.id === 'role-custom-color' && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      const r = getRole(state.modal.studioRoleId);
+      if (r) { r.color = e.target.value; renderModal(); renderAll(); }
+      return;
+    }
+    if (e.target.id === 'role-perm-search' && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
+      state.modal.studioPermSearch = e.target.value;
+      const pos = e.target.selectionStart;
+      renderModal();
+      const inp = document.getElementById('role-perm-search');
+      if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
       return;
     }
     if (e.target.id === 'audit-search-input' && state.modal && state.modal.type === 'chat-space') {

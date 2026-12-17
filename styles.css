@@ -5570,3 +5570,158 @@ body.compact-cards .ai-task-card {
   flex-direction: column;
   gap: 8px;
 }
+
+/* ==========================================================================
+   Flexible Role Constructor Studio (2-Pane Hierarchy + Perms + Members)
+   ========================================================================== */
+
+.role-studio-subbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.role-studio-split {
+  display: grid;
+  grid-template-columns: 222px 1fr;
+  gap: 12px;
+  min-height: 340px;
+}
+
+.role-studio-left {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 410px;
+  overflow-y: auto;
+}
+
+.role-studio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.role-studio-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.role-studio-item:hover {
+  background: var(--bg-hover);
+}
+
+.role-studio-item.active {
+  background: var(--cu-purple-soft);
+  border-color: rgba(123, 104, 238, 0.4);
+}
+
+.role-reorder-col {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.role-reorder-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  width: 16px;
+  height: 12px;
+  font-size: 8px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.role-reorder-btn:hover:not(:disabled) {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.role-reorder-btn:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+.role-studio-right {
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 410px;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.role-perm-group-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  padding: 4px 0 3px;
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 4px;
+}
+
+.role-perm-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5.5px 8px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.role-perm-toggle-row:hover {
+  background: var(--bg-hover);
+}
+
+.role-perm-toggle-row input[type="checkbox"] {
+  accent-color: var(--cu-purple);
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.role-member-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+}
+
+@media (max-width: 760px) {
+  .role-studio-split {
+    grid-template-columns: 1fr;
+  }
+}
