@@ -58,6 +58,37 @@
     )
   );
 
+  const THEME_STORAGE_KEY = 'crm_laconio_theme_v1';
+  const THEME_OPTIONS = [
+    { id: 'system', label: 'Системная', icon: '🖥️' },
+    { id: 'light', label: 'Светлая', icon: '☀️' },
+    { id: 'dark', label: 'Тёмная', icon: '🌙' }
+  ];
+
+  function loadThemePreference() {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'system' || saved === 'light' || saved === 'dark') return saved;
+    } catch (_) {}
+    return 'system';
+  }
+
+  function saveThemePreference(mode) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+    } catch (_) {}
+  }
+
+  function getEffectiveTheme(mode) {
+    const pref = mode || (typeof state !== 'undefined' && state.theme) || 'system';
+    if (pref === 'light' || pref === 'dark') return pref;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  function getThemeMeta(mode) {
+    return THEME_OPTIONS.find((t) => t.id === mode) || THEME_OPTIONS[0];
+  }
+
   const CUSTOM_LOGO_STORAGE_KEY = 'crm_laconio_custom_logo_v1';
 
   function readCustomLogoFromLocalStorage() {
@@ -216,7 +247,7 @@
     customLogoDataUrl: readCustomLogoFromLocalStorage(),
 
     // Theme & Navigation
-    theme: 'light',
+    theme: loadThemePreference(),
     activeRoleId: 'owner',
     activeUserId: null, // Optional specific simulated user override (e.g. newly registered user)
     specialView: null, // null | 'server-analytics' | 'obsidian-graph'
@@ -1781,7 +1812,10 @@
   // =========================================================================
 
   function renderTopbar() {
-    document.documentElement.setAttribute('data-theme', state.theme);
+    const effTheme = getEffectiveTheme(state.theme);
+    document.documentElement.setAttribute('data-theme', effTheme);
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+    if (metaThemeColor) metaThemeColor.setAttribute('content', effTheme === 'dark' ? '#16171b' : '#2b2e3b');
     document.body.classList.toggle('compact-cards', Boolean(state.userProfile.prefs && state.userProfile.prefs.compactCards));
 
     const srv = getActiveServer();
@@ -1910,7 +1944,23 @@
       `;
     }
 
-    if (themeIcon) themeIcon.textContent = state.theme === 'light' ? '🌙' : '☀️';
+    if (themeIcon) themeIcon.textContent = getThemeMeta(state.theme).icon;
+    const themeBtn = document.getElementById('theme-toggle-btn');
+    const themeMenu = document.getElementById('theme-dropdown-menu');
+    const themeOpen = state.openPopover === 'theme';
+    if (themeBtn) themeBtn.setAttribute('aria-expanded', String(themeOpen));
+    if (themeMenu) {
+      themeMenu.classList.toggle('hidden', !themeOpen);
+      themeMenu.innerHTML = `
+        <div class="cu-role-menu-title">Тема интерфейса</div>
+        ${THEME_OPTIONS.map((opt) => `
+          <button type="button" class="theme-check-item ${state.theme === opt.id ? 'active' : ''}" data-pick-global-theme="${opt.id}" role="menuitemradio" aria-checked="${state.theme === opt.id ? 'true' : 'false'}">
+            <span class="theme-check-left"><span>${opt.icon}</span><span>${opt.label}</span></span>
+            ${state.theme === opt.id ? `<span class="theme-check-mark">${iconSvg('check', 14)}</span>` : ''}
+          </button>
+        `).join('')}
+      `;
+    }
     if (toggleRightBtn) toggleRightBtn.classList.toggle('active', state.rightPanelOpen);
     if (rightPanel) rightPanel.classList.toggle('collapsed', !state.rightPanelOpen);
     syncResponsiveShell();
@@ -2045,7 +2095,7 @@
         { group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на борде разработчиков или через MCP', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp' },
         { group: 'Быстрые действия', icon: 'hash', title: 'Создать канал (текст / голос)', sub: 'Добавить текстовый или голосовой канал с RBAC', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат' },
         { group: 'Быстрые действия', icon: 'cog', title: 'Настройки профиля', sub: `${state.userProfile.name} · Google Antigravity, аватар, тема`, badge: 'Профиль', kind: 'action', value: 'open-profile', keywords: 'profile settings профиль аккаунт google' },
-        { group: 'Быстрые действия', icon: 'sparkles', title: state.theme === 'dark' ? 'Сменить тему на светлую' : 'Сменить тему на тёмную', sub: 'Переключить оформление CRM-локонио', badge: 'Тема', kind: 'action', value: 'toggle-theme', keywords: 'theme dark light тема светлая тёмная' },
+        { group: 'Быстрые действия', icon: 'sparkles', title: 'Переключить тему интерфейса', sub: 'Системная, Светлая или Тёмная', badge: getThemeMeta(state.theme).label, kind: 'action', value: 'toggle-theme', keywords: 'theme dark light system тема светлая тёмная системная' },
         { group: 'Быстрые действия', icon: 'bot', title: state.rightPanelOpen ? 'Скрыть панель ИИ-агента' : 'Открыть панель ИИ-агента', sub: 'Боковая панель Antigravity и быстрого чата', badge: 'Панель', kind: 'action', value: 'toggle-right-panel', keywords: 'panel drawer agent панель ии агент' }
       ];
 
@@ -2400,9 +2450,12 @@
       else if (item.value === 'create-channel') openChannelModal(null, 'text');
       else if (item.value === 'open-profile') openProfileModal();
       else if (item.value === 'toggle-theme') {
-        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        const order = ['system', 'light', 'dark'];
+        const nextIdx = (order.indexOf(state.theme) + 1) % order.length;
+        state.theme = order[nextIdx];
+        saveThemePreference(state.theme);
         renderTopbar();
-        showToast(state.theme === 'dark' ? 'Включена тёмная тема CRM-локонио' : 'Включена светлая тема CRM-локонио', 'info');
+        showToast(`Тема: ${getThemeMeta(state.theme).label}`, 'info');
       } else if (item.value === 'toggle-right-panel') {
         state.rightPanelOpen = !state.rightPanelOpen;
         renderTopbar();
@@ -5198,7 +5251,9 @@
     openModal({
       type: 'profile',
       activeTab: initialTab || 'profile',
-      draftColor: state.userProfile.avatarColor
+      draftColor: state.userProfile.avatarColor,
+      draftTheme: state.theme,
+      themeDropdownOpen: false
     });
   }
   function openNewServerModal() { openModal({ type: 'new-server', draftColor: '#3b82f6' }); }
@@ -6575,7 +6630,31 @@
         </div>
         <div class="form-grid-2">
           <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
-          <div class="form-field"><label for="prof-theme">Тема интерфейса</label><select id="prof-theme" class="form-select"><option value="light" ${state.theme === 'light' ? 'selected' : ''}>Светлая CRM-локонио</option><option value="dark" ${state.theme === 'dark' ? 'selected' : ''}>Тёмная CRM-локонио</option></select></div>
+          <div class="form-field">
+            <label for="prof-theme-btn">Тема интерфейса</label>
+            ${(() => {
+              const curTheme = state.modal.draftTheme || state.theme || 'system';
+              const meta = getThemeMeta(curTheme);
+              const ddOpen = Boolean(state.modal.themeDropdownOpen);
+              return `
+                <div class="theme-select-box">
+                  <input type="hidden" id="prof-theme" value="${esc(curTheme)}" />
+                  <button type="button" id="prof-theme-btn" class="form-select theme-select-trigger" data-prof-theme-toggle="1" aria-expanded="${ddOpen ? 'true' : 'false'}">
+                    <span class="theme-select-val"><span>${meta.icon}</span><span>${esc(meta.label)}</span></span>
+                    <span style="display:inline-flex;opacity:0.7">${iconSvg('chevron', 12)}</span>
+                  </button>
+                  <div id="prof-theme-menu" class="theme-select-menu ${ddOpen ? '' : 'hidden'}" role="listbox">
+                    ${THEME_OPTIONS.map((opt) => `
+                      <button type="button" class="theme-check-item ${curTheme === opt.id ? 'active' : ''}" data-prof-pick-theme="${opt.id}" role="option" aria-selected="${curTheme === opt.id ? 'true' : 'false'}">
+                        <span class="theme-check-left"><span>${opt.icon}</span><span>${opt.label}</span></span>
+                        ${curTheme === opt.id ? `<span class="theme-check-mark">${iconSvg('check', 14)}</span>` : ''}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            })()}
+          </div>
         </div>
         <div class="cu-private-toggle-bar">
           <div style="display:flex;align-items:center;gap:9px">${iconSvg('google', 16)}<div><div style="font-weight:600;color:var(--text-primary)">Google-аккаунт (Antigravity Widget)</div><div style="font-size:11.5px;color:${p.googleVerified ? 'var(--cu-green-text)' : 'var(--text-muted)'}">${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}</div></div></div>
@@ -8368,12 +8447,52 @@
       return;
     }
 
-    // Theme Toggle
+    // Theme Dropdown & Selection (Topbar & Profile Settings)
     if (target.closest('#theme-toggle-btn')) {
-      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      state.openPopover = state.openPopover === 'theme' ? null : 'theme';
       renderTopbar();
-      showToast(state.theme === 'dark' ? 'Включена тёмная тема CRM-локонио' : 'Включена светлая тема CRM-локонио', 'info');
       return;
+    }
+    const pickGlobalTheme = target.closest('[data-pick-global-theme]');
+    if (pickGlobalTheme) {
+      const nextTheme = pickGlobalTheme.dataset.pickGlobalTheme;
+      state.theme = nextTheme;
+      saveThemePreference(nextTheme);
+      state.openPopover = null;
+      if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = nextTheme;
+      renderTopbar();
+      showToast(`Тема: ${getThemeMeta(nextTheme).label}`, 'info');
+      return;
+    }
+    if (target.closest('[data-prof-theme-toggle]') && state.modal && state.modal.type === 'profile') {
+      state.modal.themeDropdownOpen = !state.modal.themeDropdownOpen;
+      const menu = document.getElementById('prof-theme-menu');
+      const btn = document.getElementById('prof-theme-btn');
+      if (menu) menu.classList.toggle('hidden', !state.modal.themeDropdownOpen);
+      if (btn) btn.setAttribute('aria-expanded', String(Boolean(state.modal.themeDropdownOpen)));
+      return;
+    }
+    const pickProfTheme = target.closest('[data-prof-pick-theme]');
+    if (pickProfTheme && state.modal && state.modal.type === 'profile') {
+      const nextTheme = pickProfTheme.dataset.profPickTheme;
+      const nInp = document.getElementById('prof-name');
+      const uInp = document.getElementById('prof-username');
+      if (nInp) state.modal.draftDisplayName = nInp.value;
+      if (uInp) state.modal.draftUsername = uInp.value;
+      state.modal.draftTheme = nextTheme;
+      state.modal.themeDropdownOpen = false;
+      state.theme = nextTheme;
+      saveThemePreference(nextTheme);
+      renderTopbar();
+      renderModal();
+      return;
+    }
+    if (state.modal && state.modal.type === 'profile' && state.modal.themeDropdownOpen && !target.closest('.theme-select-box')) {
+      state.modal.themeDropdownOpen = false;
+      const menu = document.getElementById('prof-theme-menu');
+      const btn = document.getElementById('prof-theme-btn');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
     }
 
     // Role Switch & Registered User Switch
@@ -9523,7 +9642,10 @@
         const stEl = document.getElementById('prof-status');
         if (stEl) state.userProfile.status = stEl.value;
         const thEl = document.getElementById('prof-theme');
-        if (thEl) state.theme = thEl.value;
+        if (thEl) {
+          state.theme = thEl.value;
+          saveThemePreference(state.theme);
+        }
         const dmEl = document.getElementById('prof-default-model');
         if (dmEl) {
           state.userProfile.defaultModelId = dmEl.value;
@@ -10398,6 +10520,15 @@
       }
     }, 120);
   });
+
+  if (window.matchMedia) {
+    const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSysThemeChange = () => {
+      if (state.theme === 'system') renderTopbar();
+    };
+    if (mqDark.addEventListener) mqDark.addEventListener('change', onSysThemeChange);
+    else if (mqDark.addListener) mqDark.addListener(onSysThemeChange);
+  }
 
   renderAll();
   hydrateCustomLogoFromDb();

@@ -6821,3 +6821,100 @@ body.compact-cards .ai-task-card {
     max-height: 58dvh;
   }
 }
+
+/* ==========================================================================
+   Theme Selector (Системная / Светлая / Тёмная с галочкой ✓)
+   ========================================================================== */
+
+.cu-theme-menu {
+  left: auto;
+  right: 0;
+  width: 210px;
+  padding: 5px;
+  gap: 2px;
+}
+
+.theme-select-box {
+  position: relative;
+}
+
+.theme-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.theme-select-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.theme-select-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  z-index: 260;
+  background: var(--bg-popover);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  box-shadow: var(--shadow-popover);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.theme-select-menu.hidden {
+  display: none;
+}
+
+.theme-check-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.theme-check-item:hover {
+  background: var(--bg-hover);
+}
+
+.theme-check-item.active {
+  background: var(--cu-purple-soft);
+  color: var(--cu-purple-text);
+  font-weight: 650;
+}
+
+.theme-check-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.theme-check-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cu-purple);
+  flex-shrink: 0;
+}

@@ -8,6 +8,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>CRM Laconio</title>
+  <script>
+    (function () {
+      try {
+        var t = window.localStorage.getItem('crm_laconio_theme_v1') || 'system';
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (_) {}
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b2e3b'/%3E%3Crect x='4.5' y='4.5' width='23' height='23' rx='5' fill='none' stroke='%23a5b4fc' stroke-width='1.8' stroke-dasharray='3 2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='14' fill='%23ffffff'%3EL%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -86,9 +97,12 @@
           <div id="role-dropdown-menu" class="cu-popover cu-role-menu hidden"></div>
         </div>
 
-        <button id="theme-toggle-btn" class="cu-top-btn cu-icon-only" type="button" title="Переключить светлую / тёмную тему CRM-локонио">
-          <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
-        </button>
+        <div class="popover-anchor">
+          <button id="theme-toggle-btn" class="cu-top-btn cu-icon-only" type="button" title="Тема интерфейса" aria-expanded="false">
+            <span id="theme-toggle-icon" aria-hidden="true">🖥️</span>
+          </button>
+          <div id="theme-dropdown-menu" class="cu-popover cu-theme-menu hidden" role="menu" aria-label="Тема интерфейса"></div>
+        </div>
 
         <button id="toggle-right-panel-btn" class="cu-top-btn cu-brain-btn active" type="button" title="Открыть или скрыть ИИ-Агент Antigravity">
           <span class="cu-sparkle-grad">✦</span>
