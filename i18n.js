@@ -387,6 +387,12 @@
 
       // Topbar
       'topbar.searchPlaceholder': 'Поиск задач, каналов, БЗ...',
+      // Topbar & Desktop Menu Bar
+      'menu.file': 'Файл',
+      'menu.edit': 'Правка',
+      'menu.view': 'Вид',
+      'menu.history': 'История',
+      'menu.window': 'Окно',
       'topbar.rolePrefix': 'Роль:',
       'topbar.aiAgent': 'ИИ-Агент',
       'topbar.themeToggle': 'Сменить тему',
@@ -513,6 +519,12 @@
 
       // Topbar
       'topbar.searchPlaceholder': 'Пошук завдань, каналів, БЗ...',
+      // Topbar & Desktop Menu Bar
+      'menu.file': 'Файл',
+      'menu.edit': 'Редагування',
+      'menu.view': 'Вигляд',
+      'menu.history': 'Історія',
+      'menu.window': 'Вікно',
       'topbar.rolePrefix': 'Роль:',
       'topbar.aiAgent': 'ШІ-Агент',
       'topbar.themeToggle': 'Змінити тему',
@@ -639,6 +651,12 @@
 
       // Topbar
       'topbar.searchPlaceholder': 'Search tasks, channels, wiki...',
+      // Topbar & Desktop Menu Bar
+      'menu.file': 'File',
+      'menu.edit': 'Edit',
+      'menu.view': 'View',
+      'menu.history': 'History',
+      'menu.window': 'Window',
       'topbar.rolePrefix': 'Role:',
       'topbar.aiAgent': 'AI Agent',
       'topbar.themeToggle': 'Toggle theme',

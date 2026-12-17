@@ -459,8 +459,14 @@
     expandedListTaskIds: new Set(),
     showLockedItems: true,
 
-    // Popovers & Quick Switcher Search
+    // Popovers, Desktop Menu Bar, Navigation History & Quick Switcher
     openPopover: null,
+    openMenuBarId: null,
+    desktopSidebarHidden: false,
+    navHistory: [],
+    navHistoryIdx: -1,
+    isRestoringHistory: false,
+    lastEditableFocusEl: null,
     openModelFlyoutId: null,
     searchOpen: false,
     searchCategory: 'all', // 'all' | 'ui' | 'spaces' | 'channels' | 'tasks' | 'wiki'
@@ -973,6 +979,8 @@
       shuffle: `<svg ${base}><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`,
       trash: `<svg ${base}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
       stop: `<svg ${base}><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
+      minus: `<svg ${base}><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+      'arrow-right': `<svg ${base}><polyline points="9 18 15 12 9 6"/></svg>`,
       languages: `<svg ${base}><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
@@ -2070,11 +2078,431 @@
   }
 
   // =========================================================================
+  // ClickUp-Style Desktop Menu Bar (File | Edit | View | History | Window) & Nav History
+  // =========================================================================
+
+  function captureCurrentNavEntry() {
+    const srv = getActiveServer();
+    const cs = getActiveChatSpace(srv);
+    const ch = getActiveChannel(srv);
+    const loc = findBranchLocation(state.activeBranchId);
+    const curArt = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === state.activeKbArticleId);
+
+    let key = `${srv.id}|`;
+    let label = srv.shortName;
+    let sub = srv.name;
+
+    if (state.specialView === 'chat-hub') {
+      key += `chat|${cs ? cs.id : ''}|${ch ? ch.id : ''}`;
+      label = ch ? `${ch.kind === 'voice' ? '' : '#'}${ch.name}` : tr('Чат и связь');
+      sub = `${srv.shortName} · ${cs ? cs.name : tr('Чат и связь')}`;
+    } else if (state.specialView === 'obsidian-graph') {
+      key += `graph`;
+      label = t('nav.obsidianGraph');
+      sub = srv.shortName;
+    } else if (state.specialView === 'server-analytics') {
+      key += `analytics`;
+      label = t('nav.serverStatus');
+      sub = srv.shortName;
+    } else if (loc && loc.branch && loc.branch.type === 'kb-view') {
+      key += `kb|${loc.branch.id}|${curArt ? curArt.id : ''}`;
+      label = curArt ? curArt.title.split('—')[0].trim() : tr(loc.branch.name);
+      sub = `${srv.shortName} · ${t('nav.knowledgeBase')}`;
+    } else {
+      const mode = state.devViewMode || 'board';
+      key += `branch|${loc ? loc.branch.id : state.activeBranchId}|${mode}`;
+      label = loc && loc.branch ? tr(loc.branch.name) : t('nav.boards');
+      sub = `${srv.shortName} · ${loc && loc.space ? tr(loc.space.name) : ''}`;
+    }
+
+    return {
+      key,
+      label,
+      sub,
+      serverId: srv.id,
+      specialView: state.specialView || null,
+      branchId: state.activeBranchId,
+      devViewMode: state.devViewMode || 'board',
+      chatSpaceId: state.activeChatSpaceId,
+      channelId: state.activeChannelId,
+      kbId: state.activeKbArticleId
+    };
+  }
+
+  function recordNavHistorySnapshot() {
+    if (state.isRestoringHistory) return;
+    const entry = captureCurrentNavEntry();
+    const cur = state.navHistory[state.navHistoryIdx];
+    if (cur && cur.key === entry.key) return;
+    if (state.navHistoryIdx < state.navHistory.length - 1) {
+      state.navHistory = state.navHistory.slice(0, state.navHistoryIdx + 1);
+    }
+    state.navHistory.push(entry);
+    if (state.navHistory.length > 24) {
+      state.navHistory.shift();
+    }
+    state.navHistoryIdx = state.navHistory.length - 1;
+  }
+
+  function applyNavHistoryEntry(entry) {
+    if (!entry) return;
+    state.isRestoringHistory = true;
+    try {
+      if (entry.serverId && entry.serverId !== state.activeServerId) {
+        const srvObj = state.servers.find((s) => s.id === entry.serverId);
+        if (srvObj) {
+          state.activeServerId = srvObj.id;
+          state.obsPinnedNodeId = null;
+          state.obsPinnedEdge = null;
+          state.obsSelectedNodeId = null;
+        }
+      }
+      state.specialView = entry.specialView || null;
+      if (entry.branchId) state.activeBranchId = entry.branchId;
+      if (entry.devViewMode) state.devViewMode = entry.devViewMode;
+      if (entry.chatSpaceId !== undefined) state.activeChatSpaceId = entry.chatSpaceId;
+      if (entry.channelId !== undefined) state.activeChannelId = entry.channelId;
+      if (entry.kbId) state.activeKbArticleId = entry.kbId;
+      renderAll();
+    } finally {
+      state.isRestoringHistory = false;
+    }
+  }
+
+  function navigateHistoryDelta(delta) {
+    const nextIdx = state.navHistoryIdx + delta;
+    if (nextIdx < 0 || nextIdx >= state.navHistory.length) return;
+    state.navHistoryIdx = nextIdx;
+    applyNavHistoryEntry(state.navHistory[nextIdx]);
+  }
+
+  function jumpToHistoryIndex(idx) {
+    if (idx < 0 || idx >= state.navHistory.length) return;
+    state.navHistoryIdx = idx;
+    applyNavHistoryEntry(state.navHistory[idx]);
+  }
+
+  function buildMenubarDropdownItems(menuId) {
+    const lang = typeof getEffectiveLanguage === 'function' ? getEffectiveLanguage() : 'ru';
+    const isEn = lang === 'en';
+    const isUk = lang === 'uk';
+    const L = (ru, uk, en) => (isEn ? en : isUk ? uk : ru);
+    const srv = getActiveServer();
+    const prefs = typeof getActiveUserPrefs === 'function' ? getActiveUserPrefs() : { uiScale: 1 };
+    const scalePct = Math.round((prefs.uiScale || 1) * 100);
+    const sidebarVisible = window.innerWidth >= 1024 ? !state.desktopSidebarHidden : state.mobileNavOpen;
+    const isFullscreen = Boolean(document.fullscreenElement);
+    const loc = findBranchLocation(state.activeBranchId);
+    const onStandardBranch = !state.specialView && loc && loc.branch && loc.branch.type !== 'kb-view' && loc.branch.type !== 'chat';
+
+    if (menuId === 'file') {
+      return [
+        { type: 'section', label: L('Создание', 'Створення', 'Create') },
+        { action: 'new-task', icon: 'plus', tone: 'purple', label: L('Создать задачу', 'Створити завдання', 'New Task'), kbd: 'Alt+N' },
+        { action: 'new-space', icon: 'layers', tone: 'indigo', label: L('Создать пространство', 'Створити простір', 'New Space') },
+        { action: 'new-channel', icon: 'hash', tone: 'emerald', label: L('Новый канал (Чат / Голос)', 'Новий канал (Чат / Голос)', 'New Channel') },
+        { action: 'new-server', icon: 'server', tone: 'sky', label: L('Подключить сервер', 'Підключити сервер', 'Connect Server') },
+        { type: 'sep' },
+        { action: 'quick-search', icon: 'search', tone: 'slate', label: L('Быстрый поиск...', 'Швидкий пошук...', 'Quick Search...'), kbd: 'Ctrl+K' },
+        { action: 'open-settings', icon: 'cog', tone: 'slate', label: L('Настройки профиля...', 'Налаштування профілю...', 'Settings...'), kbd: 'Ctrl+,' },
+        { type: 'sep' },
+        { action: 'export-snapshot', icon: 'database', tone: 'amber', label: L('Экспорт данных сервера (.json)', 'Експорт даних сервера (.json)', 'Export Snapshot (.json)') },
+        { action: 'reload-app', icon: 'refresh', tone: 'slate', label: L('Перезагрузить приложение', 'Перезавантажити застосунок', 'Reload Workspace'), kbd: 'Ctrl+R' }
+      ];
+    }
+
+    if (menuId === 'edit') {
+      const edEl = state.lastEditableFocusEl && document.contains(state.lastEditableFocusEl) ? state.lastEditableFocusEl : null;
+      const canEditFocused = Boolean(edEl && !edEl.readOnly && !edEl.disabled);
+      return [
+        { action: 'edit-undo', icon: 'refresh', tone: 'slate', label: L('Отменить', 'Скасувати', 'Undo'), kbd: 'Ctrl+Z', disabled: !canEditFocused },
+        { action: 'edit-redo', icon: 'refresh', tone: 'slate', label: L('Повторить', 'Повторити', 'Redo'), kbd: 'Ctrl+Y', disabled: !canEditFocused },
+        { type: 'sep' },
+        { action: 'edit-cut', icon: 'edit', tone: 'slate', label: L('Вырезать', 'Вирізати', 'Cut'), kbd: 'Ctrl+X', disabled: !canEditFocused },
+        { action: 'edit-copy', icon: 'clipboard', tone: 'sky', label: L('Копировать', 'Копіювати', 'Copy'), kbd: 'Ctrl+C' },
+        { action: 'edit-paste', icon: 'clipboard', tone: 'emerald', label: L('Вставить', 'Вставити', 'Paste'), kbd: 'Ctrl+V', disabled: !canEditFocused },
+        { action: 'edit-select-all', icon: 'check-square', tone: 'indigo', label: L('Выделить всё', 'Виділити все', 'Select All'), kbd: 'Ctrl+A', disabled: !edEl },
+        { type: 'sep' },
+        { action: 'quick-search', icon: 'search', tone: 'purple', label: L('Найти в CRM Laconio...', 'Знайти в CRM Laconio...', 'Find in CRM Laconio...'), kbd: 'Ctrl+K' }
+      ];
+    }
+
+    if (menuId === 'view') {
+      return [
+        { type: 'section', label: L('Панели и разделы', 'Панелі та розділи', 'Panels & Views') },
+        { action: 'toggle-sidebar', checked: sidebarVisible, label: L('Боковая панель', 'Бічна панель', 'Sidebar') },
+        { action: 'toggle-ai-panel', checked: Boolean(state.rightPanelOpen), label: L('Панель ИИ-Агента', 'Панель ШІ-Агента', 'AI Agent Drawer'), kbd: 'Ctrl+\\' },
+        { type: 'sep' },
+        { action: 'view-board', checked: onStandardBranch && state.devViewMode === 'board', label: t('view.board') },
+        { action: 'view-list', checked: onStandardBranch && state.devViewMode === 'list', label: t('view.list') },
+        { action: 'open-special', val: 'obsidian-graph', checked: state.specialView === 'obsidian-graph', label: t('nav.obsidianGraph') },
+        { action: 'open-special', val: 'chat-hub', checked: state.specialView === 'chat-hub', label: t('nav.chatHub') },
+        { action: 'open-special', val: 'server-analytics', checked: state.specialView === 'server-analytics', label: t('nav.serverStatus') },
+        { type: 'sep' },
+        { type: 'section', label: `${L('Масштаб', 'Масштаб', 'Scale')} · ${scalePct}%` },
+        { action: 'zoom-in', icon: 'plus', tone: 'slate', label: L('Увеличить масштаб', 'Збільшити масштаб', 'Zoom In'), kbd: 'Ctrl++', disabled: scalePct >= 120 },
+        { action: 'zoom-out', icon: 'minus', tone: 'slate', label: L('Уменьшить масштаб', 'Зменшити масштаб', 'Zoom Out'), kbd: 'Ctrl+-', disabled: scalePct <= 85 },
+        { action: 'zoom-reset', icon: 'refresh', tone: 'slate', label: L('Сбросить масштаб (100%)', 'Скинути масштаб (100%)', 'Actual Size (100%)'), kbd: 'Ctrl+0' },
+        { type: 'sep' },
+        ...THEME_OPTIONS.map((opt) => ({
+          action: 'set-theme',
+          val: opt.id,
+          checked: state.theme === opt.id,
+          label: `${L('Тема:', 'Тема:', 'Theme:')} ${tr(opt.label)}`
+        })),
+        { type: 'sep' },
+        { action: 'toggle-fullscreen', checked: isFullscreen, label: L('Полноэкранный режим', 'Повноекранний режим', 'Toggle Full Screen'), kbd: 'F11' },
+        { action: 'reload-app', icon: 'refresh', tone: 'slate', label: L('Обновить окно', 'Оновити вікно', 'Force Reload'), kbd: 'Ctrl+R' }
+      ];
+    }
+
+    if (menuId === 'history') {
+      const canBack = state.navHistoryIdx > 0;
+      const canFwd = state.navHistoryIdx >= 0 && state.navHistoryIdx < state.navHistory.length - 1;
+      const recentList = state.navHistory
+        .map((h, i) => ({ h, i }))
+        .slice(-8)
+        .reverse();
+      return [
+        { action: 'hist-back', icon: 'chevron-left', tone: 'slate', label: L('Назад', 'Назад', 'Back'), kbd: 'Alt+←', disabled: !canBack },
+        { action: 'hist-forward', icon: 'arrow-right', tone: 'slate', label: L('Вперёд', 'Вперед', 'Forward'), kbd: 'Alt+→', disabled: !canFwd },
+        { type: 'sep' },
+        { type: 'section', label: L('Недавно открытые', 'Нещодавно відкриті', 'Recently Viewed') },
+        ...(recentList.length
+          ? recentList.map(({ h, i }) => ({
+              action: 'hist-jump',
+              val: String(i),
+              checked: i === state.navHistoryIdx,
+              label: `${h.label}${h.sub ? ` — ${h.sub}` : ''}`
+            }))
+          : [{ action: 'noop', label: L('История пока пуста', 'Історія поки порожня', 'No history yet'), disabled: true }]),
+        { type: 'sep' },
+        { action: 'hist-clear', icon: 'trash', tone: 'rose', label: L('Очистить историю', 'Очистити історію', 'Clear History'), disabled: state.navHistory.length <= 1 }
+      ];
+    }
+
+    // 'window'
+    return [
+      { type: 'section', label: `${L('Рабочие области', 'Робочі області', 'Workspaces')} (${srv.shortName})` },
+      ...state.servers.map((s) => ({
+        action: 'switch-server',
+        val: s.id,
+        checked: s.id === state.activeServerId,
+        label: s.name
+      })),
+      { type: 'sep' },
+      { action: 'toggle-sidebar', checked: sidebarVisible, label: L('Показать боковую панель', 'Показати бічну панель', 'Show Sidebar') },
+      { action: 'toggle-ai-panel', checked: Boolean(state.rightPanelOpen), label: L('Панель ИИ-Агента', 'Панель ШІ-Агента', 'AI Agent Panel'), kbd: 'Ctrl+\\' },
+      { action: 'toggle-fullscreen', checked: isFullscreen, label: L('Во весь экран', 'На весь екран', 'Full Screen'), kbd: 'F11' },
+      { type: 'sep' },
+      { action: 'close-overlays', icon: 'close', tone: 'slate', label: L('Закрыть меню и окна', 'Закрити меню та вікна', 'Close Popovers & Modals'), kbd: 'Esc' },
+      { action: 'open-settings', icon: 'cog', tone: 'purple', label: L('Настройки профиля и вида', 'Налаштування профілю і вигляду', 'Preferences...'), kbd: 'Ctrl+,' }
+    ];
+  }
+
+  function executeMenubarAction(action, val) {
+    state.openMenuBarId = null;
+    const edEl = state.lastEditableFocusEl && document.contains(state.lastEditableFocusEl) ? state.lastEditableFocusEl : null;
+
+    if (action === 'new-task') { openNewTaskModal(); return; }
+    if (action === 'new-space') { openSpaceModal(null); return; }
+    if (action === 'new-channel') { openChannelModal(null, 'text'); return; }
+    if (action === 'new-server') { openNewServerModal(); return; }
+    if (action === 'quick-search') { openQuickSearch(true); return; }
+    if (action === 'open-settings') { openProfileModal('profile'); return; }
+    if (action === 'reload-app') { window.location.reload(); return; }
+
+    if (action === 'export-snapshot') {
+      const srv = getActiveServer();
+      const payload = JSON.stringify({ exportedAt: new Date().toISOString(), app: 'CRM Laconio', server: srv }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(srv.shortName || 'laconio').toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-snapshot.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Снимок «${srv.shortName}» сохранён (.json)`, 'success');
+      renderDesktopMenubar();
+      return;
+    }
+
+    if (action === 'edit-undo' || action === 'edit-redo' || action === 'edit-cut' || action === 'edit-copy' || action === 'edit-paste' || action === 'edit-select-all') {
+      if (action === 'edit-copy') {
+        const winSel = window.getSelection ? String(window.getSelection()) : '';
+        const inputSel = edEl && edEl.selectionEnd > edEl.selectionStart ? edEl.value.slice(edEl.selectionStart, edEl.selectionEnd) : '';
+        const copyStr = inputSel || winSel || `${getActiveServer().shortName} · ${captureCurrentNavEntry().label}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(copyStr).catch(() => {});
+        }
+        showToast(inputSel || winSel ? 'Скопировано в буфер обмена' : `Скопировано: ${copyStr}`, 'info');
+      } else if (edEl) {
+        edEl.focus();
+        if (action === 'edit-select-all') {
+          if (typeof edEl.select === 'function') edEl.select();
+        } else if (action === 'edit-paste' && navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard.readText().then((txt) => {
+            if (!txt) return;
+            const s = edEl.selectionStart || 0;
+            const e = edEl.selectionEnd || 0;
+            edEl.value = edEl.value.slice(0, s) + txt + edEl.value.slice(e);
+            edEl.setSelectionRange(s + txt.length, s + txt.length);
+            edEl.dispatchEvent(new Event('input', { bubbles: true }));
+          }).catch(() => {});
+        } else {
+          const cmdMap = { 'edit-undo': 'undo', 'edit-redo': 'redo', 'edit-cut': 'cut' };
+          try { document.execCommand(cmdMap[action]); } catch (_) {}
+        }
+      }
+      renderDesktopMenubar();
+      return;
+    }
+
+    if (action === 'toggle-sidebar') {
+      if (window.innerWidth >= 1024) state.desktopSidebarHidden = !state.desktopSidebarHidden;
+      else state.mobileNavOpen = !state.mobileNavOpen;
+      renderAll();
+      return;
+    }
+    if (action === 'toggle-ai-panel') {
+      state.rightPanelOpen = !state.rightPanelOpen;
+      renderTopbar();
+      renderRightPanel();
+      return;
+    }
+    if (action === 'view-board' || action === 'view-list') {
+      state.specialView = null;
+      state.devViewMode = action === 'view-list' ? 'list' : 'board';
+      const loc = findBranchLocation(state.activeBranchId);
+      if (!loc || loc.branch.type === 'kb-view' || loc.branch.type === 'chat') {
+        const dev = findFirstBranchByType('dev-board');
+        if (dev) state.activeBranchId = dev.branch.id;
+      }
+      renderAll();
+      return;
+    }
+    if (action === 'open-special') {
+      state.specialView = val;
+      renderAll();
+      return;
+    }
+    if (action === 'zoom-in' || action === 'zoom-out' || action === 'zoom-reset') {
+      const uid = getCurrentSimUser().id;
+      const prefs = getActiveUserPrefs();
+      const steps = [0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15, 1.2];
+      let nextScale = 1.0;
+      if (action === 'zoom-in') {
+        nextScale = steps.find((s) => s > (prefs.uiScale || 1) + 0.001) || 1.2;
+      } else if (action === 'zoom-out') {
+        nextScale = [...steps].reverse().find((s) => s < (prefs.uiScale || 1) - 0.001) || 0.85;
+      }
+      const nextPrefs = Object.assign({}, prefs, { uiScale: nextScale });
+      if (action === 'zoom-reset') nextPrefs.fontSizePx = 13.5;
+      saveUserRegionalPrefs(uid, nextPrefs);
+      renderAll();
+      showToast(`Масштаб интерфейса: ${Math.round(nextScale * 100)}%`, 'info');
+      return;
+    }
+    if (action === 'set-theme') {
+      state.theme = val;
+      saveThemePreference(val);
+      if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = val;
+      renderTopbar();
+      showToast(`Тема: ${getThemeMeta(val).label}`, 'info');
+      return;
+    }
+    if (action === 'toggle-fullscreen') {
+      if (document.fullscreenElement) {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      } else if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+      renderDesktopMenubar();
+      return;
+    }
+    if (action === 'hist-back') { navigateHistoryDelta(-1); return; }
+    if (action === 'hist-forward') { navigateHistoryDelta(1); return; }
+    if (action === 'hist-jump') { jumpToHistoryIndex(Number(val)); return; }
+    if (action === 'hist-clear') {
+      const cur = captureCurrentNavEntry();
+      state.navHistory = [cur];
+      state.navHistoryIdx = 0;
+      renderDesktopMenubar();
+      return;
+    }
+    if (action === 'switch-server') {
+      switchServer(val);
+      return;
+    }
+    if (action === 'close-overlays') {
+      closeUserHoverCard();
+      closeContextMenu();
+      closeModal();
+      state.openPopover = null;
+      state.openMenuBarId = null;
+      renderAll();
+      return;
+    }
+    renderDesktopMenubar();
+  }
+
+  function renderDesktopMenubar() {
+    const bar = document.getElementById('desktop-menubar');
+    if (!bar) return;
+    const menus = [
+      { id: 'file', label: t('menu.file') },
+      { id: 'edit', label: t('menu.edit') },
+      { id: 'view', label: t('menu.view') },
+      { id: 'history', label: t('menu.history') },
+      { id: 'window', label: t('menu.window') }
+    ];
+    bar.innerHTML = `
+      <div class="cu-menubar-items">
+        ${menus
+          .map((m) => {
+            const isOpen = state.openMenuBarId === m.id;
+            const items = isOpen ? buildMenubarDropdownItems(m.id) : [];
+            const ddHtml = isOpen
+              ? items
+                  .map((it) => {
+                    if (it.type === 'sep') return '<div class="cu-menubar-sep"></div>';
+                    if (it.type === 'section') return `<div class="cu-menubar-section-lbl">${esc(it.label)}</div>`;
+                    const leftVisual =
+                      it.checked !== undefined
+                        ? `<span class="cu-menubar-check">${it.checked ? iconSvg('check', 12) : ''}</span>`
+                        : it.icon
+                        ? colorIconSvg(it.icon, 12, it.tone || 'slate')
+                        : `<span class="cu-menubar-check"></span>`;
+                    return `
+                      <button type="button" class="cu-menubar-item ${it.checked ? 'is-checked' : ''}" data-menubar-action="${esc(it.action)}" ${it.val !== undefined ? `data-menubar-val="${esc(it.val)}"` : ''} role="menuitem" ${it.disabled ? 'disabled' : ''}>
+                        <span class="cu-menubar-item-left">${leftVisual}<span class="cu-menubar-item-label">${esc(it.label)}</span></span>
+                        ${it.kbd ? `<span class="cu-menubar-kbd">${esc(it.kbd)}</span>` : ''}
+                      </button>
+                    `;
+                  })
+                  .join('')
+              : '';
+            return `
+              <div class="cu-menubar-group" data-menubar-id="${m.id}">
+                <button type="button" class="cu-menubar-trigger ${isOpen ? 'open' : ''}" role="menuitem" aria-haspopup="menu" aria-expanded="${isOpen ? 'true' : 'false'}" data-menubar-trigger="${m.id}">${esc(m.label)}</button>
+                <div class="cu-menubar-dropdown ${isOpen ? '' : 'hidden'}" role="menu" data-menubar-menu="${m.id}">${ddHtml}</div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  // =========================================================================
   // Top Bar Rendering
   // =========================================================================
 
   function renderTopbar() {
     applyUserAppearanceAndLocale();
+    renderDesktopMenubar();
     const effTheme = getEffectiveTheme(state.theme);
     document.documentElement.setAttribute('data-theme', effTheme);
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
@@ -2242,6 +2670,7 @@
     if (appEl) {
       appEl.classList.toggle('mobile-nav-open', Boolean(state.mobileNavOpen));
       appEl.classList.toggle('mobile-search-open', Boolean(state.mobileSearchOpen));
+      appEl.classList.toggle('desktop-sidebar-hidden', Boolean(state.desktopSidebarHidden));
     }
     if (navBtn) {
       navBtn.classList.toggle('active', Boolean(state.mobileNavOpen));
@@ -2996,6 +3425,8 @@
   // =========================================================================
 
   function renderMainCanvas() {
+    recordNavHistorySnapshot();
+    renderDesktopMenubar();
     const srv = getActiveServer();
     const headerEl = document.getElementById('cu-views-header');
     const contentEl = document.getElementById('canvas-content');
@@ -8811,6 +9242,14 @@
 
   document.addEventListener('mouseover', (e) => {
     if (Date.now() - lastTouchInteractionTs < 700) return;
+    if (state.openMenuBarId) {
+      const mTrig = e.target.closest('[data-menubar-trigger]');
+      if (mTrig && mTrig.dataset.menubarTrigger !== state.openMenuBarId) {
+        state.openMenuBarId = mTrig.dataset.menubarTrigger;
+        renderDesktopMenubar();
+        return;
+      }
+    }
     if (e.target.closest('#user-hover-card')) {
       clearUserHoverTimers();
       return;
@@ -8825,6 +9264,14 @@
 
   document.addEventListener('mouseout', (e) => {
     if (Date.now() - lastTouchInteractionTs < 700) return;
+    if (state.openMenuBarId) {
+      const mTrig = e.target.closest('[data-menubar-trigger]');
+      if (mTrig && mTrig.dataset.menubarTrigger !== state.openMenuBarId) {
+        state.openMenuBarId = mTrig.dataset.menubarTrigger;
+        renderDesktopMenubar();
+        return;
+      }
+    }
     if (e.target.closest('#user-hover-card')) {
       const next = e.relatedTarget;
       const card = document.getElementById('user-hover-card');
@@ -8873,6 +9320,29 @@
       return;
     }
     const target = e.target;
+
+    // ClickUp-Style Desktop Menu Bar (File | Edit | View | History | Window)
+    const menubarTrigger = target.closest('[data-menubar-trigger]');
+    if (menubarTrigger) {
+      e.preventDefault();
+      e.stopPropagation();
+      const mid = menubarTrigger.dataset.menubarTrigger;
+      state.openPopover = null;
+      state.openMenuBarId = state.openMenuBarId === mid ? null : mid;
+      renderTopbar();
+      return;
+    }
+    const menubarAction = target.closest('[data-menubar-action]');
+    if (menubarAction) {
+      e.preventDefault();
+      e.stopPropagation();
+      executeMenubarAction(menubarAction.dataset.menubarAction, menubarAction.dataset.menubarVal);
+      return;
+    }
+    if (state.openMenuBarId && !target.closest('#desktop-menubar')) {
+      state.openMenuBarId = null;
+      renderDesktopMenubar();
+    }
 
     // Top Roles Dropdown toggle inside Mini-Card, Context Menu, or Full Profile Modal
     const rolesToggleBtn = target.closest('[data-uhc-roles-toggle]');
@@ -11739,12 +12209,51 @@
       }
     }
     if (e.key === 'Escape') {
-      if (userHoverState.open) closeUserHoverCard();
+      if (state.openMenuBarId) { state.openMenuBarId = null; renderDesktopMenubar(); }
+      else if (userHoverState.open) closeUserHoverCard();
       else if (state.contextMenu) closeContextMenu();
       else if (state.modal) closeModal();
       else if (state.openPopover) { state.openPopover = null; renderAll(); }
       else if (state.mobileNavOpen || state.mobileSearchOpen) { state.mobileNavOpen = false; state.mobileSearchOpen = false; renderTopbar(); }
       else if (state.specialView === 'obsidian-graph' && (state.obsPinnedNodeId || state.obsPinnedEdge)) unpinObsidianNode();
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft') {
+      if (!document.activeElement || !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        navigateHistoryDelta(-1);
+        return;
+      }
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowRight') {
+      if (!document.activeElement || !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        navigateHistoryDelta(1);
+        return;
+      }
+    }
+    if (e.altKey && e.key.toLowerCase() === 'n' && !state.modal) {
+      e.preventDefault();
+      openNewTaskModal();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+      e.preventDefault();
+      openProfileModal('profile');
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+      e.preventDefault();
+      state.rightPanelOpen = !state.rightPanelOpen;
+      renderTopbar();
+      renderRightPanel();
+      return;
+    }
+  });
+
+  document.addEventListener('focusin', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.type !== 'checkbox' && e.target.type !== 'radio' && e.target.type !== 'range' && e.target.type !== 'file' && e.target.type !== 'color') {
+      state.lastEditableFocusEl = e.target;
     }
   });
 
