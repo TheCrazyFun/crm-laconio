@@ -873,48 +873,120 @@
     renderAll();
   }
 
+  function renderChatSpaceAvatarHtml(cs, sizePx) {
+    if (!cs) return '';
+    return renderSpaceAvatarHtml(
+      {
+        name: cs.name || 'Сервер',
+        color: cs.color || '#7b68ee',
+        iconType: cs.iconType || (cs.iconValue ? 'icon' : 'letter'),
+        iconValue: cs.iconValue || 'message',
+        emojiChar: cs.emojiChar || '💬',
+        emojiImage: cs.emojiImage || '',
+        shortLetter: cs.shortLetter || (cs.name ? cs.name[0] : 'С'),
+        imageDataUrl: cs.imageDataUrl || null
+      },
+      sizePx || 20
+    );
+  }
+
+  function appendChatAuditLog(cs, category, targetLabel, actionTitle, message) {
+    if (!cs) return;
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    const actor = getCurrentSimUser();
+    cs.auditLog = cs.auditLog || [];
+    cs.auditLog.unshift({
+      id: `aud-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      date: `${yyyy}-${mm}-${dd}`,
+      time: `${hh}:${min}`,
+      category: category || 'system',
+      actorId: actor.id,
+      targetLabel: targetLabel || cs.name,
+      actionTitle: actionTitle || 'Событие сервера',
+      message: message || actionTitle || ''
+    });
+    // Also mirror into configured #системный channel if present
+    const sysId = cs.settings && cs.settings.systemChannelId;
+    if (sysId) {
+      const sysCh = (cs.channels || []).find((c) => c.id === sysId);
+      if (sysCh) {
+        sysCh.messages = sysCh.messages || [];
+        sysCh.messages.push({
+          id: `sys-${Date.now()}`,
+          authorId: actor.id,
+          time: 'Только что',
+          text: `**[${actionTitle}]** ${message}`
+        });
+      }
+    }
+  }
+
   function getChatSpaces(srv) {
     if (!srv.chatSpaces || !srv.chatSpaces.length) {
       const legacy = Array.isArray(srv.chatChannels) ? srv.chatChannels : [];
+      const sysId = `ch-${srv.id}-sys`;
+      const sysCh = {
+        id: sysId,
+        chatSpaceId: `cs-${srv.id}-main`,
+        name: 'системный',
+        kind: 'text',
+        isSystemDefault: true,
+        category: 'СИСТЕМНЫЕ',
+        topic: 'Системные уведомления, входы участников и события сервера',
+        isPrivate: false,
+        permissions: { owner: 'edit', partner: 'edit', coder: 'view', designer: 'view', moderator: 'comment' },
+        userOverrides: [],
+        discordPerms: {},
+        discordUserOverrides: [],
+        memberNicknames: {},
+        activeVoiceUserIds: [],
+        hasUnread: false,
+        messages: [{ id: `sys-init-${srv.id}`, authorId: 'u-alexey', time: 'Сегодня', text: `Системный канал сервера **${srv.shortName}** создан.` }]
+      };
       srv.chatSpaces = [
         {
           id: `cs-${srv.id}-main`,
           name: `${srv.shortName} · Общий штаб`,
           shortLetter: (srv.shortName || 'L')[0].toUpperCase(),
           color: srv.color || '#7b68ee',
-          description: `Сервер общения команды ${srv.shortName}`,
+          iconType: 'icon',
+          iconValue: 'users',
+          description: `Сервер команды ${srv.shortName}`,
           isPrivate: false,
           permissions: { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
           userOverrides: [],
           settings: {
-            systemChannelId: legacy.find((c) => c.kind === 'text')?.id || '',
-            afkChannelId: legacy.find((c) => c.kind === 'voice')?.id || '',
-            afkTimeoutMin: 15,
+            systemChannelId: sysId,
+            afkChannelId: '',
+            afkTimeoutMin: 0,
             defaultNotify: 'mentions',
             allowMemberCreateChannels: false,
             allowMentionAll: true
           },
+          auditLog: [
+            {
+              id: `aud-init-${srv.id}`,
+              date: '2026-12-17',
+              time: '03:00',
+              category: 'system',
+              actorId: 'u-alexey',
+              targetLabel: `${srv.shortName} · Общий штаб`,
+              actionTitle: 'Создание сервера',
+              message: `Создан сервер «${srv.shortName} · Общий штаб» и системный канал #системный.`
+            }
+          ],
           channels: legacy.length
-            ? legacy
+            ? [sysCh, ...legacy]
             : [
-                {
-                  id: `ch-${srv.id}-v-staff`,
-                  name: 'Штаб и планёрки',
-                  kind: 'voice',
-                  category: 'Голосовые каналы',
-                  topic: `Голосовая комната команды ${srv.shortName}`,
-                  isPrivate: false,
-                  permissions: { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
-                  userOverrides: [],
-                  discordPerms: {},
-                  discordUserOverrides: [],
-                  activeVoiceUserIds: [],
-                  hasUnread: false,
-                  messages: []
-                },
+                sysCh,
                 {
                   id: `ch-${srv.id}-general`,
-                  name: 'общий-чат',
+                  name: 'общий',
                   kind: 'text',
                   category: 'Текстовые каналы',
                   topic: `Общение всей команды ${srv.shortName}`,
@@ -923,9 +995,26 @@
                   userOverrides: [],
                   discordPerms: {},
                   discordUserOverrides: [],
+                  memberNicknames: {},
                   activeVoiceUserIds: [],
                   hasUnread: false,
                   messages: (srv.teamChat || []).slice()
+                },
+                {
+                  id: `ch-${srv.id}-v-staff`,
+                  name: 'Основной голосовой',
+                  kind: 'voice',
+                  category: 'Голосовые каналы',
+                  topic: `Голосовая комната команды ${srv.shortName}`,
+                  isPrivate: false,
+                  permissions: { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
+                  userOverrides: [],
+                  discordPerms: {},
+                  discordUserOverrides: [],
+                  memberNicknames: {},
+                  activeVoiceUserIds: [],
+                  hasUnread: false,
+                  messages: []
                 }
               ]
         }
@@ -1046,11 +1135,11 @@
         return `
           <div style="display:flex;align-items:center;gap:3px">
             <button type="button" class="ch-srv-menu-item ${isActive ? 'active' : ''} ${locked ? 'is-locked' : ''}" data-switch-chat-space="${esc(cs.id)}" style="flex:1">
-              <span class="ch-srv-badge" style="background:${esc(cs.color || '#7b68ee')}">${esc(cs.shortLetter || cs.name[0])}</span>
+              ${renderChatSpaceAvatarHtml(cs, 20)}
               <span class="tree-label">${esc(cs.name)}</span>
               ${locked ? `<span style="color:var(--cu-red);display:inline-flex">${iconSvg('lock', 12)}</span>` : unread > 0 ? `<span class="cu-unread-badge">${unread}</span>` : isActive ? `<span style="color:var(--cu-purple-text);display:inline-flex">${iconSvg('check', 12)}</span>` : ''}
             </button>
-            <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" data-open-chat-space-settings="${esc(cs.id)}" title="Настройки сервера «${esc(cs.name)}»">${iconSvg('cog', 12)}</button>
+            <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера «${esc(cs.name)}»">${iconSvg('cog', 12)}</button>
           </div>
         `;
       })
@@ -1058,11 +1147,11 @@
 
     return `
       <div class="cu-popover ch-srv-menu">
-        <div class="cu-role-menu-title">Серверы общения (Discord)</div>
+        <div class="cu-role-menu-title">Сервера</div>
         ${rows}
         <div class="cu-crumb-menu-divider"></div>
         <button type="button" class="ch-srv-menu-item" style="color:var(--cu-purple-text);font-weight:600" id="create-chat-space-btn">
-          ${iconSvg('plus', 13)} <span>Создать сервер общения</span>
+          ${iconSvg('plus', 13)} <span>Создать сервер</span>
         </button>
       </div>
     `;
@@ -1315,7 +1404,7 @@
     if (roleMenu) {
       roleMenu.classList.toggle('hidden', !roleOpen);
       roleMenu.innerHTML = `
-        <div class="cu-role-menu-title">Симулятор роли (Discord RBAC)</div>
+        <div class="cu-role-menu-title">Симулятор роли (RBAC)</div>
         ${state.roles
           .map((r) => {
             const active = r.id === state.activeRoleId;
@@ -1420,7 +1509,7 @@
       const uiEntries = [
         { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей (Obsidian)', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'obsidian graph map карта граф дерево связи' },
-        { group: 'Интерфейс', icon: 'message', title: 'Чат и связь', sub: 'Текстовые каналы и голосовые комнаты Discord', badge: 'Раздел', kind: 'special', value: 'chat-hub', keywords: 'chat voice discord чат голос каналы связь' },
+        { group: 'Интерфейс', icon: 'message', title: 'Чат и связь', sub: 'Текстовые каналы и голосовые комнаты', badge: 'Раздел', kind: 'special', value: 'chat-hub', keywords: 'chat voice чат голос каналы связь' },
         { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
         { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
         { group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с 48 иконками и Apple эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
@@ -1561,18 +1650,17 @@
       }
     }
 
-    // 3. Discord Chat Servers, Text & Voice Channels (across ALL chatSpaces)
+    // 3. Chat Servers, Text & Voice Channels (across ALL chatSpaces)
     if ((effectiveCat === 'all' && (ql || prefix === '#')) || effectiveCat === 'channels') {
       for (const cs of getChatSpaces(srv)) {
         const csAcc = getChatSpaceAccess(cs, state.activeRoleId);
-        if (ql && matches([cs.name, cs.description, 'сервер общения', 'discord'])) {
+        if (ql && matches([cs.name, cs.description, 'сервер', 'сервера'])) {
           items.push({
-            group: 'Серверы общения (Discord)',
-            icon: 'message',
-            dotColor: cs.color,
+            group: 'Сервера',
+            spaceAvatar: cs,
             title: cs.name,
             sub: cs.description || `${(cs.channels || []).length} каналов`,
-            badge: csAcc === 'none' ? '🔒 Закрыт' : 'Чат-сервер',
+            badge: csAcc === 'none' ? '🔒 Закрыт' : 'Сервер',
             locked: csAcc === 'none',
             kind: 'chat-space',
             value: cs.id
@@ -2067,7 +2155,7 @@
       (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
     contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
 
-    // Special View 0: Full Discord / CRM-локонио Multi-Server Text & Voice Hub
+    // Special View 0: Full Multi-Server Text & Voice Hub
     if (state.specialView === 'chat-hub') {
       const cs = getActiveChatSpace(srv);
       const ch = getActiveChannel(srv);
@@ -2079,8 +2167,8 @@
             <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
             <span class="cu-crumb-sep">/</span>
             <div class="popover-anchor">
-              <button type="button" class="cu-crumb-btn is-current ${topCsOpen ? 'open' : ''}" data-toggle-crumb="chat-space-top" data-ctx="chat-space" data-ctx-id="${esc(cs ? cs.id : '')}" title="Переключить сервер общения (Discord)">
-                <span class="ch-srv-badge" style="width:16px;height:16px;font-size:9px;background:${esc(cs ? cs.color : '#7b68ee')}">${esc(cs ? cs.shortLetter || cs.name[0] : 'Ч')}</span>
+              <button type="button" class="cu-crumb-btn is-current ${topCsOpen ? 'open' : ''}" data-toggle-crumb="chat-space-top" data-ctx="chat-space" data-ctx-id="${esc(cs ? cs.id : '')}" title="Переключить сервер">
+                ${renderChatSpaceAvatarHtml(cs, 16)}
                 <span class="crumb-text">${esc(cs ? cs.name : 'Чат и связь')}</span>
                 ${iconSvg('chevron', 11)}
               </button>
@@ -2089,7 +2177,8 @@
             ${ch ? `<span class="cu-crumb-sep">·</span><span style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.kind === 'voice' ? '🔊 ' : '#'}${esc(ch.name)}</span>` : ''}
           </div>
           <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0">
-            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройки сервера общения (Discord)">${iconSvg('cog', 12)} <span>Настройки</span></button>` : ''}
+            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">📋 <span>Журнал</span></button>` : ''}
+            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span>Настройки</span></button>` : ''}
             <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top">${iconSvg('plus', 12)} <span>Канал</span></button>
           </div>
         </div>
@@ -2262,7 +2351,7 @@
           </div>
           ${access !== 'edit' ? `<span class="access-pill access-${access}" style="flex-shrink:0;margin-left:4px">${ACCESS_LABELS[access]}</span>` : ''}
         </div>
-        <button type="button" class="btn btn-xs" id="branch-perms-btn" style="flex-shrink:0" title="Настройка прав доступа (Discord RBAC)">
+        <button type="button" class="btn btn-xs" id="branch-perms-btn" style="flex-shrink:0" title="Настройка прав доступа (RBAC)">
           ${iconSvg('shield', 12)} <span>Поделиться и права</span>
         </button>
       </div>
@@ -3731,8 +3820,9 @@
     const activeCs = getActiveChatSpace(srv);
     const csAccess = getChatSpaceAccess(activeCs, state.activeRoleId);
     const channels = getServerChannels(srv);
-    const voiceChannels = channels.filter((c) => c.kind === 'voice');
-    const textChannels = channels.filter((c) => c.kind === 'text');
+    const systemChannels = channels.filter((c) => c.isSystemDefault || c.category === 'СИСТЕМНЫЕ');
+    const voiceChannels = channels.filter((c) => c.kind === 'voice' && !c.isSystemDefault && c.category !== 'СИСТЕМНЫЕ');
+    const textChannels = channels.filter((c) => c.kind === 'text' && !c.isSystemDefault && c.category !== 'СИСТЕМНЫЕ');
     const activeCh = getActiveChannel(srv);
     const chAccess = csAccess === 'none' ? 'none' : getChannelAccess(activeCh, state.activeRoleId);
     const canWrite = csAccess !== 'none' && hasChannelPerm(activeCh, 'sendMessages');
@@ -3766,7 +3856,7 @@
               ${vc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
               <div class="ch-item-actions" data-stop-card-click="1">
                 <button type="button" class="space-action-btn" data-edit-channel="${esc(vc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
-                <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(vc.id)}" title="Права канала (Discord RBAC)">${iconSvg('shield', 11)}</button>
+                <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(vc.id)}" title="Права канала (RBAC)">${iconSvg('shield', 11)}</button>
               </div>
             </div>
             ${
@@ -3795,34 +3885,35 @@
       })
       .join('');
 
-    const textListHtml = textChannels
-      .map((tc) => {
-        const tAccess = csAccess === 'none' ? 'none' : getChannelAccess(tc, state.activeRoleId);
-        const locked = tAccess === 'none';
-        if (locked && !state.showLockedItems) return '';
-        const isSelected = activeCh && activeCh.id === tc.id;
-        const isUnread = Boolean(tc.hasUnread && !locked);
+    const renderTextChannelRow = (tc) => {
+      const tAccess = csAccess === 'none' ? 'none' : getChannelAccess(tc, state.activeRoleId);
+      const locked = tAccess === 'none';
+      if (locked && !state.showLockedItems) return '';
+      const isSelected = activeCh && activeCh.id === tc.id;
+      const isUnread = Boolean(tc.hasUnread && !locked);
+      const isSys = Boolean(tc.isSystemDefault || tc.category === 'СИСТЕМНЫЕ');
 
-        return `
-          <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''} ${isUnread ? 'is-unread' : ''}"
-               data-select-channel="${esc(tc.id)}"
-               data-ctx="channel"
-               data-ctx-id="${esc(tc.id)}"
-               title="${esc(tc.topic || tc.name)} (${ACCESS_LABELS[tAccess]}) · ПКМ — меню">
-            <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isSelected ? 'var(--cu-purple)' : 'var(--text-muted)'}">
-              ${locked ? iconSvg('lock', 13) : iconSvg('hash', 13)}
-            </span>
-            <span class="tree-label">${esc(tc.name)}</span>
-            ${isUnread ? `<span class="ch-unread-dot" title="Есть непрочитанные сообщения"></span>` : ''}
-            ${tc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
-            <div class="ch-item-actions" data-stop-card-click="1">
-              <button type="button" class="space-action-btn" data-edit-channel="${esc(tc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
-              <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(tc.id)}" title="Права канала (Discord RBAC)">${iconSvg('shield', 11)}</button>
-            </div>
+      return `
+        <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''} ${isUnread ? 'is-unread' : ''}"
+             data-select-channel="${esc(tc.id)}"
+             data-ctx="channel"
+             data-ctx-id="${esc(tc.id)}"
+             title="${esc(tc.topic || tc.name)} (${ACCESS_LABELS[tAccess]}) · ПКМ — меню">
+          <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isSelected ? 'var(--cu-purple)' : isSys ? 'var(--cu-amber)' : 'var(--text-muted)'}">
+            ${locked ? iconSvg('lock', 13) : isSys ? iconSvg('bell', 13) : iconSvg('hash', 13)}
+          </span>
+          <span class="tree-label">${esc(tc.name)}</span>
+          ${isUnread ? `<span class="ch-unread-dot" title="Есть непрочитанные сообщения"></span>` : ''}
+          ${tc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
+          <div class="ch-item-actions" data-stop-card-click="1">
+            <button type="button" class="space-action-btn" data-edit-channel="${esc(tc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
+            <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(tc.id)}" title="Права канала (RBAC)">${iconSvg('shield', 11)}</button>
           </div>
-        `;
-      })
-      .join('');
+        </div>
+      `;
+    };
+    const systemListHtml = systemChannels.map(renderTextChannelRow).join('');
+    const textListHtml = textChannels.map(renderTextChannelRow).join('');
 
     // 2. Top Voice Stage Bar (Connected Stage vs Quick-Join Strip)
     let voiceTopBarHtml = '';
@@ -3913,10 +4004,10 @@
         <div class="access-denied-card" style="margin:auto">
           <div class="access-denied-icon">${iconSvg('lock', 22)}</div>
           <h2>Нет доступа к серверу «${esc(activeCs ? activeCs.name : '')}»</h2>
-          <p>Этот сервер общения закрыт настройками Discord RBAC для роли «${esc(role.name)}». Переключитесь на открытый сервер общения или настройте права доступа.</p>
+          <p>Этот сервер закрыт настройками RBAC для роли «${esc(role.name)}». Переключитесь на открытый сервер или настройте права доступа.</p>
           <div class="access-denied-actions">
             ${openCs ? `<button type="button" class="btn btn-primary" data-switch-chat-space="${esc(openCs.id)}">Открыть «${esc(openCs.name)}»</button>` : ''}
-            ${activeCs ? `<button type="button" class="btn" data-open-chat-space-settings="${esc(activeCs.id)}">${iconSvg('cog', 13)} Настройки сервера</button>` : ''}
+            ${activeCs ? `<button type="button" class="btn" data-open-chat-space-settings="${esc(activeCs.id)}">${iconSvg('cog', 13)} Настройка сервера</button>` : ''}
             <button type="button" class="btn" data-sim-role="owner">Роль «Владелец»</button>
           </div>
         </div>
@@ -3926,7 +4017,7 @@
         <div class="access-denied-card" style="margin:auto">
           <div class="access-denied-icon">${iconSvg('lock', 22)}</div>
           <h2>Нет доступа к каналу «${esc(activeCh ? activeCh.name : '')}»</h2>
-          <p>Этот канал закрыт настройками Discord RBAC для роли «${esc(role.name)}». Выберите открытый канал слева или измените права доступа.</p>
+          <p>Этот канал закрыт настройками RBAC для роли «${esc(role.name)}». Выберите открытый канал слева или измените права доступа.</p>
           <div class="access-denied-actions">
             ${activeCh ? `<button type="button" class="btn btn-primary" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}">${iconSvg('shield', 13)} Настроить права</button>` : ''}
             <button type="button" class="btn" data-sim-role="owner">Роль «Владелец»</button>
@@ -4001,16 +4092,24 @@
       <div class="ch-workspace ${isCompactChat ? 'chat-density-compact' : ''}">
         <aside class="ch-sidebar">
           <div class="ch-sidebar-head popover-anchor">
-            <button type="button" class="ch-srv-trigger" data-toggle-crumb="chat-space-side" data-ctx="chat-space" data-ctx-id="${esc(activeCs ? activeCs.id : '')}" title="Переключить сервер общения · ПКМ — настройки">
-              <span class="ch-srv-badge" style="background:${esc(activeCs ? activeCs.color : '#7b68ee')}">${esc(activeCs ? activeCs.shortLetter || activeCs.name[0] : 'Ч')}</span>
+            <button type="button" class="ch-srv-trigger" data-toggle-crumb="chat-space-side" data-ctx="chat-space" data-ctx-id="${esc(activeCs ? activeCs.id : '')}" title="Переключить сервер · ПКМ — настройка">
+              ${renderChatSpaceAvatarHtml(activeCs, 20)}
               <span class="tree-label">${esc(activeCs ? activeCs.name : srv.shortName)}</span>
               ${iconSvg('chevron', 12)}
             </button>
-            ${activeCs ? `<button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройки сервера «${esc(activeCs.name)}»">${iconSvg('cog', 13)}</button>` : ''}
+            ${activeCs ? `<button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройка сервера «${esc(activeCs.name)}»">${iconSvg('cog', 13)}</button>` : ''}
             <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
             ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
           </div>
           <div class="ch-sidebar-scroll">
+            ${
+              systemListHtml
+                ? `<div>
+                     <div class="ch-cat-head"><span>⚙️ Системные</span></div>
+                     <div class="ch-list">${systemListHtml}</div>
+                   </div>`
+                : ''
+            }
             <div>
               <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="voice">
                 <span>🔊 Голосовые</span>
@@ -4029,8 +4128,8 @@
           ${
             activeCs
               ? `<div class="ch-sidebar-footer">
-                   <button type="button" class="ch-sidebar-footer-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройки и переименование сервера общения">
-                     <span class="ch-srv-badge" style="width:18px;height:18px;font-size:9.5px;background:${esc(activeCs.color || '#7b68ee')}">${esc(activeCs.shortLetter || activeCs.name[0])}</span>
+                   <button type="button" class="ch-sidebar-footer-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройка и переименование сервера">
+                     ${renderChatSpaceAvatarHtml(activeCs, 18)}
                      <span class="tree-label">${esc(activeCs.name)}</span>
                      ${iconSvg('cog', 13)}
                    </button>
@@ -4578,6 +4677,15 @@
     const srv = getActiveServer();
     const existing = chatSpaceId ? getChatSpaces(srv).find((s) => s.id === chatSpaceId) : null;
     const settings = (existing && existing.settings) || {};
+    const initIconTab = existing
+      ? existing.iconType === 'image'
+        ? 'image'
+        : existing.iconType === 'emoji'
+        ? 'emoji'
+        : existing.iconType === 'letter'
+        ? 'letter'
+        : 'icon'
+      : 'icon';
     openModal({
       type: 'chat-space',
       chatSpaceId: chatSpaceId || null,
@@ -4585,17 +4693,32 @@
       draftName: existing ? existing.name : '',
       draftLetter: existing ? existing.shortLetter || existing.name[0] : 'С',
       draftColor: existing ? existing.color || '#7b68ee' : '#7b68ee',
+      draftIconTab: initIconTab,
+      draftIconValue: existing ? existing.iconValue || 'users' : 'users',
+      draftEmojiChar: existing ? existing.emojiChar || '💬' : '💬',
+      draftEmojiImage: existing ? existing.emojiImage || '1f4ac.png' : '1f4ac.png',
+      draftEmojiCat: 'Popular',
+      draftEmojiSearch: '',
+      draftImageUrl: existing ? existing.imageDataUrl || null : null,
       draftDesc: existing ? existing.description || '' : '',
       draftSystemCh: settings.systemChannelId || '',
       draftAfkCh: settings.afkChannelId || '',
-      draftAfkMin: settings.afkTimeoutMin || 15,
+      draftAfkMin: settings.afkTimeoutMin !== undefined ? Number(settings.afkTimeoutMin) : 0,
       draftNotify: settings.defaultNotify || 'mentions',
       draftAllowCreate: Boolean(settings.allowMemberCreateChannels),
       draftAllowMentionAll: settings.allowMentionAll !== false,
       draftPerms: existing
         ? JSON.parse(JSON.stringify(existing.permissions))
         : { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
-      draftUserOverrides: existing ? JSON.parse(JSON.stringify(existing.userOverrides || [])) : []
+      draftUserOverrides: existing ? JSON.parse(JSON.stringify(existing.userOverrides || [])) : [],
+      auditSearch: '',
+      auditDateFrom: '',
+      auditDateTo: '',
+      auditRange: 'all',
+      auditUser: 'all',
+      auditCategory: 'all',
+      confirmDeleteOpen: false,
+      confirmDeleteText: ''
     });
   }
 
@@ -4916,6 +5039,74 @@
     `;
   }
 
+  function filterChatAuditLog(cs, m) {
+    const log = (cs && cs.auditLog) || [];
+    const q = String(m.auditSearch || '').trim().toLowerCase();
+    const from = m.auditDateFrom || '';
+    const to = m.auditDateTo || '';
+    const userF = m.auditUser || 'all';
+    const catF = m.auditCategory || 'all';
+    const refNow = new Date('2026-12-17T23:59:59');
+
+    return log.filter((entry) => {
+      if (catF !== 'all' && entry.category !== catF) return false;
+      if (userF !== 'all' && entry.actorId !== userF) return false;
+      if (from && entry.date < from) return false;
+      if (to && entry.date > to) return false;
+      if (m.auditRange && m.auditRange !== 'all' && !from && !to && entry.date) {
+        const d = new Date(`${entry.date}T12:00:00`);
+        const diffDays = Math.floor((refNow - d) / (1000 * 60 * 60 * 24));
+        if (m.auditRange === '7d' && diffDays > 7) return false;
+        if (m.auditRange === '30d' && diffDays > 30) return false;
+        if (m.auditRange === 'older' && diffDays <= 30) return false;
+      }
+      if (q) {
+        const actor = getUser(entry.actorId);
+        const hay = `${entry.actionTitle} ${entry.message} ${entry.targetLabel} ${entry.date} ${actor.name} ${actor.username}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderAuditLogRowsHtml(entries) {
+    const catLabels = { members: 'Участники и роли', channels: 'Каналы и права', voice: 'Голос и ники', system: 'Система' };
+    if (!entries.length) {
+      return `<div style="padding:22px 10px;text-align:center;font-size:12px;color:var(--text-muted)">По выбранным фильтрам записей в журнале нет.</div>`;
+    }
+    return entries
+      .map((e) => {
+        const actor = getUser(e.actorId);
+        return `
+          <div class="audit-row">
+            <div class="audit-row-top">
+              <div style="display:flex;align-items:center;gap:7px;min-width:0">
+                <span class="avatar-circle sm" style="width:18px;height:18px;font-size:8.5px;background:${esc(actor.avatarColor)}">${esc(actor.initials)}</span>
+                <strong style="font-size:12px;color:var(--text-primary)">${esc(actor.name)}</strong>
+                <span class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(actor.username || 'user')}</span>
+                <span class="audit-cat-badge audit-cat-${esc(e.category || 'system')}">${esc(catLabels[e.category] || 'Система')}</span>
+              </div>
+              <span class="mono" style="font-size:10.5px;color:var(--text-muted)">${esc(e.date)} ${esc(e.time)}</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--text-primary)"><strong>${esc(e.actionTitle)}</strong> · <span style="color:var(--text-secondary)">${esc(e.targetLabel)}</span></div>
+            <div style="font-size:12px;color:var(--text-secondary);line-height:1.4">${esc(e.message)}</div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderChatSpaceAuditListOnly() {
+    if (!state.modal || state.modal.type !== 'chat-space') return;
+    const srv = getActiveServer();
+    const cs = getChatSpaces(srv).find((s) => s.id === state.modal.chatSpaceId);
+    const listEl = document.getElementById('cs-audit-list-box');
+    const countEl = document.getElementById('cs-audit-count-label');
+    const filtered = filterChatAuditLog(cs, state.modal);
+    if (countEl) countEl.textContent = `Записей: ${filtered.length} из ${(cs && cs.auditLog ? cs.auditLog.length : 0)}`;
+    if (listEl) listEl.innerHTML = renderAuditLogRowsHtml(filtered);
+  }
+
   function renderChatSpaceModalHtml(root) {
     const srv = getActiveServer();
     const m = state.modal;
@@ -4925,7 +5116,6 @@
     const textChs = chs.filter((c) => c.kind === 'text');
     const voiceChs = chs.filter((c) => c.kind === 'voice');
     const tab = m.activeTab || 'overview';
-    const colors8 = ['#7b68ee', '#3b82f6', '#06b6d4', '#10b981', '#eab308', '#f97316', '#ec4899', '#ef4444'];
     const levels = [
       { id: 'none', label: 'Нет' },
       { id: 'view', label: 'Просмотр' },
@@ -4933,56 +5123,166 @@
       { id: 'edit', label: 'Управление' }
     ];
 
+    // Exact-name typed Delete Confirmation view
+    if (isEdit && m.confirmDeleteOpen && existing) {
+      const exactMatch = String(m.confirmDeleteText || '').trim() === existing.name;
+      root.innerHTML = `
+        <div class="modal-card" style="max-width:460px">
+          <div class="modal-header">
+            <div>
+              <h2 class="modal-title" style="color:var(--cu-red-text)">Вы точно хотите удалить сервер?</h2>
+              <p class="modal-subtitle">Это действие нельзя отменить — все каналы и история будут удалены</p>
+            </div>
+            <button type="button" class="cu-icon-btn" id="cancel-delete-cs-confirm-btn">${iconSvg('close', 16)}</button>
+          </div>
+          <div class="modal-body">
+            <div class="delete-confirm-box">
+              <div style="font-size:12.5px;color:var(--text-primary);line-height:1.45">
+                Чтобы подтвердить удаление, введите точное название сервера: <strong>«${esc(existing.name)}»</strong>
+              </div>
+              <input id="delete-cs-confirm-input" class="form-input" type="text" value="${esc(m.confirmDeleteText || '')}" placeholder="${esc(existing.name)}" autocomplete="off" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" id="cancel-delete-cs-confirm-btn-2">Назад</button>
+            <button type="button" class="btn btn-danger-solid" id="confirm-delete-cs-btn" ${exactMatch ? '' : 'disabled'}>Удалить сервер</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const presets = state.spaceIconPresets.length
+      ? state.spaceIconPresets
+      : ['users', 'code', 'palette', 'shield', 'sword', 'trophy', 'star', 'flame', 'rocket', 'crown'].map((id) => ({ id, name: id }));
+
+    const previewCs = {
+      name: m.draftName || 'Новый сервер',
+      color: m.draftColor,
+      iconType: m.draftIconTab,
+      iconValue: m.draftIconValue,
+      emojiChar: m.draftEmojiChar,
+      emojiImage: m.draftEmojiImage,
+      shortLetter: m.draftLetter,
+      imageDataUrl: m.draftImageUrl
+    };
+
     let tabHtml = '';
     if (tab === 'overview') {
+      let iconPickerBody = '';
+      if (m.draftIconTab === 'icon') {
+        iconPickerBody = `
+          <div class="sp-icon-grid">
+            ${presets
+              .map(
+                (ic) => `<button type="button" class="sp-icon-opt ${m.draftIconValue === ic.id ? 'active' : ''}" data-pick-sp-icon="${esc(ic.id)}" title="${esc(ic.name)}" style="color:${esc(m.draftColor)}">${iconSvg(ic.id, 17)}</button>`
+              )
+              .join('')}
+          </div>
+        `;
+      } else if (m.draftIconTab === 'emoji') {
+        const filteredEmojis = filterAppleEmojis(m.draftEmojiCat || 'Popular', m.draftEmojiSearch || '');
+        iconPickerBody = `
+          <div class="sp-emoji-panel">
+            <div class="sp-emoji-search-row">
+              <input id="sp-emoji-search" class="form-input" type="search" value="${esc(m.draftEmojiSearch || '')}" placeholder="Поиск среди ${APPLE_EMOJIS.length || 1895} эмодзи (огонь, меч, rocket)..." autocomplete="off" />
+              <span id="sp-emoji-count-label" class="sp-emoji-count">${m.draftEmojiSearch ? `Найдено: ${filteredEmojis.length}` : `${filteredEmojis.length} / ${APPLE_EMOJIS.length || filteredEmojis.length}`}</span>
+            </div>
+            <div class="sp-emoji-cats">
+              ${APPLE_CATEGORIES.map(
+                (cat) => `<button type="button" class="sp-emoji-cat-btn ${(m.draftEmojiCat || 'Popular') === cat.id && !m.draftEmojiSearch ? 'active' : ''}" data-sp-emoji-cat="${esc(cat.id)}">${esc(cat.label)}</button>`
+              ).join('')}
+            </div>
+            <div id="sp-emoji-grid-box" class="sp-emoji-grid">
+              ${filteredEmojis
+                .map((row) => {
+                  const isActive = m.draftEmojiImage ? m.draftEmojiImage === row[5] : m.draftEmojiChar === row[0];
+                  return `<button type="button" class="sp-emoji-btn ${isActive ? 'active' : ''}" data-pick-apple-emoji="${esc(row[0])}" data-pick-apple-img="${esc(row[5])}" title="${esc(row[1] || row[0])}">${renderAppleEmojiSpriteHtml(row)}</button>`;
+                })
+                .join('')}
+            </div>
+          </div>
+        `;
+      } else if (m.draftIconTab === 'letter') {
+        iconPickerBody = `
+          <div style="display:flex;align-items:center;gap:10px;padding:6px 2px">
+            <input id="cs-letter-input" class="form-input" style="width:90px;text-align:center;font-weight:700;font-size:15px" type="text" maxlength="2" value="${esc(m.draftLetter)}" placeholder="С" />
+            <span style="font-size:12px;color:var(--text-muted)">Введите 1–2 буквы для бейджа сервера на выбранном цвете.</span>
+          </div>
+        `;
+      } else {
+        iconPickerBody = `
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm" id="cs-upload-img-btn">Загрузить PNG / JPG / SVG</button>
+            <input id="cs-img-file-input" type="file" accept="image/*" class="hidden" />
+            ${m.draftImageUrl ? `<button type="button" class="btn btn-xs btn-ghost" id="cs-reset-img-btn">Сбросить фото</button>` : `<span style="font-size:12px;color:var(--text-muted)">Загруженный аватар отобразится в списке серверов и шапке</span>`}
+          </div>
+        `;
+      }
+
+      const afkPresets = [0, 5, 15, 30, 60];
       tabHtml = `
         <div class="sp-preview-bar">
-          <span class="ch-srv-badge" style="width:42px;height:42px;font-size:17px;border-radius:10px;background:${esc(m.draftColor)}">${esc(m.draftLetter || (m.draftName || 'С')[0])}</span>
+          ${renderChatSpaceAvatarHtml(previewCs, 44)}
           <div style="flex:1;min-width:0">
-            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет и бейдж сервера общения</div>
+            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет и иконка сервера</div>
             <div class="color-swatch-row" style="align-items:center">
-              ${colors8.map((c) => `<button type="button" class="color-swatch-btn ${m.draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}
+              ${state.spaceColorPresets.map((c) => `<button type="button" class="color-swatch-btn ${m.draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}
+              <input id="cs-custom-color" class="sp-custom-color-input" type="color" value="${esc(m.draftColor)}" title="Свой цвет" />
             </div>
           </div>
         </div>
+
+        <div>
+          <div class="sp-picker-tabs">
+            <button type="button" class="sp-picker-tab ${m.draftIconTab === 'icon' ? 'active' : ''}" data-sp-icon-tab="icon">Иконки (${presets.length})</button>
+            <button type="button" class="sp-picker-tab ${m.draftIconTab === 'emoji' ? 'active' : ''}" data-sp-icon-tab="emoji">Эмодзи (iOS)</button>
+            <button type="button" class="sp-picker-tab ${m.draftIconTab === 'letter' ? 'active' : ''}" data-sp-icon-tab="letter">Буква</button>
+            <button type="button" class="sp-picker-tab ${m.draftIconTab === 'image' ? 'active' : ''}" data-sp-icon-tab="image">Своё фото</button>
+          </div>
+          ${iconPickerBody}
+        </div>
+
         <div class="form-grid-2">
           <div class="form-field">
-            <label for="cs-name-input">Название сервера общения</label>
+            <label for="cs-name-input">Название сервера</label>
             <input id="cs-name-input" class="form-input" type="text" required value="${esc(m.draftName)}" placeholder="Например: Ивент-штаб или Комьюнити" />
           </div>
           <div class="form-field">
-            <label for="cs-letter-input">Буква / Эмодзи на бейдже</label>
-            <input id="cs-letter-input" class="form-input" type="text" maxlength="2" value="${esc(m.draftLetter)}" placeholder="Ш" />
+            <label for="cs-desc-input">Описание и правила сервера</label>
+            <input id="cs-desc-input" class="form-input" type="text" value="${esc(m.draftDesc)}" placeholder="Короткое описание назначения сервера..." />
           </div>
         </div>
-        <div class="form-field">
-          <label for="cs-desc-input">Описание и правила сервера</label>
-          <input id="cs-desc-input" class="form-input" type="text" value="${esc(m.draftDesc)}" placeholder="Короткое описание назначения сервера общения..." />
-        </div>
+
         <div class="form-grid-2">
           <div class="form-field">
             <label for="cs-sys-ch">Системный канал</label>
             <select id="cs-sys-ch" class="form-select">
-              <option value="">Не выбран</option>
+              <option value="">Без системного канала</option>
               ${textChs.map((c) => `<option value="${esc(c.id)}" ${m.draftSystemCh === c.id ? 'selected' : ''}>#${esc(c.name)}</option>`).join('')}
             </select>
           </div>
           <div class="form-field">
             <label for="cs-afk-ch">Канал AFK</label>
             <select id="cs-afk-ch" class="form-select">
-              <option value="">Без AFK-канала</option>
+              <option value="" ${!m.draftAfkCh ? 'selected' : ''}>Без AFK-канала</option>
               ${voiceChs.map((c) => `<option value="${esc(c.id)}" ${m.draftAfkCh === c.id ? 'selected' : ''}>🔊 ${esc(c.name)}</option>`).join('')}
             </select>
           </div>
         </div>
+
         <div class="form-grid-2">
           <div class="form-field">
-            <label for="cs-afk-min">Таймаут AFK</label>
-            <select id="cs-afk-min" class="form-select">
-              <option value="5" ${Number(m.draftAfkMin) === 5 ? 'selected' : ''}>5 минут</option>
-              <option value="15" ${Number(m.draftAfkMin) === 15 ? 'selected' : ''}>15 минут</option>
-              <option value="30" ${Number(m.draftAfkMin) === 30 ? 'selected' : ''}>30 минут</option>
-            </select>
+            <label for="cs-afk-timeout">Таймаут AFK (любое число минут)</label>
+            <div class="afk-input-wrap">
+              <div class="afk-input-row">
+                <input id="cs-afk-timeout" class="form-input mono" type="number" min="0" max="1440" value="${Number(m.draftAfkMin) || 0}" />
+                <span style="font-size:12px;color:var(--text-muted)">мин</span>
+              </div>
+              <div class="afk-presets">
+                ${afkPresets.map((p) => `<button type="button" class="afk-preset-pill ${Number(m.draftAfkMin) === p ? 'active' : ''}" data-afk-preset="${p}">${p}</button>`).join('')}
+              </div>
+            </div>
           </div>
           <div class="form-field">
             <label for="cs-notify">Уведомления по умолчанию</label>
@@ -4998,7 +5298,7 @@
       const availUsers = humanUsers.filter((u) => !(m.draftUserOverrides || []).some((o) => o.userId === u.id));
       tabHtml = `
         <div>
-          <div class="rbac-section-title">Доступ по ролям к серверу общения</div>
+          <div class="rbac-section-title">Доступ по ролям к серверу</div>
           <div class="rbac-rows">
             ${state.roles
               .map((role) => {
@@ -5061,24 +5361,59 @@
         </div>
       `;
     } else {
-      const canDelete = isEdit && getChatSpaces(srv).length > 1;
+      const filteredAudit = filterChatAuditLog(existing, m);
+      const canClearLog = existing && canEdit(getChatSpaceAccess(existing, state.activeRoleId));
+      const allHumans = state.users.filter((u) => !u.isAI);
+      const ranges = [
+        { id: 'all', label: 'Всё время' },
+        { id: '7d', label: '7 дней' },
+        { id: '30d', label: '30 дней' },
+        { id: 'older', label: 'Старше 30 дн.' }
+      ];
       tabHtml = `
-        <div class="cu-private-toggle-bar" style="flex-direction:column;align-items:flex-start;gap:10px">
-          <div>
-            <strong style="color:var(--text-primary)">Удаление сервера общения</strong>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Удалит этот Discord-сервер общения и все его каналы внутри проекта «${esc(srv.shortName)}».</div>
+        <div class="audit-filters">
+          <div class="audit-filters-row">
+            <input id="audit-search-input" class="form-input" style="flex:1;min-width:180px" type="search" value="${esc(m.auditSearch || '')}" placeholder="Поиск по сообщению, причине, каналу..." autocomplete="off" />
+            <select id="audit-user-filter" class="form-select">
+              <option value="all">Все участники</option>
+              ${allHumans.map((u) => `<option value="${esc(u.id)}" ${m.auditUser === u.id ? 'selected' : ''}>${esc(u.name)} (@${esc(u.username || 'user')})</option>`).join('')}
+            </select>
+            <select id="audit-cat-filter" class="form-select">
+              <option value="all" ${m.auditCategory === 'all' ? 'selected' : ''}>Все события</option>
+              <option value="members" ${m.auditCategory === 'members' ? 'selected' : ''}>Участники и роли</option>
+              <option value="channels" ${m.auditCategory === 'channels' ? 'selected' : ''}>Каналы и права</option>
+              <option value="voice" ${m.auditCategory === 'voice' ? 'selected' : ''}>Голос и ники</option>
+              <option value="system" ${m.auditCategory === 'system' ? 'selected' : ''}>Система</option>
+            </select>
           </div>
-          <button type="button" class="btn btn-sm" style="background:var(--cu-red-soft);color:var(--cu-red-text);border-color:rgba(239,68,68,0.35)" id="delete-chat-space-btn" ${canDelete ? '' : 'disabled title="Нельзя удалить последний сервер общения"'}>Удалить сервер общения</button>
+          <div class="audit-filters-row" style="justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+              <span style="font-size:11px;color:var(--text-muted)">От</span>
+              <input id="audit-date-from" class="form-input" type="date" value="${esc(m.auditDateFrom || '')}" />
+              <span style="font-size:11px;color:var(--text-muted)">До</span>
+              <input id="audit-date-to" class="form-input" type="date" value="${esc(m.auditDateTo || '')}" />
+              <div class="afk-presets">
+                ${ranges.map((rg) => `<button type="button" class="afk-preset-pill ${(m.auditRange || 'all') === rg.id ? 'active' : ''}" data-audit-range="${rg.id}">${rg.label}</button>`).join('')}
+              </div>
+            </div>
+            ${canClearLog ? `<button type="button" class="btn btn-xs" style="color:var(--cu-red-text)" id="clear-audit-log-btn">🗑️ Очистить журнал</button>` : ''}
+          </div>
         </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text-muted)">
+          <span id="cs-audit-count-label">Записей: ${filteredAudit.length} из ${(existing && existing.auditLog ? existing.auditLog.length : 0)}</span>
+          <span>Журнал хранит полную историю без ограничения по дням</span>
+        </div>
+        <div id="cs-audit-list-box" class="audit-list">${renderAuditLogRowsHtml(filteredAudit)}</div>
       `;
     }
 
+    const canDeleteServer = isEdit && getChatSpaces(srv).length > 1;
     root.innerHTML = `
       <div class="modal-card wide">
         <div class="modal-header">
           <div>
-            <h2 class="modal-title">${iconSvg('cog', 16)} ${isEdit ? 'Настройки сервера общения (Discord)' : 'Создать сервер общения (Discord)'}</h2>
-            <p class="modal-subtitle">Проект: ${esc(srv.name)} · Изолированный чат-сервер с каналами и правами</p>
+            <h2 class="modal-title">${iconSvg('cog', 16)} ${isEdit ? 'Настройка сервера' : 'Создать сервер'}</h2>
+            <p class="modal-subtitle">Проект: ${esc(srv.name)} · Изолированный сервер, каналы, права и журнал действий</p>
           </div>
           <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
         </div>
@@ -5087,13 +5422,14 @@
             <div class="settings-tabs">
               <button type="button" class="settings-tab-btn ${tab === 'overview' ? 'active' : ''}" data-cs-tab="overview">Обзор и название</button>
               <button type="button" class="settings-tab-btn ${tab === 'roles' ? 'active' : ''}" data-cs-tab="roles">Роли и участники</button>
-              ${isEdit ? `<button type="button" class="settings-tab-btn ${tab === 'manage' ? 'active' : ''}" data-cs-tab="manage">Удаление</button>` : ''}
+              ${isEdit ? `<button type="button" class="settings-tab-btn ${tab === 'audit' ? 'active' : ''}" data-cs-tab="audit">📋 Журнал действий</button>` : ''}
             </div>
             ${tabHtml}
           </div>
           <div class="modal-footer">
+            ${isEdit ? `<button type="button" class="btn btn-danger-outline" id="open-delete-cs-confirm-btn" ${canDeleteServer ? '' : 'disabled title="Нельзя удалить последний сервер"'}>Удалить</button>` : ''}
             <button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button>
-            <button type="submit" class="btn btn-primary">${isEdit ? 'Сохранить настройки' : 'Создать сервер общения'}</button>
+            <button type="submit" class="btn btn-primary">${isEdit ? 'Сохранить настройки' : 'Создать сервер'}</button>
           </div>
         </form>
       </div>
@@ -5137,7 +5473,7 @@
         <div class="modal-header">
           <div>
             <h2 class="modal-title">${isEdit ? 'Редактировать канал' : 'Создать канал'} · ${esc(srv.shortName)}</h2>
-            <p class="modal-subtitle">Текстовые и голосовые каналы с правами Discord RBAC</p>
+            <p class="modal-subtitle">Текстовые и голосовые каналы с правами RBAC</p>
           </div>
           <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
         </div>
@@ -5211,7 +5547,7 @@
   }
 
   function renderSpaceEmojiGridOnly() {
-    if (!state.modal || state.modal.type !== 'space') return;
+    if (!state.modal || (state.modal.type !== 'space' && state.modal.type !== 'chat-space')) return;
     const m = state.modal;
     const gridEl = document.getElementById('sp-emoji-grid-box');
     const countEl = document.getElementById('sp-emoji-count-label');
@@ -5549,7 +5885,7 @@
           <div class="form-field">
             <label for="cs-density">Плотность сообщений чата</label>
             <select id="cs-density" class="form-select">
-              <option value="cozy" ${cs.displayDensity === 'cozy' ? 'selected' : ''}>Уютный (Discord Cozy)</option>
+              <option value="cozy" ${cs.displayDensity === 'cozy' ? 'selected' : ''}>Уютный (Cozy)</option>
               <option value="compact" ${cs.displayDensity === 'compact' ? 'selected' : ''}>Компактный (Compact)</option>
             </select>
           </div>
@@ -5701,7 +6037,7 @@
 
       let permRowsHtml = '';
       if (!activeEntityId) {
-        permRowsHtml = `<div style="padding:28px 14px;text-align:center;font-size:12.5px;color:var(--text-muted)">Добавьте конкретного участника слева, чтобы выдать или забрать индивидуальные Discord-права для этого канала.</div>`;
+        permRowsHtml = `<div style="padding:28px 14px;text-align:center;font-size:12.5px;color:var(--text-muted)">Добавьте конкретного участника слева, чтобы выдать или забрать индивидуальные права для этого канала.</div>`;
       } else {
         const isOwnerRole = rbacTab === 'roles' && getRole(activeEntityId).isOwner;
         const userOvObj = rbacTab === 'users' ? entity.discordUserOverrides.find((o) => o.userId === activeEntityId) : null;
@@ -5736,7 +6072,7 @@
         <div class="modal-card wide">
           <div class="modal-header">
             <div>
-              <h2 class="modal-title">${iconSvg('shield', 16)} Права канала (Discord RBAC)</h2>
+              <h2 class="modal-title">${iconSvg('shield', 16)} Права канала (RBAC)</h2>
               <p class="modal-subtitle">${esc(resolved.label)}: <strong style="color:var(--text-primary)">${esc(resolved.name)}</strong> · Настройка по ролям и конкретным участникам</p>
             </div>
             <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
@@ -5781,7 +6117,7 @@
       <div class="modal-card wide">
         <div class="modal-header"><div><h2 class="modal-title">${iconSvg('shield', 16)} Поделиться и права доступа</h2><p class="modal-subtitle">${esc(resolved.label)}: <strong style="color:var(--text-primary)">${esc(resolved.name)}</strong></p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <div class="modal-body">
-          <div class="cu-private-toggle-bar"><div style="display:flex;align-items:center;gap:8px">${iconSvg('lock', 14)}<span><strong>Приватность (Discord RBAC):</strong> ${isPrivate ? 'Ограничено для части ролей' : 'Открыто всем ролям'}</span></div><button type="button" class="btn btn-xs" id="toggle-private-lock-btn">${isPrivate ? 'Открыть всем' : 'Сделать приватным'}</button></div>
+          <div class="cu-private-toggle-bar"><div style="display:flex;align-items:center;gap:8px">${iconSvg('lock', 14)}<span><strong>Приватность (RBAC):</strong> ${isPrivate ? 'Ограничено для части ролей' : 'Открыто всем ролям'}</span></div><button type="button" class="btn btn-xs" id="toggle-private-lock-btn">${isPrivate ? 'Открыть всем' : 'Сделать приватным'}</button></div>
           <div class="rbac-tabs-bar">
             <button type="button" class="rbac-tab-btn ${rbacTab === 'roles' ? 'active' : ''}" data-rbac-tab="roles">Роли (${state.roles.length})</button>
             <button type="button" class="rbac-tab-btn ${rbacTab === 'users' ? 'active' : ''}" data-rbac-tab="users">Участники / Люди (${entity.userOverrides.length})</button>
@@ -5982,16 +6318,17 @@
     if (kind === 'chat-space') {
       const cs = getChatSpaces(srv).find((s) => s.id === id) || getActiveChatSpace(srv);
       if (!cs) return;
-      showContextMenu(clientX, clientY, `Сервер общения · ${cs.name}`, [
-        { icon: 'cog', label: 'Настройки сервера общения', onClick: () => openChatSpaceModal(cs.id, 'overview') },
-        { icon: 'edit', label: 'Переименовать сервер', onClick: () => { const n = window.prompt('Новое название сервера общения:', cs.name); if (n && n.trim()) { cs.name = n.trim(); renderAll(); showToast(`Сервер переименован: «${cs.name}»`, 'success'); } } },
+      showContextMenu(clientX, clientY, `Сервер · ${cs.name}`, [
+        { icon: 'cog', label: 'Настройка сервера', onClick: () => openChatSpaceModal(cs.id, 'overview') },
+        { icon: 'edit', label: 'Переименовать сервер', onClick: () => { const n = window.prompt('Новое название сервера:', cs.name); if (n && n.trim()) { const old = cs.name; cs.name = n.trim(); appendChatAuditLog(cs, 'system', cs.name, 'Переименование сервера', `Название изменено с «${old}» на «${cs.name}».`); renderAll(); showToast(`Сервер переименован: «${cs.name}»`, 'success'); } } },
         { icon: 'shield', label: 'Роли и участники сервера', onClick: () => openChatSpaceModal(cs.id, 'roles') },
+        { icon: 'book', label: 'Журнал действий', onClick: () => openChatSpaceModal(cs.id, 'audit') },
         { sep: true },
         { icon: 'hash', label: '+ Новый текстовый канал', onClick: () => openChannelModal(null, 'text') },
         { icon: 'volume', label: '+ Новый голосовой канал', onClick: () => openChannelModal(null, 'voice') },
-        { icon: 'plus', label: '+ Создать новый сервер общения', onClick: () => openChatSpaceModal(null, 'overview') },
+        { icon: 'plus', label: '+ Создать новый сервер', onClick: () => openChatSpaceModal(null, 'overview') },
         { sep: true },
-        { icon: 'close', label: 'Удалить сервер общения', danger: true, disabled: getChatSpaces(srv).length <= 1, onClick: () => { srv.chatSpaces = getChatSpaces(srv).filter((s) => s.id !== cs.id); state.activeChatSpaceId = null; state.activeChannelId = null; renderAll(); showToast(`Сервер «${cs.name}» удалён`, 'warning'); } }
+        { icon: 'close', label: 'Удалить сервер', danger: true, disabled: getChatSpaces(srv).length <= 1, onClick: () => { openChatSpaceModal(cs.id, 'overview'); state.modal.confirmDeleteOpen = true; renderModal(); } }
       ]);
       return;
     }
@@ -6016,7 +6353,26 @@
         { icon: 'edit', label: 'Редактировать канал', onClick: () => openChannelModal(ch.id) },
         { icon: 'shield', label: 'Права канала (Роли и люди)', onClick: () => openPermissionsModal({ kind: 'channel', channelId: ch.id }) },
         { sep: true },
-        { icon: 'close', label: 'Удалить канал', danger: true, disabled: (found.chatSpace.channels || []).length <= 1, onClick: () => { found.chatSpace.channels = (found.chatSpace.channels || []).filter((c) => c.id !== ch.id); if (state.activeChannelId === ch.id) state.activeChannelId = null; if (state.activeVoiceChannelId === ch.id) leaveVoiceChannel(); renderAll(); showToast(`Канал «${ch.name}» удалён`, 'warning'); } }
+        {
+          icon: 'close',
+          label: 'Удалить канал',
+          danger: true,
+          disabled: (found.chatSpace.channels || []).length <= 1,
+          onClick: () => {
+            found.chatSpace.channels = (found.chatSpace.channels || []).filter((c) => c.id !== ch.id);
+            if (found.chatSpace.settings && found.chatSpace.settings.systemChannelId === ch.id) {
+              found.chatSpace.settings.systemChannelId = '';
+            }
+            if (found.chatSpace.settings && found.chatSpace.settings.afkChannelId === ch.id) {
+              found.chatSpace.settings.afkChannelId = '';
+            }
+            if (state.activeChannelId === ch.id) state.activeChannelId = null;
+            if (state.activeVoiceChannelId === ch.id) leaveVoiceChannel();
+            appendChatAuditLog(found.chatSpace, 'channels', `#${ch.name}`, 'Удаление канала', `Удалён канал «${ch.name}».`);
+            renderAll();
+            showToast(`Канал «${ch.name}» удалён`, 'warning');
+          }
+        }
       );
       showContextMenu(clientX, clientY, `${ch.kind === 'voice' ? '🔊' : '#'} ${ch.name}`, entries);
       return;
@@ -6743,44 +7099,55 @@
       closeQuickSearch(false);
     }
 
-    // Space Icon Customizer Tabs / Icons / Apple Emoji / Upload
+    // Space & Chat-Space 4-Tab Icon Customizer Tabs / Icons / Apple Emoji / Upload
+    const isIconModal = state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space');
+    const syncIconModalDrafts = () => {
+      if (!state.modal) return;
+      if (state.modal.type === 'space') {
+        const nameInp = document.getElementById('sp-name');
+        const descInp = document.getElementById('sp-desc');
+        if (nameInp) state.modal.draftName = nameInp.value;
+        if (descInp) state.modal.draftDesc = descInp.value;
+      } else if (state.modal.type === 'chat-space') {
+        const nInp = document.getElementById('cs-name-input');
+        const lInp = document.getElementById('cs-letter-input');
+        const dInp = document.getElementById('cs-desc-input');
+        const afkInp = document.getElementById('cs-afk-timeout');
+        const afkCh = document.getElementById('cs-afk-ch');
+        const sysCh = document.getElementById('cs-sys-ch');
+        if (nInp) state.modal.draftName = nInp.value;
+        if (lInp) state.modal.draftLetter = lInp.value;
+        if (dInp) state.modal.draftDesc = dInp.value;
+        if (afkInp) state.modal.draftAfkMin = Math.max(0, Number(afkInp.value) || 0);
+        if (afkCh) state.modal.draftAfkCh = afkCh.value;
+        if (sysCh) state.modal.draftSystemCh = sysCh.value;
+      }
+    };
     const spTabBtn = target.closest('[data-sp-icon-tab]');
-    if (spTabBtn && state.modal && state.modal.type === 'space') {
-      const nameInp = document.getElementById('sp-name');
-      const descInp = document.getElementById('sp-desc');
-      if (nameInp) state.modal.draftName = nameInp.value;
-      if (descInp) state.modal.draftDesc = descInp.value;
+    if (spTabBtn && isIconModal) {
+      syncIconModalDrafts();
       state.modal.draftIconTab = spTabBtn.dataset.spIconTab;
       renderModal();
       return;
     }
     const spIconPick = target.closest('[data-pick-sp-icon]');
-    if (spIconPick && state.modal && state.modal.type === 'space') {
-      const nameInp = document.getElementById('sp-name');
-      const descInp = document.getElementById('sp-desc');
-      if (nameInp) state.modal.draftName = nameInp.value;
-      if (descInp) state.modal.draftDesc = descInp.value;
+    if (spIconPick && isIconModal) {
+      syncIconModalDrafts();
       state.modal.draftIconValue = spIconPick.dataset.pickSpIcon;
       renderModal();
       return;
     }
     const spEmojiCatBtn = target.closest('[data-sp-emoji-cat]');
-    if (spEmojiCatBtn && state.modal && state.modal.type === 'space') {
-      const nameInp = document.getElementById('sp-name');
-      const descInp = document.getElementById('sp-desc');
-      if (nameInp) state.modal.draftName = nameInp.value;
-      if (descInp) state.modal.draftDesc = descInp.value;
+    if (spEmojiCatBtn && isIconModal) {
+      syncIconModalDrafts();
       state.modal.draftEmojiCat = spEmojiCatBtn.dataset.spEmojiCat;
       state.modal.draftEmojiSearch = '';
       renderModal();
       return;
     }
     const spApplePick = target.closest('[data-pick-apple-emoji]');
-    if (spApplePick && state.modal && state.modal.type === 'space') {
-      const nameInp = document.getElementById('sp-name');
-      const descInp = document.getElementById('sp-desc');
-      if (nameInp) state.modal.draftName = nameInp.value;
-      if (descInp) state.modal.draftDesc = descInp.value;
+    if (spApplePick && isIconModal) {
+      syncIconModalDrafts();
       state.modal.draftEmojiChar = spApplePick.dataset.pickAppleEmoji;
       state.modal.draftEmojiImage = spApplePick.dataset.pickAppleImg || '';
       state.modal.draftIconTab = 'emoji';
@@ -6792,7 +7159,13 @@
       if (f) f.click();
       return;
     }
-    if (target.closest('#sp-reset-img-btn') && state.modal && state.modal.type === 'space') {
+    if (target.closest('#cs-upload-img-btn')) {
+      const f = document.getElementById('cs-img-file-input');
+      if (f) f.click();
+      return;
+    }
+    if ((target.closest('#sp-reset-img-btn') || target.closest('#cs-reset-img-btn')) && isIconModal) {
+      syncIconModalDrafts();
       state.modal.draftImageUrl = null;
       state.modal.draftIconTab = 'icon';
       renderModal();
@@ -7027,20 +7400,75 @@
       openChatSpaceModal(openCsSettingsBtn.dataset.openChatSpaceSettings, 'overview');
       return;
     }
+    const openCsAuditBtn = target.closest('[data-open-chat-space-audit]');
+    if (openCsAuditBtn) {
+      e.stopPropagation();
+      openChatSpaceModal(openCsAuditBtn.dataset.openChatSpaceAudit, 'audit');
+      return;
+    }
     if (target.closest('#create-chat-space-btn')) {
       openChatSpaceModal(null, 'overview');
       return;
     }
     const csTabBtn = target.closest('[data-cs-tab]');
     if (csTabBtn && state.modal && state.modal.type === 'chat-space') {
-      const nInp = document.getElementById('cs-name-input');
-      const lInp = document.getElementById('cs-letter-input');
-      const dInp = document.getElementById('cs-desc-input');
-      if (nInp) state.modal.draftName = nInp.value;
-      if (lInp) state.modal.draftLetter = lInp.value;
-      if (dInp) state.modal.draftDesc = dInp.value;
+      syncIconModalDrafts();
       state.modal.activeTab = csTabBtn.dataset.csTab;
       renderModal();
+      return;
+    }
+    const afkPresetBtn = target.closest('[data-afk-preset]');
+    if (afkPresetBtn && state.modal && state.modal.type === 'chat-space') {
+      syncIconModalDrafts();
+      state.modal.draftAfkMin = Number(afkPresetBtn.dataset.afkPreset) || 0;
+      renderModal();
+      return;
+    }
+    const auditRangeBtn = target.closest('[data-audit-range]');
+    if (auditRangeBtn && state.modal && state.modal.type === 'chat-space') {
+      state.modal.auditRange = auditRangeBtn.dataset.auditRange;
+      state.modal.auditDateFrom = '';
+      state.modal.auditDateTo = '';
+      renderModal();
+      return;
+    }
+    if (target.closest('#clear-audit-log-btn') && state.modal && state.modal.type === 'chat-space') {
+      const srv = getActiveServer();
+      const cs = getChatSpaces(srv).find((s) => s.id === state.modal.chatSpaceId);
+      if (cs && canEdit(getChatSpaceAccess(cs, state.activeRoleId))) {
+        if (window.confirm(`Очистить весь журнал действий сервера «${cs.name}»?`)) {
+          cs.auditLog = [];
+          renderModal();
+          showToast('Журнал действий очищен', 'info');
+        }
+      }
+      return;
+    }
+    if (target.closest('#open-delete-cs-confirm-btn') && state.modal && state.modal.type === 'chat-space') {
+      syncIconModalDrafts();
+      state.modal.confirmDeleteOpen = true;
+      state.modal.confirmDeleteText = '';
+      renderModal();
+      return;
+    }
+    if ((target.closest('#cancel-delete-cs-confirm-btn') || target.closest('#cancel-delete-cs-confirm-btn-2')) && state.modal && state.modal.type === 'chat-space') {
+      state.modal.confirmDeleteOpen = false;
+      state.modal.confirmDeleteText = '';
+      renderModal();
+      return;
+    }
+    if (target.closest('#confirm-delete-cs-btn') && state.modal && state.modal.type === 'chat-space') {
+      const srv = getActiveServer();
+      const spaces = getChatSpaces(srv);
+      const targetCs = spaces.find((s) => s.id === state.modal.chatSpaceId);
+      if (spaces.length > 1 && targetCs && String(state.modal.confirmDeleteText || '').trim() === targetCs.name) {
+        srv.chatSpaces = spaces.filter((s) => s.id !== targetCs.id);
+        state.activeChatSpaceId = null;
+        state.activeChannelId = null;
+        closeModal();
+        renderAll();
+        showToast(`Сервер «${targetCs.name}» удалён`, 'warning');
+      }
       return;
     }
     const csPermBtn = target.closest('[data-cs-draft-perm]');
@@ -7082,7 +7510,7 @@
         state.activeChannelId = null;
         closeModal();
         renderAll();
-        showToast(`Сервер общения «${gone ? gone.name : ''}» удалён`, 'warning');
+        showToast(`Сервер «${gone ? gone.name : ''}» удалён`, 'warning');
       }
       return;
     }
@@ -7510,13 +7938,30 @@
       return;
     }
 
-    if (e.target.id === 'sp-img-file-input' && state.modal && state.modal.type === 'space') {
+    if ((e.target.id === 'sp-img-file-input' || e.target.id === 'cs-img-file-input') && state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space')) {
       const file = e.target.files && e.target.files[0];
       if (file) {
         const reader = new FileReader();
         reader.onload = () => { state.modal.draftImageUrl = reader.result; state.modal.draftIconTab = 'image'; renderModal(); };
         reader.readAsDataURL(file);
       }
+      return;
+    }
+    if (e.target.id === 'audit-user-filter' && state.modal && state.modal.type === 'chat-space') {
+      state.modal.auditUser = e.target.value;
+      renderChatSpaceAuditListOnly();
+      return;
+    }
+    if (e.target.id === 'audit-cat-filter' && state.modal && state.modal.type === 'chat-space') {
+      state.modal.auditCategory = e.target.value;
+      renderChatSpaceAuditListOnly();
+      return;
+    }
+    if ((e.target.id === 'audit-date-from' || e.target.id === 'audit-date-to') && state.modal && state.modal.type === 'chat-space') {
+      if (e.target.id === 'audit-date-from') state.modal.auditDateFrom = e.target.value;
+      else state.modal.auditDateTo = e.target.value;
+      state.modal.auditRange = 'all';
+      renderChatSpaceAuditListOnly();
       return;
     }
 
@@ -7569,9 +8014,41 @@
       renderMainCanvas();
       return;
     }
-    if (e.target.id === 'sp-emoji-search' && state.modal && state.modal.type === 'space') {
+    if (e.target.id === 'sp-emoji-search' && state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space')) {
       state.modal.draftEmojiSearch = e.target.value;
       renderSpaceEmojiGridOnly();
+      return;
+    }
+    if (e.target.id === 'audit-search-input' && state.modal && state.modal.type === 'chat-space') {
+      state.modal.auditSearch = e.target.value;
+      renderChatSpaceAuditListOnly();
+      return;
+    }
+    if (e.target.id === 'delete-cs-confirm-input' && state.modal && state.modal.type === 'chat-space') {
+      state.modal.confirmDeleteText = e.target.value;
+      const srv = getActiveServer();
+      const cs = getChatSpaces(srv).find((s) => s.id === state.modal.chatSpaceId);
+      const confirmBtn = document.getElementById('confirm-delete-cs-btn');
+      if (confirmBtn && cs) confirmBtn.disabled = e.target.value.trim() !== cs.name;
+      return;
+    }
+    if (e.target.id === 'cs-afk-timeout' && state.modal && state.modal.type === 'chat-space') {
+      state.modal.draftAfkMin = Math.max(0, Number(e.target.value) || 0);
+      return;
+    }
+    if (e.target.id === 'cs-custom-color' && state.modal && state.modal.type === 'chat-space') {
+      state.modal.draftColor = e.target.value;
+      const nInp = document.getElementById('cs-name-input');
+      const dInp = document.getElementById('cs-desc-input');
+      if (nInp) state.modal.draftName = nInp.value;
+      if (dInp) state.modal.draftDesc = dInp.value;
+      renderModal();
+      return;
+    }
+    if (e.target.id === 'cs-letter-input' && state.modal && state.modal.type === 'chat-space') {
+      state.modal.draftLetter = e.target.value || 'С';
+      const prevBar = document.querySelector('.sp-preview-bar .cu-space-avatar');
+      if (prevBar) prevBar.textContent = (state.modal.draftLetter || 'С').toUpperCase();
       return;
     }
     if (e.target.id === 'obs-search-input') {
@@ -7704,9 +8181,11 @@
         found.channel.memberNicknames = found.channel.memberNicknames || {};
         if (val) {
           found.channel.memberNicknames[uid] = val;
+          appendChatAuditLog(found.chatSpace, 'voice', `#${found.channel.name}`, 'Смена ника в канале', `Участнику ${getUser(uid).name} установлен ник «${val}» в канале #${found.channel.name}.`);
           showToast(`Ник в канале #${found.channel.name}: «${val}»`, 'success');
         } else {
           delete found.channel.memberNicknames[uid];
+          appendChatAuditLog(found.chatSpace, 'voice', `#${found.channel.name}`, 'Сброс ника в канале', `Участнику ${getUser(uid).name} сброшен локальный ник в канале #${found.channel.name}.`);
           showToast('Локальный ник сброшен на основной', 'info');
         }
         renderModal();
@@ -8115,7 +8594,7 @@
       const dInp = document.getElementById('cs-desc-input');
       const sysInp = document.getElementById('cs-sys-ch');
       const afkInp = document.getElementById('cs-afk-ch');
-      const afkMinInp = document.getElementById('cs-afk-min');
+      const afkMinInp = document.getElementById('cs-afk-timeout');
       const notfInp = document.getElementById('cs-notify');
       const crInp = document.getElementById('cs-allow-create');
       const mnInp = document.getElementById('cs-allow-mention');
@@ -8124,12 +8603,20 @@
       if (!name) return;
       const shortLetter = (lInp ? lInp.value : m.draftLetter || name[0]).trim() || name[0].toUpperCase();
       const desc = (dInp ? dInp.value : m.draftDesc || '').trim();
+      const iconType =
+        m.draftIconTab === 'image' && m.draftImageUrl
+          ? 'image'
+          : m.draftIconTab === 'emoji'
+          ? 'emoji'
+          : m.draftIconTab === 'letter'
+          ? 'letter'
+          : 'icon';
       const perms = Object.assign({ owner: 'edit' }, m.draftPerms);
       const isPrivate = Object.entries(perms).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
       const nextSettings = {
         systemChannelId: sysInp ? sysInp.value : m.draftSystemCh || '',
         afkChannelId: afkInp ? afkInp.value : m.draftAfkCh || '',
-        afkTimeoutMin: afkMinInp ? Number(afkMinInp.value) : Number(m.draftAfkMin || 15),
+        afkTimeoutMin: afkMinInp ? Math.max(0, Number(afkMinInp.value) || 0) : Math.max(0, Number(m.draftAfkMin) || 0),
         defaultNotify: notfInp ? notfInp.value : m.draftNotify || 'mentions',
         allowMemberCreateChannels: crInp ? crInp.checked : Boolean(m.draftAllowCreate),
         allowMentionAll: mnInp ? mnInp.checked : Boolean(m.draftAllowMentionAll)
@@ -8139,61 +8626,102 @@
       if (m.chatSpaceId) {
         const cs = spaces.find((s) => s.id === m.chatSpaceId);
         if (cs) {
+          const oldName = cs.name;
           cs.name = name;
           cs.shortLetter = shortLetter;
           cs.color = m.draftColor || cs.color;
+          cs.iconType = iconType;
+          cs.iconValue = m.draftIconValue || 'users';
+          cs.emojiChar = m.draftEmojiChar || '💬';
+          cs.emojiImage = m.draftEmojiImage || '1f4ac.png';
+          cs.imageDataUrl = m.draftImageUrl || null;
           cs.description = desc;
           cs.isPrivate = isPrivate;
           cs.permissions = perms;
           cs.userOverrides = JSON.parse(JSON.stringify(m.draftUserOverrides || []));
           cs.settings = nextSettings;
+          appendChatAuditLog(
+            cs,
+            'system',
+            cs.name,
+            oldName !== name ? 'Переименование и настройка сервера' : 'Обновление настроек сервера',
+            `Сохранены настройки сервера «${name}» (AFK: ${nextSettings.afkTimeoutMin} мин).`
+          );
         }
         closeModal();
         renderAll();
-        showToast(`Сервер общения «${name}» обновлён`, 'success');
+        showToast(`Сервер «${name}» обновлён`, 'success');
       } else {
         const csId = `cs-${Date.now()}`;
+        const sysId = `ch-${Date.now()}-sys`;
+        const tId = `ch-${Date.now()}-gen`;
         const vId = `ch-${Date.now()}-v`;
-        const tId = `ch-${Date.now()}-t`;
         const newCs = {
           id: csId,
           name,
           shortLetter,
           color: m.draftColor || '#7b68ee',
-          description: desc || `Сервер общения «${name}»`,
+          iconType,
+          iconValue: m.draftIconValue || 'users',
+          emojiChar: m.draftEmojiChar || '💬',
+          emojiImage: m.draftEmojiImage || '1f4ac.png',
+          imageDataUrl: m.draftImageUrl || null,
+          description: desc || `Сервер «${name}»`,
           isPrivate,
           permissions: perms,
           userOverrides: JSON.parse(JSON.stringify(m.draftUserOverrides || [])),
-          settings: Object.assign(nextSettings, { systemChannelId: tId, afkChannelId: vId }),
+          settings: Object.assign(nextSettings, { systemChannelId: sysId }),
+          auditLog: [
+            {
+              id: `aud-${Date.now()}`,
+              date: '2026-12-17',
+              time: 'Сейчас',
+              category: 'system',
+              actorId: getCurrentSimUser().id,
+              targetLabel: name,
+              actionTitle: 'Создание сервера',
+              message: `Создан сервер «${name}» с каналами #системный, #общий и 🔊 Основной голосовой.`
+            }
+          ],
           channels: [
             {
-              id: vId,
+              id: sysId,
               chatSpaceId: csId,
-              name: 'Общая голосовая',
-              kind: 'voice',
-              category: 'Голосовые каналы',
-              topic: `Голосовая комната сервера ${name}`,
+              name: 'системный',
+              kind: 'text',
+              isSystemDefault: true,
+              category: 'СИСТЕМНЫЕ',
+              topic: 'Системные уведомления, входы участников и события сервера',
               isPrivate,
               permissions: Object.assign({}, perms),
               userOverrides: [],
               discordPerms: {},
               discordUserOverrides: [],
+              memberNicknames: {},
               activeVoiceUserIds: [],
               hasUnread: false,
-              messages: []
+              messages: [
+                {
+                  id: `m-sys-${Date.now()}`,
+                  authorId: getCurrentSimUser().id,
+                  time: 'Только что',
+                  text: `Сервер **${name}** создан! Системные уведомления приходят сюда (канал можно настроить или удалить).`
+                }
+              ]
             },
             {
               id: tId,
               chatSpaceId: csId,
-              name: 'общий-чат',
+              name: 'общий',
               kind: 'text',
               category: 'Текстовые каналы',
-              topic: `Стартовый чат сервера «${name}»`,
+              topic: `Основной чат сервера «${name}»`,
               isPrivate,
               permissions: Object.assign({}, perms),
               userOverrides: [],
               discordPerms: {},
               discordUserOverrides: [],
+              memberNicknames: {},
               activeVoiceUserIds: [],
               hasUnread: false,
               messages: [
@@ -8202,9 +8730,26 @@
                   authorId: 'gemini-agent',
                   time: 'Только что',
                   modelTag: 'Gemini',
-                  text: `Создан новый Discord-сервер общения **${name}**!`
+                  text: `Добро пожаловать на сервер **${name}**!`
                 }
               ]
+            },
+            {
+              id: vId,
+              chatSpaceId: csId,
+              name: 'Основной голосовой',
+              kind: 'voice',
+              category: 'Голосовые каналы',
+              topic: `Голосовая комната сервера ${name}`,
+              isPrivate,
+              permissions: Object.assign({}, perms),
+              userOverrides: [],
+              discordPerms: {},
+              discordUserOverrides: [],
+              memberNicknames: {},
+              activeVoiceUserIds: [],
+              hasUnread: false,
+              messages: []
             }
           ]
         };
@@ -8213,7 +8758,7 @@
         state.activeChannelId = tId;
         closeModal();
         renderAll();
-        showToast(`Создан сервер общения «${name}»`, 'success');
+        showToast(`Создан сервер «${name}»`, 'success');
       }
       return;
     }
@@ -8268,6 +8813,7 @@
         };
         channels.push(newCh);
         state.activeChannelId = newCh.id;
+        appendChatAuditLog(getActiveChatSpace(srv), 'channels', `${kind === 'voice' ? '🔊 ' : '#'}${cleanName}`, 'Создание канала', `Создан ${kind === 'voice' ? 'голосовой' : 'текстовый'} канал «${cleanName}».`);
         closeModal();
         renderAll();
         showToast(`Канал ${kind === 'voice' ? '🔊 ' : '#'}${cleanName} создан`, 'success');

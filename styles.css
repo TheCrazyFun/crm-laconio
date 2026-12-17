@@ -5404,3 +5404,149 @@ body.compact-cards .ai-task-card {
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
+
+/* ==========================================================================
+   Server Settings: Bottom-Left Delete, Custom AFK, Audit Log (Журнал действий)
+   ========================================================================== */
+
+.btn-danger-outline {
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  background: transparent;
+  color: var(--cu-red-text);
+  margin-right: auto;
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--cu-red);
+  border-color: var(--cu-red);
+  color: #ffffff;
+}
+
+.btn-danger-solid {
+  border: 1px solid var(--cu-red);
+  background: var(--cu-red);
+  color: #ffffff;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.afk-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.afk-input-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.afk-input-row input[type="number"] {
+  width: 96px;
+}
+
+.afk-presets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.afk-preset-pill {
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.afk-preset-pill:hover {
+  border-color: var(--cu-purple);
+  color: var(--text-primary);
+}
+
+.afk-preset-pill.active {
+  background: var(--cu-purple-soft);
+  border-color: var(--cu-purple);
+  color: var(--cu-purple-text);
+}
+
+.audit-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.audit-filters-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.audit-filters-row .form-input,
+.audit-filters-row .form-select {
+  padding: 5px 8px;
+  font-size: 11.5px;
+}
+
+.audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+.audit-row {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.audit-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audit-cat-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.audit-cat-members { background: rgba(16, 185, 129, 0.14); color: var(--cu-green-text); }
+.audit-cat-channels { background: var(--cu-purple-soft); color: var(--cu-purple-text); }
+.audit-cat-voice { background: var(--cu-blue-soft); color: var(--cu-blue); }
+.audit-cat-system { background: var(--cu-amber-soft); color: var(--cu-amber-text); }
+
+.delete-confirm-box {
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: var(--cu-red-soft);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

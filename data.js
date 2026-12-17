@@ -167,7 +167,7 @@
         { time: "14:15:08", level: "INFO", source: "CulinaryCore", message: "Загружена YAML-схема stations/fermentation.yml (ожидает аппрува в DEV-107)" },
         { time: "14:02:51", level: "GIT", source: "Claude-Agent", message: "Ветка fix/press-output-lock (e19f02a): добавлена атомарная блокировка вывода Пресса Т2" },
         { time: "13:58:10", level: "ERR", source: "Factories", message: "Обнаружена попытка конкурентной выгрузки Пресса Т2 двумя воронками — заблокировано патчем DEV-104" },
-        { time: "13:40:00", level: "MCP", source: "DiscordTickets", message: "Агрегировано 14 жалоб игроков на рецепт «Усиленного стального каркаса» -> DEV-101" }
+        { time: "13:40:00", level: "MCP", source: "TicketBridge", message: "Агрегировано 14 жалоб игроков на рецепт «Усиленного стального каркаса» -> DEV-101" }
       ]
     },
     spaces: [
@@ -573,7 +573,7 @@
         id: "dev-101",
         code: "DEV-101",
         title: "Перебалансировать крафт «Усиленного стального каркаса» в Заводе",
-        description: "Игроки массово жалуются в Discord, что текущий рецепт в Гидравлическом прессе Т2 (12× Титановая пластина + 32× Коксующийся уголь) требует 4 часа фарма ради одного узла. Нужно снизить стоимость и синхронизировать таблицу в Базе знаний.",
+        description: "Игроки массово жалуются в тикетах, что текущий рецепт в Гидравлическом прессе Т2 (12× Титановая пластина + 32× Коксующийся уголь) требует 4 часа фарма ради одного узла. Нужно снизить стоимость и синхронизировать таблицу в Базе знаний.",
         status: "backlog",
         priority: "critical",
         branchId: "b-dev-board",
@@ -871,7 +871,7 @@
       {
         id: "dev-106",
         code: "DEV-106",
-        title: "Сводка жалоб комьюнити на порог входа в Заводы Т2 (из Discord)",
+        title: "Сводка жалоб комьюнити на порог входа в Заводы Т2 (из канала тикетов)",
         description: "Автоматическая агрегация тикетов модерации через MCP: игроки-одиночки и малые группы жалуются на слишком резкий скачок стоимости между Доменной печью Т1 и Прессом Т2.",
         status: "backlog",
         priority: "high",
@@ -2351,8 +2351,8 @@
         { time: "15:09:18", level: "WARN", source: "GrimAC", message: "Игрок Kestrel_PvP кикнут (Simulation, VL=14) во время полёта на элитрах -> PVP-205" },
         { time: "14:55:41", level: "ERR", source: "RaidExplosions", message: "Массовый взрыв (64 ТНТ) в чанке (412, -210): MSPT скачок до 47.4ms -> PVP-203" },
         { time: "14:32:00", level: "MCP", source: "AntigravityMCP", message: "Создан MCP-алерт PVP-202 по серии проникновений через угол щита" },
-        { time: "14:10:12", level: "INFO", source: "BloodMoon", message: "Босс-бар обратного отсчёта синхронизирован с Discord-анонсом" },
-        { time: "13:50:44", level: "MCP", source: "DiscordTickets", message: "9 кланов сообщили о завышенной цене подпитки Щита Т2 -> PVP-201" }
+        { time: "14:10:12", level: "INFO", source: "BloodMoon", message: "Босс-бар обратного отсчёта синхронизирован с серверным анонсом" },
+        { time: "13:50:44", level: "MCP", source: "TicketBridge", message: "9 кланов сообщили о завышенной цене подпитки Щита Т2 -> PVP-201" }
       ]
     },
     spaces: [
@@ -2777,7 +2777,7 @@
       {
         id: "pvp-204",
         code: "PVP-204",
-        title: "Добавить таймер «Кровавой Луны» в босс-бар и анонс в Discord",
+        title: "Добавить таймер «Кровавой Луны» в босс-бар и анонс в чат",
         description: "Игроки должны видеть обратный отсчёт за 30 минут до начала ночного PvP-ивента.",
         status: "done",
         priority: "medium",
@@ -5066,60 +5066,261 @@
       if (chVEvents) chVEvents.hasUnread = false;
       if (chVDev) chVDev.hasUnread = false;
 
+      function makeSystemChannel(id, spacePerms, serverName) {
+        var sysPerms = {};
+        ["owner", "partner", "coder", "designer", "moderator"].forEach(function (r) {
+          var base = (spacePerms && spacePerms[r]) || "none";
+          if (base === "none") sysPerms[r] = "none";
+          else if (r === "owner" || r === "partner") sysPerms[r] = "edit";
+          else sysPerms[r] = "view";
+        });
+        return {
+          id: id,
+          name: "системный",
+          kind: "text",
+          isSystemDefault: true,
+          category: "СИСТЕМНЫЕ",
+          topic: "Системные уведомления, входы участников и события сервера",
+          isPrivate: sysPerms.designer === "none" || sysPerms.moderator === "none",
+          permissions: sysPerms,
+          userOverrides: [],
+          activeVoiceUserIds: [],
+          hasUnread: false,
+          messages: [
+            {
+              id: id + "-m1",
+              authorId: "gemini-agent",
+              time: "08 окт, 14:22",
+              modelTag: "Система",
+              text: "Сервер «" + serverName + "» инициализирован. Все события состава, прав и каналов фиксируются в Журнале действий.",
+              isAI: true,
+              linkedTaskCode: null,
+              linkedKbId: null
+            }
+          ]
+        };
+      }
+
+      var chRpgMainSys = makeSystemChannel("ch-rpg-main-sys", { owner: "edit", partner: "edit", coder: "comment", designer: "comment", moderator: "comment" }, "Laconio · Общий штаб");
+      var chRpgDevSys = makeSystemChannel("ch-rpg-dev-sys", { owner: "edit", partner: "view", coder: "edit", designer: "none", moderator: "none" }, "Сервер разработчиков");
+      var chRpgDesignSys = makeSystemChannel("ch-rpg-design-sys", { owner: "edit", partner: "edit", coder: "comment", designer: "edit", moderator: "comment" }, "Дизайн и ивенты");
+
       return [
         {
           id: "cs-rpg-main",
           name: "Laconio · Общий штаб",
           shortLetter: "Ш",
+          iconType: "icon",
+          iconValue: "users",
           color: "#7b68ee",
-          description: "Главный сервер общения всей команды Laconio RPG: планёрки, новости и модерация.",
+          description: "Главный сервер всей команды Laconio RPG: планёрки, новости и модерация.",
           isPrivate: false,
           permissions: { owner: "edit", partner: "edit", coder: "comment", designer: "comment", moderator: "comment" },
           userOverrides: [],
           settings: {
-            systemChannelId: "ch-rpg-news",
-            afkChannelId: "ch-rpg-v-staff",
-            afkTimeoutMin: 15,
+            systemChannelId: "ch-rpg-main-sys",
+            afkChannelId: "",
+            afkTimeoutMin: 0,
             defaultNotify: "mentions",
             allowMemberCreateChannels: false
           },
-          channels: [chVStaff, chVEvents, chGeneral, chNews, chMod].filter(Boolean)
+          auditLog: [
+            {
+              id: "al-rpg-m1",
+              date: "2026-10-08",
+              time: "14:22",
+              category: "system",
+              actorId: "u-alexey",
+              targetLabel: "Laconio · Общий штаб",
+              actionTitle: "Создан сервер",
+              message: "Инициализирован основной сервер команды и канал #системный."
+            },
+            {
+              id: "al-rpg-m2",
+              date: "2026-10-19",
+              time: "16:05",
+              category: "members",
+              actorId: "u-alexey",
+              targetLabel: "Елена Тихонова (@elena)",
+              actionTitle: "Назначена роль «Модератор»",
+              message: "Участник присоединился к серверу и получил права модерации жалоб."
+            },
+            {
+              id: "al-rpg-m3",
+              date: "2026-10-29",
+              time: "19:05",
+              category: "channels",
+              actorId: "u-dmitry",
+              targetLabel: "#жалобы-и-модерация",
+              actionTitle: "Обновлены права канала",
+              message: "Доступ закрыт для роли «Дизайнер»; включено чтение для «Кодер»."
+            },
+            {
+              id: "al-rpg-m4",
+              date: "2026-11-14",
+              time: "11:40",
+              category: "members",
+              actorId: "u-ivan",
+              targetLabel: "Иван Морозов (@ivan)",
+              actionTitle: "Изменён ник в канале #общий-чат",
+              message: "Установлен канальный ник «Инженер Заводов» (основное имя без изменений)."
+            },
+            {
+              id: "al-rpg-m5",
+              date: "2026-12-02",
+              time: "18:15",
+              category: "voice",
+              actorId: "u-maksim",
+              targetLabel: "🔊 Штаб и планёрки",
+              actionTitle: "Серверный мут участника",
+              message: "Выдан временный Server Mute во время записи анонса ивента, затем снят."
+            },
+            {
+              id: "al-rpg-m6",
+              date: "2026-12-16",
+              time: "21:30",
+              category: "channels",
+              actorId: "u-alexey",
+              targetLabel: "#новости-и-объявления",
+              actionTitle: "Создан канал новостей",
+              message: "Вынесены официальные анонсы патчей в отдельный канал только для чтения."
+            },
+            {
+              id: "al-rpg-m7",
+              date: "2026-12-17",
+              time: "03:10",
+              category: "system",
+              actorId: "u-alexey",
+              targetLabel: "Настройки AFK",
+              actionTitle: "Обновлены настройки сервера",
+              message: "AFK-канал отключён по умолчанию (таймаут 0 мин)."
+            }
+          ],
+          channels: [chRpgMainSys, chVStaff, chVEvents, chGeneral, chNews, chMod].filter(Boolean)
         },
         {
           id: "cs-rpg-dev",
           name: "Сервер разработчиков",
           shortLetter: "Р",
+          iconType: "icon",
+          iconValue: "code",
           color: "#3b82f6",
           description: "Закрытый инженерный сервер: код плагинов, профайлер TPS, MCP-логи и релизы.",
           isPrivate: true,
           permissions: { owner: "edit", partner: "view", coder: "edit", designer: "none", moderator: "none" },
           userOverrides: [],
           settings: {
-            systemChannelId: "ch-rpg-ai",
-            afkChannelId: "ch-rpg-v-dev",
-            afkTimeoutMin: 15,
+            systemChannelId: "ch-rpg-dev-sys",
+            afkChannelId: "",
+            afkTimeoutMin: 0,
             defaultNotify: "mentions",
             allowMemberCreateChannels: true
           },
-          channels: [chVDev, chDev, chAi, chReleases].filter(Boolean)
+          auditLog: [
+            {
+              id: "al-rpg-d1",
+              date: "2026-10-12",
+              time: "10:15",
+              category: "system",
+              actorId: "u-alexey",
+              targetLabel: "Сервер разработчиков",
+              actionTitle: "Приватный доступ включён",
+              message: "Сервер скрыт от ролей «Дизайнер» и «Модератор»."
+            },
+            {
+              id: "al-rpg-d2",
+              date: "2026-11-05",
+              time: "15:40",
+              category: "channels",
+              actorId: "u-ivan",
+              targetLabel: "#ai-и-mcp-логи",
+              actionTitle: "Создан канал MCP-логов",
+              message: "Подключён поток событий авто-синхронизации БЗ и профайлера localhost:25565."
+            },
+            {
+              id: "al-rpg-d3",
+              date: "2026-11-28",
+              time: "20:10",
+              category: "members",
+              actorId: "u-sergey",
+              targetLabel: "Сергей Крылов (@username4)",
+              actionTitle: "Изменён ник в канале #разработка-и-код",
+              message: "Установлен канальный ник «Оптимизатор TPS»."
+            },
+            {
+              id: "al-rpg-d4",
+              date: "2026-12-10",
+              time: "13:05",
+              category: "channels",
+              actorId: "u-alexey",
+              targetLabel: "🔊 Разбор крафтов и кода",
+              actionTitle: "Добавлено переопределение для @ivan",
+              message: "Ивану выданы права модерации голоса и управления комнатой."
+            },
+            {
+              id: "al-rpg-d5",
+              date: "2026-12-16",
+              time: "22:45",
+              category: "channels",
+              actorId: "u-ivan",
+              targetLabel: "#релизы-и-фиксы",
+              actionTitle: "Создан релизный канал",
+              message: "Добавлен канал сборок и ченджлогов патча v2.4.2."
+            }
+          ],
+          channels: [chRpgDevSys, chVDev, chDev, chAi, chReleases].filter(Boolean)
         },
         {
           id: "cs-rpg-design",
           name: "Дизайн и ивенты",
           shortLetter: "Д",
+          iconType: "icon",
+          iconValue: "palette",
           color: "#ec4899",
           description: "Творческий сервер: сценарии ивентов, 3D-ассеты, референсы и постройка арен.",
           isPrivate: true,
           permissions: { owner: "edit", partner: "edit", coder: "comment", designer: "edit", moderator: "comment" },
           userOverrides: [],
           settings: {
-            systemChannelId: "ch-rpg-design",
-            afkChannelId: "ch-rpg-v-design",
-            afkTimeoutMin: 15,
+            systemChannelId: "ch-rpg-design-sys",
+            afkChannelId: "",
+            afkTimeoutMin: 0,
             defaultNotify: "mentions",
             allowMemberCreateChannels: true
           },
-          channels: [chVDesign, chDesign, chRefs].filter(Boolean)
+          auditLog: [
+            {
+              id: "al-rpg-ds1",
+              date: "2026-10-20",
+              time: "12:00",
+              category: "system",
+              actorId: "u-alina",
+              targetLabel: "Дизайн и ивенты",
+              actionTitle: "Создан творческий сервер",
+              message: "Подготовлено рабочее пространство для «Ярмарки Урожая» и 3D-ассетов."
+            },
+            {
+              id: "al-rpg-ds2",
+              date: "2026-11-18",
+              time: "17:30",
+              category: "channels",
+              actorId: "u-alina",
+              targetLabel: "#референсы-и-арены",
+              actionTitle: "Создан канал референсов",
+              message: "Открыт обмен скриншотами и схемами арен для зимнего сезона."
+            },
+            {
+              id: "al-rpg-ds3",
+              date: "2026-12-14",
+              time: "19:20",
+              category: "members",
+              actorId: "u-dmitry",
+              targetLabel: "Роль «Модератор»",
+              actionTitle: "Открыто комментирование ивентов",
+              message: "Модераторам разрешено участвовать в обсуждении расписания событий."
+            }
+          ],
+          channels: [chRpgDesignSys, chVDesign, chDesign, chRefs].filter(Boolean)
         }
       ];
     }
@@ -5136,42 +5337,151 @@
       if (anBal) anBal.hasUnread = true;
       if (anAc) anAc.hasUnread = true;
 
+      var chAnMainSys = {
+        id: "ch-an-main-sys",
+        name: "системный",
+        kind: "text",
+        isSystemDefault: true,
+        category: "СИСТЕМНЫЕ",
+        topic: "Системные уведомления, входы участников и события сервера",
+        isPrivate: false,
+        permissions: { owner: "edit", partner: "edit", coder: "view", designer: "view", moderator: "view" },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        hasUnread: false,
+        messages: [
+          {
+            id: "ch-an-main-sys-m1",
+            authorId: "gemini-agent",
+            time: "15 окт, 11:00",
+            modelTag: "Система",
+            text: "Сервер «Anarchy · Общий штаб» готов к работе. Вайп #7 отслеживается в Журнале действий.",
+            isAI: true,
+            linkedTaskCode: null,
+            linkedKbId: null
+          }
+        ]
+      };
+      var chAnSecSys = {
+        id: "ch-an-sec-sys",
+        name: "системный",
+        kind: "text",
+        isSystemDefault: true,
+        category: "СИСТЕМНЫЕ",
+        topic: "Системные уведомления, входы участников и события сервера",
+        isPrivate: true,
+        permissions: { owner: "edit", partner: "edit", coder: "view", designer: "none", moderator: "view" },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        hasUnread: false,
+        messages: [
+          {
+            id: "ch-an-sec-sys-m1",
+            authorId: "claude-agent",
+            time: "01 нояб, 09:15",
+            modelTag: "Система",
+            text: "Сервер «Античит и модерация» активирован. Приватные алерты GrimAC логируются автоматически.",
+            isAI: true,
+            linkedTaskCode: null,
+            linkedKbId: "kb-an-anticheat"
+          }
+        ]
+      };
+
       return [
         {
           id: "cs-an-main",
           name: "Anarchy · Общий штаб",
           shortLetter: "A",
+          iconType: "icon",
+          iconValue: "sword",
           color: "#ef4444",
-          description: "Оперативный сервер общения команды Laconio Anarchy PvP.",
+          description: "Оперативный сервер команды Laconio Anarchy PvP.",
           isPrivate: false,
           permissions: { owner: "edit", partner: "edit", coder: "edit", designer: "comment", moderator: "comment" },
           userOverrides: [],
           settings: {
-            systemChannelId: "ch-an-general",
-            afkChannelId: "ch-an-v-staff",
-            afkTimeoutMin: 15,
+            systemChannelId: "ch-an-main-sys",
+            afkChannelId: "",
+            afkTimeoutMin: 0,
             defaultNotify: "mentions",
             allowMemberCreateChannels: false
           },
-          channels: [anVStaff, anGen, anBal].filter(Boolean)
+          auditLog: [
+            {
+              id: "al-an-m1",
+              date: "2026-10-15",
+              time: "11:00",
+              category: "system",
+              actorId: "u-alexey",
+              targetLabel: "Anarchy · Общий штаб",
+              actionTitle: "Создан сервер Anarchy PvP",
+              message: "Развёрнуты каналы для координации вайпов и рейдов."
+            },
+            {
+              id: "al-an-m2",
+              date: "2026-11-22",
+              time: "20:05",
+              category: "channels",
+              actorId: "u-dmitry",
+              targetLabel: "#pvp-баланс-и-рейды",
+              actionTitle: "Создан канал баланса рейдов",
+              message: "Вынесены обсуждения стоимости клановых щитов и Кровавой Луны."
+            },
+            {
+              id: "al-an-m3",
+              date: "2026-12-16",
+              time: "19:40",
+              category: "voice",
+              actorId: "u-maksim",
+              targetLabel: "🔊 Штаб PvP",
+              actionTitle: "Кик участника из голоса",
+              message: "Отключён неактивный микрофон во время разбора ТНТ-нагрузки."
+            }
+          ],
+          channels: [chAnMainSys, anVStaff, anGen, anBal].filter(Boolean)
         },
         {
           id: "cs-an-sec",
           name: "Античит и модерация",
           shortLetter: "А",
+          iconType: "icon",
+          iconValue: "shield",
           color: "#10b981",
           description: "Закрытый сервер безопасности GrimAC, апелляций и контроля рейдов.",
           isPrivate: true,
           permissions: { owner: "edit", partner: "edit", coder: "edit", designer: "none", moderator: "edit" },
           userOverrides: [],
           settings: {
-            systemChannelId: "ch-an-anticheat",
-            afkChannelId: "ch-an-v-anticheat",
-            afkTimeoutMin: 15,
+            systemChannelId: "ch-an-sec-sys",
+            afkChannelId: "",
+            afkTimeoutMin: 0,
             defaultNotify: "all",
             allowMemberCreateChannels: false
           },
-          channels: [anVAc, anAc].filter(Boolean)
+          auditLog: [
+            {
+              id: "al-an-s1",
+              date: "2026-11-01",
+              time: "09:15",
+              category: "system",
+              actorId: "u-alexey",
+              targetLabel: "Античит и модерация",
+              actionTitle: "Закрыт доступ для роли «Дизайнер»",
+              message: "Доступ к реплеям GrimAC оставлен только админам, кодерам и модераторам."
+            },
+            {
+              id: "al-an-s2",
+              date: "2026-12-15",
+              time: "15:14",
+              category: "channels",
+              actorId: "u-sergey",
+              targetLabel: "#античит-алерты",
+              actionTitle: "Подключён вебхук RaidShields",
+              message: "Алерты обхода периметра эндер-жемчугом автоматически поступают в канал."
+            }
+          ],
+          channels: [chAnSecSys, anVAc, anAc].filter(Boolean)
         }
       ];
     }
@@ -5183,6 +5493,56 @@
     if (mgVEv) mgVEv.hasUnread = false;
     if (mgGen) mgGen.hasUnread = false;
     if (mgAr) mgAr.hasUnread = true;
+
+    var chMgMainSys = {
+      id: "ch-mg-main-sys",
+      name: "системный",
+      kind: "text",
+      isSystemDefault: true,
+      category: "СИСТЕМНЫЕ",
+      topic: "Системные уведомления, входы участников и события сервера",
+      isPrivate: false,
+      permissions: { owner: "edit", partner: "edit", coder: "view", designer: "view", moderator: "view" },
+      userOverrides: [],
+      activeVoiceUserIds: [],
+      hasUnread: false,
+      messages: [
+        {
+          id: "ch-mg-main-sys-m1",
+          authorId: "gemini-agent",
+          time: "05 нояб, 13:00",
+          modelTag: "Система",
+          text: "Сервер «Mini-Games · Штаб» запущен. Авто-сброс арен SlimeWorld подключён.",
+          isAI: true,
+          linkedTaskCode: null,
+          linkedKbId: "kb-mg-bedwars"
+        }
+      ]
+    };
+    var chMgTournSys = {
+      id: "ch-mg-tourn-sys",
+      name: "системный",
+      kind: "text",
+      isSystemDefault: true,
+      category: "СИСТЕМНЫЕ",
+      topic: "Системные уведомления, входы участников и события сервера",
+      isPrivate: true,
+      permissions: { owner: "edit", partner: "edit", coder: "view", designer: "view", moderator: "view" },
+      userOverrides: [],
+      activeVoiceUserIds: [],
+      hasUnread: false,
+      messages: [
+        {
+          id: "ch-mg-tourn-sys-m1",
+          authorId: "u-alina",
+          time: "12 нояб, 16:40",
+          text: "Создан судейский сервер для субботних кубков BedWars.",
+          isAI: false,
+          linkedTaskCode: null,
+          linkedKbId: "kb-mg-tournament"
+        }
+      ]
+    };
 
     var chMgVRef = {
       id: "ch-mg-v-ref",
@@ -5236,37 +5596,85 @@
         id: "cs-mg-main",
         name: "Mini-Games · Штаб",
         shortLetter: "M",
+        iconType: "icon",
+        iconValue: "trophy",
         color: "#10b981",
         description: "Основной сервер команды Laconio Mini-Games: арены, BedWars и ивенты.",
         isPrivate: false,
         permissions: { owner: "edit", partner: "edit", coder: "edit", designer: "edit", moderator: "comment" },
         userOverrides: [],
         settings: {
-          systemChannelId: "ch-mg-general",
-          afkChannelId: "ch-mg-v-events",
-          afkTimeoutMin: 15,
+          systemChannelId: "ch-mg-main-sys",
+          afkChannelId: "",
+          afkTimeoutMin: 0,
           defaultNotify: "mentions",
           allowMemberCreateChannels: true
         },
-        channels: [mgVEv, mgGen, mgAr].filter(Boolean)
+        auditLog: [
+          {
+            id: "al-mg-m1",
+            date: "2026-11-05",
+            time: "13:00",
+            category: "system",
+            actorId: "u-alexey",
+            targetLabel: "Mini-Games · Штаб",
+            actionTitle: "Создан сервер Mini-Games",
+            message: "Настроены каналы конструктора арен BedWars и ивент-команды."
+          },
+          {
+            id: "al-mg-m2",
+            date: "2026-12-09",
+            time: "17:20",
+            category: "channels",
+            actorId: "u-alina",
+            targetLabel: "#карты-и-арены",
+            actionTitle: "Обновлена тема канала",
+            message: "Добавлена ссылка на бенчмарк сброса SlimeWorld (1.2 сек)."
+          }
+        ],
+        channels: [chMgMainSys, mgVEv, mgGen, mgAr].filter(Boolean)
       },
       {
         id: "cs-mg-tournaments",
         name: "Турниры и судьи",
         shortLetter: "Т",
+        iconType: "icon",
+        iconValue: "star",
         color: "#0ea5e9",
         description: "Организация субботних кубков, судейство и выдача наград.",
         isPrivate: true,
         permissions: { owner: "edit", partner: "edit", coder: "view", designer: "edit", moderator: "edit" },
         userOverrides: [],
         settings: {
-          systemChannelId: "ch-mg-bracket",
-          afkChannelId: "ch-mg-v-ref",
-          afkTimeoutMin: 15,
+          systemChannelId: "ch-mg-tourn-sys",
+          afkChannelId: "",
+          afkTimeoutMin: 0,
           defaultNotify: "mentions",
           allowMemberCreateChannels: false
         },
-        channels: [chMgVRef, chMgBracket]
+        auditLog: [
+          {
+            id: "al-mg-t1",
+            date: "2026-11-12",
+            time: "16:40",
+            category: "system",
+            actorId: "u-alina",
+            targetLabel: "Турниры и судьи",
+            actionTitle: "Создан сервер судейства",
+            message: "Выделена отдельная комната для кубков выходного дня."
+          },
+          {
+            id: "al-mg-t2",
+            date: "2026-12-16",
+            time: "18:05",
+            category: "members",
+            actorId: "u-maksim",
+            targetLabel: "Елена Тихонова (@elena)",
+            actionTitle: "Добавлена в судейскую",
+            message: "Назначена судьёй полуфиналов на карте «Небесный Архипелаг»."
+          }
+        ],
+        channels: [chMgTournSys, chMgVRef, chMgBracket]
       }
     ];
   }
