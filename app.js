@@ -274,8 +274,12 @@
     obsExpandedTasks: new Set(),
     obsCollapsedSections: new Set(),
 
-    // Right Drawer & Antigravity Model state
-    rightPanelOpen: true,
+    // Right Drawer & Antigravity Model state + Responsive Shell state
+    rightPanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 1120 : true,
+    mobileNavOpen: false,
+    mobileSearchOpen: false,
+    mobileChatChannelsOpen: false,
+    mobileObsTreeOpen: false,
     rightTab: 'agent',
     activeModelId: 'gemini-4-neon',
     activeEffort: 'Medium',
@@ -905,11 +909,22 @@
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const rect = card.getBoundingClientRect();
+    const bottomSafe = vw <= 767 ? 70 : 12;
+    const topSafe = vw <= 767 ? 54 : 10;
     let left = 16;
-    let top = 16;
-    if (anchorPos && typeof anchorPos.clientX === 'number') {
+    let top = topSafe;
+    if (vw <= 600) {
+      left = Math.max(8, Math.round((vw - rect.width) / 2));
+      if (anchorPos && typeof anchorPos.clientY === 'number') {
+        top = Math.min(Math.max(topSafe, anchorPos.clientY + 10), Math.max(topSafe, vh - rect.height - bottomSafe));
+      } else if (anchorPos && typeof anchorPos.bottom === 'number') {
+        top = Math.min(Math.max(topSafe, anchorPos.bottom + 8), Math.max(topSafe, vh - rect.height - bottomSafe));
+      } else {
+        top = Math.max(topSafe, Math.round((vh - rect.height) / 2));
+      }
+    } else if (anchorPos && typeof anchorPos.clientX === 'number') {
       left = Math.min(Math.max(10, anchorPos.clientX + 12), Math.max(10, vw - rect.width - 12));
-      top = Math.min(Math.max(10, anchorPos.clientY + 12), Math.max(10, vh - rect.height - 12));
+      top = Math.min(Math.max(10, anchorPos.clientY + 12), Math.max(10, vh - rect.height - bottomSafe));
     } else if (anchorPos && typeof anchorPos.left === 'number') {
       left = anchorPos.right + 10 + rect.width <= vw - 10
         ? anchorPos.right + 10
@@ -917,7 +932,7 @@
       if (anchorPos.right + 10 + rect.width > vw - 10 && anchorPos.left - rect.width - 10 < 10) {
         left = Math.min(Math.max(10, anchorPos.left), Math.max(10, vw - rect.width - 12));
       }
-      top = Math.min(Math.max(10, anchorPos.top - 8), Math.max(10, vh - rect.height - 12));
+      top = Math.min(Math.max(10, anchorPos.top - 8), Math.max(10, vh - rect.height - bottomSafe));
     }
     card.style.left = `${left}px`;
     card.style.top = `${top}px`;
@@ -1550,6 +1565,9 @@
     ) {
       found.channel.hasUnread = false;
     }
+    if (window.innerWidth <= 960) {
+      state.mobileChatChannelsOpen = false;
+    }
     renderAll();
   }
 
@@ -1678,6 +1696,9 @@
     }
 
     state.activeVoiceChannelId = targetCh.id;
+    if (window.innerWidth <= 960) {
+      state.mobileChatChannelsOpen = false;
+    }
     state.activeChannelId = targetCh.id;
     state.voiceMuted = false;
     state.voiceDeafened = false;
@@ -1892,7 +1913,74 @@
     if (themeIcon) themeIcon.textContent = state.theme === 'light' ? '🌙' : '☀️';
     if (toggleRightBtn) toggleRightBtn.classList.toggle('active', state.rightPanelOpen);
     if (rightPanel) rightPanel.classList.toggle('collapsed', !state.rightPanelOpen);
+    syncResponsiveShell();
+    renderMobileBottomNav();
     renderSearchPopover();
+  }
+
+  function syncResponsiveShell() {
+    const appEl = document.getElementById('app');
+    const backdropEl = document.getElementById('mobile-drawer-backdrop');
+    const navBtn = document.getElementById('mobile-nav-toggle-btn');
+    const searchBtn = document.getElementById('mobile-search-toggle-btn');
+    const vw = window.innerWidth;
+
+    if (appEl) {
+      appEl.classList.toggle('mobile-nav-open', Boolean(state.mobileNavOpen));
+      appEl.classList.toggle('mobile-search-open', Boolean(state.mobileSearchOpen));
+    }
+    if (navBtn) {
+      navBtn.classList.toggle('active', Boolean(state.mobileNavOpen));
+      navBtn.setAttribute('aria-expanded', String(Boolean(state.mobileNavOpen)));
+    }
+    if (searchBtn) {
+      searchBtn.classList.toggle('active', Boolean(state.mobileSearchOpen));
+      searchBtn.setAttribute('aria-expanded', String(Boolean(state.mobileSearchOpen)));
+    }
+    if (backdropEl) {
+      const needBackdrop = (vw < 1024 && state.mobileNavOpen) || (vw < 1120 && state.rightPanelOpen);
+      backdropEl.classList.toggle('hidden', !needBackdrop);
+      backdropEl.setAttribute('aria-hidden', String(!needBackdrop));
+    }
+  }
+
+  function renderMobileBottomNav() {
+    const navEl = document.getElementById('mobile-bottom-nav');
+    if (!navEl) return;
+    const srv = getActiveServer();
+    const curLoc = findBranchLocation(state.activeBranchId);
+    const isChat = state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat');
+    const isObs = state.specialView === 'obsidian-graph';
+    const isAnalytics = state.specialView === 'server-analytics';
+    const isAiDrawer = window.innerWidth < 1120 && state.rightPanelOpen;
+    const isBoards = !isChat && !isObs && !isAnalytics && !isAiDrawer;
+    const unreadChats = getUnreadChatsCount(srv);
+
+    navEl.innerHTML = `
+      <button type="button" class="mbn-btn ${isBoards ? 'active' : ''}" data-mobile-nav="boards" aria-label="Доски и пространства">
+        ${iconSvg('kanban', 18)}
+        <span>Доски</span>
+      </button>
+      <button type="button" class="mbn-btn ${isChat && !isAiDrawer ? 'active' : ''}" data-mobile-nav="chat" aria-label="Чат и связь">
+        <span class="mbn-icon-wrap">
+          ${iconSvg('message', 18)}
+          ${unreadChats > 0 ? `<span class="mbn-badge">${unreadChats > 99 ? '99+' : unreadChats}</span>` : ''}
+        </span>
+        <span>Чат</span>
+      </button>
+      <button type="button" class="mbn-btn ${isObs && !isAiDrawer ? 'active' : ''}" data-mobile-nav="obsidian" aria-label="Карта связей">
+        ${iconSvg('network', 18)}
+        <span>Граф</span>
+      </button>
+      <button type="button" class="mbn-btn ${isAnalytics && !isAiDrawer ? 'active' : ''}" data-mobile-nav="analytics" aria-label="Состояние сервера">
+        ${iconSvg('activity', 18)}
+        <span>Сервер</span>
+      </button>
+      <button type="button" class="mbn-btn ${isAiDrawer ? 'active' : ''}" data-mobile-nav="ai" aria-label="ИИ-Агент">
+        <span class="cu-sparkle-grad" style="font-size:17px;line-height:1">✦</span>
+        <span>ИИ</span>
+      </button>
+    `;
   }
 
   // =========================================================================
@@ -2211,12 +2299,14 @@
 
   function closeQuickSearch(blurInput) {
     state.searchOpen = false;
+    state.mobileSearchOpen = false;
     const pop = document.getElementById('global-search-popover');
     if (pop) pop.classList.add('hidden');
     if (blurInput) {
       const inp = document.getElementById('global-search-input');
       if (inp) inp.blur();
     }
+    syncResponsiveShell();
   }
 
   function renderSearchPopover() {
@@ -2982,8 +3072,8 @@
               <h3 class="srv-card-title">Плагины и синхронизация с БЗ</h3>
               <span style="font-size:11.5px;color:var(--text-muted)">${(a.plugins || []).length} активных</span>
             </div>
-            <div class="kb-table-wrap">
-              <table class="kb-table">
+            <div class="kb-table-wrap srv-table-wrap">
+              <table class="kb-table srv-table">
                 <thead><tr><th>Плагин</th><th>Версия</th><th>Коммит</th><th>БЗ</th></tr></thead>
                 <tbody>
                   ${(a.plugins || [])
@@ -3683,10 +3773,13 @@
     const secConceptsOpen = !state.obsCollapsedSections.has('concepts');
 
     container.innerHTML = `
-      <div class="obs-workspace ${state.obsDarkCanvas ? '' : 'obs-light'}">
+      <div class="obs-workspace ${state.obsDarkCanvas ? '' : 'obs-light'} ${state.mobileObsTreeOpen ? 'mobile-obs-tree-open' : ''}">
         <aside class="obs-tree-pane">
           <div class="obs-tree-head">
-            <input id="obs-search-input" class="obs-search" type="search" placeholder="Найти узел..." value="${esc(state.obsSearch)}" />
+            <div style="display:flex;align-items:center;gap:6px">
+              <input id="obs-search-input" class="obs-search" type="search" placeholder="Найти узел..." value="${esc(state.obsSearch)}" style="flex:1;min-width:0" />
+              <button type="button" class="cu-icon-btn obs-mobile-only-btn" id="obs-mobile-tree-close-btn" title="Закрыть навигатор" style="color:inherit;flex-shrink:0">${iconSvg('close', 14)}</button>
+            </div>
             <div class="obs-layer-pills">
               <button type="button" class="obs-layer-pill ${state.obsLayer === 'all' ? 'active' : ''}" data-obs-layer="all">Все</button>
               <button type="button" class="obs-layer-pill ${state.obsLayer === 'wiki' ? 'active' : ''}" data-obs-layer="wiki">Вики</button>
@@ -3721,6 +3814,9 @@
 
         <section class="obs-graph-stage" id="obs-graph-stage">
           <div class="obs-floating-controls">
+            <div class="obs-ctrl-pill obs-mobile-only-btn">
+              <button type="button" class="obs-ctrl-btn obs-mobile-only-btn ${state.mobileObsTreeOpen ? 'active' : ''}" id="obs-mobile-tree-btn" data-obs-mobile-tree="1" title="Навигатор узлов">☰ Узлы</button>
+            </div>
             <div class="obs-ctrl-pill">
               <button type="button" class="obs-ctrl-btn ${state.obsMode === 'graph' ? 'active' : ''}" data-obs-mode="graph">Вся карта</button>
               <button type="button" class="obs-ctrl-btn ${state.obsMode === 'focus' ? 'active' : ''}" data-obs-mode="focus" title="Показать только связи выбранного узла">Только связи</button>
@@ -3739,7 +3835,7 @@
             </div>
           </div>
 
-          <svg id="obs-svg" class="obs-svg" viewBox="0 0 960 700" preserveAspectRatio="xMidYMid meet">
+          <svg id="obs-svg" class="obs-svg" viewBox="0 0 960 700" preserveAspectRatio="xMidYMid meet" style="touch-action:none">
             <g id="obs-viewport" transform="translate(${state.obsPanX}, ${state.obsPanY}) scale(${state.obsZoom})">
               ${edgesSvg}
               ${nodesSvg}
@@ -4056,7 +4152,7 @@
           ${
             collapsed
               ? ''
-              : `<table class="cu-list-table"><thead><tr><th style="width:38%">Задача</th><th>Источник</th><th>Ответственный</th><th>Приоритет</th><th>База знаний</th><th>Действия</th></tr></thead><tbody>${rowsHtml}</tbody></table><div class="cu-list-add-row"><button type="button" class="btn btn-ghost btn-xs" data-inline-new-task="${esc(statusId)}" ${editable ? '' : 'disabled'}>${iconSvg('plus', 12)} Добавить задачу</button></div>`
+              : `<div class="cu-list-wrap"><table class="cu-list-table"><thead><tr><th style="width:38%">Задача</th><th>Источник</th><th>Ответственный</th><th>Приоритет</th><th>База знаний</th><th>Действия</th></tr></thead><tbody>${rowsHtml}</tbody></table></div><div class="cu-list-add-row"><button type="button" class="btn btn-ghost btn-xs" data-inline-new-task="${esc(statusId)}" ${editable ? '' : 'disabled'}>${iconSvg('plus', 12)} Добавить задачу</button></div>`
           }
         </section>
       `;
@@ -4535,7 +4631,7 @@
     const headerVoiceTarget = connectedVoiceCh || voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
 
     container.innerHTML = `
-      <div class="ch-workspace ${isCompactChat ? 'chat-density-compact' : ''}">
+      <div class="ch-workspace ${isCompactChat ? 'chat-density-compact' : ''} ${state.mobileChatChannelsOpen ? 'mobile-ch-open' : ''} ${state.chatMembersOpen ? 'mobile-members-open' : ''}">
         <aside class="ch-sidebar">
           <div class="ch-sidebar-head popover-anchor">
             <button type="button" class="ch-srv-trigger" data-toggle-crumb="chat-space-side" data-ctx="chat-space" data-ctx-id="${esc(activeCs ? activeCs.id : '')}" title="Переключить сервер · ПКМ — настройка">
@@ -4545,6 +4641,7 @@
             </button>
             ${activeCs ? `<button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройка сервера «${esc(activeCs.name)}»">${iconSvg('cog', 13)}</button>` : ''}
             <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
+            <button type="button" class="cu-icon-btn ch-mobile-only-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-mobile-channels-close-btn" title="Закрыть список каналов">${iconSvg('close', 13)}</button>
             ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
           </div>
           <div class="ch-sidebar-scroll">
@@ -4587,6 +4684,7 @@
         <section class="ch-main">
           <div class="ch-header">
             <div class="ch-header-left">
+              <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="Каналы и серверы">${iconSvg('list', 13)} <span>Каналы</span></button>
               <span style="color:var(--text-muted);display:inline-flex">${activeCh && activeCh.kind === 'voice' ? iconSvg('volume', 15) : iconSvg('hash', 15)}</span>
               <span class="ch-header-title">${esc(activeCh ? activeCh.name : 'Чат')}</span>
               ${activeCh && activeCh.topic ? `<span class="ch-header-topic" title="${esc(activeCh.topic)}">${esc(activeCh.topic)}</span>` : ''}
@@ -6940,8 +7038,9 @@
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const rect = menu.getBoundingClientRect();
+    const bottomPad = vw <= 767 ? 68 : 10;
     const left = Math.min(Math.max(8, clientX), Math.max(8, vw - rect.width - 10));
-    const top = Math.min(Math.max(8, clientY), Math.max(8, vh - rect.height - 10));
+    const top = Math.min(Math.max(8, clientY), Math.max(8, vh - rect.height - bottomPad));
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
   }
@@ -7442,6 +7541,7 @@
     state.activeBranchId = loc.branch.id;
     state.expandedSpaceId = loc.space.id;
     state.openPopover = null;
+    if (window.innerWidth < 1024) state.mobileNavOpen = false;
     if (loc.folder) state.collapsedFolders.delete(loc.folder.id);
     if (loc.branch.type === 'kb') {
       if (loc.branch.articleId) state.activeKbArticleId = loc.branch.articleId;
@@ -7570,13 +7670,14 @@
   }
 
   document.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const nodeG = e.target.closest('[data-obs-drag]');
     if (nodeG && state.specialView === 'obsidian-graph' && currentObsGraphCache) {
       const id = nodeG.getAttribute('data-obs-drag');
       const p = currentObsGraphCache.positions[id];
       if (p) {
-        dragState = { kind: 'node', id, startX: e.clientX, startY: e.clientY, origX: p.x, origY: p.y, moved: false, holdPinned: false };
+        if (e.pointerType === 'touch') e.preventDefault();
+        dragState = { kind: 'node', id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, origX: p.x, origY: p.y, moved: false, holdPinned: false };
         cancelHoldPinTimer();
         holdPinTimer = setTimeout(() => {
           if (dragState && dragState.kind === 'node' && dragState.id === id && !dragState.moved) {
@@ -7588,7 +7689,8 @@
       return;
     }
     if (e.target.id === 'obs-svg' && state.specialView === 'obsidian-graph') {
-      dragState = { kind: 'pan', startX: e.clientX, startY: e.clientY, origX: state.obsPanX, origY: state.obsPanY, moved: false };
+      if (e.pointerType === 'touch') e.preventDefault();
+      dragState = { kind: 'pan', pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, origX: state.obsPanX, origY: state.obsPanY, moved: false };
       e.target.classList.add('is-panning');
     }
   });
@@ -7643,6 +7745,13 @@
     } else {
       dragState = null;
     }
+  });
+
+  document.addEventListener('pointercancel', () => {
+    cancelHoldPinTimer();
+    const svg = document.getElementById('obs-svg');
+    if (svg) svg.classList.remove('is-panning');
+    dragState = null;
   });
 
   document.addEventListener('mouseover', (e) => {
@@ -7795,11 +7904,80 @@
       return;
     }
 
+    // Mobile Responsive Shell Controls (Nav Drawer, Backdrop, Mobile Search, Bottom Nav)
+    if (target.closest('#mobile-nav-toggle-btn')) {
+      state.mobileNavOpen = !state.mobileNavOpen;
+      if (state.mobileNavOpen) {
+        state.mobileSearchOpen = false;
+        if (window.innerWidth < 1120) state.rightPanelOpen = false;
+        state.openPopover = null;
+      }
+      renderTopbar();
+      return;
+    }
+    if (target.closest('#mobile-sidebar-close-btn')) {
+      state.mobileNavOpen = false;
+      renderTopbar();
+      return;
+    }
+    if (target.closest('#mobile-drawer-backdrop')) {
+      state.mobileNavOpen = false;
+      if (window.innerWidth < 1120) state.rightPanelOpen = false;
+      renderTopbar();
+      return;
+    }
+    if (target.closest('#mobile-search-toggle-btn')) {
+      state.mobileSearchOpen = !state.mobileSearchOpen;
+      if (state.mobileSearchOpen) {
+        state.mobileNavOpen = false;
+        if (window.innerWidth < 1120) state.rightPanelOpen = false;
+        renderTopbar();
+        openQuickSearch(true);
+      } else {
+        closeQuickSearch(true);
+        renderTopbar();
+      }
+      return;
+    }
+    const mobileNavBtn = target.closest('[data-mobile-nav]');
+    if (mobileNavBtn) {
+      const dest = mobileNavBtn.dataset.mobileNav;
+      state.openPopover = null;
+      state.mobileSearchOpen = false;
+      if (dest === 'ai') {
+        state.rightPanelOpen = !state.rightPanelOpen;
+        if (state.rightPanelOpen) {
+          state.rightTab = 'agent';
+          state.mobileNavOpen = false;
+        }
+        renderAll();
+        return;
+      }
+      state.mobileNavOpen = false;
+      if (window.innerWidth < 1120) state.rightPanelOpen = false;
+      if (dest === 'boards') {
+        state.specialView = null;
+        if (findBranchLocation(state.activeBranchId).branch.type === 'chat') {
+          const devLoc = findFirstBranchByType('dev-board');
+          if (devLoc) state.activeBranchId = devLoc.branch.id;
+        }
+      } else if (dest === 'chat') {
+        state.specialView = 'chat-hub';
+      } else if (dest === 'obsidian') {
+        state.specialView = 'obsidian-graph';
+      } else if (dest === 'analytics') {
+        state.specialView = 'server-analytics';
+      }
+      renderAll();
+      return;
+    }
+
     // Special Views (Server Analytics / Obsidian Graph)
     const specBtn = target.closest('[data-open-special]');
     if (specBtn) {
       state.specialView = specBtn.dataset.openSpecial;
       state.openPopover = null;
+      if (window.innerWidth < 1024) state.mobileNavOpen = false;
       renderAll();
       return;
     }
@@ -7899,6 +8077,17 @@
       renderMainCanvas();
       return;
     }
+    if (target.closest('#obs-mobile-tree-btn') || target.closest('[data-obs-mobile-tree]')) {
+      state.mobileObsTreeOpen = !state.mobileObsTreeOpen;
+      if (state.mobileObsTreeOpen && window.innerWidth <= 900) state.obsInspectorOpen = false;
+      renderMainCanvas();
+      return;
+    }
+    if (target.closest('#obs-mobile-tree-close-btn')) {
+      state.mobileObsTreeOpen = false;
+      renderMainCanvas();
+      return;
+    }
     if (target.closest('#close-obs-inspector-btn')) {
       state.obsInspectorOpen = false;
       renderMainCanvas();
@@ -7906,6 +8095,7 @@
     }
     if (target.closest('#toggle-obs-inspector-btn')) {
       state.obsInspectorOpen = !state.obsInspectorOpen;
+      if (state.obsInspectorOpen && window.innerWidth <= 900) state.mobileObsTreeOpen = false;
       renderMainCanvas();
       return;
     }
@@ -7929,6 +8119,9 @@
       state.obsHoveredNodeId = null;
       if (obsNodeEl.closest('#obs-svg') && window.innerWidth >= 1180) {
         state.obsInspectorOpen = true;
+      }
+      if (obsNodeEl.closest('.obs-tree-pane') && window.innerWidth <= 900) {
+        state.mobileObsTreeOpen = false;
       }
       renderMainCanvas();
       return;
@@ -8390,7 +8583,15 @@
     }
 
     // Right Drawer Toggle
-    if (target.closest('#toggle-right-panel-btn')) { state.rightPanelOpen = !state.rightPanelOpen; renderTopbar(); return; }
+    if (target.closest('#toggle-right-panel-btn')) {
+      state.rightPanelOpen = !state.rightPanelOpen;
+      if (state.rightPanelOpen && window.innerWidth < 1120) {
+        state.mobileNavOpen = false;
+        state.mobileSearchOpen = false;
+      }
+      renderTopbar();
+      return;
+    }
     if (target.closest('#close-right-panel-btn')) { state.rightPanelOpen = false; renderTopbar(); return; }
 
     // Chat Space Switcher, Settings & Channel Controls
@@ -8592,8 +8793,20 @@
       leaveVoiceChannel();
       return;
     }
+    if (target.closest('#ch-mobile-channels-btn')) {
+      state.mobileChatChannelsOpen = !state.mobileChatChannelsOpen;
+      if (state.mobileChatChannelsOpen && window.innerWidth <= 960) state.chatMembersOpen = false;
+      renderMainCanvas();
+      return;
+    }
+    if (target.closest('#ch-mobile-channels-close-btn')) {
+      state.mobileChatChannelsOpen = false;
+      renderMainCanvas();
+      return;
+    }
     if (target.closest('#toggle-chat-members-btn')) {
       state.chatMembersOpen = !state.chatMembersOpen;
+      if (state.chatMembersOpen && window.innerWidth <= 960) state.mobileChatChannelsOpen = false;
       renderMainCanvas();
       return;
     }
@@ -10140,8 +10353,50 @@
       else if (state.contextMenu) closeContextMenu();
       else if (state.modal) closeModal();
       else if (state.openPopover) { state.openPopover = null; renderAll(); }
+      else if (state.mobileNavOpen || state.mobileSearchOpen) { state.mobileNavOpen = false; state.mobileSearchOpen = false; renderTopbar(); }
       else if (state.specialView === 'obsidian-graph' && (state.obsPinnedNodeId || state.obsPinnedEdge)) unpinObsidianNode();
     }
+  });
+
+  let resizeSyncTimer = null;
+  let lastViewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1440;
+  window.addEventListener('resize', () => {
+    if (resizeSyncTimer) clearTimeout(resizeSyncTimer);
+    resizeSyncTimer = setTimeout(() => {
+      const vw = window.innerWidth;
+      const crossedToDesktop = lastViewportWidth < 1024 && vw >= 1024;
+      const crossedToWide = lastViewportWidth < 1120 && vw >= 1120;
+      const crossedToNarrow = lastViewportWidth >= 1120 && vw < 1120;
+      lastViewportWidth = vw;
+
+      if (vw >= 1024) {
+        state.mobileNavOpen = false;
+        state.mobileSearchOpen = false;
+      }
+      if (vw > 960) {
+        state.mobileChatChannelsOpen = false;
+      }
+      if (vw > 900) {
+        state.mobileObsTreeOpen = false;
+      }
+      if (crossedToNarrow) {
+        state.rightPanelOpen = false;
+      }
+      if (userHoverState.open) {
+        const card = document.getElementById('user-hover-card');
+        if (card) {
+          const r = card.getBoundingClientRect();
+          card.style.left = `${Math.min(Math.max(8, parseFloat(card.style.left) || 8), Math.max(8, vw - r.width - 10))}px`;
+        }
+      }
+      if (state.contextMenu) closeContextMenu();
+      if (crossedToDesktop || crossedToWide || crossedToNarrow) {
+        renderAll();
+      } else {
+        syncResponsiveShell();
+        renderMobileBottomNav();
+      }
+    }, 120);
   });
 
   renderAll();

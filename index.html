@@ -2,7 +2,11 @@
 <html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2b2e3b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>CRM Laconio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b2e3b'/%3E%3Crect x='4.5' y='4.5' width='23' height='23' rx='5' fill='none' stroke='%23a5b4fc' stroke-width='1.8' stroke-dasharray='3 2'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='14' fill='%23ffffff'%3EL%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
@@ -12,6 +16,14 @@
     <!-- CRM-локонио Global Top Bar (44px) -->
     <header class="cu-topbar">
       <div class="cu-topbar-left">
+        <button id="mobile-nav-toggle-btn" class="cu-top-btn cu-icon-only cu-mobile-nav-trigger" type="button" aria-label="Открыть навигацию" title="Меню и пространства">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+
         <!-- Laconio Logo Placeholder (clickable to upload custom server logo) -->
         <div class="cu-brand">
           <button id="laconio-logo-btn" class="cu-logo-placeholder" data-ctx="logo" type="button" title="Логотип сервера Локония (нажмите, чтобы загрузить)">
@@ -53,8 +65,15 @@
         </div>
       </div>
 
-      <!-- Right Controls: Role Switcher Dropdown, Theme Toggle, AI Agent Toggle -->
+      <!-- Right Controls: Mobile Search, Role Switcher Dropdown, Theme Toggle, AI Agent Toggle -->
       <div class="cu-topbar-right">
+        <button id="mobile-search-toggle-btn" class="cu-top-btn cu-icon-only cu-mobile-search-trigger" type="button" aria-label="Быстрый поиск" title="Поиск (Ctrl + K)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+
         <div class="popover-anchor">
           <button id="role-dropdown-btn" class="cu-top-btn cu-role-trigger" type="button" aria-expanded="false">
             <span id="role-trigger-dot" class="role-dot"></span>
@@ -80,8 +99,20 @@
 
     <!-- Main CRM-локонио Body -->
     <div class="cu-body">
+      <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop hidden" aria-hidden="true"></div>
+
       <!-- Left CRM-локонио Sidebar (252px) -->
       <aside class="cu-sidebar" aria-label="Навигация рабочего пространства">
+        <div class="cu-mobile-sidebar-bar">
+          <span class="cu-mobile-sidebar-title">Навигация</span>
+          <button id="mobile-sidebar-close-btn" class="cu-icon-btn" type="button" aria-label="Закрыть навигацию" title="Закрыть">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
         <div id="sidebar-quick-links" class="cu-quick-links"></div>
 
         <div class="cu-sidebar-divider"></div>
@@ -181,6 +212,9 @@
         </div>
       </aside>
     </div>
+
+    <!-- Mobile Bottom Tab Bar (visible <= 767px) -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Мобильная навигация"></nav>
   </div>
 
   <!-- Dynamic Modals (Share & Permissions, Task Detail, New Task, Create/Edit Space, New Server, Profile Settings) -->
