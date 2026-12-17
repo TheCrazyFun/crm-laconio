@@ -4232,11 +4232,16 @@
               <button type="button" class="obs-ctrl-btn ${state.obsMode === 'graph' ? 'active' : ''}" data-obs-mode="graph">Вся карта</button>
               <button type="button" class="obs-ctrl-btn ${state.obsMode === 'focus' ? 'active' : ''}" data-obs-mode="focus" title="Показать только связи выбранного узла">Только связи</button>
               <button type="button" class="obs-ctrl-btn ${state.obsMode === 'tree' ? 'active' : ''}" data-obs-mode="tree">Древо путей</button>
-            </div>
-            <div class="obs-ctrl-pill">
+              <span class="obs-ctrl-sep" aria-hidden="true"></span>
               <button type="button" class="obs-ctrl-btn ${state.obsShowSubtasks ? 'active' : ''}" id="obs-toggle-subtasks-btn" title="Показать или скрыть листья подзадач на графе">Подзадачи</button>
-              <button type="button" class="obs-ctrl-btn ${state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="dark">Тёмная</button>
-              <button type="button" class="obs-ctrl-btn ${!state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="light">Светлая</button>
+            </div>
+            <div class="obs-ctrl-pill obs-theme-pill" role="group" aria-label="Тема карты связей">
+              <button type="button" class="obs-ctrl-btn obs-theme-ico-btn ${!state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="light" aria-label="Светлая тема" title="Светлая тема">
+                ${iconSvg('sun', 13)}
+              </button>
+              <button type="button" class="obs-ctrl-btn obs-theme-ico-btn ${state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="dark" aria-label="Тёмная тема" title="Тёмная тема">
+                ${iconSvg('moon', 13)}
+              </button>
             </div>
             <div class="obs-ctrl-pill">
               <button type="button" class="obs-ctrl-btn" data-obs-zoom="out" title="Отдалить">−</button>
