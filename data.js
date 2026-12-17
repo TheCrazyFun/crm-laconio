@@ -4894,6 +4894,360 @@
     return out;
   }
 
+  function findChannelById(list, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function buildChatSpacesForServer(srv) {
+    var existing = srv.chatChannels || [];
+    if (srv.id === "srv-laconio-rpg") {
+      var chNews = {
+        id: "ch-rpg-news",
+        name: "новости-и-объявления",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Официальные объявления, даты патчей и итоги сезонных ивентов",
+        isPrivate: false,
+        permissions: { owner: "edit", partner: "edit", coder: "view", designer: "view", moderator: "view" },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        hasUnread: true,
+        messages: [
+          {
+            id: "ch-rpg-news-m1",
+            authorId: "u-alexey",
+            time: "Сегодня, 09:30",
+            text: "Патч v2.4.2 запланирован на вечер: выкатим ребаланс титана в Заводах (DEV-101) и фикс выгрузки Пресса Т2 (DEV-104).",
+            isAI: false,
+            linkedTaskCode: "DEV-110",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "ch-rpg-news-m2",
+            authorId: "u-dmitry",
+            time: "Сегодня, 11:00",
+            text: "По итогам «Осады Цитадели» экономика стабилизирована; напоминаю всем проверить свои разделы в Базе знаний перед анонсом игрокам.",
+            isAI: false,
+            linkedTaskCode: null,
+            linkedKbId: "kb-event-citadel"
+          }
+        ]
+      };
+      var chReleases = {
+        id: "ch-rpg-releases",
+        name: "релизы-и-фиксы",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Сборки, ченджлоги и чеклисты выкатки на боевой сервер Laconio RPG",
+        isPrivate: true,
+        permissions: { owner: "edit", partner: "view", coder: "edit", designer: "none", moderator: "none" },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        hasUnread: false,
+        messages: [
+          {
+            id: "ch-rpg-rel-m1",
+            authorId: "u-ivan",
+            time: "Сегодня, 13:55",
+            text: "Ветка release/v2.4.2 собрана на стенде localhost:25565. Ждём аппрува DEV-104 и правок титана из DEV-101.",
+            isAI: false,
+            linkedTaskCode: "DEV-110",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "ch-rpg-rel-m2",
+            authorId: "claude-agent",
+            time: "Сегодня, 14:05",
+            modelTag: "Claude Sonnet 5.5",
+            text: "Авто-проверка совместимости плагинов Factories 2.4.1 и CulinaryCore 1.8.3 прошла без предупреждений.",
+            isAI: true,
+            linkedTaskCode: "DEV-104",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      };
+      var chVDesign = {
+        id: "ch-rpg-v-design",
+        name: "Планирование ивентов",
+        kind: "voice",
+        category: "Голосовые каналы",
+        topic: "Голосовой разбор карт, текстурпаков и сценариев сезонных событий",
+        isPrivate: true,
+        permissions: { owner: "edit", partner: "edit", coder: "comment", designer: "edit", moderator: "comment" },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        hasUnread: false,
+        messages: [
+          {
+            id: "ch-rpg-vd-m1",
+            authorId: "u-alina",
+            time: "Вчера, 18:10",
+            text: "Собираемся здесь на ревью ассетов для зимнего ивента и 3D-модели осадной пушки.",
+            isAI: false,
+            linkedTaskCode: "DEV-103",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      };
+      var chRefs = {
+        id: "ch-rpg-refs",
+        name: "референсы-и-арены",
+        kind: "text",
+        category: "Текстовые каналы",
+        topic: "Скриншоты локаций, мудборды и схемы ивент-арен",
+        isPrivate: true,
+        permissions: { owner: "edit", partner: "edit", coder: "view", designer: "edit", moderator: "comment" },
+        userOverrides: [],
+        activeVoiceUserIds: [],
+        hasUnread: false,
+        messages: [
+          {
+            id: "ch-rpg-ref-m1",
+            authorId: "u-alina",
+            time: "Вчера, 20:15",
+            text: "Загрузила финальную планировку площади «Ярмарки Урожая» в архив — пригодится как база для весеннего фестиваля.",
+            isAI: false,
+            linkedTaskCode: "DEV-108",
+            linkedKbId: "kb-event-harvest"
+          },
+          {
+            id: "ch-rpg-ref-m2",
+            authorId: "u-dmitry",
+            time: "Сегодня, 10:05",
+            text: "Отличная палитра! Давайте выдержим ту же индустриальную стилистику для чертежа пушки Т3.",
+            isAI: false,
+            linkedTaskCode: "DEV-103",
+            linkedKbId: "kb-factories"
+          }
+        ]
+      };
+
+      var chGeneral = findChannelById(existing, "ch-rpg-general");
+      var chMod = findChannelById(existing, "ch-rpg-mod");
+      var chDev = findChannelById(existing, "ch-rpg-dev");
+      var chAi = findChannelById(existing, "ch-rpg-ai");
+      var chDesign = findChannelById(existing, "ch-rpg-design");
+      var chVStaff = findChannelById(existing, "ch-rpg-v-staff");
+      var chVEvents = findChannelById(existing, "ch-rpg-v-events");
+      var chVDev = findChannelById(existing, "ch-rpg-v-dev");
+
+      if (chGeneral) chGeneral.hasUnread = false;
+      if (chMod) chMod.hasUnread = true;
+      if (chDev) chDev.hasUnread = true;
+      if (chAi) chAi.hasUnread = false;
+      if (chDesign) chDesign.hasUnread = false;
+      if (chVStaff) chVStaff.hasUnread = false;
+      if (chVEvents) chVEvents.hasUnread = false;
+      if (chVDev) chVDev.hasUnread = false;
+
+      return [
+        {
+          id: "cs-rpg-main",
+          name: "Laconio · Общий штаб",
+          shortLetter: "Ш",
+          color: "#7b68ee",
+          description: "Главный сервер общения всей команды Laconio RPG: планёрки, новости и модерация.",
+          isPrivate: false,
+          permissions: { owner: "edit", partner: "edit", coder: "comment", designer: "comment", moderator: "comment" },
+          userOverrides: [],
+          settings: {
+            systemChannelId: "ch-rpg-news",
+            afkChannelId: "ch-rpg-v-staff",
+            afkTimeoutMin: 15,
+            defaultNotify: "mentions",
+            allowMemberCreateChannels: false
+          },
+          channels: [chVStaff, chVEvents, chGeneral, chNews, chMod].filter(Boolean)
+        },
+        {
+          id: "cs-rpg-dev",
+          name: "Сервер разработчиков",
+          shortLetter: "Р",
+          color: "#3b82f6",
+          description: "Закрытый инженерный сервер: код плагинов, профайлер TPS, MCP-логи и релизы.",
+          isPrivate: true,
+          permissions: { owner: "edit", partner: "view", coder: "edit", designer: "none", moderator: "none" },
+          userOverrides: [],
+          settings: {
+            systemChannelId: "ch-rpg-ai",
+            afkChannelId: "ch-rpg-v-dev",
+            afkTimeoutMin: 15,
+            defaultNotify: "mentions",
+            allowMemberCreateChannels: true
+          },
+          channels: [chVDev, chDev, chAi, chReleases].filter(Boolean)
+        },
+        {
+          id: "cs-rpg-design",
+          name: "Дизайн и ивенты",
+          shortLetter: "Д",
+          color: "#ec4899",
+          description: "Творческий сервер: сценарии ивентов, 3D-ассеты, референсы и постройка арен.",
+          isPrivate: true,
+          permissions: { owner: "edit", partner: "edit", coder: "comment", designer: "edit", moderator: "comment" },
+          userOverrides: [],
+          settings: {
+            systemChannelId: "ch-rpg-design",
+            afkChannelId: "ch-rpg-v-design",
+            afkTimeoutMin: 15,
+            defaultNotify: "mentions",
+            allowMemberCreateChannels: true
+          },
+          channels: [chVDesign, chDesign, chRefs].filter(Boolean)
+        }
+      ];
+    }
+
+    if (srv.id === "srv-laconio-anarchy") {
+      var anVStaff = findChannelById(existing, "ch-an-v-staff");
+      var anVAc = findChannelById(existing, "ch-an-v-anticheat");
+      var anGen = findChannelById(existing, "ch-an-general");
+      var anBal = findChannelById(existing, "ch-an-balance");
+      var anAc = findChannelById(existing, "ch-an-anticheat");
+      if (anVStaff) anVStaff.hasUnread = false;
+      if (anVAc) anVAc.hasUnread = false;
+      if (anGen) anGen.hasUnread = false;
+      if (anBal) anBal.hasUnread = true;
+      if (anAc) anAc.hasUnread = true;
+
+      return [
+        {
+          id: "cs-an-main",
+          name: "Anarchy · Общий штаб",
+          shortLetter: "A",
+          color: "#ef4444",
+          description: "Оперативный сервер общения команды Laconio Anarchy PvP.",
+          isPrivate: false,
+          permissions: { owner: "edit", partner: "edit", coder: "edit", designer: "comment", moderator: "comment" },
+          userOverrides: [],
+          settings: {
+            systemChannelId: "ch-an-general",
+            afkChannelId: "ch-an-v-staff",
+            afkTimeoutMin: 15,
+            defaultNotify: "mentions",
+            allowMemberCreateChannels: false
+          },
+          channels: [anVStaff, anGen, anBal].filter(Boolean)
+        },
+        {
+          id: "cs-an-sec",
+          name: "Античит и модерация",
+          shortLetter: "А",
+          color: "#10b981",
+          description: "Закрытый сервер безопасности GrimAC, апелляций и контроля рейдов.",
+          isPrivate: true,
+          permissions: { owner: "edit", partner: "edit", coder: "edit", designer: "none", moderator: "edit" },
+          userOverrides: [],
+          settings: {
+            systemChannelId: "ch-an-anticheat",
+            afkChannelId: "ch-an-v-anticheat",
+            afkTimeoutMin: 15,
+            defaultNotify: "all",
+            allowMemberCreateChannels: false
+          },
+          channels: [anVAc, anAc].filter(Boolean)
+        }
+      ];
+    }
+
+    // srv-laconio-creative
+    var mgVEv = findChannelById(existing, "ch-mg-v-events");
+    var mgGen = findChannelById(existing, "ch-mg-general");
+    var mgAr = findChannelById(existing, "ch-mg-arenas");
+    if (mgVEv) mgVEv.hasUnread = false;
+    if (mgGen) mgGen.hasUnread = false;
+    if (mgAr) mgAr.hasUnread = true;
+
+    var chMgVRef = {
+      id: "ch-mg-v-ref",
+      name: "Судейская комната",
+      kind: "voice",
+      category: "Голосовые каналы",
+      topic: "Голосовая координация судей и комментаторов «Турнира выходного дня»",
+      isPrivate: true,
+      permissions: { owner: "edit", partner: "edit", coder: "view", designer: "edit", moderator: "edit" },
+      userOverrides: [],
+      activeVoiceUserIds: [],
+      hasUnread: false,
+      messages: [
+        {
+          id: "ch-mg-vref-m1",
+          authorId: "u-alina",
+          time: "Вчера, 19:15",
+          text: "Судейская на субботний кубок: проверяем ELO-посев за 20 минут до старта.",
+          isAI: false,
+          linkedTaskCode: "MG-302",
+          linkedKbId: "kb-mg-tournament"
+        }
+      ]
+    };
+    var chMgBracket = {
+      id: "ch-mg-bracket",
+      name: "сетка-и-судейство",
+      kind: "text",
+      category: "Текстовые каналы",
+      topic: "Регламент, результаты раундов и выдача призовых титулов",
+      isPrivate: true,
+      permissions: { owner: "edit", partner: "edit", coder: "view", designer: "edit", moderator: "edit" },
+      userOverrides: [],
+      activeVoiceUserIds: [],
+      hasUnread: false,
+      messages: [
+        {
+          id: "ch-mg-br-m1",
+          authorId: "u-maksim",
+          time: "Сегодня, 11:30",
+          text: "Зарегистрировано 24 команды на субботний BedWars-кубок. Ждём аппрув ELO-балансировщика MG-302.",
+          isAI: false,
+          linkedTaskCode: "MG-302",
+          linkedKbId: "kb-mg-tournament"
+        }
+      ]
+    };
+
+    return [
+      {
+        id: "cs-mg-main",
+        name: "Mini-Games · Штаб",
+        shortLetter: "M",
+        color: "#10b981",
+        description: "Основной сервер команды Laconio Mini-Games: арены, BedWars и ивенты.",
+        isPrivate: false,
+        permissions: { owner: "edit", partner: "edit", coder: "edit", designer: "edit", moderator: "comment" },
+        userOverrides: [],
+        settings: {
+          systemChannelId: "ch-mg-general",
+          afkChannelId: "ch-mg-v-events",
+          afkTimeoutMin: 15,
+          defaultNotify: "mentions",
+          allowMemberCreateChannels: true
+        },
+        channels: [mgVEv, mgGen, mgAr].filter(Boolean)
+      },
+      {
+        id: "cs-mg-tournaments",
+        name: "Турниры и судьи",
+        shortLetter: "Т",
+        color: "#0ea5e9",
+        description: "Организация субботних кубков, судейство и выдача наград.",
+        isPrivate: true,
+        permissions: { owner: "edit", partner: "edit", coder: "view", designer: "edit", moderator: "edit" },
+        userOverrides: [],
+        settings: {
+          systemChannelId: "ch-mg-bracket",
+          afkChannelId: "ch-mg-v-ref",
+          afkTimeoutMin: 15,
+          defaultNotify: "mentions",
+          allowMemberCreateChannels: false
+        },
+        channels: [chMgVRef, chMgBracket]
+      }
+    ];
+  }
+
   window.ORGANIZER_DATA.servers.forEach(function (srv) {
     srv.voiceModerationState = { mutedUserIds: [], deafenedUserIds: [] };
     (srv.spaces || []).forEach(function (sp) {
@@ -4906,25 +5260,36 @@
       if (!t.listId) t.listId = t.branchId;
       if (!t.branchId) t.branchId = t.listId;
     });
-    (srv.chatChannels || []).forEach(function (ch) {
-      ch.activeVoiceUserIds = [];
-      ch.discordPerms = buildDiscordPermsForChannel(ch);
-      if (!Array.isArray(ch.discordUserOverrides)) {
-        ch.discordUserOverrides = [];
-      }
-      // Realistic example user overrides for Discord per-user RBAC demo
-      if (ch.id === "ch-rpg-v-dev") {
-        ch.discordUserOverrides.push({
-          userId: "u-ivan",
-          perms: { muteMembers: true, kickMembers: true, manageChannel: true }
-        });
-      } else if (ch.id === "ch-rpg-dev") {
-        ch.discordUserOverrides.push({
-          userId: "u-dmitry",
-          perms: { viewChannel: true, sendMessages: true }
-        });
-      }
+
+    srv.chatSpaces = buildChatSpacesForServer(srv);
+    var flatChannels = [];
+    srv.chatSpaces.forEach(function (cs) {
+      (cs.channels || []).forEach(function (ch) {
+        ch.chatSpaceId = cs.id;
+        ch.activeVoiceUserIds = [];
+        if (typeof ch.hasUnread !== "boolean") ch.hasUnread = false;
+        ch.discordPerms = buildDiscordPermsForChannel(ch);
+        if (!Array.isArray(ch.discordUserOverrides)) {
+          ch.discordUserOverrides = [];
+        }
+        // Realistic example user overrides for Discord per-user RBAC demo
+        if (ch.id === "ch-rpg-v-dev" && ch.discordUserOverrides.length === 0) {
+          ch.discordUserOverrides.push({
+            userId: "u-ivan",
+            perms: { muteMembers: true, kickMembers: true, manageChannel: true }
+          });
+        } else if (ch.id === "ch-rpg-dev" && ch.discordUserOverrides.length === 0) {
+          ch.discordUserOverrides.push({
+            userId: "u-dmitry",
+            perms: { viewChannel: true, sendMessages: true }
+          });
+        }
+        flatChannels.push(ch);
+      });
     });
+    srv.chatChannels = flatChannels;
   });
   window.ORGANIZER_DATA.voiceModerationState = srvLaconioRpg.voiceModerationState;
+  window.ORGANIZER_DATA.chatSpaces = srvLaconioRpg.chatSpaces;
+  window.ORGANIZER_DATA.chatChannels = srvLaconioRpg.chatChannels;
 })();

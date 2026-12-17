@@ -133,6 +133,7 @@
     consoleFilter: 'all', // 'all' | 'warn' | 'mcp' | 'git'
 
     // Multi-Channel Text & Voice Chat Hub state
+    activeChatSpaceId: null,
     activeChannelId: null,
     activeVoiceChannelId: null,
     voiceSeconds: 0,
@@ -792,40 +793,199 @@
     renderAll();
   }
 
-  function getServerChannels(srv) {
-    if (!srv.chatChannels || !srv.chatChannels.length) {
-      srv.chatChannels = [
+  function getChatSpaces(srv) {
+    if (!srv.chatSpaces || !srv.chatSpaces.length) {
+      const legacy = Array.isArray(srv.chatChannels) ? srv.chatChannels : [];
+      srv.chatSpaces = [
         {
-          id: `ch-${srv.id}-v-staff`,
-          name: 'Штаб и планёрки',
-          kind: 'voice',
-          category: 'Голосовые каналы',
-          topic: `Голосовая комната команды ${srv.shortName}`,
+          id: `cs-${srv.id}-main`,
+          name: `${srv.shortName} · Общий штаб`,
+          shortLetter: (srv.shortName || 'L')[0].toUpperCase(),
+          color: srv.color || '#7b68ee',
+          description: `Сервер общения команды ${srv.shortName}`,
           isPrivate: false,
           permissions: { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
           userOverrides: [],
-          discordPerms: {},
-          discordUserOverrides: [],
-          activeVoiceUserIds: [],
-          messages: []
-        },
-        {
-          id: `ch-${srv.id}-general`,
-          name: 'общий-чат',
-          kind: 'text',
-          category: 'Текстовые каналы',
-          topic: `Общение всей команды ${srv.shortName}`,
-          isPrivate: false,
-          permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' },
-          userOverrides: [],
-          discordPerms: {},
-          discordUserOverrides: [],
-          activeVoiceUserIds: [],
-          messages: (srv.teamChat || []).slice()
+          settings: {
+            systemChannelId: legacy.find((c) => c.kind === 'text')?.id || '',
+            afkChannelId: legacy.find((c) => c.kind === 'voice')?.id || '',
+            afkTimeoutMin: 15,
+            defaultNotify: 'mentions',
+            allowMemberCreateChannels: false,
+            allowMentionAll: true
+          },
+          channels: legacy.length
+            ? legacy
+            : [
+                {
+                  id: `ch-${srv.id}-v-staff`,
+                  name: 'Штаб и планёрки',
+                  kind: 'voice',
+                  category: 'Голосовые каналы',
+                  topic: `Голосовая комната команды ${srv.shortName}`,
+                  isPrivate: false,
+                  permissions: { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
+                  userOverrides: [],
+                  discordPerms: {},
+                  discordUserOverrides: [],
+                  activeVoiceUserIds: [],
+                  hasUnread: false,
+                  messages: []
+                },
+                {
+                  id: `ch-${srv.id}-general`,
+                  name: 'общий-чат',
+                  kind: 'text',
+                  category: 'Текстовые каналы',
+                  topic: `Общение всей команды ${srv.shortName}`,
+                  isPrivate: false,
+                  permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' },
+                  userOverrides: [],
+                  discordPerms: {},
+                  discordUserOverrides: [],
+                  activeVoiceUserIds: [],
+                  hasUnread: false,
+                  messages: (srv.teamChat || []).slice()
+                }
+              ]
         }
       ];
     }
-    return srv.chatChannels;
+    return srv.chatSpaces;
+  }
+
+  function getChatSpaceAccess(cs, roleId) {
+    const role = getRole(roleId || state.activeRoleId);
+    if (role && role.isOwner) return 'edit';
+    if (!cs) return 'none';
+    const simUser = getCurrentSimUser();
+    const ov = (cs.userOverrides || []).find((o) => o.userId === simUser.id);
+    if (ov) return ov.access;
+    return (cs.permissions && cs.permissions[roleId || state.activeRoleId]) || 'none';
+  }
+
+  function getActiveChatSpace(srv) {
+    const spaces = getChatSpaces(srv);
+    let cs = spaces.find((s) => s.id === state.activeChatSpaceId);
+    if (!cs) {
+      cs = spaces.find((s) => getChatSpaceAccess(s, state.activeRoleId) !== 'none') || spaces[0];
+      if (cs) state.activeChatSpaceId = cs.id;
+    }
+    return cs;
+  }
+
+  function getAllServerChannels(srv) {
+    const out = [];
+    for (const cs of getChatSpaces(srv)) {
+      for (const ch of cs.channels || []) out.push(ch);
+    }
+    return out;
+  }
+
+  function findAnyChannel(srv, channelId) {
+    for (const cs of getChatSpaces(srv)) {
+      const ch = (cs.channels || []).find((c) => c.id === channelId);
+      if (ch) return { chatSpace: cs, channel: ch };
+    }
+    return null;
+  }
+
+  function getServerChannels(srv) {
+    const cs = getActiveChatSpace(srv);
+    if (!cs) return [];
+    cs.channels = cs.channels || [];
+    return cs.channels;
+  }
+
+  function getChatSpaceUnreadCount(cs) {
+    if (!cs || getChatSpaceAccess(cs, state.activeRoleId) === 'none') return 0;
+    let cnt = 0;
+    for (const ch of cs.channels || []) {
+      if (ch.kind === 'text' && ch.hasUnread && getChannelAccess(ch, state.activeRoleId) !== 'none') {
+        cnt += 1;
+      }
+    }
+    return cnt;
+  }
+
+  function getUnreadChatsCount(srv) {
+    let total = 0;
+    for (const cs of getChatSpaces(srv)) {
+      total += getChatSpaceUnreadCount(cs);
+    }
+    return total;
+  }
+
+  function switchChatSpace(chatSpaceId) {
+    const srv = getActiveServer();
+    const cs = getChatSpaces(srv).find((s) => s.id === chatSpaceId);
+    if (!cs) return;
+    state.activeChatSpaceId = cs.id;
+    state.openPopover = null;
+    const csAccess = getChatSpaceAccess(cs, state.activeRoleId);
+    const firstOpenText =
+      (cs.channels || []).find((c) => c.kind === 'text' && getChannelAccess(c, state.activeRoleId) !== 'none') ||
+      (cs.channels || []).find((c) => c.kind === 'text') ||
+      (cs.channels || [])[0];
+    if (firstOpenText) {
+      state.activeChannelId = firstOpenText.id;
+      if (csAccess !== 'none' && firstOpenText.kind === 'text' && getChannelAccess(firstOpenText, state.activeRoleId) !== 'none') {
+        firstOpenText.hasUnread = false;
+      }
+    } else {
+      state.activeChannelId = null;
+    }
+    renderAll();
+  }
+
+  function selectChatChannel(channelId) {
+    const srv = getActiveServer();
+    const found = findAnyChannel(srv, channelId);
+    if (!found) return;
+    state.activeChatSpaceId = found.chatSpace.id;
+    state.activeChannelId = found.channel.id;
+    if (
+      found.channel.kind === 'text' &&
+      getChatSpaceAccess(found.chatSpace, state.activeRoleId) !== 'none' &&
+      getChannelAccess(found.channel, state.activeRoleId) !== 'none'
+    ) {
+      found.channel.hasUnread = false;
+    }
+    renderAll();
+  }
+
+  function renderChatSpaceDropdownMenuHtml(srv, activeCs, roleId) {
+    const spaces = getChatSpaces(srv);
+    const rows = spaces
+      .map((cs) => {
+        const acc = getChatSpaceAccess(cs, roleId);
+        const locked = acc === 'none';
+        if (locked && !state.showLockedItems) return '';
+        const unread = getChatSpaceUnreadCount(cs);
+        const isActive = activeCs && activeCs.id === cs.id;
+        return `
+          <div style="display:flex;align-items:center;gap:3px">
+            <button type="button" class="ch-srv-menu-item ${isActive ? 'active' : ''} ${locked ? 'is-locked' : ''}" data-switch-chat-space="${esc(cs.id)}" style="flex:1">
+              <span class="ch-srv-badge" style="background:${esc(cs.color || '#7b68ee')}">${esc(cs.shortLetter || cs.name[0])}</span>
+              <span class="tree-label">${esc(cs.name)}</span>
+              ${locked ? `<span style="color:var(--cu-red);display:inline-flex">${iconSvg('lock', 12)}</span>` : unread > 0 ? `<span class="cu-unread-badge">${unread}</span>` : isActive ? `<span style="color:var(--cu-purple-text);display:inline-flex">${iconSvg('check', 12)}</span>` : ''}
+            </button>
+            <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" data-open-chat-space-settings="${esc(cs.id)}" title="Настройки сервера «${esc(cs.name)}»">${iconSvg('cog', 12)}</button>
+          </div>
+        `;
+      })
+      .join('');
+
+    return `
+      <div class="cu-popover ch-srv-menu">
+        <div class="cu-role-menu-title">Серверы общения (Discord)</div>
+        ${rows}
+        <div class="cu-crumb-menu-divider"></div>
+        <button type="button" class="ch-srv-menu-item" style="color:var(--cu-purple-text);font-weight:600" id="create-chat-space-btn">
+          ${iconSvg('plus', 13)} <span>Создать сервер общения</span>
+        </button>
+      </div>
+    `;
   }
 
   function getChannelAccess(ch, roleId) {
@@ -903,7 +1063,7 @@
     }
 
     const simUser = getCurrentSimUser();
-    for (const c of channels) {
+    for (const c of getAllServerChannels(srv)) {
       if (c.kind === 'voice' && c.activeVoiceUserIds) {
         c.activeVoiceUserIds = c.activeVoiceUserIds.filter((uid) => uid !== simUser.id);
       }
@@ -927,7 +1087,7 @@
     const srv = getActiveServer();
     const channels = getServerChannels(srv);
     const simUser = getCurrentSimUser();
-    for (const c of channels) {
+    for (const c of getAllServerChannels(srv)) {
       if (c.kind === 'voice' && c.activeVoiceUserIds) {
         c.activeVoiceUserIds = c.activeVoiceUserIds.filter((uid) => uid !== simUser.id);
       }
@@ -1298,22 +1458,38 @@
       }
     }
 
-    // 3. Text & Voice Channels
+    // 3. Discord Chat Servers, Text & Voice Channels (across ALL chatSpaces)
     if ((effectiveCat === 'all' && (ql || prefix === '#')) || effectiveCat === 'channels') {
-      for (const ch of getServerChannels(srv)) {
-        const chAcc = getChannelAccess(ch, state.activeRoleId);
-        if (matches([ch.name, ch.topic, ch.category, ch.kind === 'voice' ? 'голос voice' : 'чат текст'])) {
+      for (const cs of getChatSpaces(srv)) {
+        const csAcc = getChatSpaceAccess(cs, state.activeRoleId);
+        if (ql && matches([cs.name, cs.description, 'сервер общения', 'discord'])) {
           items.push({
-            group: 'Каналы чата и голос',
-            icon: ch.kind === 'voice' ? 'volume' : 'hash',
-            title: `${ch.kind === 'voice' ? '🔊 ' : '#'}${ch.name}`,
-            sub: ch.topic || (ch.kind === 'voice' ? 'Голосовой канал' : 'Текстовый канал'),
-            badge: chAcc === 'none' ? '🔒 Закрыт' : ch.kind === 'voice' ? 'Войти в голос' : 'Канал',
-            locked: chAcc === 'none',
-            kind: 'channel',
-            value: ch.id,
-            channelKind: ch.kind
+            group: 'Серверы общения (Discord)',
+            icon: 'message',
+            dotColor: cs.color,
+            title: cs.name,
+            sub: cs.description || `${(cs.channels || []).length} каналов`,
+            badge: csAcc === 'none' ? '🔒 Закрыт' : 'Чат-сервер',
+            locked: csAcc === 'none',
+            kind: 'chat-space',
+            value: cs.id
           });
+        }
+        for (const ch of cs.channels || []) {
+          const chAcc = csAcc === 'none' ? 'none' : getChannelAccess(ch, state.activeRoleId);
+          if (matches([ch.name, ch.topic, ch.category, cs.name, ch.kind === 'voice' ? 'голос voice' : 'чат текст'])) {
+            items.push({
+              group: 'Каналы чата и голос',
+              icon: ch.kind === 'voice' ? 'volume' : 'hash',
+              title: `${ch.kind === 'voice' ? '🔊 ' : '#'}${ch.name}`,
+              sub: `${cs.name} · ${ch.topic || (ch.kind === 'voice' ? 'Голосовой канал' : 'Текстовый канал')}`,
+              badge: chAcc === 'none' ? '🔒 Закрыт' : ch.kind === 'voice' ? 'Войти в голос' : ch.hasUnread ? 'Непрочит.' : 'Канал',
+              locked: chAcc === 'none',
+              kind: 'channel',
+              value: ch.id,
+              channelKind: ch.kind
+            });
+          }
         }
       }
     }
@@ -1526,14 +1702,20 @@
       selectBranch(item.value);
       return;
     }
+    if (item.kind === 'chat-space') {
+      state.specialView = 'chat-hub';
+      switchChatSpace(item.value);
+      return;
+    }
     if (item.kind === 'channel') {
       state.specialView = 'chat-hub';
+      const found = findAnyChannel(getActiveServer(), item.value);
+      if (found) state.activeChatSpaceId = found.chatSpace.id;
       if (item.channelKind === 'voice' && !item.locked) {
         joinVoiceChannel(item.value);
       } else {
-        state.activeChannelId = item.value;
+        selectChatChannel(item.value);
         if (item.locked) showToast(`Канал закрыт для роли «${getRole(state.activeRoleId).name}»`, 'warning');
-        renderAll();
       }
       return;
     }
@@ -1586,6 +1768,7 @@
       const aiLocked = aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none';
       const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
 
+      const unreadChats = getUnreadChatsCount(srv);
       quickEl.innerHTML = `
         <button type="button" class="cu-nav-item ${state.specialView === 'server-analytics' ? 'active' : ''}" data-open-special="server-analytics">
           ${iconSvg('activity', 14)}
@@ -1599,14 +1782,13 @@
         <button type="button" class="cu-nav-item ${state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat') ? 'active' : ''}" data-open-special="chat-hub">
           ${iconSvg('message', 14)}
           <span class="tree-label">Чат и связь</span>
-          <span class="cu-nav-unread"></span>
+          ${unreadChats > 0 ? `<span class="cu-unread-badge" title="Непрочитанные чаты: ${unreadChats}">${unreadChats}</span>` : ''}
         </button>
         ${
           aiLoc
             ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'ai-board' ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}">
                 ${aiLocked ? iconSvg('lock', 14) : `<span class="cu-sparkle-grad" style="width:14px;text-align:center">✦</span>`}
                 <span class="tree-label">Уголок ИИ</span>
-                <span class="cu-nav-count">${(srv.aiTasks || []).length}</span>
               </button>`
             : ''
         }
@@ -1615,7 +1797,6 @@
             ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'kb' ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}">
                 ${kbLocked ? iconSvg('lock', 14) : iconSvg('book', 14)}
                 <span class="tree-label">База знаний (Docs)</span>
-                <span class="cu-nav-count">${((srv.knowledgeBase && srv.knowledgeBase.articles) || []).length}</span>
               </button>`
             : ''
         }
@@ -1783,18 +1964,31 @@
       (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
     contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
 
-    // Special View 0: Full Discord / CRM-локонио Multi-Channel Text & Voice Hub
+    // Special View 0: Full Discord / CRM-локонио Multi-Server Text & Voice Hub
     if (state.specialView === 'chat-hub') {
+      const cs = getActiveChatSpace(srv);
       const ch = getActiveChannel(srv);
+      const topCsOpen = state.openPopover === 'chat-space-top';
       headerEl.innerHTML = `
         <div class="cu-breadcrumb-bar">
-          <div class="cu-breadcrumbs" style="overflow:hidden">
-            <span class="cu-space-avatar" style="background:${esc(srv.color)};width:18px;height:18px">${iconSvg('message', 11)}</span>
+          <div class="cu-breadcrumbs">
+            <span class="cu-space-avatar" style="background:${esc(srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('message', 11)}</span>
             <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
             <span class="cu-crumb-sep">/</span>
-            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Чат и связь${ch ? ` · ${ch.kind === 'voice' ? '🔊 ' : '# '}${esc(ch.name)}` : ''}</strong>
+            <div class="popover-anchor">
+              <button type="button" class="cu-crumb-btn is-current ${topCsOpen ? 'open' : ''}" data-toggle-crumb="chat-space-top" data-ctx="chat-space" data-ctx-id="${esc(cs ? cs.id : '')}" title="Переключить сервер общения (Discord)">
+                <span class="ch-srv-badge" style="width:16px;height:16px;font-size:9px;background:${esc(cs ? cs.color : '#7b68ee')}">${esc(cs ? cs.shortLetter || cs.name[0] : 'Ч')}</span>
+                <span class="crumb-text">${esc(cs ? cs.name : 'Чат и связь')}</span>
+                ${iconSvg('chevron', 11)}
+              </button>
+              ${topCsOpen ? renderChatSpaceDropdownMenuHtml(srv, cs, state.activeRoleId) : ''}
+            </div>
+            ${ch ? `<span class="cu-crumb-sep">·</span><span style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.kind === 'voice' ? '🔊 ' : '#'}${esc(ch.name)}</span>` : ''}
           </div>
-          <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top" style="flex-shrink:0">${iconSvg('plus', 12)} <span>Создать канал</span></button>
+          <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0">
+            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройки сервера общения (Discord)">${iconSvg('cog', 12)} <span>Настройки</span></button>` : ''}
+            <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top">${iconSvg('plus', 12)} <span>Канал</span></button>
+          </div>
         </div>
       `;
       renderChatHubView(contentEl);
@@ -3364,16 +3558,19 @@
 
   function renderChatHubView(container) {
     const srv = getActiveServer();
+    const activeCs = getActiveChatSpace(srv);
+    const csAccess = getChatSpaceAccess(activeCs, state.activeRoleId);
     const channels = getServerChannels(srv);
     const voiceChannels = channels.filter((c) => c.kind === 'voice');
     const textChannels = channels.filter((c) => c.kind === 'text');
     const activeCh = getActiveChannel(srv);
-    const chAccess = getChannelAccess(activeCh, state.activeRoleId);
-    const canWrite = hasChannelPerm(activeCh, 'sendMessages');
-    const connectedVoiceCh = voiceChannels.find((c) => c.id === state.activeVoiceChannelId) || null;
+    const chAccess = csAccess === 'none' ? 'none' : getChannelAccess(activeCh, state.activeRoleId);
+    const canWrite = csAccess !== 'none' && hasChannelPerm(activeCh, 'sendMessages');
+    const connectedVoiceCh = getAllServerChannels(srv).find((c) => c.kind === 'voice' && c.id === state.activeVoiceChannelId) || null;
     const role = getRole(state.activeRoleId);
     const modState = getVoiceModState(srv);
     const isCompactChat = state.userProfile.chatSettings && state.userProfile.chatSettings.displayDensity === 'compact';
+    const sideCsOpen = state.openPopover === 'chat-space-side';
 
     // 1. Left Channel List (Voice at top + Text below)
     const voiceListHtml = voiceChannels
@@ -3430,13 +3627,14 @@
 
     const textListHtml = textChannels
       .map((tc) => {
-        const tAccess = getChannelAccess(tc, state.activeRoleId);
+        const tAccess = csAccess === 'none' ? 'none' : getChannelAccess(tc, state.activeRoleId);
         const locked = tAccess === 'none';
         if (locked && !state.showLockedItems) return '';
         const isSelected = activeCh && activeCh.id === tc.id;
+        const isUnread = Boolean(tc.hasUnread && !locked);
 
         return `
-          <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
+          <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''} ${isUnread ? 'is-unread' : ''}"
                data-select-channel="${esc(tc.id)}"
                data-ctx="channel"
                data-ctx-id="${esc(tc.id)}"
@@ -3445,6 +3643,7 @@
               ${locked ? iconSvg('lock', 13) : iconSvg('hash', 13)}
             </span>
             <span class="tree-label">${esc(tc.name)}</span>
+            ${isUnread ? `<span class="ch-unread-dot" title="Есть непрочитанные сообщения"></span>` : ''}
             ${tc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
             <div class="ch-item-actions" data-stop-card-click="1">
               <button type="button" class="space-action-btn" data-edit-channel="${esc(tc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
@@ -3536,9 +3735,23 @@
       }
     }
 
-    // 3. Center Messages or Access Denied
+    // 3. Center Messages or Access Denied (Chat Space lock OR Channel lock)
     let bodyHtml = '';
-    if (!activeCh || chAccess === 'none') {
+    if (csAccess === 'none') {
+      const openCs = getChatSpaces(srv).find((s) => getChatSpaceAccess(s, state.activeRoleId) !== 'none');
+      bodyHtml = `
+        <div class="access-denied-card" style="margin:auto">
+          <div class="access-denied-icon">${iconSvg('lock', 22)}</div>
+          <h2>Нет доступа к серверу «${esc(activeCs ? activeCs.name : '')}»</h2>
+          <p>Этот сервер общения закрыт настройками Discord RBAC для роли «${esc(role.name)}». Переключитесь на открытый сервер общения или настройте права доступа.</p>
+          <div class="access-denied-actions">
+            ${openCs ? `<button type="button" class="btn btn-primary" data-switch-chat-space="${esc(openCs.id)}">Открыть «${esc(openCs.name)}»</button>` : ''}
+            ${activeCs ? `<button type="button" class="btn" data-open-chat-space-settings="${esc(activeCs.id)}">${iconSvg('cog', 13)} Настройки сервера</button>` : ''}
+            <button type="button" class="btn" data-sim-role="owner">Роль «Владелец»</button>
+          </div>
+        </div>
+      `;
+    } else if (!activeCh || chAccess === 'none') {
       bodyHtml = `
         <div class="access-denied-card" style="margin:auto">
           <div class="access-denied-icon">${iconSvg('lock', 22)}</div>
@@ -3614,9 +3827,15 @@
     container.innerHTML = `
       <div class="ch-workspace ${isCompactChat ? 'chat-density-compact' : ''}">
         <aside class="ch-sidebar">
-          <div class="ch-sidebar-head">
-            <span class="tree-label" style="font-size:12.5px;font-weight:650;color:var(--text-primary)">${esc(srv.shortName)}</span>
-            <button type="button" class="btn btn-xs" id="create-channel-btn" title="Создать текстовый или голосовой канал">+ Канал</button>
+          <div class="ch-sidebar-head popover-anchor">
+            <button type="button" class="ch-srv-trigger" data-toggle-crumb="chat-space-side" data-ctx="chat-space" data-ctx-id="${esc(activeCs ? activeCs.id : '')}" title="Переключить сервер общения · ПКМ — настройки">
+              <span class="ch-srv-badge" style="background:${esc(activeCs ? activeCs.color : '#7b68ee')}">${esc(activeCs ? activeCs.shortLetter || activeCs.name[0] : 'Ч')}</span>
+              <span class="tree-label">${esc(activeCs ? activeCs.name : srv.shortName)}</span>
+              ${iconSvg('chevron', 12)}
+            </button>
+            ${activeCs ? `<button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройки сервера «${esc(activeCs.name)}»">${iconSvg('cog', 13)}</button>` : ''}
+            <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
+            ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
           </div>
           <div class="ch-sidebar-scroll">
             <div>
@@ -3634,6 +3853,17 @@
               <div class="ch-list">${textListHtml}</div>
             </div>
           </div>
+          ${
+            activeCs
+              ? `<div class="ch-sidebar-footer">
+                   <button type="button" class="ch-sidebar-footer-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройки и переименование сервера общения">
+                     <span class="ch-srv-badge" style="width:18px;height:18px;font-size:9.5px;background:${esc(activeCs.color || '#7b68ee')}">${esc(activeCs.shortLetter || activeCs.name[0])}</span>
+                     <span class="tree-label">${esc(activeCs.name)}</span>
+                     ${iconSvg('cog', 13)}
+                   </button>
+                 </div>`
+              : ''
+          }
         </aside>
 
         <section class="ch-main">
@@ -4159,6 +4389,31 @@
   function openNewBranchModal(spaceId, folderId) { openModal({ type: 'new-branch', spaceId, folderId: folderId || null }); }
   function openNewFolderModal(spaceId) { openModal({ type: 'new-folder', spaceId }); }
 
+  function openChatSpaceModal(chatSpaceId, initialTab) {
+    const srv = getActiveServer();
+    const existing = chatSpaceId ? getChatSpaces(srv).find((s) => s.id === chatSpaceId) : null;
+    const settings = (existing && existing.settings) || {};
+    openModal({
+      type: 'chat-space',
+      chatSpaceId: chatSpaceId || null,
+      activeTab: initialTab || 'overview',
+      draftName: existing ? existing.name : '',
+      draftLetter: existing ? existing.shortLetter || existing.name[0] : 'С',
+      draftColor: existing ? existing.color || '#7b68ee' : '#7b68ee',
+      draftDesc: existing ? existing.description || '' : '',
+      draftSystemCh: settings.systemChannelId || '',
+      draftAfkCh: settings.afkChannelId || '',
+      draftAfkMin: settings.afkTimeoutMin || 15,
+      draftNotify: settings.defaultNotify || 'mentions',
+      draftAllowCreate: Boolean(settings.allowMemberCreateChannels),
+      draftAllowMentionAll: settings.allowMentionAll !== false,
+      draftPerms: existing
+        ? JSON.parse(JSON.stringify(existing.permissions))
+        : { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
+      draftUserOverrides: existing ? JSON.parse(JSON.stringify(existing.userOverrides || [])) : []
+    });
+  }
+
   // Live Mic Test (attempts getUserMedia gracefully, falls back to clean visual waveform)
   let micTestHandle = null;
   let micTestStream = null;
@@ -4308,7 +4563,8 @@
       return { entity: task, label: 'Задача', name: task ? `${task.code}: ${task.title}` : '' };
     }
     if (target.kind === 'channel') {
-      const ch = getServerChannels(srv).find((c) => c.id === target.channelId);
+      const found = findAnyChannel(srv, target.channelId);
+      const ch = found ? found.channel : null;
       return { entity: ch, label: ch && ch.kind === 'voice' ? 'Голосовой канал' : 'Текстовый канал', name: ch ? ch.name : '' };
     }
     return null;
@@ -4328,6 +4584,191 @@
     else if (state.modal.type === 'new-branch') renderNewBranchModalHtml(root);
     else if (state.modal.type === 'new-folder') renderNewFolderModalHtml(root);
     else if (state.modal.type === 'channel') renderChannelModalHtml(root);
+    else if (state.modal.type === 'chat-space') renderChatSpaceModalHtml(root);
+  }
+
+  function renderChatSpaceModalHtml(root) {
+    const srv = getActiveServer();
+    const m = state.modal;
+    const isEdit = Boolean(m.chatSpaceId);
+    const existing = isEdit ? getChatSpaces(srv).find((s) => s.id === m.chatSpaceId) : null;
+    const chs = existing ? existing.channels || [] : [];
+    const textChs = chs.filter((c) => c.kind === 'text');
+    const voiceChs = chs.filter((c) => c.kind === 'voice');
+    const tab = m.activeTab || 'overview';
+    const colors8 = ['#7b68ee', '#3b82f6', '#06b6d4', '#10b981', '#eab308', '#f97316', '#ec4899', '#ef4444'];
+    const levels = [
+      { id: 'none', label: 'Нет' },
+      { id: 'view', label: 'Просмотр' },
+      { id: 'comment', label: 'Общение' },
+      { id: 'edit', label: 'Управление' }
+    ];
+
+    let tabHtml = '';
+    if (tab === 'overview') {
+      tabHtml = `
+        <div class="sp-preview-bar">
+          <span class="ch-srv-badge" style="width:42px;height:42px;font-size:17px;border-radius:10px;background:${esc(m.draftColor)}">${esc(m.draftLetter || (m.draftName || 'С')[0])}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет и бейдж сервера общения</div>
+            <div class="color-swatch-row" style="align-items:center">
+              ${colors8.map((c) => `<button type="button" class="color-swatch-btn ${m.draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}
+            </div>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="cs-name-input">Название сервера общения</label>
+            <input id="cs-name-input" class="form-input" type="text" required value="${esc(m.draftName)}" placeholder="Например: Ивент-штаб или Комьюнити" />
+          </div>
+          <div class="form-field">
+            <label for="cs-letter-input">Буква / Эмодзи на бейдже</label>
+            <input id="cs-letter-input" class="form-input" type="text" maxlength="2" value="${esc(m.draftLetter)}" placeholder="Ш" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="cs-desc-input">Описание и правила сервера</label>
+          <input id="cs-desc-input" class="form-input" type="text" value="${esc(m.draftDesc)}" placeholder="Короткое описание назначения сервера общения..." />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="cs-sys-ch">Системный канал</label>
+            <select id="cs-sys-ch" class="form-select">
+              <option value="">Не выбран</option>
+              ${textChs.map((c) => `<option value="${esc(c.id)}" ${m.draftSystemCh === c.id ? 'selected' : ''}>#${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="cs-afk-ch">Канал AFK</label>
+            <select id="cs-afk-ch" class="form-select">
+              <option value="">Без AFK-канала</option>
+              ${voiceChs.map((c) => `<option value="${esc(c.id)}" ${m.draftAfkCh === c.id ? 'selected' : ''}>🔊 ${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="cs-afk-min">Таймаут AFK</label>
+            <select id="cs-afk-min" class="form-select">
+              <option value="5" ${Number(m.draftAfkMin) === 5 ? 'selected' : ''}>5 минут</option>
+              <option value="15" ${Number(m.draftAfkMin) === 15 ? 'selected' : ''}>15 минут</option>
+              <option value="30" ${Number(m.draftAfkMin) === 30 ? 'selected' : ''}>30 минут</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="cs-notify">Уведомления по умолчанию</label>
+            <select id="cs-notify" class="form-select">
+              <option value="all" ${m.draftNotify === 'all' ? 'selected' : ''}>Все сообщения</option>
+              <option value="mentions" ${m.draftNotify === 'mentions' ? 'selected' : ''}>Только @упоминания</option>
+            </select>
+          </div>
+        </div>
+      `;
+    } else if (tab === 'roles') {
+      const humanUsers = state.users.filter((u) => !u.isAI);
+      const availUsers = humanUsers.filter((u) => !(m.draftUserOverrides || []).some((o) => o.userId === u.id));
+      tabHtml = `
+        <div>
+          <div class="rbac-section-title">Доступ по ролям к серверу общения</div>
+          <div class="rbac-rows">
+            ${state.roles
+              .map((role) => {
+                const curLvl = role.isOwner ? 'edit' : m.draftPerms[role.id] || 'none';
+                return `
+                  <div class="rbac-row">
+                    <div class="rbac-entity">
+                      <span class="role-dot" style="background:${esc(role.color)}"></span>
+                      <span style="font-size:12.5px;font-weight:600">${esc(role.name)}</span>
+                    </div>
+                    <div class="rbac-segment">
+                      ${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}" data-cs-draft-perm="${esc(role.id)}" data-perm-level="${lv.id}" ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>`).join('')}
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+        <div>
+          <div class="rbac-section-title">Индивидуальные права участников (${(m.draftUserOverrides || []).length})</div>
+          <div class="rbac-rows">
+            ${
+              (m.draftUserOverrides || []).length
+                ? m.draftUserOverrides
+                    .map((ov) => {
+                      const u = getUser(ov.userId);
+                      return `
+                        <div class="rbac-row">
+                          <div class="rbac-entity">
+                            <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                            <span style="font-size:12.5px;font-weight:600">${esc(u.name)}</span>
+                          </div>
+                          <div style="display:flex;align-items:center;gap:6px">
+                            <div class="rbac-segment">
+                              ${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${ov.access === lv.id ? `active-${lv.id}` : ''}" data-cs-set-user="${esc(u.id)}" data-perm-level="${lv.id}">${lv.label}</button>`).join('')}
+                            </div>
+                            <button type="button" class="cu-icon-btn" data-cs-rem-user="${esc(u.id)}">${iconSvg('close', 13)}</button>
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join('')
+                : `<div style="font-size:12px;color:var(--text-muted)">Исключений нет — действуют права ролей.</div>`
+            }
+          </div>
+          ${
+            availUsers.length
+              ? `<div class="override-add-row">
+                   <select id="cs-user-select" class="form-select" style="flex:1">${availUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(getRole(u.roleId).name)})</option>`).join('')}</select>
+                   <select id="cs-user-level" class="form-select"><option value="edit">Управление</option><option value="comment" selected>Общение</option><option value="view">Просмотр</option><option value="none">Нет доступа</option></select>
+                   <button type="button" class="btn btn-primary btn-sm" id="cs-add-user-btn">+ Добавить</button>
+                 </div>`
+              : ''
+          }
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label class="pref-toggle-row"><span>Участники могут создавать каналы на этом сервере</span><input id="cs-allow-create" type="checkbox" ${m.draftAllowCreate ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Разрешить упоминания @all / @here</span><input id="cs-allow-mention" type="checkbox" ${m.draftAllowMentionAll ? 'checked' : ''} /></label>
+        </div>
+      `;
+    } else {
+      const canDelete = isEdit && getChatSpaces(srv).length > 1;
+      tabHtml = `
+        <div class="cu-private-toggle-bar" style="flex-direction:column;align-items:flex-start;gap:10px">
+          <div>
+            <strong style="color:var(--text-primary)">Удаление сервера общения</strong>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Удалит этот Discord-сервер общения и все его каналы внутри проекта «${esc(srv.shortName)}».</div>
+          </div>
+          <button type="button" class="btn btn-sm" style="background:var(--cu-red-soft);color:var(--cu-red-text);border-color:rgba(239,68,68,0.35)" id="delete-chat-space-btn" ${canDelete ? '' : 'disabled title="Нельзя удалить последний сервер общения"'}>Удалить сервер общения</button>
+        </div>
+      `;
+    }
+
+    root.innerHTML = `
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title">${iconSvg('cog', 16)} ${isEdit ? 'Настройки сервера общения (Discord)' : 'Создать сервер общения (Discord)'}</h2>
+            <p class="modal-subtitle">Проект: ${esc(srv.name)} · Изолированный чат-сервер с каналами и правами</p>
+          </div>
+          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
+        </div>
+        <form id="chat-space-settings-form">
+          <div class="modal-body">
+            <div class="settings-tabs">
+              <button type="button" class="settings-tab-btn ${tab === 'overview' ? 'active' : ''}" data-cs-tab="overview">Обзор и название</button>
+              <button type="button" class="settings-tab-btn ${tab === 'roles' ? 'active' : ''}" data-cs-tab="roles">Роли и участники</button>
+              ${isEdit ? `<button type="button" class="settings-tab-btn ${tab === 'manage' ? 'active' : ''}" data-cs-tab="manage">Удаление</button>` : ''}
+            </div>
+            ${tabHtml}
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button>
+            <button type="submit" class="btn btn-primary">${isEdit ? 'Сохранить настройки' : 'Создать сервер общения'}</button>
+          </div>
+        </form>
+      </div>
+    `;
   }
 
   function renderNewFolderModalHtml(root) {
@@ -5190,21 +5631,44 @@
       return;
     }
 
+    if (kind === 'chat-space') {
+      const cs = getChatSpaces(srv).find((s) => s.id === id) || getActiveChatSpace(srv);
+      if (!cs) return;
+      showContextMenu(clientX, clientY, `Сервер общения · ${cs.name}`, [
+        { icon: 'cog', label: 'Настройки сервера общения', onClick: () => openChatSpaceModal(cs.id, 'overview') },
+        { icon: 'edit', label: 'Переименовать сервер', onClick: () => { const n = window.prompt('Новое название сервера общения:', cs.name); if (n && n.trim()) { cs.name = n.trim(); renderAll(); showToast(`Сервер переименован: «${cs.name}»`, 'success'); } } },
+        { icon: 'shield', label: 'Роли и участники сервера', onClick: () => openChatSpaceModal(cs.id, 'roles') },
+        { sep: true },
+        { icon: 'hash', label: '+ Новый текстовый канал', onClick: () => openChannelModal(null, 'text') },
+        { icon: 'volume', label: '+ Новый голосовой канал', onClick: () => openChannelModal(null, 'voice') },
+        { icon: 'plus', label: '+ Создать новый сервер общения', onClick: () => openChatSpaceModal(null, 'overview') },
+        { sep: true },
+        { icon: 'close', label: 'Удалить сервер общения', danger: true, disabled: getChatSpaces(srv).length <= 1, onClick: () => { srv.chatSpaces = getChatSpaces(srv).filter((s) => s.id !== cs.id); state.activeChatSpaceId = null; state.activeChannelId = null; renderAll(); showToast(`Сервер «${cs.name}» удалён`, 'warning'); } }
+      ]);
+      return;
+    }
+
     if (kind === 'channel') {
-      const ch = getServerChannels(srv).find((c) => c.id === id);
+      const found = findAnyChannel(srv, id);
+      const ch = found ? found.channel : null;
       if (!ch) return;
       const isConnected = state.activeVoiceChannelId === ch.id;
       const entries = [];
       if (ch.kind === 'voice') {
         entries.push({ icon: 'volume', label: isConnected ? 'Отключиться от голоса' : 'Подключиться к голосу', onClick: () => (isConnected ? leaveVoiceChannel() : joinVoiceChannel(ch.id)) });
       } else {
-        entries.push({ icon: 'hash', label: 'Открыть канал', onClick: () => { state.activeChannelId = ch.id; renderAll(); } });
+        entries.push({ icon: 'hash', label: 'Открыть канал', onClick: () => selectChatChannel(ch.id) });
+        entries.push({
+          icon: 'check',
+          label: ch.hasUnread ? 'Отметить прочитанным' : 'Отметить непрочитанным',
+          onClick: () => { ch.hasUnread = !ch.hasUnread; renderAll(); showToast(ch.hasUnread ? `#${ch.name} отмечен непрочитанным` : `#${ch.name} прочитан`, 'info'); }
+        });
       }
       entries.push(
         { icon: 'edit', label: 'Редактировать канал', onClick: () => openChannelModal(ch.id) },
         { icon: 'shield', label: 'Права канала (Роли и люди)', onClick: () => openPermissionsModal({ kind: 'channel', channelId: ch.id }) },
         { sep: true },
-        { icon: 'close', label: 'Удалить канал', danger: true, disabled: getServerChannels(srv).length <= 1, onClick: () => { srv.chatChannels = getServerChannels(srv).filter((c) => c.id !== ch.id); if (state.activeChannelId === ch.id) state.activeChannelId = null; if (state.activeVoiceChannelId === ch.id) leaveVoiceChannel(); renderAll(); showToast(`Канал «${ch.name}» удалён`, 'warning'); } }
+        { icon: 'close', label: 'Удалить канал', danger: true, disabled: (found.chatSpace.channels || []).length <= 1, onClick: () => { found.chatSpace.channels = (found.chatSpace.channels || []).filter((c) => c.id !== ch.id); if (state.activeChannelId === ch.id) state.activeChannelId = null; if (state.activeVoiceChannelId === ch.id) leaveVoiceChannel(); renderAll(); showToast(`Канал «${ch.name}» удалён`, 'warning'); } }
       );
       showContextMenu(clientX, clientY, `${ch.kind === 'voice' ? '🔊' : '#'} ${ch.name}`, entries);
       return;
@@ -5463,11 +5927,13 @@
       state.activeKbArticleId = firstKbArt.id;
       state.obsSelectedNodeId = firstKbArt.id;
     }
-    // Reset active chat & voice channel to the new server's channels
+    // Reset active chat space & voice channel to the new server's chatSpaces
     if (voiceTimerHandle) { clearInterval(voiceTimerHandle); voiceTimerHandle = null; }
     state.activeVoiceChannelId = null;
     state.voiceSeconds = 0;
-    const srvChannels = getServerChannels(srv);
+    state.activeChatSpaceId = null;
+    const firstCs = getActiveChatSpace(srv);
+    const srvChannels = firstCs ? firstCs.channels || [] : [];
     const firstText = srvChannels.find((c) => c.kind === 'text') || srvChannels[0];
     state.activeChannelId = firstText ? firstText.id : null;
 
@@ -6034,6 +6500,13 @@
         const descInp = document.getElementById('sp-desc');
         if (nameInp) state.modal.draftName = nameInp.value;
         if (descInp) state.modal.draftDesc = descInp.value;
+      } else if (state.modal.type === 'chat-space') {
+        const nInp = document.getElementById('cs-name-input');
+        const lInp = document.getElementById('cs-letter-input');
+        const dInp = document.getElementById('cs-desc-input');
+        if (nInp) state.modal.draftName = nInp.value;
+        if (lInp) state.modal.draftLetter = lInp.value;
+        if (dInp) state.modal.draftDesc = dInp.value;
       }
       state.modal.draftColor = swatchBtn.dataset.pickSwatch;
       renderModal();
@@ -6109,6 +6582,78 @@
     if (target.closest('#toggle-right-panel-btn')) { state.rightPanelOpen = !state.rightPanelOpen; renderTopbar(); return; }
     if (target.closest('#close-right-panel-btn')) { state.rightPanelOpen = false; renderTopbar(); return; }
 
+    // Chat Space Switcher, Settings & Channel Controls
+    const swChatSpaceBtn = target.closest('[data-switch-chat-space]');
+    if (swChatSpaceBtn) {
+      switchChatSpace(swChatSpaceBtn.dataset.switchChatSpace);
+      return;
+    }
+    const openCsSettingsBtn = target.closest('[data-open-chat-space-settings]');
+    if (openCsSettingsBtn) {
+      e.stopPropagation();
+      openChatSpaceModal(openCsSettingsBtn.dataset.openChatSpaceSettings, 'overview');
+      return;
+    }
+    if (target.closest('#create-chat-space-btn')) {
+      openChatSpaceModal(null, 'overview');
+      return;
+    }
+    const csTabBtn = target.closest('[data-cs-tab]');
+    if (csTabBtn && state.modal && state.modal.type === 'chat-space') {
+      const nInp = document.getElementById('cs-name-input');
+      const lInp = document.getElementById('cs-letter-input');
+      const dInp = document.getElementById('cs-desc-input');
+      if (nInp) state.modal.draftName = nInp.value;
+      if (lInp) state.modal.draftLetter = lInp.value;
+      if (dInp) state.modal.draftDesc = dInp.value;
+      state.modal.activeTab = csTabBtn.dataset.csTab;
+      renderModal();
+      return;
+    }
+    const csPermBtn = target.closest('[data-cs-draft-perm]');
+    if (csPermBtn && state.modal && state.modal.type === 'chat-space') {
+      state.modal.draftPerms[csPermBtn.dataset.csDraftPerm] = csPermBtn.dataset.permLevel;
+      renderModal();
+      return;
+    }
+    if (target.closest('#cs-add-user-btn') && state.modal && state.modal.type === 'chat-space') {
+      const uSel = document.getElementById('cs-user-select');
+      const lSel = document.getElementById('cs-user-level');
+      if (uSel && lSel && uSel.value) {
+        state.modal.draftUserOverrides = state.modal.draftUserOverrides || [];
+        state.modal.draftUserOverrides.push({ userId: uSel.value, access: lSel.value });
+        renderModal();
+      }
+      return;
+    }
+    const csSetUserBtn = target.closest('[data-cs-set-user]');
+    if (csSetUserBtn && state.modal && state.modal.type === 'chat-space') {
+      const ov = (state.modal.draftUserOverrides || []).find((o) => o.userId === csSetUserBtn.dataset.csSetUser);
+      if (ov) ov.access = csSetUserBtn.dataset.permLevel;
+      renderModal();
+      return;
+    }
+    const csRemUserBtn = target.closest('[data-cs-rem-user]');
+    if (csRemUserBtn && state.modal && state.modal.type === 'chat-space') {
+      state.modal.draftUserOverrides = (state.modal.draftUserOverrides || []).filter((o) => o.userId !== csRemUserBtn.dataset.csRemUser);
+      renderModal();
+      return;
+    }
+    if (target.closest('#delete-chat-space-btn') && state.modal && state.modal.type === 'chat-space') {
+      const srv = getActiveServer();
+      const spaces = getChatSpaces(srv);
+      if (spaces.length > 1 && state.modal.chatSpaceId) {
+        const gone = spaces.find((s) => s.id === state.modal.chatSpaceId);
+        srv.chatSpaces = spaces.filter((s) => s.id !== state.modal.chatSpaceId);
+        state.activeChatSpaceId = null;
+        state.activeChannelId = null;
+        closeModal();
+        renderAll();
+        showToast(`Сервер общения «${gone ? gone.name : ''}» удалён`, 'warning');
+      }
+      return;
+    }
+
     // Chat & Voice Hub Controls
     if (target.closest('#create-channel-btn') || target.closest('#create-channel-btn-top')) {
       openChannelModal(null, 'text');
@@ -6133,8 +6678,7 @@
     }
     const selectChEl = target.closest('[data-select-channel]');
     if (selectChEl && !target.closest('[data-stop-card-click]')) {
-      state.activeChannelId = selectChEl.dataset.selectChannel;
-      renderAll();
+      selectChatChannel(selectChEl.dataset.selectChannel);
       return;
     }
     if (target.closest('#voice-mute-btn')) {
@@ -7022,6 +7566,118 @@
       e.preventDefault();
       const inp = document.getElementById('agent-input');
       if (inp && inp.value.trim()) { const val = inp.value; inp.value = ''; runCustomAgentPrompt(val); }
+      return;
+    }
+
+    if (e.target.id === 'chat-space-settings-form') {
+      e.preventDefault();
+      const srv = getActiveServer();
+      const m = state.modal;
+      const nInp = document.getElementById('cs-name-input');
+      const lInp = document.getElementById('cs-letter-input');
+      const dInp = document.getElementById('cs-desc-input');
+      const sysInp = document.getElementById('cs-sys-ch');
+      const afkInp = document.getElementById('cs-afk-ch');
+      const afkMinInp = document.getElementById('cs-afk-min');
+      const notfInp = document.getElementById('cs-notify');
+      const crInp = document.getElementById('cs-allow-create');
+      const mnInp = document.getElementById('cs-allow-mention');
+
+      const name = (nInp ? nInp.value : m.draftName || '').trim();
+      if (!name) return;
+      const shortLetter = (lInp ? lInp.value : m.draftLetter || name[0]).trim() || name[0].toUpperCase();
+      const desc = (dInp ? dInp.value : m.draftDesc || '').trim();
+      const perms = Object.assign({ owner: 'edit' }, m.draftPerms);
+      const isPrivate = Object.entries(perms).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
+      const nextSettings = {
+        systemChannelId: sysInp ? sysInp.value : m.draftSystemCh || '',
+        afkChannelId: afkInp ? afkInp.value : m.draftAfkCh || '',
+        afkTimeoutMin: afkMinInp ? Number(afkMinInp.value) : Number(m.draftAfkMin || 15),
+        defaultNotify: notfInp ? notfInp.value : m.draftNotify || 'mentions',
+        allowMemberCreateChannels: crInp ? crInp.checked : Boolean(m.draftAllowCreate),
+        allowMentionAll: mnInp ? mnInp.checked : Boolean(m.draftAllowMentionAll)
+      };
+
+      const spaces = getChatSpaces(srv);
+      if (m.chatSpaceId) {
+        const cs = spaces.find((s) => s.id === m.chatSpaceId);
+        if (cs) {
+          cs.name = name;
+          cs.shortLetter = shortLetter;
+          cs.color = m.draftColor || cs.color;
+          cs.description = desc;
+          cs.isPrivate = isPrivate;
+          cs.permissions = perms;
+          cs.userOverrides = JSON.parse(JSON.stringify(m.draftUserOverrides || []));
+          cs.settings = nextSettings;
+        }
+        closeModal();
+        renderAll();
+        showToast(`Сервер общения «${name}» обновлён`, 'success');
+      } else {
+        const csId = `cs-${Date.now()}`;
+        const vId = `ch-${Date.now()}-v`;
+        const tId = `ch-${Date.now()}-t`;
+        const newCs = {
+          id: csId,
+          name,
+          shortLetter,
+          color: m.draftColor || '#7b68ee',
+          description: desc || `Сервер общения «${name}»`,
+          isPrivate,
+          permissions: perms,
+          userOverrides: JSON.parse(JSON.stringify(m.draftUserOverrides || [])),
+          settings: Object.assign(nextSettings, { systemChannelId: tId, afkChannelId: vId }),
+          channels: [
+            {
+              id: vId,
+              chatSpaceId: csId,
+              name: 'Общая голосовая',
+              kind: 'voice',
+              category: 'Голосовые каналы',
+              topic: `Голосовая комната сервера ${name}`,
+              isPrivate,
+              permissions: Object.assign({}, perms),
+              userOverrides: [],
+              discordPerms: {},
+              discordUserOverrides: [],
+              activeVoiceUserIds: [],
+              hasUnread: false,
+              messages: []
+            },
+            {
+              id: tId,
+              chatSpaceId: csId,
+              name: 'общий-чат',
+              kind: 'text',
+              category: 'Текстовые каналы',
+              topic: `Стартовый чат сервера «${name}»`,
+              isPrivate,
+              permissions: Object.assign({}, perms),
+              userOverrides: [],
+              discordPerms: {},
+              discordUserOverrides: [],
+              activeVoiceUserIds: [],
+              hasUnread: false,
+              messages: [
+                {
+                  id: `m-${Date.now()}`,
+                  authorId: 'gemini-agent',
+                  time: 'Только что',
+                  modelTag: 'Gemini',
+                  text: `Создан новый Discord-сервер общения **${name}**!`
+                }
+              ]
+            }
+          ]
+        };
+        spaces.push(newCs);
+        state.activeChatSpaceId = csId;
+        state.activeChannelId = tId;
+        closeModal();
+        renderAll();
+        showToast(`Создан сервер общения «${name}»`, 'success');
+      }
       return;
     }
 
