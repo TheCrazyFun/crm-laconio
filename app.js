@@ -24,7 +24,7 @@
         modelId: 'gemini-4-neon',
         modelName: 'Gemini 4 Neon',
         time: 'Сейчас',
-        text: `Подключён к серверу **${srv.shortName}** (\`${srv.serverStatus.host}\`) и живой Базе знаний. Выберите модель выше, запустите сценарий или откройте встроенный **Antigravity Full Agent** — правки сервера и Docs появятся сразу, а закрытие задач разработчиков всегда ждёт вашего одобрения.`,
+        text: `Подключён к серверу **${srv.shortName}** (\`${srv.serverStatus.host}\`) и живой Базе знаний. Выберите модель выше, запустите сценарий или откройте встроенный **Antigravity Full Agent** — правки сервера и Базы знаний появятся сразу, а закрытие задач разработчиков всегда ждёт вашего одобрения.`,
         steps: null,
         actions: []
       }
@@ -1194,7 +1194,7 @@
       time: 'Только что',
       modelTag: model.name,
       isAI: true,
-      text: `✦ **ИИ-конспект созвона («${ch.name}»)** от ${model.name}:\n• Зафиксированы приоритеты по серверу **${srv.shortName}**.\n• Участники согласовали правки баланса и аппрув задач в «На проверке (от ИИ)».\n• Договорённости готовы к переносу в задачи и Базу знаний (Docs).`
+      text: `✦ **ИИ-конспект созвона («${ch.name}»)** от ${model.name}:\n• Зафиксированы приоритеты по серверу **${srv.shortName}**.\n• Участники согласовали правки баланса и аппрув задач в «На проверке (от ИИ)».\n• Договорённости готовы к переносу в задачи и Базу знаний.`
     });
     showToast('ИИ-конспект созвона добавлен в чат канала', 'success');
     renderAll();
@@ -1421,7 +1421,7 @@
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей (Obsidian)', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'obsidian graph map карта граф дерево связи' },
         { group: 'Интерфейс', icon: 'message', title: 'Чат и связь', sub: 'Текстовые каналы и голосовые комнаты Discord', badge: 'Раздел', kind: 'special', value: 'chat-hub', keywords: 'chat voice discord чат голос каналы связь' },
         { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
-        { group: 'Интерфейс', icon: 'book', title: 'База знаний (Docs)', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
+        { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
         { group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с 48 иконками и Apple эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
         { group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на борде разработчиков или через MCP', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp' },
         { group: 'Быстрые действия', icon: 'hash', title: 'Создать канал (текст / голос)', sub: 'Добавить текстовый или голосовой канал с RBAC', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат' },
@@ -1650,11 +1650,11 @@
         const secText = (art.sections || []).map((s) => `${s.heading || ''} ${s.body || ''}`).join(' ');
         if (matches([art.title, art.summary, art.repoPath, secText])) {
           items.push({
-            group: 'База знаний (Docs)',
+            group: 'База знаний',
             icon: 'book',
             title: art.title,
             sub: art.summary || art.repoPath || 'Документация сервера',
-            badge: kbAccess === 'none' ? '🔒 Закрыто' : 'Docs',
+            badge: kbAccess === 'none' ? '🔒 Закрыто' : 'БЗ',
             locked: kbAccess === 'none',
             kind: 'kb',
             value: art.id
@@ -1898,7 +1898,7 @@
           kbLoc
             ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'kb' ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}">
                 ${kbLocked ? iconSvg('lock', 14) : iconSvg('book', 14)}
-                <span class="tree-label">База знаний (Docs)</span>
+                <span class="tree-label">База знаний</span>
               </button>`
             : ''
         }
@@ -2166,7 +2166,7 @@
           </div>
         `;
       } else if (loc.branch.type === 'kb') {
-        viewTabsHtml = `<button type="button" class="cu-view-tab active">${iconSvg('book', 13)} <span>CRM-локонио Docs · Живая БЗ</span></button>`;
+        viewTabsHtml = `<button type="button" class="cu-view-tab active">${iconSvg('book', 13)} <span>База знаний · Живая вики</span></button>`;
       } else if (loc.branch.type === 'chat') {
         viewTabsHtml = `<button type="button" class="cu-view-tab active">${iconSvg('message', 13)} <span>Канал и события</span></button>`;
       }
@@ -2430,7 +2430,7 @@
                     <div class="profiler-bar-track"><div class="profiler-bar-fill st-${esc(tc.status)}" style="width:${Math.min(100, tc.sharePercent)}%"></div></div>
                     <div style="font-size:11.5px;color:var(--text-secondary)">${esc(tc.note)}</div>
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
-                      ${tc.linkedKbId ? `<button type="button" class="btn btn-xs" data-open-kb="${esc(tc.linkedKbId)}">${iconSvg('book', 11)} Docs</button>` : ''}
+                      ${tc.linkedKbId ? `<button type="button" class="btn btn-xs" data-open-kb="${esc(tc.linkedKbId)}">${iconSvg('book', 11)} БЗ</button>` : ''}
                       ${tc.linkedDevCode ? `<button type="button" class="btn btn-xs" data-jump-task-code="${esc(tc.linkedDevCode)}">→ ${esc(tc.linkedDevCode)}</button>` : ''}
                       <button type="button" class="btn btn-xs btn-primary" style="margin-left:auto" data-optimize-consumer="${esc(tc.name)}">✦ Отдать ИИ на оптимизацию</button>
                     </div>
@@ -3040,7 +3040,7 @@
 
       const openTargetBtn =
         selectedNode.refType === 'kb'
-          ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-open-kb="${esc(selectedNode.refId)}">Открыть в CRM-локонио Docs</button>`
+          ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-open-kb="${esc(selectedNode.refId)}">Открыть в Базе знаний</button>`
           : taskObj
           ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-jump-task-code="${esc(taskObj.code)}">Открыть ${esc(taskObj.code)} на доске</button>`
           : selectedNode.refType === 'ai'
@@ -3557,7 +3557,7 @@
     container.innerHTML = `
       <div class="cu-docs-layout">
         <aside class="cu-docs-outline">
-          <div class="cu-section-label" style="padding:2px 6px">Docs · ${esc(srv.shortName)}</div>
+          <div class="cu-section-label" style="padding:2px 6px">База знаний · ${esc(srv.shortName)}</div>
           <div style="display:flex;flex-direction:column;gap:2px">${catsHtml}</div>
           <div class="cu-docs-list">${listHtml}</div>
         </aside>
@@ -3629,7 +3629,7 @@
 
     return `
       <header class="cu-doc-header">
-        <div class="cu-doc-cover-row"><span>CRM-локонио Docs / ${cat ? esc(cat.name) : ''}</span><span>Обновлено: ${esc(art.updatedAt)} · ${esc(art.updatedBy)}</span></div>
+        <div class="cu-doc-cover-row"><span>База знаний / ${cat ? esc(cat.name) : ''}</span><span>Обновлено: ${esc(art.updatedAt)} · ${esc(art.updatedBy)}</span></div>
         <div class="cu-doc-icon-badge">${iconSvg(cat ? cat.icon : 'book', 17)}</div>
         <h2 class="cu-doc-title">${esc(art.title)}</h2>
         <p class="cu-doc-summary">${esc(art.summary)}</p>
@@ -4348,7 +4348,7 @@
         art.updatedAt = 'Только что';
         art.updatedBy = model.name;
         art._justUpdated = true;
-        actions.push({ label: `Docs: ${art.title.split('—')[0].trim()}`, action: 'open-kb', value: art.id });
+        actions.push({ label: `БЗ: ${art.title.split('—')[0].trim()}`, action: 'open-kb', value: art.id });
       }
     }
 
@@ -4359,7 +4359,7 @@
         t._fresh = true;
         t.aiProposal = Object.assign({}, mut.devTaskUpdate.aiProposal, { agentModel: model.name, awaitingHumanApproval: true });
         t.comments = t.comments || [];
-        t.comments.push({ authorId: 'gemini-agent', time: 'Только что', text: `Правка применена (${model.name} · ${state.activeEffort}) и синхронизирована с Docs. Жду одобрения разработчика.` });
+        t.comments.push({ authorId: 'gemini-agent', time: 'Только что', text: `Правка применена (${model.name} · ${state.activeEffort}) и синхронизирована с Базой знаний. Жду одобрения разработчика.` });
         actions.push({ label: `Проверить ${t.code}`, action: 'open-task', value: t.id });
       }
     }
@@ -4417,7 +4417,7 @@
       modelName: `${model.name} (${state.activeEffort})`,
       time: 'Только что',
       steps: [
-        { title: `Чтение Docs и профайлера «${srv.shortName}»`, state: 'active' },
+        { title: `Чтение Базы знаний и профайлера «${srv.shortName}»`, state: 'active' },
         { title: swarmEnabled ? 'Координация Swarm-воркеров' : `Анализ узкого места на ${srv.serverStatus.host}`, state: 'pending' },
         { title: 'Фиксация результата в Уголке ИИ', state: 'pending' }
       ],
@@ -5556,11 +5556,11 @@
     const isDirect = !state.modal.folderId;
     root.innerHTML = `
       <div class="modal-card">
-        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} ${isDirect ? 'Новый прямой лист в пространстве' : 'Новый лист в папке'}</h2><p class="modal-subtitle">Добавит рабочую доску задач, страницу Docs или канал чата</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
+        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} ${isDirect ? 'Новый прямой лист в пространстве' : 'Новый лист в папке'}</h2><p class="modal-subtitle">Добавит рабочую доску задач, страницу Базы знаний или канал чата</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <form id="new-branch-form">
           <div class="modal-body">
             <div class="form-field"><label for="nb-name">Название листа</label><input id="nb-name" class="form-input" type="text" required placeholder="Например: Баланс боссов" /></div>
-            <div class="form-field"><label for="nb-type">Тип листа</label><select id="nb-type" class="form-select"><option value="dev-board">Борда задач (Доска + Список)</option><option value="kb">База знаний (CRM-локонио Docs)</option><option value="chat">Канал чата</option></select></div>
+            <div class="form-field"><label for="nb-type">Тип листа</label><select id="nb-type" class="form-select"><option value="dev-board">Борда задач (Доска + Список)</option><option value="kb">База знаний</option><option value="chat">Канал чата</option></select></div>
           </div>
           <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать лист</button></div>
         </form>
@@ -6153,7 +6153,7 @@
           </div>
           <div style="font-size:13.5px;color:var(--text-secondary);line-height:1.6">${esc(task.description)}</div>
           ${subtasksHtml}
-          ${linkedKbHtml ? `<div><div class="rbac-section-title">Связанные страницы Docs</div><div style="display:flex;flex-wrap:wrap;gap:6px">${linkedKbHtml}</div></div>` : ''}
+          ${linkedKbHtml ? `<div><div class="rbac-section-title">Связанные статьи Базы знаний</div><div style="display:flex;flex-wrap:wrap;gap:6px">${linkedKbHtml}</div></div>` : ''}
           ${aiBlockHtml}
           <div>
             <div class="rbac-section-title">Комментарии (${(task.comments || []).length})</div>
@@ -6183,7 +6183,7 @@
             </div>
             <div class="form-grid-2">
               <div class="form-field"><label for="nt-status">Статус</label><select id="nt-status" class="form-select">${STATUS_COLUMNS.map((c) => `<option value="${c.id}" ${defaultStatus === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></div>
-              <div class="form-field"><label for="nt-kb">Связать с Docs</label><select id="nt-kb" class="form-select"><option value="">Без привязки</option>${kbOptions.map((a) => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}</select></div>
+              <div class="form-field"><label for="nt-kb">Связать с Базой знаний</label><select id="nt-kb" class="form-select"><option value="">Без привязки</option>${kbOptions.map((a) => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}</select></div>
             </div>
           </div>
           <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать задачу</button></div>
@@ -7912,7 +7912,7 @@
           }
         ],
         devTasks: [{ id: `${id}-t1`, code: 'NEW-101', title: `Настроить MCP-мост для ${shortName}`, description: `Подключение ${repo} (${host}).`, status: 'backlog', priority: 'high', branchId: brBoard, spaceId: spDev, source: 'mcp', assigneeId: 'u-ivan', aiProposal: null, permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' }, userOverrides: [], tags: ['старт'], comments: [], linkedKbIds: [artId], subtasks: [] }],
-        aiTasks: [{ id: `${id}-ai1`, code: 'AI-101', topic: 'Синхронизация БЗ', title: `Инициализация Docs для ${shortName}`, agentModel: 'Gemini 4 Neon', status: 'completed', duration: '5 сек', repoCommit: 'init001', kbUpdatedTitle: `Стартовая спецификация ${shortName}`, summary: 'Создана изолированная структура проекта.', linkedDevTaskCode: 'NEW-101' }],
+        aiTasks: [{ id: `${id}-ai1`, code: 'AI-101', topic: 'Синхронизация БЗ', title: `Инициализация Базы знаний для ${shortName}`, agentModel: 'Gemini 4 Neon', status: 'completed', duration: '5 сек', repoCommit: 'init001', kbUpdatedTitle: `Стартовая спецификация ${shortName}`, summary: 'Создана изолированная структура проекта.', linkedDevTaskCode: 'NEW-101' }],
         futureConcepts: [],
         obsidianLinks: [],
         knowledgeBase: {
@@ -8249,7 +8249,7 @@
         spaceId: loc.branch.spaceFilter || loc.space.id,
         source,
         assigneeId,
-        aiProposal: status === 'ai_review' ? { agentModel: getActiveModel().name, summary: 'Подготовлен патч через Antigravity. Требуется одобрение разработчика.', repoDiffSummary: 'plugins/Core/config.yml (+12 / -4)', kbArticleId: kbId || null, kbUpdatePreview: 'Обновление Docs готово к публикации.', awaitingHumanApproval: true } : null,
+        aiProposal: status === 'ai_review' ? { agentModel: getActiveModel().name, summary: 'Подготовлен патч через Antigravity. Требуется одобрение разработчика.', repoDiffSummary: 'plugins/Core/config.yml (+12 / -4)', kbArticleId: kbId || null, kbUpdatePreview: 'Обновление Базы знаний готово к публикации.', awaitingHumanApproval: true } : null,
         permissions: Object.assign({}, loc.branch.permissions),
         userOverrides: [],
         tags: [source === 'mcp' ? 'mcp' : 'ручная'],
