@@ -4498,7 +4498,7 @@
       name: "Алексей Волков",
       username: "username1",
       initials: "АВ",
-      title: "Владелец · OWNER",
+      title: "Основатель и геймдиректор",
       status: "online",
       avatarColor: "#f59e0b",
       email: "alexey.volkov@laconio.gg",

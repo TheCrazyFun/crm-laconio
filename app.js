@@ -91,7 +91,7 @@
         RAW.userProfile || {
           name: 'Алексей Волков',
           initials: 'АВ',
-          title: 'Владелец · OWNER',
+          title: 'Основатель и геймдиректор',
           status: 'online',
           avatarColor: '#f59e0b',
           email: 'alexey.volkov@laconio.gg',
@@ -367,7 +367,7 @@
           ? getUser('u-alexey')
           : state.users.find((u) => (u.username || '').toLowerCase() === lower));
       if (!matched) return full;
-      return `${pre}<button type="button" class="mention-chip" data-open-user-profile="${esc(matched.id)}" data-stop-card-click="1">@${esc(matched.username)}</button>`;
+      return `${pre}<button type="button" class="mention-chip" data-open-user-profile="${esc(matched.id)}" data-user-hover="${esc(matched.id)}" data-stop-card-click="1">@${esc(matched.username)}</button>`;
     });
     return html;
   }
@@ -647,6 +647,196 @@
     return state.users
       .filter((u) => !u.isAI && (u.roleId === roleId || (u.extraRoleIds || []).includes(roleId)))
       .map((u) => (u.id === 'u-alexey' ? getUser('u-alexey') : u));
+  }
+
+  function formatUserOptionLabel(user) {
+    if (!user) return '';
+    const sameNameCount = state.users.filter((x) => !x.isAI && x.name === user.name).length;
+    return sameNameCount > 1 ? `${user.name} · @${user.username || 'user'}` : user.name;
+  }
+
+  function renderUserRolesDropdownHtml(user, opts) {
+    const o = opts || {};
+    const roles = getUserRoles(user);
+    const isOpen = Boolean(o.isOpen);
+    const dotsHtml = roles
+      .slice(0, 4)
+      .map((r) => `<span style="background:${esc(r.color || '#7b68ee')}"></span>`)
+      .join('');
+    const listHtml = roles.length
+      ? roles
+          .map(
+            (r) => `
+              <div class="uhc-role-item">
+                <span class="role-dot" style="background:${esc(r.color || '#7b68ee')};margin-top:4px;flex-shrink:0"></span>
+                <div style="min-width:0;flex:1">
+                  <div class="uhc-role-item-name">
+                    <span>${esc(r.name)}</span>
+                    <span class="uhc-role-item-rank">Ранг ${r.rank || 0}</span>
+                  </div>
+                  ${r.description ? `<div class="uhc-role-item-desc">${esc(r.description)}</div>` : ''}
+                </div>
+              </div>
+            `
+          )
+          .join('')
+      : `<div style="font-size:11.5px;color:var(--text-muted);padding:6px">Роли не назначены</div>`;
+
+    return `
+      <div class="uhc-roles-dropdown ${isOpen ? 'open' : ''}">
+        <button type="button" class="uhc-roles-trigger" data-uhc-roles-toggle="1" aria-expanded="${isOpen ? 'true' : 'false'}" title="Показать выданные роли">
+          <span class="uhc-roles-dots">${dotsHtml}</span>
+          <span>Роли (${roles.length})</span>
+          <span style="display:inline-flex;opacity:0.75">${iconSvg('chevron', 11)}</span>
+        </button>
+        <div class="uhc-roles-menu" role="menu">
+          <div class="uhc-roles-menu-title">${user.isAI ? 'Роль и специализация' : 'Выданные роли'}</div>
+          ${listHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  const userHoverState = {
+    open: false,
+    userId: null,
+    channelId: null,
+    pinned: false,
+    rolesOpen: false,
+    openTimer: null,
+    closeTimer: null
+  };
+
+  function getOrCreateUserHoverCard() {
+    let el = document.getElementById('user-hover-card');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'user-hover-card';
+      el.className = 'user-hover-card hidden';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-label', 'Краткая карточка участника');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function clearUserHoverTimers() {
+    if (userHoverState.openTimer) { clearTimeout(userHoverState.openTimer); userHoverState.openTimer = null; }
+    if (userHoverState.closeTimer) { clearTimeout(userHoverState.closeTimer); userHoverState.closeTimer = null; }
+  }
+
+  function closeUserHoverCard() {
+    clearUserHoverTimers();
+    userHoverState.open = false;
+    userHoverState.userId = null;
+    userHoverState.channelId = null;
+    userHoverState.pinned = false;
+    userHoverState.rolesOpen = false;
+    const card = document.getElementById('user-hover-card');
+    if (card) {
+      card.classList.add('hidden');
+      card.innerHTML = '';
+    }
+  }
+
+  function openUserHoverCard(userId, channelId, anchorPos, opts) {
+    if (!userId) return;
+    const srv = getActiveServer();
+    const user = getUser(userId);
+    if (!user) return;
+    const o = opts || {};
+    const primaryRole = getRole(user.roleId);
+    const foundCh = channelId ? findAnyChannel(srv, channelId) : null;
+    const ch = foundCh ? foundCh.channel : null;
+    const chNick = ch && ch.memberNicknames && ch.memberNicknames[user.id] ? ch.memberNicknames[user.id] : '';
+    const statusMeta = USER_STATUS_META[user.status] || USER_STATUS_META.online;
+    const voiceCh = getAllServerChannels(srv).find((c) => c.kind === 'voice' && (c.activeVoiceUserIds || []).includes(user.id));
+
+    userHoverState.open = true;
+    userHoverState.userId = user.id;
+    userHoverState.channelId = ch ? ch.id : null;
+    userHoverState.pinned = Boolean(o.pinned);
+    userHoverState.rolesOpen = Boolean(o.rolesOpen);
+
+    const card = getOrCreateUserHoverCard();
+    card.innerHTML = `
+      <div class="uhc-banner" style="background:linear-gradient(135deg, ${esc(user.avatarColor || '#7b68ee')}, ${esc(primaryRole.color || '#3b82f6')})">
+        <div class="uhc-top-actions">
+          ${renderUserRolesDropdownHtml(user, { isOpen: userHoverState.rolesOpen })}
+          ${userHoverState.pinned ? `<button type="button" class="uhc-close-btn" data-uhc-close="1" title="Закрыть">×</button>` : ''}
+        </div>
+      </div>
+      <div class="uhc-body">
+        <div class="uhc-header-row">
+          <span class="uhc-avatar-wrap">
+            <span class="avatar-circle ${user.isAI ? 'ai-avatar' : ''}" style="width:42px;height:42px;font-size:14px;background:${esc(user.avatarColor)}">${esc(user.initials)}</span>
+            <span class="uhc-status-dot ${statusMeta.cls}"></span>
+          </span>
+        </div>
+        <div>
+          <div class="uhc-name">${esc(user.name)}</div>
+          <div class="uhc-subline">
+            <span class="mono">@${esc(user.username || 'user')}</span>
+            <span>· ${esc(statusMeta.label)}</span>
+            ${voiceCh ? `<span style="color:var(--cu-green-text)">· 🔊 ${esc(voiceCh.name)}</span>` : ''}
+          </div>
+          ${chNick && chNick !== user.name ? `<div style="margin-top:4px"><span class="ch-nick-tag">В канале: ${esc(chNick)}</span></div>` : ''}
+        </div>
+        ${user.title ? `<div class="uhc-bio">${esc(user.title)}</div>` : ''}
+        <div class="uhc-footer-actions">
+          <button type="button" class="btn btn-xs btn-primary" style="flex:1" data-open-user-profile="${esc(user.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}">Полный профиль</button>
+          <button type="button" class="btn btn-xs" data-insert-mention="${esc(user.username || 'user')}">@ Упомянуть</button>
+        </div>
+      </div>
+    `;
+
+    card.classList.remove('hidden');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rect = card.getBoundingClientRect();
+    let left = 16;
+    let top = 16;
+    if (anchorPos && typeof anchorPos.clientX === 'number') {
+      left = Math.min(Math.max(10, anchorPos.clientX + 12), Math.max(10, vw - rect.width - 12));
+      top = Math.min(Math.max(10, anchorPos.clientY + 12), Math.max(10, vh - rect.height - 12));
+    } else if (anchorPos && typeof anchorPos.left === 'number') {
+      left = anchorPos.right + 10 + rect.width <= vw - 10
+        ? anchorPos.right + 10
+        : Math.max(10, anchorPos.left - rect.width - 10);
+      if (anchorPos.right + 10 + rect.width > vw - 10 && anchorPos.left - rect.width - 10 < 10) {
+        left = Math.min(Math.max(10, anchorPos.left), Math.max(10, vw - rect.width - 12));
+      }
+      top = Math.min(Math.max(10, anchorPos.top - 8), Math.max(10, vh - rect.height - 12));
+    }
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+  }
+
+  function scheduleUserHoverOpen(userId, channelId, anchorRect) {
+    clearUserHoverTimers();
+    if (userHoverState.open && userHoverState.pinned) return;
+    userHoverState.openTimer = setTimeout(() => {
+      userHoverState.openTimer = null;
+      openUserHoverCard(userId, channelId, anchorRect, { pinned: false });
+    }, 170);
+  }
+
+  function scheduleUserHoverClose() {
+    if (userHoverState.openTimer) { clearTimeout(userHoverState.openTimer); userHoverState.openTimer = null; }
+    if (userHoverState.pinned) return;
+    if (userHoverState.closeTimer) clearTimeout(userHoverState.closeTimer);
+    userHoverState.closeTimer = setTimeout(() => {
+      userHoverState.closeTimer = null;
+      if (!userHoverState.pinned) closeUserHoverCard();
+    }, 210);
+  }
+
+  function syncUserSelectPreview(selectEl) {
+    if (!selectEl) return;
+    const btnId = selectEl.dataset.userHoverSelect;
+    const btn = btnId ? document.getElementById(btnId) : null;
+    if (!btn) return;
+    btn.dataset.userHover = selectEl.value || '';
   }
 
   function createCustomRole() {
@@ -1580,7 +1770,7 @@
           ${iconSvg('cog', 13)} <span>Настроить и создать роли</span>
         </button>
         <button type="button" class="ch-srv-menu-item" style="color:var(--cu-purple-text);font-weight:600" id="open-register-user-btn">
-          ${iconSvg('plus', 13)} <span>Новый пользователь (@${esc(getNextFreeUsername(state.users))})</span>
+          ${iconSvg('plus', 13)} <span>Новый пользователь · @${esc(getNextFreeUsername(state.users))}</span>
         </button>
       `;
     }
@@ -1697,17 +1887,16 @@
         }
         if (prefix === '@' || ql) {
           for (const u of state.users.filter((x) => !x.isAI)) {
-            const roleObj = getRole(u.roleId);
-            if (matches([u.name, roleObj.name, 'участник', 'команда'])) {
+            if (matches([u.name, u.username, 'участник', 'команда'])) {
               items.push({
                 group: 'Команда',
                 icon: 'users',
                 dotColor: u.avatarColor,
-                title: `@${u.name}`,
-                sub: `Симулировать права роли «${roleObj.name}»`,
-                badge: roleObj.badge,
-                kind: 'role',
-                value: u.roleId
+                title: u.name,
+                sub: `@${u.username || 'user'}`,
+                badge: 'Карточка',
+                kind: 'user',
+                value: u.id
               });
             }
           }
@@ -2022,6 +2211,10 @@
       renderAll();
       return;
     }
+    if (item.kind === 'user') {
+      openUserProfileCardModal(item.value, null);
+      return;
+    }
     if (item.kind === 'server') {
       switchServer(item.value);
       return;
@@ -2262,6 +2455,7 @@
       const statusMeta = USER_STATUS_META[state.userProfile.status] || USER_STATUS_META.online;
       const avatarBg = isPrimaryProfile ? state.userProfile.avatarColor : displayUser.avatarColor || role.color;
 
+      footerEl.dataset.userHover = displayUser.id;
       footerEl.innerHTML = `
         <span class="cu-footer-avatar-wrap">
           <span class="avatar-circle" style="background:${esc(avatarBg)}">${esc(displayUser.initials)}</span>
@@ -2269,7 +2463,7 @@
         </span>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(displayUser.name)}</div>
-          <div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(role.name)}</div>
+          <div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(isPrimaryProfile ? statusMeta.label : 'Онлайн')}</div>
         </div>
         <span style="color:var(--text-muted);display:inline-flex">${iconSvg('cog', 14)}</span>
       `;
@@ -3672,7 +3866,7 @@
           <div class="cu-card-meta">
             ${subTotal ? `<span title="Подзадачи">☑ ${subDone}/${subTotal}</span>` : ''}
             ${(task.comments || []).length ? `<span>${iconSvg('message', 11)} ${task.comments.length}</span>` : ''}
-            <span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}" title="${esc(assignee.name)}">${esc(assignee.initials)}</span>
+            <span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)};cursor:pointer" data-user-hover="${esc(assignee.id)}" data-stop-card-click="1" title="${esc(assignee.name)}">${esc(assignee.initials)}</span>
           </div>
         </div>
       </article>
@@ -3724,7 +3918,7 @@
                 <tr class="cu-list-row" data-open-task="${esc(t.id)}" data-ctx="task" data-ctx-id="${esc(t.id)}">
                   <td><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="cu-task-code">${esc(t.code)}</span><span style="font-weight:600;color:var(--text-primary)">${esc(t.title)}</span>${subToggleBtn}</div></td>
                   <td>${t.source === 'mcp' ? `<span class="mcp-chip">MCP</span>` : `<span style="font-size:11.5px;color:var(--text-muted)">Человек</span>`}</td>
-                  <td><div style="display:flex;align-items:center;gap:6px"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12px;color:var(--text-secondary)">${esc(assignee.name.split(' ')[0])}</span></div></td>
+                  <td><div style="display:inline-flex;align-items:center;gap:6px;cursor:pointer" data-user-hover="${esc(assignee.id)}" data-stop-card-click="1"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12px;color:var(--text-secondary)">${esc(assignee.name.split(' ')[0])}</span></div></td>
                   <td>${priorityFlagHtml(t.priority, true)}</td>
                   <td data-stop-card-click="1">${firstKb ? `<button type="button" class="kb-link-quiet" style="max-width:140px" data-open-kb="${esc(firstKb.id)}">${iconSvg('book', 11)} ${esc(firstKb.title.split('—')[0].trim())}</button>` : `<span style="color:var(--text-muted)">—</span>`}</td>
                   <td>${actionsCell}</td>
@@ -3933,18 +4127,17 @@
 
   function renderChatMessageHtml(msg, ch) {
     const author = getUser(msg.authorId);
-    const role = getRole(author.roleId);
     const displayName = getChannelDisplayName(author, ch);
     const hasChNick = Boolean(ch && ch.memberNicknames && ch.memberNicknames[author.id] && ch.memberNicknames[author.id] !== author.name);
     const showEmbeds = !state.userProfile.chatSettings || state.userProfile.chatSettings.showEmbeds !== false;
     return `
       <div class="chat-msg chat-msg-card" data-ctx="message" data-ctx-id="${esc(msg.id || '')}" data-ctx-author="${esc(displayName)}" data-ctx-author-id="${esc(author.id)}" data-ctx-channel-id="${esc(ch ? ch.id : '')}">
-        <span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)};margin-top:2px;cursor:pointer" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" title="Открыть профиль ${esc(author.name)} (@${esc(author.username)})">${esc(author.initials)}</span>
+        <span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)};margin-top:2px;cursor:pointer" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${esc(author.name)} (@${esc(author.username)})">${esc(author.initials)}</span>
         <div class="chat-msg-body">
           <div class="chat-msg-meta">
-            <button type="button" class="chat-author-btn" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" title="${hasChNick ? `Ник в канале · Основной: ${esc(author.name)} (@${esc(author.username)})` : `@${esc(author.username)}`}">${esc(displayName)}</button>
+            <button type="button" class="chat-author-btn" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${hasChNick ? `Ник в канале · Основной: ${esc(author.name)} (@${esc(author.username)})` : `@${esc(author.username)}`}">${esc(displayName)}</button>
             ${hasChNick ? `<span class="ch-nick-tag" title="Основной ник: ${esc(author.name)}">ник канала</span>` : ''}
-            ${author.isAI ? `<span class="model-badge ${getModelClass(msg.modelTag || author.name)}">${esc(msg.modelTag || 'AI')}</span>` : `<span style="font-size:11px;color:var(--text-muted)">${esc(role.name)}</span>`}
+            ${author.isAI ? `<span class="model-badge ${getModelClass(msg.modelTag || author.name)}">${esc(msg.modelTag || 'AI')}</span>` : ''}
             <span class="chat-time">${esc(msg.time)}</span>
           </div>
           <div class="chat-text">${formatInlineMd(msg.text)}</div>
@@ -4006,7 +4199,7 @@
                         const sMuted = modState.mutedUserIds.includes(u.id);
                         const sDeaf = modState.deafenedUserIds.includes(u.id);
                         return `
-                          <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(vc.id)}" style="cursor:pointer" title="Клик — профиль · ПКМ — модерация и ник ${esc(u.name)}">
+                          <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(vc.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(vc.id)}" style="cursor:pointer" title="${esc(u.name)} · ПКМ — действия и роли">
                             <span class="ch-speaking-dot" style="${sMuted || sDeaf ? 'background:var(--cu-red);box-shadow:none' : ''}"></span>
                             <span class="avatar-circle sm" style="width:17px;height:17px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
                             <span class="tree-label">${esc(getChannelDisplayName(u, vc))}</span>
@@ -4084,7 +4277,7 @@
                         </span>`
                       : '';
                   return `
-                    <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted && !sMuted ? 'is-speaking' : ''}" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(connectedVoiceCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(connectedVoiceCh.id)}" style="cursor:pointer">
+                    <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted && !sMuted ? 'is-speaking' : ''}" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(connectedVoiceCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(connectedVoiceCh.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(connectedVoiceCh.id)}" style="cursor:pointer">
                       <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
                       <span>${esc(getChannelDisplayName(u, connectedVoiceCh))}</span>
                       ${sMuted ? `<span class="ch-mod-flag">Mute</span>` : ''}
@@ -4203,11 +4396,11 @@
         const sMuted = modState.mutedUserIds.includes(u.id);
         const sDeaf = modState.deafenedUserIds.includes(u.id);
         return `
-          <div class="ch-member-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(activeCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(activeCh.id)}" style="cursor:pointer" title="Клик — профиль · ПКМ — ник и модерация ${esc(displayU.name)}">
+          <div class="ch-member-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(activeCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(activeCh.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(activeCh.id)}" style="cursor:pointer" title="${esc(displayU.name)} · Наведите или ПКМ для ролей">
             <span class="avatar-circle sm ${displayU.isAI ? 'ai-avatar' : ''}" style="background:${esc(displayU.avatarColor)}">${esc(displayU.initials)}</span>
             <div style="min-width:0;flex:1">
               <div class="tree-label" style="font-weight:550;color:var(--text-primary)">${esc(chName)}</div>
-              <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayU.username || 'user')}</span> · ${esc(getRole(displayU.roleId).name)}</div>
+              <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayU.username || 'user')}</span></div>
             </div>
             ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">🎙️</span>` : ''}
             ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">🎧</span>` : ''}
@@ -5181,7 +5374,7 @@
                   .map(
                     (u) => `
                     <div class="rbac-row" style="padding:6px 9px">
-                      <div class="rbac-entity">
+                      <div class="rbac-entity" data-user-hover="${esc(u.id)}" style="cursor:pointer">
                         <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
                         <div>
                           <div style="font-size:12.5px;font-weight:600">${esc(u.name)}</div>
@@ -5203,9 +5396,10 @@
         ${
           availToAssign.length
             ? `<div class="override-add-row">
-                 <select id="role-assign-user-select" class="form-select" style="flex:1">
-                   ${availToAssign.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (@${esc(u.username || 'user')})</option>`).join('')}
+                 <select id="role-assign-user-select" class="form-select" style="flex:1" data-user-hover-select="role-assign-preview-btn">
+                   ${availToAssign.map((u) => `<option value="${esc(u.id)}">${esc(formatUserOptionLabel(u))}</option>`).join('')}
                  </select>
+                 <button type="button" id="role-assign-preview-btn" class="user-select-info-btn" data-user-hover="${esc(availToAssign[0].id)}" data-user-card-click="1" title="Карточка и роли участника">${iconSvg('users', 13)}</button>
                  <button type="button" class="btn btn-primary btn-sm" id="role-assign-user-btn">+ Назначить участнику</button>
                </div>`
             : ''
@@ -5292,13 +5486,9 @@
               <span class="avatar-circle ${user.isAI ? 'ai-avatar' : ''}" style="width:54px;height:54px;font-size:18px;background:${esc(user.avatarColor)}">${esc(user.initials)}</span>
             </div>
             <div style="flex:1;min-width:0;padding-top:26px">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
                 <h2 class="up-card-primary-name">${esc(user.name)}</h2>
-                ${getUserRoles(user)
-                  .map(
-                    (ur) => `<span class="ag-model-tag" style="background:${esc(ur.color)}22;color:${esc(ur.color)};border-color:${esc(ur.color)}44">${esc(ur.name)}</span>`
-                  )
-                  .join('')}
+                ${renderUserRolesDropdownHtml(user, { isOpen: Boolean(m.rolesDropdownOpen) })}
               </div>
               <div style="display:flex;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap">
                 <span class="up-card-username">@${esc(user.username || 'user')}</span>
@@ -5730,7 +5920,7 @@
                       const u = getUser(ov.userId);
                       return `
                         <div class="rbac-row">
-                          <div class="rbac-entity">
+                          <div class="rbac-entity" data-user-hover="${esc(u.id)}" style="cursor:pointer">
                             <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
                             <span style="font-size:12.5px;font-weight:600">${esc(u.name)}</span>
                           </div>
@@ -5750,7 +5940,8 @@
           ${
             availUsers.length
               ? `<div class="override-add-row">
-                   <select id="cs-user-select" class="form-select" style="flex:1">${availUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(getRole(u.roleId).name)})</option>`).join('')}</select>
+                   <select id="cs-user-select" class="form-select" style="flex:1" data-user-hover-select="cs-user-preview-btn">${availUsers.map((u) => `<option value="${esc(u.id)}">${esc(formatUserOptionLabel(u))}</option>`).join('')}</select>
+                   <button type="button" id="cs-user-preview-btn" class="user-select-info-btn" data-user-hover="${esc(availUsers[0].id)}" data-user-card-click="1" title="Карточка и роли участника">${iconSvg('users', 13)}</button>
                    <select id="cs-user-level" class="form-select"><option value="edit">Управление</option><option value="comment" selected>Общение</option><option value="view">Просмотр</option><option value="none">Нет доступа</option></select>
                    <button type="button" class="btn btn-primary btn-sm" id="cs-add-user-btn">+ Добавить</button>
                  </div>`
@@ -6425,7 +6616,7 @@
                 const u = getUser(ov.userId);
                 return `
                   <div style="display:flex;align-items:center;gap:3px">
-                    <button type="button" class="discord-rbac-entity-btn ${activeEntityId === u.id ? 'active' : ''}" data-rbac-pick-entity="${esc(u.id)}" style="flex:1">
+                    <button type="button" class="discord-rbac-entity-btn ${activeEntityId === u.id ? 'active' : ''}" data-rbac-pick-entity="${esc(u.id)}" data-user-hover="${esc(u.id)}" style="flex:1">
                       <span class="avatar-circle sm" style="width:18px;height:18px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
                       <span class="tree-label">${esc(u.name.split(' ')[0])}</span>
                     </button>
@@ -6437,9 +6628,12 @@
             ${
               availableUsers.length
                 ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--border-hairline);padding-top:6px">
-                     <select id="discord-add-user-select" class="form-select" style="padding:4px 6px;font-size:11.5px">
-                       ${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}
-                     </select>
+                     <div style="display:flex;align-items:center;gap:4px">
+                       <select id="discord-add-user-select" class="form-select" style="flex:1;min-width:0;padding:4px 6px;font-size:11.5px" data-user-hover-select="discord-add-user-preview-btn">
+                         ${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(formatUserOptionLabel(u))}</option>`).join('')}
+                       </select>
+                       <button type="button" id="discord-add-user-preview-btn" class="user-select-info-btn sm" data-user-hover="${esc(availableUsers[0].id)}" data-user-card-click="1" title="Карточка и роли">${iconSvg('users', 11)}</button>
+                     </div>
                      <button type="button" class="btn btn-xs btn-primary" id="add-discord-user-override-btn">+ Добавить участника</button>
                    </div>`
                 : ''
@@ -6519,7 +6713,7 @@
     const overridesHtml = entity.userOverrides.length
       ? entity.userOverrides.map((ov) => {
           const u = getUser(ov.userId);
-          return `<div class="rbac-row"><div class="rbac-entity"><span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span><div><div style="font-weight:600;font-size:12.5px">${esc(u.name)}</div><div style="font-size:10.5px;color:var(--text-muted)">${esc(getRole(u.roleId).name)}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${ov.access === lv.id ? `active-${lv.id}` : ''}" data-set-user-perm="${esc(ov.userId)}" data-perm-level="${lv.id}">${lv.label}</button>`).join('')}</div><button type="button" class="cu-icon-btn" data-remove-user-perm="${esc(ov.userId)}">${iconSvg('close', 13)}</button></div></div>`;
+          return `<div class="rbac-row"><div class="rbac-entity" data-user-hover="${esc(u.id)}" style="cursor:pointer"><span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span><div><div style="font-weight:600;font-size:12.5px">${esc(u.name)}</div><div class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(u.username || 'user')}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${ov.access === lv.id ? `active-${lv.id}` : ''}" data-set-user-perm="${esc(ov.userId)}" data-perm-level="${lv.id}">${lv.label}</button>`).join('')}</div><button type="button" class="cu-icon-btn" data-remove-user-perm="${esc(ov.userId)}">${iconSvg('close', 13)}</button></div></div>`;
         }).join('')
       : `<div style="font-size:12px;color:var(--text-muted)">Индивидуальных прав пользователей пока нет — действуют права ролей.</div>`;
 
@@ -6536,7 +6730,7 @@
           ${
             rbacTab === 'roles'
               ? `<div><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><div class="rbac-section-title" style="margin:0">Права по ролям</div><button type="button" class="btn btn-xs" id="open-roles-studio-btn">+ Новая роль</button></div><div class="rbac-rows">${roleRowsHtml}</div></div>`
-              : `<div><div class="rbac-section-title">Индивидуальные права конкретных пользователей</div><div class="rbac-rows">${overridesHtml}</div>${availableUsers.length ? `<div class="override-add-row"><select id="override-user-select" class="form-select" style="flex:1">${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(getRole(u.roleId).name)})</option>`).join('')}</select><select id="override-level-select" class="form-select"><option value="edit">Редактирование</option><option value="comment" selected>Комментарии</option><option value="view">Только просмотр</option><option value="none">Нет доступа</option></select><button type="button" class="btn btn-primary btn-sm" id="add-override-btn">+ Добавить пользователя</button></div>` : ''}</div>`
+              : `<div><div class="rbac-section-title">Индивидуальные права конкретных пользователей</div><div class="rbac-rows">${overridesHtml}</div>${availableUsers.length ? `<div class="override-add-row"><select id="override-user-select" class="form-select" style="flex:1" data-user-hover-select="override-user-preview-btn">${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(formatUserOptionLabel(u))}</option>`).join('')}</select><button type="button" id="override-user-preview-btn" class="user-select-info-btn" data-user-hover="${esc(availableUsers[0].id)}" data-user-card-click="1" title="Карточка и роли участника">${iconSvg('users', 13)}</button><select id="override-level-select" class="form-select"><option value="edit">Редактирование</option><option value="comment" selected>Комментарии</option><option value="view">Только просмотр</option><option value="none">Нет доступа</option></select><button type="button" class="btn btn-primary btn-sm" id="add-override-btn">+ Добавить пользователя</button></div>` : ''}</div>`
           }
         </div>
         <div class="modal-footer"><span style="font-size:11.5px;color:var(--text-muted);margin-right:auto">Права ролей и пользователей применяются в реальном времени.</span><button type="button" class="btn btn-primary" data-close-modal="1">Готово</button></div>
@@ -6557,14 +6751,44 @@
     if (menu) { menu.classList.add('hidden'); menu.innerHTML = ''; }
   }
 
-  function showContextMenu(clientX, clientY, title, entries) {
+  function showContextMenu(clientX, clientY, title, entries, opts) {
     const menu = document.getElementById('context-menu');
     if (!menu) return;
+    closeUserHoverCard();
     currentCtxActions = {};
     let idx = 0;
 
+    let userCardHeadHtml = '';
+    if (opts && opts.userCard && opts.userCard.userId) {
+      const srv = getActiveServer();
+      const cu = getUser(opts.userCard.userId);
+      const foundCh = opts.userCard.channelId ? findAnyChannel(srv, opts.userCard.channelId) : null;
+      const chObj = foundCh ? foundCh.channel : null;
+      const chNick = chObj && chObj.memberNicknames && chObj.memberNicknames[cu.id] ? chObj.memberNicknames[cu.id] : '';
+      const statusMeta = USER_STATUS_META[cu.status] || USER_STATUS_META.online;
+      userCardHeadHtml = `
+        <div class="ctx-user-card-head">
+          <div class="ctx-user-card-top">
+            <span class="uhc-avatar-wrap" style="padding:0;background:transparent">
+              <span class="avatar-circle sm ${cu.isAI ? 'ai-avatar' : ''}" style="width:28px;height:28px;font-size:11px;background:${esc(cu.avatarColor)}">${esc(cu.initials)}</span>
+              <span class="uhc-status-dot ${statusMeta.cls}" style="width:8px;height:8px;right:-1px;bottom:-1px"></span>
+            </span>
+            <div style="min-width:0;flex:1">
+              <div style="font-size:12.5px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(cu.name)}</div>
+              <div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(cu.username || 'user')}</span> · ${esc(statusMeta.label)}</div>
+            </div>
+          </div>
+          ${chNick && chNick !== cu.name ? `<div style="font-size:10.5px;color:var(--cu-purple-text)">В канале: ${esc(chNick)}</div>` : ''}
+          ${cu.title ? `<div style="font-size:11px;color:var(--text-secondary);line-height:1.3">${esc(cu.title)}</div>` : ''}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            ${renderUserRolesDropdownHtml(cu, { isOpen: false })}
+          </div>
+        </div>
+      `;
+    }
+
     const html = [
-      title ? `<div class="ctx-head">${esc(title)}</div>` : '',
+      userCardHeadHtml || (title ? `<div class="ctx-head">${esc(title)}</div>` : ''),
       ...entries.map((entry) => {
         if (entry.sep) return `<div class="ctx-sep"></div>`;
         if (entry.pills) {
@@ -6863,7 +7087,7 @@
         });
       }
 
-      showContextMenu(clientX, clientY, `${user.name} · ${getRole(user.roleId).name}`, entries);
+      showContextMenu(clientX, clientY, user.name, entries, { userCard: { userId: user.id, channelId: ch ? ch.id : null } });
       return;
     }
 
@@ -6876,7 +7100,7 @@
       const authorName = ctxEl.dataset.ctxAuthor || getChannelDisplayName(authorUser, ch);
       const canDel = hasChannelPerm(ch, 'manageMessages') || (msg && msg.authorId === getCurrentSimUser().id);
       const canNick = canChangeChannelNickname(ch, authorUser.id);
-      showContextMenu(clientX, clientY, `Сообщение · ${authorName}`, [
+      showContextMenu(clientX, clientY, authorName, [
         { icon: 'users', label: `Профиль @${authorUser.username || 'user'}`, onClick: () => openUserProfileCardModal(authorUser.id, ch ? ch.id : null) },
         { icon: 'edit', label: 'Изменить ник в канале', disabled: !canNick || !ch, onClick: () => openUserProfileCardModal(authorUser.id, ch ? ch.id : null) },
         {
@@ -6934,7 +7158,7 @@
             showToast('Сообщение удалено', 'info');
           }
         }
-      ]);
+      ], { userCard: { userId: authorUser.id, channelId: ch ? ch.id : null } });
     }
   }
 
@@ -6965,7 +7189,7 @@
     const commentsHtml = (task.comments || []).length
       ? task.comments.map((c) => {
           const author = getUser(c.authorId);
-          return `<div class="comment-item"><div class="chat-msg-meta"><span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)}">${esc(author.initials)}</span><span class="chat-author">${esc(author.name)}</span><span class="chat-time">${esc(c.time)}</span></div><div class="chat-text">${esc(c.text)}</div></div>`;
+          return `<div class="comment-item"><div class="chat-msg-meta"><span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)};cursor:pointer" data-open-user-profile="${esc(author.id)}" data-user-hover="${esc(author.id)}">${esc(author.initials)}</span><button type="button" class="chat-author-btn" data-open-user-profile="${esc(author.id)}" data-user-hover="${esc(author.id)}">${esc(author.name)}</button><span class="chat-time">${esc(c.time)}</span></div><div class="chat-text">${esc(c.text)}</div></div>`;
         }).join('')
       : `<div style="font-size:12px;color:var(--text-muted)">Комментариев пока нет.</div>`;
 
@@ -6980,7 +7204,7 @@
         </div>
         <div class="modal-body">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--bg-subtle);border-radius:8px">
-            <div style="display:flex;align-items:center;gap:8px"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12.5px;font-weight:600">${esc(assignee.name)}</span></div>
+            <div style="display:flex;align-items:center;gap:8px;cursor:pointer" data-open-user-profile="${esc(assignee.id)}" data-user-hover="${esc(assignee.id)}"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12.5px;font-weight:600">${esc(assignee.name)}</span></div>
             <div style="display:flex;align-items:center;gap:8px"><label style="font-size:12px;color:var(--text-muted)" for="detail-status-select">Статус:</label><select id="detail-status-select" class="form-select" data-task-status-change="${esc(task.id)}" ${editable ? '' : 'disabled'}>${STATUS_COLUMNS.map((col) => `<option value="${col.id}" ${task.status === col.id ? 'selected' : ''}>${esc(col.title)}</option>`).join('')}</select></div>
           </div>
           <div style="font-size:13.5px;color:var(--text-secondary);line-height:1.6">${esc(task.description)}</div>
@@ -7011,7 +7235,7 @@
             <div class="form-field"><label for="nt-desc">Описание</label><textarea id="nt-desc" class="form-textarea" rows="3"></textarea></div>
             <div class="form-grid-2">
               <div class="form-field"><label for="nt-priority">Приоритет</label><select id="nt-priority" class="form-select"><option value="critical">Критично</option><option value="high" selected>Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option></select></div>
-              <div class="form-field"><label for="nt-assignee">Ответственный</label><select id="nt-assignee" class="form-select">${humanUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></div>
+              <div class="form-field"><label for="nt-assignee">Ответственный</label><select id="nt-assignee" class="form-select">${humanUsers.map((u) => `<option value="${esc(u.id)}">${esc(formatUserOptionLabel(u))}</option>`).join('')}</select></div>
             </div>
             <div class="form-grid-2">
               <div class="form-field"><label for="nt-status">Статус</label><select id="nt-status" class="form-select">${STATUS_COLUMNS.map((c) => `<option value="${c.id}" ${defaultStatus === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></div>
@@ -7303,9 +7527,57 @@
   // Global Click / Change / Input / Submit Delegation
   // =========================================================================
 
-  // Universal Right-Click Context Menu Listener
+  // Universal Right-Click Context Menu & User Hover Mini-Card Listeners
+  function resolveHoverUserTarget(el) {
+    if (!el) return null;
+    if (el.dataset && el.dataset.userHoverSelect !== undefined) {
+      return { userId: el.value || '', channelId: el.dataset.hoverChannelId || null, isSelect: true };
+    }
+    if (el.dataset && el.dataset.userHover) {
+      return { userId: el.dataset.userHover, channelId: el.dataset.hoverChannelId || null, isSelect: false };
+    }
+    return null;
+  }
+
+  document.addEventListener('mouseover', (e) => {
+    if (e.target.closest('#user-hover-card')) {
+      clearUserHoverTimers();
+      return;
+    }
+    const hoverEl = e.target.closest('[data-user-hover], [data-user-hover-select]');
+    if (!hoverEl) return;
+    if (e.relatedTarget && hoverEl.contains(e.relatedTarget)) return;
+    const info = resolveHoverUserTarget(hoverEl);
+    if (!info || !info.userId) return;
+    scheduleUserHoverOpen(info.userId, info.channelId, hoverEl.getBoundingClientRect());
+  });
+
+  document.addEventListener('mouseout', (e) => {
+    if (e.target.closest('#user-hover-card')) {
+      const next = e.relatedTarget;
+      const card = document.getElementById('user-hover-card');
+      if (!next || (card && !card.contains(next))) scheduleUserHoverClose();
+      return;
+    }
+    const hoverEl = e.target.closest('[data-user-hover], [data-user-hover-select]');
+    if (!hoverEl) return;
+    if (e.relatedTarget && (hoverEl.contains(e.relatedTarget) || e.relatedTarget.closest('#user-hover-card'))) return;
+    scheduleUserHoverClose();
+  });
+
   document.addEventListener('contextmenu', (e) => {
+    const hoverUserEl = e.target.closest('[data-user-hover], [data-user-hover-select]');
     const ctxEl = e.target.closest('[data-ctx]');
+    if (hoverUserEl && (!ctxEl || (ctxEl !== hoverUserEl && ctxEl.contains(hoverUserEl) && ctxEl.dataset.ctx !== 'member'))) {
+      const info = resolveHoverUserTarget(hoverUserEl);
+      if (info && info.userId) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeContextMenu();
+        openUserHoverCard(info.userId, info.channelId, { clientX: e.clientX, clientY: e.clientY }, { pinned: true });
+        return;
+      }
+    }
     if (!ctxEl) {
       closeContextMenu();
       return;
@@ -7315,10 +7587,54 @@
     buildContextMenuForElement(ctxEl, e.clientX, e.clientY);
   });
 
-  window.addEventListener('scroll', () => { if (state.contextMenu) closeContextMenu(); }, true);
+  window.addEventListener('scroll', (e) => {
+    if (state.contextMenu) closeContextMenu();
+    if (userHoverState.open && !userHoverState.pinned && (!e.target || !e.target.closest || !e.target.closest('#user-hover-card'))) {
+      closeUserHoverCard();
+    }
+  }, true);
 
   document.addEventListener('click', (e) => {
     const target = e.target;
+
+    // Top Roles Dropdown toggle inside Mini-Card, Context Menu, or Full Profile Modal
+    const rolesToggleBtn = target.closest('[data-uhc-roles-toggle]');
+    if (rolesToggleBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const dd = rolesToggleBtn.closest('.uhc-roles-dropdown');
+      if (dd) {
+        const nextOpen = !dd.classList.contains('open');
+        dd.classList.toggle('open', nextOpen);
+        rolesToggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        if (rolesToggleBtn.closest('#user-hover-card')) userHoverState.rolesOpen = nextOpen;
+        if (rolesToggleBtn.closest('#modal-root') && state.modal && state.modal.type === 'user-profile') {
+          state.modal.rolesDropdownOpen = nextOpen;
+        }
+      }
+      return;
+    }
+
+    if (target.closest('[data-uhc-close]')) {
+      e.preventDefault();
+      closeUserHoverCard();
+      return;
+    }
+
+    const cardClickTrigger = target.closest('[data-user-card-click]');
+    if (cardClickTrigger) {
+      e.preventDefault();
+      e.stopPropagation();
+      const info = resolveHoverUserTarget(cardClickTrigger);
+      if (info && info.userId) {
+        openUserHoverCard(info.userId, info.channelId, cardClickTrigger.getBoundingClientRect(), { pinned: true });
+      }
+      return;
+    }
+
+    if (userHoverState.open && !target.closest('#user-hover-card') && !target.closest('[data-user-card-click]')) {
+      closeUserHoverCard();
+    }
 
     // Context Menu Execution / Dismiss
     const ctxRunBtn = target.closest('[data-ctx-run]');
@@ -7895,14 +8211,16 @@
       return;
     }
     const openUserProfEl = target.closest('[data-open-user-profile]');
-    if (openUserProfEl && !target.closest('[data-voice-mod]')) {
+    if (openUserProfEl && !target.closest('[data-voice-mod]') && !target.closest('[data-uhc-roles-toggle]')) {
       e.stopPropagation();
+      closeUserHoverCard();
       openUserProfileCardModal(openUserProfEl.dataset.openUserProfile, openUserProfEl.dataset.profileChannelId || null);
       return;
     }
     const insertMentBtn = target.closest('[data-insert-mention]');
     if (insertMentBtn) {
       const handle = insertMentBtn.dataset.insertMention;
+      closeUserHoverCard();
       closeModal();
       const inp = document.getElementById('main-chat-input') || document.getElementById('panel-chat-input');
       if (inp && !inp.disabled) {
@@ -8555,6 +8873,14 @@
         }
       }
       renderAll();
+      return;
+    }
+
+    if (e.target.matches('[data-user-hover-select]')) {
+      syncUserSelectPreview(e.target);
+      if (userHoverState.open && !userHoverState.pinned) {
+        openUserHoverCard(e.target.value, null, e.target.getBoundingClientRect(), { pinned: false });
+      }
       return;
     }
 
@@ -9561,13 +9887,12 @@
     pop.innerHTML = mentionState.items
       .map((u, idx) => {
         const chName = getChannelDisplayName(u, ch);
-        const role = getRole(u.roleId);
         return `
           <button type="button" class="mention-opt ${idx === mentionState.activeIdx ? 'active' : ''}" data-mention-pick="${esc(u.username || 'user')}" data-mention-input="${esc(mentionState.inputId)}">
             <span class="avatar-circle sm ${u.isAI ? 'ai-avatar' : ''}" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
             <span class="tree-label" style="font-weight:600">${esc(chName)}</span>
             <span class="mention-opt-handle">@${esc(u.username || 'user')}</span>
-            <span class="ag-model-tag">${esc(u.isAI ? 'AI' : role.badge)}</span>
+            ${u.isAI ? `<span class="ag-model-tag">AI</span>` : ''}
           </button>
         `;
       })
@@ -9662,7 +9987,8 @@
       }
     }
     if (e.key === 'Escape') {
-      if (state.contextMenu) closeContextMenu();
+      if (userHoverState.open) closeUserHoverCard();
+      else if (state.contextMenu) closeContextMenu();
       else if (state.modal) closeModal();
       else if (state.openPopover) { state.openPopover = null; renderAll(); }
       else if (state.specialView === 'obsidian-graph' && (state.obsPinnedNodeId || state.obsPinnedEdge)) unpinObsidianNode();

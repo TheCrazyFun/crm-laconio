@@ -5720,6 +5720,313 @@ body.compact-cards .ai-task-card {
   background: var(--bg-subtle);
 }
 
+/* Hover / Right-Click User Mini-Card & Top Roles Dropdown */
+.user-select-info-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.user-select-info-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--cu-purple);
+  color: var(--cu-purple-text);
+}
+
+.user-select-info-btn.sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.user-hover-card {
+  position: fixed;
+  z-index: 10050;
+  width: 296px;
+  max-width: calc(100vw - 20px);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.2), 0 2px 8px rgba(15, 23, 42, 0.08);
+  overflow: visible;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  animation: uhcFadeIn 0.13s ease-out;
+}
+
+.user-hover-card.hidden {
+  display: none;
+}
+
+@keyframes uhcFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.uhc-banner {
+  height: 44px;
+  border-radius: 11px 11px 0 0;
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 10px 0;
+}
+
+.uhc-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.uhc-close-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(15, 23, 42, 0.35);
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.uhc-close-btn:hover {
+  background: rgba(15, 23, 42, 0.58);
+}
+
+.uhc-body {
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+.uhc-header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: -22px;
+  position: relative;
+}
+
+.uhc-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-elevated, var(--bg-card));
+}
+
+.uhc-status-dot {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid var(--bg-elevated, var(--bg-card));
+}
+
+.uhc-roles-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.uhc-roles-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  white-space: nowrap;
+}
+
+.uhc-roles-trigger:hover,
+.uhc-roles-dropdown.open .uhc-roles-trigger {
+  background: var(--bg-hover);
+  border-color: var(--cu-purple);
+}
+
+.uhc-banner .uhc-roles-trigger {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1e293b;
+  border-color: rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(6px);
+}
+
+[data-theme="dark"] .uhc-banner .uhc-roles-trigger {
+  background: rgba(20, 22, 28, 0.88);
+  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.uhc-roles-dots {
+  display: inline-flex;
+  align-items: center;
+}
+
+.uhc-roles-dots > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  margin-left: -2px;
+}
+
+.uhc-roles-dots > span:first-child {
+  margin-left: 0;
+}
+
+.uhc-roles-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 224px;
+  max-width: 268px;
+  max-height: 210px;
+  overflow-y: auto;
+  z-index: 10060;
+  background: var(--bg-elevated, var(--bg-card));
+  border: 1px solid var(--border-card);
+  border-radius: 9px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+  padding: 5px;
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.uhc-roles-dropdown.open .uhc-roles-menu {
+  display: flex;
+}
+
+.uhc-roles-menu-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding: 3px 6px 2px;
+}
+
+.uhc-role-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+}
+
+.uhc-role-item-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.uhc-role-item-rank {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.uhc-role-item-desc {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.3;
+  margin-top: 1px;
+}
+
+.uhc-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.uhc-subline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.uhc-bio {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+}
+
+.uhc-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+/* Embedded mini-card header inside right-click context menu */
+.ctx-user-card-head {
+  padding: 7px 9px 8px;
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg-subtle);
+  border-radius: 7px 7px 4px 4px;
+}
+
+.ctx-user-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ctx-user-card-top .uhc-roles-dropdown .uhc-roles-menu {
+  left: 0;
+  right: auto;
+  min-width: 210px;
+}
+
 @media (max-width: 760px) {
   .role-studio-split {
     grid-template-columns: 1fr;
