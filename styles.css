@@ -4431,7 +4431,7 @@ body.compact-cards .ai-task-card {
   gap: 8px;
   flex-shrink: 0;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .cu-sparkle-chips {
@@ -5224,4 +5224,177 @@ body.compact-cards .ai-task-card {
   .discord-rbac-split {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==========================================================================
+   Usernames (@username), Mention Autocomplete, Channel Nicknames & Profile Card
+   ========================================================================== */
+
+.mention-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--cu-purple-soft);
+  color: var(--cu-purple-text);
+  font-weight: 600;
+  font-size: 12px;
+  border: none;
+  cursor: pointer;
+  line-height: 1.45;
+  vertical-align: baseline;
+  transition: background 0.11s ease, color 0.11s ease;
+}
+
+.mention-chip:hover {
+  background: var(--cu-purple);
+  color: #ffffff;
+}
+
+.chat-author-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 650;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.chat-author-btn:hover {
+  text-decoration: underline;
+  color: var(--cu-purple-text);
+}
+
+.ch-nick-tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--cu-purple-soft);
+  color: var(--cu-purple-text);
+}
+
+.cu-brain-dock {
+  position: relative;
+}
+
+.mention-popup {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 4px);
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--bg-popover);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  padding: 5px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mention-popup.hidden {
+  display: none;
+}
+
+.mention-opt {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mention-opt:hover,
+.mention-opt.active {
+  background: var(--cu-purple-soft);
+  color: var(--cu-purple-text);
+}
+
+.mention-opt-handle {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.username-status-line {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.username-status-line.is-ok {
+  color: var(--cu-green-text);
+}
+
+.username-status-line.is-err {
+  color: var(--cu-red-text);
+}
+
+/* Discord-Style User Profile Card Modal */
+.up-card-banner {
+  height: 54px;
+  border-radius: 9px 9px 0 0;
+  margin: -16px -20px 0;
+  position: relative;
+}
+
+.up-card-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: -26px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.up-card-avatar-ring {
+  position: relative;
+  border-radius: 50%;
+  padding: 3px;
+  background: var(--bg-card);
+  flex-shrink: 0;
+}
+
+.up-card-primary-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.up-card-username {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.up-card-channel-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.up-card-channel-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }

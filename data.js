@@ -4496,6 +4496,7 @@
 
     userProfile: {
       name: "Алексей Волков",
+      username: "username1",
       initials: "АВ",
       title: "Владелец · OWNER",
       status: "online",
@@ -4560,7 +4561,9 @@
       { id: "muteMembers", category: "voice", label: "Мутить участников (Server Mute)", description: "Отключать микрофон участникам ниже по рангу" },
       { id: "deafenMembers", category: "voice", label: "Глушить участников (Server Deafen)", description: "Отключать звук участникам ниже по рангу" },
       { id: "kickMembers", category: "voice", label: "Выгонять / перемещать из голоса", description: "Отключать или перемещать участников между голосовыми каналами" },
-      { id: "streamScreen", category: "voice", label: "Демонстрация экрана", description: "Транслировать экран и окна игры в голосе" }
+      { id: "streamScreen", category: "voice", label: "Демонстрация экрана", description: "Транслировать экран и окна игры в голосе" },
+      { id: "changeNickname", category: "nicknames", group: "Никнеймы", label: "Смена своего ника в канале", description: "Изменять отображаемый никнейм внутри этого канала" },
+      { id: "manageNicknames", category: "nicknames", group: "Никнеймы", label: "Управление никами других участников", description: "Менять или сбрасывать канальные ники участников ниже по рангу" }
     ],
 
     roles: [
@@ -4615,6 +4618,7 @@
       {
         id: "u-alexey",
         name: "Алексей Волков",
+        username: "username1",
         initials: "АВ",
         roleId: "owner",
         status: "online",
@@ -4625,6 +4629,7 @@
       {
         id: "u-dmitry",
         name: "Дмитрий Соколов",
+        username: "dmitriy",
         initials: "ДС",
         roleId: "partner",
         status: "online",
@@ -4635,6 +4640,7 @@
       {
         id: "u-ivan",
         name: "Иван Морозов",
+        username: "ivan",
         initials: "ИМ",
         roleId: "coder",
         status: "online",
@@ -4645,6 +4651,7 @@
       {
         id: "u-sergey",
         name: "Сергей Крылов",
+        username: "username4",
         initials: "СК",
         roleId: "coder",
         status: "busy",
@@ -4655,6 +4662,7 @@
       {
         id: "u-alina",
         name: "Алина Белова",
+        username: "username5",
         initials: "АБ",
         roleId: "designer",
         status: "online",
@@ -4665,6 +4673,7 @@
       {
         id: "u-maksim",
         name: "Максим Громов",
+        username: "maksim",
         initials: "МГ",
         roleId: "moderator",
         status: "online",
@@ -4675,6 +4684,7 @@
       {
         id: "u-elena",
         name: "Елена Тихонова",
+        username: "elena",
         initials: "ЕТ",
         roleId: "moderator",
         status: "idle",
@@ -4685,6 +4695,7 @@
       {
         id: "gemini-agent",
         name: "Gemini Agent",
+        username: "gemini",
         initials: "GM",
         roleId: "coder",
         status: "online",
@@ -4696,6 +4707,7 @@
       {
         id: "claude-agent",
         name: "Claude Agent",
+        username: "claude",
         initials: "CL",
         roleId: "coder",
         status: "online",
@@ -4707,6 +4719,7 @@
       {
         id: "gpt-agent",
         name: "GPT Agent",
+        username: "gpt",
         initials: "GP",
         roleId: "coder",
         status: "online",
@@ -4829,7 +4842,9 @@
           muteMembers: true,
           deafenMembers: true,
           kickMembers: true,
-          streamScreen: true
+          streamScreen: true,
+          changeNickname: true,
+          manageNicknames: true
         };
       } else if (rid === "partner") {
         out[rid] = {
@@ -4843,7 +4858,9 @@
           muteMembers: canView && (!ch.isPrivate || canWrite),
           deafenMembers: isManage,
           kickMembers: canView && (!ch.isPrivate || canWrite),
-          streamScreen: canWrite
+          streamScreen: canWrite,
+          changeNickname: true,
+          manageNicknames: true
         };
       } else if (rid === "moderator") {
         var modChannel = !ch.isPrivate || ch.id.indexOf("mod") !== -1 || ch.id.indexOf("anticheat") !== -1 || ch.id.indexOf("events") !== -1;
@@ -4858,7 +4875,9 @@
           muteMembers: canView && modChannel,
           deafenMembers: canView && modChannel,
           kickMembers: canView && modChannel,
-          streamScreen: canWrite
+          streamScreen: canWrite,
+          changeNickname: true,
+          manageNicknames: true
         };
       } else if (rid === "coder") {
         out[rid] = {
@@ -4872,7 +4891,9 @@
           muteMembers: false,
           deafenMembers: false,
           kickMembers: false,
-          streamScreen: canWrite
+          streamScreen: canWrite,
+          changeNickname: true,
+          manageNicknames: false
         };
       } else {
         // designer
@@ -4887,7 +4908,9 @@
           muteMembers: false,
           deafenMembers: false,
           kickMembers: false,
-          streamScreen: canWrite
+          streamScreen: canWrite,
+          changeNickname: true,
+          manageNicknames: false
         };
       }
     });
@@ -5271,6 +5294,14 @@
         ch.discordPerms = buildDiscordPermsForChannel(ch);
         if (!Array.isArray(ch.discordUserOverrides)) {
           ch.discordUserOverrides = [];
+        }
+        if (!ch.memberNicknames || typeof ch.memberNicknames !== "object") {
+          ch.memberNicknames = {};
+        }
+        if (ch.id === "ch-rpg-general") {
+          ch.memberNicknames["u-ivan"] = "Инженер Заводов";
+        } else if (ch.id === "ch-rpg-dev") {
+          ch.memberNicknames["u-sergey"] = "Оптимизатор TPS";
         }
         // Realistic example user overrides for Discord per-user RBAC demo
         if (ch.id === "ch-rpg-v-dev" && ch.discordUserOverrides.length === 0) {

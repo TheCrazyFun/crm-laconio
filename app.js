@@ -106,6 +106,7 @@
     // Theme & Navigation
     theme: 'light',
     activeRoleId: 'owner',
+    activeUserId: null, // Optional specific simulated user override (e.g. newly registered user)
     specialView: null, // null | 'server-analytics' | 'obsidian-graph'
     activeBranchId: 'b-dev-board',
     expandedSpaceId: 'dev',
@@ -175,6 +176,7 @@
   };
 
   // Ensure voiceSettings & chatSettings always exist on userProfile
+  state.userProfile.username = state.userProfile.username || 'username1';
   state.userProfile.voiceSettings = Object.assign(
     {
       inputDevice: 'default-quadcast',
@@ -349,12 +351,80 @@
   }
 
   function formatInlineMd(text) {
-    return esc(text)
+    let html = esc(text)
       .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--text-primary)">$1</strong>')
       .replace(
         /`([^`]+)`/g,
         '<code class="mono" style="background:var(--bg-subtle);padding:1px 4px;border-radius:4px;font-size:11.5px;color:var(--cu-purple-text)">$1</code>'
       );
+    // Highlight clickable @username mentions matching known users / AI agents
+    html = html.replace(/(^|[\s(])@([a-zA-Z0-9._-]{2,24})/g, (full, pre, handle) => {
+      const lower = handle.toLowerCase();
+      const matched =
+        (state.userProfile.username && state.userProfile.username.toLowerCase() === lower
+          ? getUser('u-alexey')
+          : state.users.find((u) => (u.username || '').toLowerCase() === lower));
+      if (!matched) return full;
+      return `${pre}<button type="button" class="mention-chip" data-open-user-profile="${esc(matched.id)}" data-stop-card-click="1">@${esc(matched.username)}</button>`;
+    });
+    return html;
+  }
+
+  function getNextFreeUsername(usersList) {
+    const taken = new Set();
+    if (state.userProfile && state.userProfile.username) {
+      taken.add(String(state.userProfile.username).toLowerCase());
+    }
+    for (const u of usersList || state.users || []) {
+      if (u && u.username) taken.add(String(u.username).toLowerCase());
+    }
+    let n = 1;
+    while (taken.has(`username${n}`)) n += 1;
+    return `username${n}`;
+  }
+
+  function isUsernameValidFormat(val) {
+    return /^[a-zA-Z0-9._-]{2,24}$/.test(String(val || ''));
+  }
+
+  function isUsernameTaken(val, excludeUserId) {
+    const lower = String(val || '').trim().toLowerCase();
+    if (!lower) return false;
+    if (excludeUserId !== 'u-alexey' && state.userProfile.username && state.userProfile.username.toLowerCase() === lower) {
+      return true;
+    }
+    return (state.users || []).some((u) => u.id !== excludeUserId && String(u.username || '').toLowerCase() === lower);
+  }
+
+  function generateRandomHandle() {
+    const stems = ['dog', 'wolf', 'craft', 'pixel', 'nova', 'forge', 'spark', 'koda', 'lynx', 'iron'];
+    for (let i = 0; i < 30; i++) {
+      const cand = `${stems[Math.floor(Math.random() * stems.length)]}${Math.floor(100 + Math.random() * 899)}`;
+      if (!isUsernameTaken(cand, null)) return cand;
+    }
+    return getNextFreeUsername(state.users);
+  }
+
+  function getChannelDisplayName(user, ch) {
+    if (!user) return 'Участник';
+    if (ch && ch.memberNicknames && ch.memberNicknames[user.id]) {
+      return ch.memberNicknames[user.id];
+    }
+    return user.name;
+  }
+
+  function canChangeChannelNickname(ch, targetUserId) {
+    if (!ch) return false;
+    const actor = getCurrentSimUser();
+    const actorRole = getRole(state.activeRoleId);
+    if (targetUserId === actor.id) {
+      return hasChannelPerm(ch, 'changeNickname', state.activeRoleId, actor.id);
+    }
+    if (!hasChannelPerm(ch, 'manageNicknames', state.activeRoleId, actor.id)) return false;
+    if (actorRole && actorRole.isOwner) return true;
+    const targetUser = getUser(targetUserId);
+    const targetRole = getRole(targetUser.roleId);
+    return ((actorRole && actorRole.rank) || 0) > ((targetRole && targetRole.rank) || 0);
   }
 
   function computeInitials(name) {
@@ -547,9 +617,12 @@
       return {
         id: 'u-alexey',
         name: state.userProfile.name,
+        username: state.userProfile.username || 'username1',
         initials: state.userProfile.initials,
         roleId: 'owner',
         avatarColor: state.userProfile.avatarColor,
+        status: state.userProfile.status || 'online',
+        title: state.userProfile.title || 'Основатель и геймдиректор',
         isAI: false
       };
     }
@@ -557,15 +630,21 @@
       state.users.find((u) => u.id === userId) || {
         id: userId,
         name: 'Участник',
+        username: 'user',
         initials: '??',
         roleId: 'coder',
         avatarColor: '#7b68ee',
+        status: 'online',
         isAI: false
       }
     );
   }
 
   function getCurrentSimUser() {
+    if (state.activeUserId) {
+      const exact = getUser(state.activeUserId);
+      if (exact && exact.id === state.activeUserId) return exact;
+    }
     if (state.activeRoleId === 'owner') return getUser('u-alexey');
     return state.users.find((u) => !u.isAI && u.roleId === state.activeRoleId) || getUser('u-alexey');
   }
@@ -1253,6 +1332,29 @@
             `;
           })
           .join('')}
+        ${(() => {
+          const customUsers = state.users.filter((u) => u._registered);
+          return customUsers.length
+            ? `<div class="cu-crumb-menu-divider"></div>
+               <div class="cu-role-menu-title" style="padding-bottom:2px">Новые пользователи</div>
+               ${customUsers
+                 .map(
+                   (cu) => `
+                   <button type="button" class="cu-role-option ${state.activeUserId === cu.id ? 'active' : ''}" data-sim-user="${esc(cu.id)}">
+                     <span class="avatar-circle sm" style="background:${esc(cu.avatarColor)}">${esc(cu.initials)}</span>
+                     <div style="flex:1;min-width:0">
+                       <div class="cu-role-option-top"><span style="font-size:12px;font-weight:600">${esc(cu.name)}</span><span class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(cu.username)}</span></div>
+                     </div>
+                   </button>
+                 `
+                 )
+                 .join('')}`
+            : '';
+        })()}
+        <div class="cu-crumb-menu-divider"></div>
+        <button type="button" class="ch-srv-menu-item" style="color:var(--cu-purple-text);font-weight:600" id="open-register-user-btn">
+          ${iconSvg('plus', 13)} <span>Новый пользователь (@${esc(getNextFreeUsername(state.users))})</span>
+        </button>
       `;
     }
 
@@ -1929,19 +2031,19 @@
 
     if (footerEl) {
       const role = getRole(state.activeRoleId);
-      const isOwner = state.activeRoleId === 'owner';
-      const displayUser = isOwner ? state.userProfile : getCurrentSimUser();
+      const displayUser = getCurrentSimUser();
+      const isPrimaryProfile = displayUser.id === 'u-alexey';
       const statusMeta = USER_STATUS_META[state.userProfile.status] || USER_STATUS_META.online;
-      const avatarBg = isOwner ? state.userProfile.avatarColor : role.color;
+      const avatarBg = isPrimaryProfile ? state.userProfile.avatarColor : displayUser.avatarColor || role.color;
 
       footerEl.innerHTML = `
         <span class="cu-footer-avatar-wrap">
           <span class="avatar-circle" style="background:${esc(avatarBg)}">${esc(displayUser.initials)}</span>
-          <span class="cu-user-status-dot ${isOwner ? statusMeta.cls : 'st-online'}"></span>
+          <span class="cu-user-status-dot ${isPrimaryProfile ? statusMeta.cls : 'st-online'}"></span>
         </span>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(displayUser.name)}</div>
-          <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(role.name)} · ${isOwner ? esc(statusMeta.label) : esc(role.badge)}</div>
+          <div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(role.name)}</div>
         </div>
         <span style="color:var(--text-muted);display:inline-flex">${iconSvg('cog', 14)}</span>
       `;
@@ -3536,16 +3638,19 @@
     `;
   }
 
-  function renderChatMessageHtml(msg) {
+  function renderChatMessageHtml(msg, ch) {
     const author = getUser(msg.authorId);
     const role = getRole(author.roleId);
+    const displayName = getChannelDisplayName(author, ch);
+    const hasChNick = Boolean(ch && ch.memberNicknames && ch.memberNicknames[author.id] && ch.memberNicknames[author.id] !== author.name);
     const showEmbeds = !state.userProfile.chatSettings || state.userProfile.chatSettings.showEmbeds !== false;
     return `
-      <div class="chat-msg chat-msg-card" data-ctx="message" data-ctx-id="${esc(msg.id || '')}" data-ctx-author="${esc(author.name)}">
-        <span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)};margin-top:2px">${esc(author.initials)}</span>
+      <div class="chat-msg chat-msg-card" data-ctx="message" data-ctx-id="${esc(msg.id || '')}" data-ctx-author="${esc(displayName)}" data-ctx-author-id="${esc(author.id)}" data-ctx-channel-id="${esc(ch ? ch.id : '')}">
+        <span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)};margin-top:2px;cursor:pointer" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" title="Открыть профиль ${esc(author.name)} (@${esc(author.username)})">${esc(author.initials)}</span>
         <div class="chat-msg-body">
           <div class="chat-msg-meta">
-            <span class="chat-author">${esc(author.name)}</span>
+            <button type="button" class="chat-author-btn" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" title="${hasChNick ? `Ник в канале · Основной: ${esc(author.name)} (@${esc(author.username)})` : `@${esc(author.username)}`}">${esc(displayName)}</button>
+            ${hasChNick ? `<span class="ch-nick-tag" title="Основной ник: ${esc(author.name)}">ник канала</span>` : ''}
             ${author.isAI ? `<span class="model-badge ${getModelClass(msg.modelTag || author.name)}">${esc(msg.modelTag || 'AI')}</span>` : `<span style="font-size:11px;color:var(--text-muted)">${esc(role.name)}</span>`}
             <span class="chat-time">${esc(msg.time)}</span>
           </div>
@@ -3607,10 +3712,10 @@
                         const sMuted = modState.mutedUserIds.includes(u.id);
                         const sDeaf = modState.deafenedUserIds.includes(u.id);
                         return `
-                          <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" title="ПКМ — модерация и права ${esc(u.name)}">
+                          <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(vc.id)}" style="cursor:pointer" title="Клик — профиль · ПКМ — модерация и ник ${esc(u.name)}">
                             <span class="ch-speaking-dot" style="${sMuted || sDeaf ? 'background:var(--cu-red);box-shadow:none' : ''}"></span>
                             <span class="avatar-circle sm" style="width:17px;height:17px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
-                            <span class="tree-label">${esc(u.name.split(' ')[0])}</span>
+                            <span class="tree-label">${esc(getChannelDisplayName(u, vc))}</span>
                             ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">🎙️✕</span>` : ''}
                             ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">🎧✕</span>` : ''}
                           </div>
@@ -3684,9 +3789,9 @@
                         </span>`
                       : '';
                   return `
-                    <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted && !sMuted ? 'is-speaking' : ''}" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(connectedVoiceCh.id)}">
+                    <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted && !sMuted ? 'is-speaking' : ''}" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(connectedVoiceCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(connectedVoiceCh.id)}" style="cursor:pointer">
                       <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
-                      <span>${esc(u.name.split(' ')[0])}</span>
+                      <span>${esc(getChannelDisplayName(u, connectedVoiceCh))}</span>
                       ${sMuted ? `<span class="ch-mod-flag">Mute</span>` : ''}
                       ${sDeaf ? `<span class="ch-mod-flag">Deaf</span>` : ''}
                       ${modBtns}
@@ -3767,14 +3872,15 @@
       const msgs = activeCh.messages || [];
       bodyHtml = `
         <div class="chat-messages-scroll" id="hub-messages-scroll">
-          ${msgs.length ? msgs.map(renderChatMessageHtml).join('') : `<div style="padding:28px 10px;text-align:center;color:var(--text-muted);font-size:12.5px">В канале ${activeCh.kind === 'voice' ? '🔊 ' : '# '}${esc(activeCh.name)} пока нет сообщений. Напишите первым!</div>`}
+          ${msgs.length ? msgs.map((m) => renderChatMessageHtml(m, activeCh)).join('') : `<div style="padding:28px 10px;text-align:center;color:var(--text-muted);font-size:12.5px">В канале ${activeCh.kind === 'voice' ? '🔊 ' : '# '}${esc(activeCh.name)} пока нет сообщений. Напишите первым!</div>`}
         </div>
         <div class="cu-brain-dock">
+          <div id="main-mention-popup" class="mention-popup hidden" role="listbox"></div>
           <form class="cu-composer-form" id="main-chat-form">
             <div class="cu-composer-wrap">
-              <input id="main-chat-input" type="text" placeholder="${
+              <input id="main-chat-input" type="text" autocomplete="off" placeholder="${
                 canWrite
-                  ? `Написать в ${activeCh.kind === 'voice' ? '🔊 ' : '#'}${activeCh.name} (упомяните @AI для ответа)...`
+                  ? `Написать в ${activeCh.kind === 'voice' ? '🔊 ' : '#'}${activeCh.name} (@username для упоминания)...`
                   : 'Только чтение — отправка сообщений отключена для вашей роли'
               }" ${canWrite ? '' : 'disabled'} />
               <button type="submit" class="btn btn-primary btn-sm" ${canWrite ? '' : 'disabled'}>Отправить</button>
@@ -3798,14 +3904,15 @@
 
       const renderMember = (u) => {
         const displayU = u.id === 'u-alexey' ? getUser('u-alexey') : u;
+        const chName = getChannelDisplayName(displayU, activeCh);
         const sMuted = modState.mutedUserIds.includes(u.id);
         const sDeaf = modState.deafenedUserIds.includes(u.id);
         return `
-          <div class="ch-member-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(activeCh.id)}" title="ПКМ — права и модерация ${esc(displayU.name)}">
+          <div class="ch-member-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(activeCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(activeCh.id)}" style="cursor:pointer" title="Клик — профиль · ПКМ — ник и модерация ${esc(displayU.name)}">
             <span class="avatar-circle sm ${displayU.isAI ? 'ai-avatar' : ''}" style="background:${esc(displayU.avatarColor)}">${esc(displayU.initials)}</span>
             <div style="min-width:0;flex:1">
-              <div class="tree-label" style="font-weight:550;color:var(--text-primary)">${esc(displayU.name.split(' ')[0])}</div>
-              <div style="font-size:10px;color:var(--text-muted)">${esc(getRole(displayU.roleId).name)}</div>
+              <div class="tree-label" style="font-weight:550;color:var(--text-primary)">${esc(chName)}</div>
+              <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayU.username || 'user')}</span> · ${esc(getRole(displayU.roleId).name)}</div>
             </div>
             ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">🎙️</span>` : ''}
             ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">🎧</span>` : ''}
@@ -3815,6 +3922,7 @@
 
       membersHtml = `
         <aside class="ch-members">
+          <button type="button" class="btn btn-xs" id="open-register-user-btn" style="width:100%" title="Зарегистрировать нового пользователя (${esc(getNextFreeUsername(state.users))})">+ Новый пользователь</button>
           ${inVoice.length ? `<div><div class="ch-cat-head"><span>В голосе — ${inVoice.length}</span></div>${inVoice.map(renderMember).join('')}</div>` : ''}
           <div><div class="ch-cat-head"><span>Команда — ${inText.length}</span></div>${inText.map(renderMember).join('')}</div>
           <div><div class="ch-cat-head"><span>ИИ-агенты — ${aiBots.length}</span></div>${aiBots.map(renderMember).join('')}</div>
@@ -4109,7 +4217,7 @@
       if (!activeTextCh || textChAccess === 'none') {
         panelChatFeed.innerHTML = `<div style="padding:24px 12px;text-align:center;color:var(--text-muted);font-size:12px">${iconSvg('lock', 16)}<div style="margin-top:6px">Нет доступа к #${esc(activeTextCh ? activeTextCh.name : '')} для роли «${esc(currentRole.name)}».</div></div>`;
       } else {
-        panelChatFeed.innerHTML = (activeTextCh.messages || []).map(renderChatMessageHtml).join('');
+        panelChatFeed.innerHTML = (activeTextCh.messages || []).map((m) => renderChatMessageHtml(m, activeTextCh)).join('');
         panelChatFeed.scrollTop = panelChatFeed.scrollHeight;
       }
     }
@@ -4388,6 +4496,18 @@
   function openNewServerModal() { openModal({ type: 'new-server', draftColor: '#3b82f6' }); }
   function openNewBranchModal(spaceId, folderId) { openModal({ type: 'new-branch', spaceId, folderId: folderId || null }); }
   function openNewFolderModal(spaceId) { openModal({ type: 'new-folder', spaceId }); }
+  function openUserProfileCardModal(userId, channelId) {
+    const srv = getActiveServer();
+    const chId = channelId || (state.specialView === 'chat-hub' ? (getActiveChannel(srv) || {}).id : null);
+    openModal({ type: 'user-profile-card', userId, channelId: chId || null });
+  }
+  function openRegisterUserModal() {
+    openModal({
+      type: 'register-user',
+      allocatedUsername: getNextFreeUsername(state.users),
+      draftRoleId: 'coder'
+    });
+  }
 
   function openChatSpaceModal(chatSpaceId, initialTab) {
     const srv = getActiveServer();
@@ -4585,6 +4705,150 @@
     else if (state.modal.type === 'new-folder') renderNewFolderModalHtml(root);
     else if (state.modal.type === 'channel') renderChannelModalHtml(root);
     else if (state.modal.type === 'chat-space') renderChatSpaceModalHtml(root);
+    else if (state.modal.type === 'user-profile-card') renderUserProfileCardModalHtml(root);
+    else if (state.modal.type === 'register-user') renderRegisterUserModalHtml(root);
+  }
+
+  function renderUserProfileCardModalHtml(root) {
+    const srv = getActiveServer();
+    const m = state.modal;
+    const user = getUser(m.userId);
+    const role = getRole(user.roleId);
+    const foundCh = m.channelId ? findAnyChannel(srv, m.channelId) : null;
+    const ch = foundCh ? foundCh.channel : null;
+    const chNick = ch && ch.memberNicknames && ch.memberNicknames[user.id] ? ch.memberNicknames[user.id] : '';
+    const canRename = ch ? canChangeChannelNickname(ch, user.id) : false;
+    const isSelf = user.id === getCurrentSimUser().id;
+    const statusMeta = USER_STATUS_META[user.status] || USER_STATUS_META.online;
+    const voiceCh = getAllServerChannels(srv).find((c) => c.kind === 'voice' && (c.activeVoiceUserIds || []).includes(user.id));
+    const modState = getVoiceModState(srv);
+    const sMuted = modState.mutedUserIds.includes(user.id);
+    const sDeaf = modState.deafenedUserIds.includes(user.id);
+
+    root.innerHTML = `
+      <div class="modal-card" style="max-width:460px">
+        <div class="modal-header" style="border-bottom:none;padding-bottom:8px">
+          <span style="font-size:12px;font-weight:650;color:var(--text-muted)">Профиль участника</span>
+          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 15)}</button>
+        </div>
+        <div class="modal-body" style="padding-top:0">
+          <div class="up-card-banner" style="background:linear-gradient(135deg, ${esc(user.avatarColor || '#7b68ee')}, ${esc(role.color || '#3b82f6')})"></div>
+
+          <!-- TOP: Primary Global Identity -->
+          <div class="up-card-top">
+            <div class="up-card-avatar-ring">
+              <span class="avatar-circle ${user.isAI ? 'ai-avatar' : ''}" style="width:54px;height:54px;font-size:18px;background:${esc(user.avatarColor)}">${esc(user.initials)}</span>
+            </div>
+            <div style="flex:1;min-width:0;padding-top:26px">
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                <h2 class="up-card-primary-name">${esc(user.name)}</h2>
+                <span class="ag-model-tag" style="background:${esc(role.color)}22;color:${esc(role.color)};border-color:${esc(role.color)}44">${esc(role.name)}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap">
+                <span class="up-card-username">@${esc(user.username || 'user')}</span>
+                <span style="font-size:11px;color:var(--text-muted)">· ${esc(statusMeta.label)}</span>
+              </div>
+            </div>
+          </div>
+
+          ${user.title ? `<div style="font-size:12.5px;color:var(--text-secondary)">${esc(user.title)}</div>` : ''}
+
+          <!-- Quick Mention & Voice Mod Actions -->
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-xs btn-primary" data-insert-mention="${esc(user.username || 'user')}">@ Упомянуть @${esc(user.username || 'user')}</button>
+            ${
+              voiceCh && !user.isAI && canModerateVoiceTarget(voiceCh, user.id, 'muteMembers')
+                ? `<button type="button" class="btn btn-xs" data-voice-mod="mute" data-user-id="${esc(user.id)}" data-channel-id="${esc(voiceCh.id)}">${sMuted ? '🎙️ Снять Mute' : '🎙️ Server Mute'}</button>`
+                : ''
+            }
+            ${
+              voiceCh && !user.isAI && canModerateVoiceTarget(voiceCh, user.id, 'deafenMembers')
+                ? `<button type="button" class="btn btn-xs" data-voice-mod="deafen" data-user-id="${esc(user.id)}" data-channel-id="${esc(voiceCh.id)}">${sDeaf ? '🎧 Снять Deafen' : '🎧 Server Deafen'}</button>`
+                : ''
+            }
+            ${
+              voiceCh && !user.isAI && canModerateVoiceTarget(voiceCh, user.id, 'kickMembers')
+                ? `<button type="button" class="btn btn-xs" style="color:var(--cu-red-text)" data-voice-mod="kick" data-user-id="${esc(user.id)}" data-channel-id="${esc(voiceCh.id)}">✕ Кик из голоса</button>`
+                : ''
+            }
+          </div>
+
+          <!-- BOTTOM: Channel-Specific Nickname Identity -->
+          ${
+            ch
+              ? `
+                <div class="up-card-channel-box">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <span class="up-card-channel-label">Ник в канале «${ch.kind === 'voice' ? '🔊 ' : '#'}${esc(ch.name)}»</span>
+                    ${chNick ? `<span class="ch-nick-tag">Локальный ник</span>` : ''}
+                  </div>
+                  <div style="font-size:13.5px;font-weight:650;color:var(--text-primary)">
+                    ${chNick ? esc(chNick) : `<span style="color:var(--text-muted);font-weight:500">Не задан (используется основной: ${esc(user.name)})</span>`}
+                  </div>
+                  ${
+                    canRename
+                      ? `
+                        <form id="channel-nickname-form" data-nick-user-id="${esc(user.id)}" data-nick-channel-id="${esc(ch.id)}" style="display:flex;flex-direction:column;gap:7px;margin-top:2px">
+                          <input id="ch-nick-input" class="form-input" type="text" maxlength="32" value="${esc(chNick)}" placeholder="Введите локальный ник только для этого канала..." />
+                          <div style="display:flex;gap:6px">
+                            <button type="submit" class="btn btn-primary btn-xs">Сохранить ник в канале</button>
+                            ${chNick ? `<button type="button" class="btn btn-xs btn-ghost" id="reset-ch-nick-btn" data-nick-user-id="${esc(user.id)}" data-nick-channel-id="${esc(ch.id)}">Сбросить</button>` : ''}
+                          </div>
+                        </form>
+                      `
+                      : `<div style="font-size:11.5px;color:var(--text-muted)">${isSelf ? 'Роль не имеет права «Смена своего ника в канале».' : 'Нет права «Управление никами других участников» или ранг вашей роли не выше ранга участника.'}</div>`
+                  }
+                </div>
+              `
+              : ''
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRegisterUserModalHtml(root) {
+    const m = state.modal;
+    const nextHandle = m.allocatedUsername || getNextFreeUsername(state.users);
+    root.innerHTML = `
+      <div class="modal-card" style="max-width:460px">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title">${iconSvg('users', 16)} Новый пользователь</h2>
+            <p class="modal-subtitle">Автоматическое выделение свободного @username с заполнением пробелов</p>
+          </div>
+          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
+        </div>
+        <form id="register-user-form">
+          <div class="modal-body">
+            <div class="cu-private-toggle-bar">
+              <span>Свободный юзернейм по порядку:</span>
+              <strong class="mono" style="color:var(--cu-purple-text);font-size:13px">@${esc(nextHandle)}</strong>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="reg-name">Отображаемое имя</label>
+                <input id="reg-name" class="form-input" type="text" required value="Новый пользователь" />
+              </div>
+              <div class="form-field">
+                <label for="reg-role">Роль в проекте</label>
+                <select id="reg-role" class="form-select">
+                  ${state.roles.map((r) => `<option value="${esc(r.id)}" ${m.draftRoleId === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <label class="pref-toggle-row">
+              <span>Переключиться на этого пользователя сразу</span>
+              <input id="reg-switch-now" type="checkbox" checked />
+            </label>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button>
+            <button type="submit" class="btn btn-primary">Зарегистрировать @${esc(nextHandle)}</button>
+          </div>
+        </form>
+      </div>
+    `;
   }
 
   function renderChatSpaceModalHtml(root) {
@@ -5065,26 +5329,45 @@
 
     let tabBody = '';
     if (activeTab === 'profile') {
+      const curUser = getCurrentSimUser();
+      const draftUname = state.modal.draftUsername !== undefined ? state.modal.draftUsername : curUser.username || p.username || 'username1';
+      const draftDispName = state.modal.draftDisplayName !== undefined ? state.modal.draftDisplayName : curUser.name || p.name;
+      const validFmt = isUsernameValidFormat(draftUname);
+      const taken = validFmt && isUsernameTaken(draftUname, curUser.id);
+      const unameStatusHtml = !validFmt
+        ? `<div id="prof-username-status" class="username-status-line is-err">✕ Латиница, цифры, . _ - (от 2 до 24 символов)</div>`
+        : taken
+        ? `<div id="prof-username-status" class="username-status-line is-err">✕ Юзернейм @${esc(draftUname)} уже занят</div>`
+        : `<div id="prof-username-status" class="username-status-line is-ok">✓ @${esc(draftUname)} свободен</div>`;
+
       tabBody = `
         <div style="display:flex;align-items:center;gap:14px">
-          <span class="avatar-circle" style="width:44px;height:44px;font-size:15px;background:${esc(draftColor)}">${esc(computeInitials(p.name))}</span>
+          <span class="avatar-circle" style="width:44px;height:44px;font-size:15px;background:${esc(draftColor)}">${esc(computeInitials(draftDispName))}</span>
           <div style="flex:1">
             <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет аватара</div>
             <div class="color-swatch-row">${SWATCH_COLORS_6.map((c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}</div>
           </div>
         </div>
         <div class="form-grid-2">
-          <div class="form-field"><label for="prof-name">Имя</label><input id="prof-name" class="form-input" type="text" required value="${esc(p.name)}" /></div>
+          <div class="form-field"><label for="prof-name">Имя (Основной никнейм)</label><input id="prof-name" class="form-input" type="text" required value="${esc(draftDispName)}" /></div>
+          <div class="form-field">
+            <label for="prof-username" style="display:flex;align-items:center;justify-content:space-between">
+              <span>@Юзернейм</span>
+              <button type="button" class="btn btn-xs btn-ghost" id="prof-random-username-btn" style="padding:1px 5px;font-size:10.5px">🎲 Случайный</button>
+            </label>
+            <input id="prof-username" class="form-input mono" type="text" required value="${esc(draftUname)}" placeholder="dog558" autocomplete="off" />
+            ${unameStatusHtml}
+          </div>
+        </div>
+        <div class="form-grid-2">
           <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+          <div class="form-field"><label for="prof-theme">Тема интерфейса</label><select id="prof-theme" class="form-select"><option value="light" ${state.theme === 'light' ? 'selected' : ''}>Светлая CRM-локонио</option><option value="dark" ${state.theme === 'dark' ? 'selected' : ''}>Тёмная CRM-локонио</option></select></div>
         </div>
         <div class="cu-private-toggle-bar">
           <div style="display:flex;align-items:center;gap:9px">${iconSvg('google', 16)}<div><div style="font-weight:600;color:var(--text-primary)">Google-аккаунт (Antigravity Widget)</div><div style="font-size:11.5px;color:${p.googleVerified ? 'var(--cu-green-text)' : 'var(--text-muted)'}">${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}</div></div></div>
           <button type="button" class="btn btn-xs ${p.googleVerified ? '' : 'btn-primary'}" id="profile-toggle-google-btn">${p.googleVerified ? 'Отключить' : 'Подтвердить'}</button>
         </div>
-        <div class="form-grid-2">
-          <div class="form-field"><label for="prof-theme">Тема интерфейса</label><select id="prof-theme" class="form-select"><option value="light" ${state.theme === 'light' ? 'selected' : ''}>Светлая CRM-локонио</option><option value="dark" ${state.theme === 'dark' ? 'selected' : ''}>Тёмная CRM-локонио</option></select></div>
-          <div class="form-field"><label for="prof-default-model">ИИ-модель по умолчанию</label><select id="prof-default-model" class="form-select">${state.aiModelsFlat.map((m) => `<option value="${esc(m.id)}" ${p.defaultModelId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
-        </div>
+        <div class="form-field"><label for="prof-default-model">ИИ-модель по умолчанию</label><select id="prof-default-model" class="form-select">${state.aiModelsFlat.map((m) => `<option value="${esc(m.id)}" ${p.defaultModelId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
         <div style="display:flex;flex-direction:column;gap:6px">
           <label class="pref-toggle-row"><span>Уведомления о задачах ИИ на проверке</span><input id="prof-pref-ai" type="checkbox" ${p.prefs.notifyAiApproval ? 'checked' : ''} /></label>
           <label class="pref-toggle-row"><span>Звук сообщений в командном чате</span><input id="prof-pref-sound" type="checkbox" ${p.prefs.notifyChatSound ? 'checked' : ''} /></label>
@@ -5366,7 +5649,7 @@
             else if (rbacTab === 'roles') val = typeof rolePermObj[d.id] === 'boolean' ? rolePermObj[d.id] : false;
             else val = userOvObj && userOvObj.perms && typeof userOvObj.perms[d.id] === 'boolean' ? userOvObj.perms[d.id] : null;
 
-            const catLabel = d.category === 'voice' ? 'Голос и модерация' : d.category === 'text' ? 'Текстовый чат' : 'Общее';
+            const catLabel = d.group || (d.category === 'nicknames' ? 'Никнеймы' : d.category === 'voice' ? 'Голос и модерация' : d.category === 'text' ? 'Текстовый чат' : 'Общее');
             return `
               <div class="discord-perm-row">
                 <div class="discord-perm-info">
@@ -5676,17 +5959,27 @@
 
     if (kind === 'member') {
       const user = getUser(id);
-      const ch = getServerChannels(srv).find((c) => c.id === ctxEl.dataset.ctxChannelId) || getActiveChannel(srv);
+      const foundMCh = ctxEl.dataset.ctxChannelId ? findAnyChannel(srv, ctxEl.dataset.ctxChannelId) : null;
+      const ch = (foundMCh && foundMCh.channel) || getActiveChannel(srv);
       const modState = getVoiceModState(srv);
       const sMuted = modState.mutedUserIds.includes(user.id);
       const sDeaf = modState.deafenedUserIds.includes(user.id);
       const canMute = canModerateVoiceTarget(ch, user.id, 'muteMembers');
       const canDeaf = canModerateVoiceTarget(ch, user.id, 'deafenMembers');
       const canKick = canModerateVoiceTarget(ch, user.id, 'kickMembers');
+      const canNick = canChangeChannelNickname(ch, user.id);
       const voiceChannels = getServerChannels(srv).filter((c) => c.kind === 'voice');
       const inVoiceCh = voiceChannels.find((vc) => (vc.activeVoiceUserIds || []).includes(user.id));
 
       const entries = [
+        { icon: 'users', label: 'Открыть профиль', onClick: () => openUserProfileCardModal(user.id, ch ? ch.id : null) },
+        {
+          icon: 'edit',
+          label: 'Изменить ник в канале',
+          disabled: !canNick || !ch,
+          badge: canNick ? '' : 'Нет прав',
+          onClick: () => openUserProfileCardModal(user.id, ch ? ch.id : null)
+        },
         {
           icon: 'shield',
           label: 'Права этого пользователя',
@@ -5703,11 +5996,11 @@
         },
         {
           icon: 'message',
-          label: `Упомянуть @${user.name.split(' ')[0]}`,
+          label: `Упомянуть @${user.username || 'user'}`,
           onClick: () => {
             const inp = document.getElementById('main-chat-input') || document.getElementById('panel-chat-input');
             if (inp && !inp.disabled) {
-              inp.value = `${inp.value ? inp.value + ' ' : ''}@${user.name.split(' ')[0]} `;
+              inp.value = `${inp.value ? inp.value + ' ' : ''}@${user.username || 'user'} `;
               inp.focus();
             }
           }
@@ -5743,18 +6036,24 @@
     }
 
     if (kind === 'message') {
-      const ch = getActiveChannel(srv);
+      const foundMsgCh = ctxEl.dataset.ctxChannelId ? findAnyChannel(srv, ctxEl.dataset.ctxChannelId) : null;
+      const ch = (foundMsgCh && foundMsgCh.channel) || getActiveChannel(srv);
       const msg = ch && (ch.messages || []).find((m) => m.id === id);
-      const authorName = ctxEl.dataset.ctxAuthor || (msg ? getUser(msg.authorId).name : 'Участник');
+      const authorId = ctxEl.dataset.ctxAuthorId || (msg && msg.authorId) || 'u-alexey';
+      const authorUser = getUser(authorId);
+      const authorName = ctxEl.dataset.ctxAuthor || getChannelDisplayName(authorUser, ch);
       const canDel = hasChannelPerm(ch, 'manageMessages') || (msg && msg.authorId === getCurrentSimUser().id);
+      const canNick = canChangeChannelNickname(ch, authorUser.id);
       showContextMenu(clientX, clientY, `Сообщение · ${authorName}`, [
+        { icon: 'users', label: `Профиль @${authorUser.username || 'user'}`, onClick: () => openUserProfileCardModal(authorUser.id, ch ? ch.id : null) },
+        { icon: 'edit', label: 'Изменить ник в канале', disabled: !canNick || !ch, onClick: () => openUserProfileCardModal(authorUser.id, ch ? ch.id : null) },
         {
           icon: 'message',
-          label: `Ответить ${authorName.split(' ')[0]}`,
+          label: `Ответить @${authorUser.username || 'user'}`,
           onClick: () => {
             const inp = document.getElementById('main-chat-input') || document.getElementById('panel-chat-input');
             if (inp && !inp.disabled) {
-              inp.value = `@${authorName.split(' ')[0]} `;
+              inp.value = `@${authorUser.username || 'user'} `;
               inp.focus();
             }
           }
@@ -6568,13 +6867,71 @@
       return;
     }
 
-    // Role Switch
+    // Role Switch & Registered User Switch
     const roleBtn = target.closest('[data-sim-role]');
     if (roleBtn) {
       state.activeRoleId = roleBtn.dataset.simRole;
+      state.activeUserId = null;
       state.openPopover = null;
       showToast(`Роль: «${getRole(state.activeRoleId).name}»`, 'info');
       renderAll();
+      return;
+    }
+    const simUserBtn = target.closest('[data-sim-user]');
+    if (simUserBtn) {
+      const u = getUser(simUserBtn.dataset.simUser);
+      state.activeUserId = u.id;
+      state.activeRoleId = u.roleId;
+      state.openPopover = null;
+      showToast(`Активный пользователь: ${u.name} (@${u.username})`, 'info');
+      renderAll();
+      return;
+    }
+    if (target.closest('#open-register-user-btn')) {
+      openRegisterUserModal();
+      return;
+    }
+    if (target.closest('#prof-random-username-btn') && state.modal && state.modal.type === 'profile') {
+      const nameInp = document.getElementById('prof-name');
+      if (nameInp) state.modal.draftDisplayName = nameInp.value;
+      state.modal.draftUsername = generateRandomHandle();
+      renderModal();
+      return;
+    }
+    const openUserProfEl = target.closest('[data-open-user-profile]');
+    if (openUserProfEl && !target.closest('[data-voice-mod]')) {
+      e.stopPropagation();
+      openUserProfileCardModal(openUserProfEl.dataset.openUserProfile, openUserProfEl.dataset.profileChannelId || null);
+      return;
+    }
+    const insertMentBtn = target.closest('[data-insert-mention]');
+    if (insertMentBtn) {
+      const handle = insertMentBtn.dataset.insertMention;
+      closeModal();
+      const inp = document.getElementById('main-chat-input') || document.getElementById('panel-chat-input');
+      if (inp && !inp.disabled) {
+        inp.value = `${inp.value ? inp.value + ' ' : ''}@${handle} `;
+        inp.focus();
+      }
+      return;
+    }
+    if (target.closest('#reset-ch-nick-btn')) {
+      const btn = target.closest('#reset-ch-nick-btn');
+      const srv = getActiveServer();
+      const found = findAnyChannel(srv, btn.dataset.nickChannelId);
+      if (found && found.channel && found.channel.memberNicknames) {
+        delete found.channel.memberNicknames[btn.dataset.nickUserId];
+        showToast('Локальный ник в канале сброшен', 'info');
+        renderModal();
+        renderAll();
+      }
+      return;
+    }
+    const mentionPickBtn = target.closest('[data-mention-pick]');
+    if (mentionPickBtn) {
+      const inpId = mentionPickBtn.dataset.mentionInput;
+      const inp = document.getElementById(inpId);
+      if (inp) applyMentionChoice(inp, mentionPickBtn.dataset.mentionPick);
       return;
     }
 
@@ -7182,6 +7539,29 @@
       if (lbl) lbl.textContent = `${e.target.value} dB`;
       return;
     }
+    if (e.target.id === 'prof-username' && state.modal && state.modal.type === 'profile') {
+      const val = e.target.value.trim();
+      state.modal.draftUsername = val;
+      const curUser = getCurrentSimUser();
+      const stEl = document.getElementById('prof-username-status');
+      if (stEl) {
+        if (!isUsernameValidFormat(val)) {
+          stEl.className = 'username-status-line is-err';
+          stEl.textContent = '✕ Латиница, цифры, . _ - (от 2 до 24 символов)';
+        } else if (isUsernameTaken(val, curUser.id)) {
+          stEl.className = 'username-status-line is-err';
+          stEl.textContent = `✕ Юзернейм @${val} уже занят`;
+        } else {
+          stEl.className = 'username-status-line is-ok';
+          stEl.textContent = `✓ @${val} свободен`;
+        }
+      }
+      return;
+    }
+    if (e.target.id === 'main-chat-input' || e.target.id === 'panel-chat-input') {
+      updateMentionAutocomplete(e.target);
+      return;
+    }
     if (e.target.id === 'sp-letter-input' && state.modal && state.modal.type === 'space') {
       state.modal.draftLetter = e.target.value || 'S';
       const prevBar = document.querySelector('.sp-preview-bar .cu-space-avatar');
@@ -7206,16 +7586,97 @@
       return;
     }
 
+    if (e.target.id === 'register-user-form') {
+      e.preventDefault();
+      const nameVal = (document.getElementById('reg-name').value || '').trim() || 'Новый пользователь';
+      const roleId = document.getElementById('reg-role').value || 'coder';
+      const switchNow = Boolean(document.getElementById('reg-switch-now').checked);
+      const handle = getNextFreeUsername(state.users);
+      const colors = ['#7b68ee', '#3b82f6', '#10b981', '#ec4899', '#f59e0b', '#06b6d4'];
+      const newUser = {
+        id: `u-reg-${Date.now()}`,
+        name: nameVal,
+        username: handle,
+        initials: computeInitials(nameVal),
+        roleId,
+        status: 'online',
+        title: `Зарегистрирован как @${handle}`,
+        isAI: false,
+        avatarColor: colors[state.users.length % colors.length],
+        _registered: true
+      };
+      state.users.push(newUser);
+      if (switchNow) {
+        state.activeUserId = newUser.id;
+        state.activeRoleId = roleId;
+      }
+      closeModal();
+      renderAll();
+      showToast(`Зарегистрирован ${newUser.name} (@${newUser.username})`, 'success');
+      return;
+    }
+
+    if (e.target.id === 'channel-nickname-form') {
+      e.preventDefault();
+      const srv = getActiveServer();
+      const uid = e.target.dataset.nickUserId;
+      const cid = e.target.dataset.nickChannelId;
+      const found = findAnyChannel(srv, cid);
+      const inp = document.getElementById('ch-nick-input');
+      if (found && found.channel && inp) {
+        const val = inp.value.trim();
+        found.channel.memberNicknames = found.channel.memberNicknames || {};
+        if (val) {
+          found.channel.memberNicknames[uid] = val;
+          showToast(`Ник в канале #${found.channel.name}: «${val}»`, 'success');
+        } else {
+          delete found.channel.memberNicknames[uid];
+          showToast('Локальный ник сброшен на основной', 'info');
+        }
+        renderModal();
+        renderAll();
+      }
+      return;
+    }
+
     if (e.target.id === 'profile-settings-form') {
       e.preventDefault();
       const tab = (state.modal && state.modal.activeTab) || 'profile';
       if (tab === 'profile') {
+        const curUser = getCurrentSimUser();
         const nameInp = document.getElementById('prof-name');
+        const unameInp = document.getElementById('prof-username');
         const nameVal = nameInp ? nameInp.value.trim() : '';
-        if (nameVal) { state.userProfile.name = nameVal; state.userProfile.initials = computeInitials(nameVal); }
+        const unameVal = unameInp ? unameInp.value.trim() : '';
+        if (unameInp) {
+          if (!isUsernameValidFormat(unameVal)) {
+            showToast('Некорректный @юзернейм (2–24 символа: латиница, цифры, . _ -)', 'warning');
+            return;
+          }
+          if (isUsernameTaken(unameVal, curUser.id)) {
+            showToast(`Юзернейм @${unameVal} уже занят`, 'warning');
+            return;
+          }
+        }
+        if (curUser.id === 'u-alexey') {
+          if (nameVal) { state.userProfile.name = nameVal; state.userProfile.initials = computeInitials(nameVal); }
+          if (unameVal) state.userProfile.username = unameVal;
+          const uRec = state.users.find((u) => u.id === 'u-alexey');
+          if (uRec) {
+            if (nameVal) { uRec.name = nameVal; uRec.initials = computeInitials(nameVal); }
+            if (unameVal) uRec.username = unameVal;
+          }
+          state.userProfile.avatarColor = (state.modal && state.modal.draftColor) || state.userProfile.avatarColor;
+        } else {
+          const uRec = state.users.find((u) => u.id === curUser.id);
+          if (uRec) {
+            if (nameVal) { uRec.name = nameVal; uRec.initials = computeInitials(nameVal); }
+            if (unameVal) uRec.username = unameVal;
+            uRec.avatarColor = (state.modal && state.modal.draftColor) || uRec.avatarColor;
+          }
+        }
         const stEl = document.getElementById('prof-status');
         if (stEl) state.userProfile.status = stEl.value;
-        state.userProfile.avatarColor = (state.modal && state.modal.draftColor) || state.userProfile.avatarColor;
         const thEl = document.getElementById('prof-theme');
         if (thEl) state.theme = thEl.value;
         const dmEl = document.getElementById('prof-default-model');
@@ -7804,7 +8265,132 @@
     }
   });
 
+  // =========================================================================
+  // @username Mention Autocomplete Engine (#main-chat-input / #panel-chat-input)
+  // =========================================================================
+
+  let mentionState = { open: false, inputId: null, items: [], activeIdx: 0, startPos: 0, endPos: 0 };
+
+  function hideMentionPopups() {
+    mentionState.open = false;
+    mentionState.items = [];
+    document.querySelectorAll('.mention-popup').forEach((p) => { p.classList.add('hidden'); p.innerHTML = ''; });
+  }
+
+  function getOrCreateMentionPopup(inputEl) {
+    const popupId = inputEl.id === 'panel-chat-input' ? 'panel-mention-popup' : 'main-mention-popup';
+    let pop = document.getElementById(popupId);
+    if (!pop) {
+      const dock = inputEl.closest('.cu-brain-dock');
+      if (dock) {
+        pop = document.createElement('div');
+        pop.id = popupId;
+        pop.className = 'mention-popup hidden';
+        pop.setAttribute('role', 'listbox');
+        dock.insertBefore(pop, dock.firstChild);
+      }
+    }
+    return pop;
+  }
+
+  function updateMentionAutocomplete(inputEl) {
+    const val = inputEl.value || '';
+    const caret = inputEl.selectionStart !== null ? inputEl.selectionStart : val.length;
+    const before = val.slice(0, caret);
+    const m = before.match(/(^|\s)@([a-zA-Z0-9._-]*)$/);
+    if (!m) {
+      hideMentionPopups();
+      return;
+    }
+    const query = m[2].toLowerCase();
+    const srv = getActiveServer();
+    const ch = inputEl.id === 'panel-chat-input' ? getActiveTextChannel(srv) : getActiveChannel(srv);
+    const allUsers = state.users.map((u) => (u.id === 'u-alexey' ? getUser('u-alexey') : u));
+    const matches = allUsers
+      .filter((u) => {
+        const chName = getChannelDisplayName(u, ch).toLowerCase();
+        const uname = String(u.username || '').toLowerCase();
+        return !query || uname.includes(query) || chName.includes(query) || u.name.toLowerCase().includes(query);
+      })
+      .slice(0, 8);
+
+    const pop = getOrCreateMentionPopup(inputEl);
+    if (!pop || !matches.length) {
+      hideMentionPopups();
+      return;
+    }
+
+    mentionState = {
+      open: true,
+      inputId: inputEl.id,
+      items: matches,
+      activeIdx: 0,
+      startPos: caret - m[2].length - 1,
+      endPos: caret
+    };
+    renderMentionPopup(pop, ch);
+  }
+
+  function renderMentionPopup(pop, ch) {
+    if (!pop || !mentionState.open) return;
+    pop.classList.remove('hidden');
+    pop.innerHTML = mentionState.items
+      .map((u, idx) => {
+        const chName = getChannelDisplayName(u, ch);
+        const role = getRole(u.roleId);
+        return `
+          <button type="button" class="mention-opt ${idx === mentionState.activeIdx ? 'active' : ''}" data-mention-pick="${esc(u.username || 'user')}" data-mention-input="${esc(mentionState.inputId)}">
+            <span class="avatar-circle sm ${u.isAI ? 'ai-avatar' : ''}" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+            <span class="tree-label" style="font-weight:600">${esc(chName)}</span>
+            <span class="mention-opt-handle">@${esc(u.username || 'user')}</span>
+            <span class="ag-model-tag">${esc(u.isAI ? 'AI' : role.badge)}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  function applyMentionChoice(inputEl, username) {
+    const val = inputEl.value || '';
+    const before = val.slice(0, mentionState.startPos);
+    const after = val.slice(mentionState.endPos);
+    const insert = `@${username} `;
+    inputEl.value = `${before}${insert}${after}`;
+    const pos = before.length + insert.length;
+    inputEl.focus();
+    try { inputEl.setSelectionRange(pos, pos); } catch (_) {}
+    hideMentionPopups();
+  }
+
   document.addEventListener('keydown', (e) => {
+    // Mention autocomplete keyboard selection (Tab / Enter / Arrows / Esc)
+    if (mentionState.open && document.activeElement && document.activeElement.id === mentionState.inputId) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        mentionState.activeIdx = (mentionState.activeIdx + 1) % mentionState.items.length;
+        const pop = getOrCreateMentionPopup(document.activeElement);
+        renderMentionPopup(pop, getActiveChannel(getActiveServer()));
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        mentionState.activeIdx = (mentionState.activeIdx - 1 + mentionState.items.length) % mentionState.items.length;
+        const pop = getOrCreateMentionPopup(document.activeElement);
+        renderMentionPopup(pop, getActiveChannel(getActiveServer()));
+        return;
+      }
+      if (e.key === 'Tab' || e.key === 'Enter') {
+        e.preventDefault();
+        const picked = mentionState.items[mentionState.activeIdx];
+        if (picked) applyMentionChoice(document.activeElement, picked.username || 'user');
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        hideMentionPopups();
+        return;
+      }
+    }
     // PTT Key Binding capture inside Voice Settings
     if (state.pttListening && state.modal && state.modal.type === 'profile') {
       e.preventDefault();
