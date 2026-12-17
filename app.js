@@ -2223,7 +2223,7 @@
         { action: 'edit-paste', icon: 'clipboard', tone: 'emerald', label: L('Вставить', 'Вставити', 'Paste'), kbd: 'Ctrl+V', disabled: !canEditFocused },
         { action: 'edit-select-all', icon: 'check-square', tone: 'indigo', label: L('Выделить всё', 'Виділити все', 'Select All'), kbd: 'Ctrl+A', disabled: !edEl },
         { type: 'sep' },
-        { action: 'quick-search', icon: 'search', tone: 'purple', label: L('Найти в CRM Laconio...', 'Знайти в CRM Laconio...', 'Find in CRM Laconio...'), kbd: 'Ctrl+K' }
+        { action: 'quick-search', icon: 'search', tone: 'purple', label: L('Поиск', 'Пошук', 'Search'), kbd: 'Ctrl+K' }
       ];
     }
 
