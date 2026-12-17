@@ -1,8 +1,8 @@
 (function () {
   const srvLaconioRpg = {
     id: "srv-laconio-rpg",
-    name: "Laconio RPG (Сервер 1)",
-    shortName: "Laconio RPG",
+    name: "Laconio Paxmain (Сервер 1)",
+    shortName: "Laconio Paxmain",
     badge: "Основной",
     color: "#7b68ee",
     serverStatus: {
@@ -197,7 +197,7 @@
             type: "dev-board",
             icon: "rocket",
             badge: "Спринт",
-            description: "Прямой лист спринта и релизов без вложенной папки — задачи текущего патча Laconio RPG.",
+            description: "Прямой лист спринта и релизов без вложенной папки — задачи текущего патча Laconio Paxmain.",
             permissions: {
               owner: "edit",
               partner: "comment",
@@ -1130,7 +1130,7 @@
           id: "kb-factories",
           categoryId: "mechanics",
           title: "Заводы крафта — полная спецификация",
-          subtitle: "Базовая промышленная система Laconio RPG • Авто-синхронизация с репозиторием",
+          subtitle: "Базовая промышленная система Laconio Paxmain • Авто-синхронизация с репозиторием",
           updatedAt: "Сегодня, 14:05",
           updatedBy: "Gemini Agent (авто-синк)",
           autoSync: true,
@@ -1508,7 +1508,7 @@
             goal: "Честное индустриальное выживание без pay-to-win и без разрозненных костылей",
             outcome: "Единая экосистема механик: Заводы + Кулинария + Клановые ивенты"
           },
-          summary: "Laconio RPG создан для игроков, которые любят строить производственные цепочки, кооперироваться в кланы и видеть смысл в каждом ресурсе. Все новые фичи должны органично вплетаться в существующие механики, а не висеть отдельными мини-играми.",
+          summary: "Laconio Paxmain создан для игроков, которые любят строить производственные цепочки, кооперироваться в кланы и видеть смысл в каждом ресурсе. Все новые фичи должны органично вплетаться в существующие механики, а не висеть отдельными мини-играми.",
           painPoints: [
             {
               id: "pp-1",
@@ -1634,7 +1634,7 @@
         name: "Штаб и планёрки",
         kind: "voice",
         category: "Голосовые каналы",
-        topic: "Ежедневные синки команды Laconio RPG и разбор приоритетов сезона",
+        topic: "Ежедневные синки команды Laconio Paxmain и разбор приоритетов сезона",
         isPrivate: false,
         permissions: {
           owner: "edit",
@@ -1727,7 +1727,7 @@
         name: "общий-чат",
         kind: "text",
         category: "Текстовые каналы",
-        topic: "Общение всей команды Laconio RPG",
+        topic: "Общение всей команды Laconio Paxmain",
         isPrivate: false,
         permissions: {
           owner: "edit",
@@ -3965,7 +3965,7 @@
         id: "concept-cross-ladder",
         title: "Кросс-серверный ELO-ладдер (Концепт)",
         category: "Будущая фича",
-        summary: "Единый сезонный рейтинг и титулы за победы в BedWars, синхронизируемые с профилями Laconio RPG и PvP.",
+        summary: "Единый сезонный рейтинг и титулы за победы в BedWars, синхронизируемые с профилями Laconio Paxmain и PvP.",
         linkedKbIds: ["kb-mg-bedwars", "kb-mg-tournament"],
         linkedTaskIds: ["mg-302"]
       }
@@ -4953,7 +4953,7 @@
       }
     ],
 
-    // Backwards-compatible top-level references pointing to Server 1 (Laconio RPG)
+    // Backwards-compatible top-level references pointing to Server 1 (Laconio Paxmain)
     serverAnalytics: srvLaconioRpg.serverAnalytics,
     futureConcepts: srvLaconioRpg.futureConcepts,
     obsidianLinks: srvLaconioRpg.obsidianLinks,
@@ -5112,7 +5112,7 @@
         name: "релизы-и-фиксы",
         kind: "text",
         category: "Текстовые каналы",
-        topic: "Сборки, ченджлоги и чеклисты выкатки на боевой сервер Laconio RPG",
+        topic: "Сборки, ченджлоги и чеклисты выкатки на боевой сервер Laconio Paxmain",
         isPrivate: true,
         permissions: { owner: "edit", partner: "view", coder: "edit", designer: "none", moderator: "none" },
         userOverrides: [],
@@ -5261,7 +5261,7 @@
           iconType: "icon",
           iconValue: "users",
           color: "#7b68ee",
-          description: "Главный сервер всей команды Laconio RPG: планёрки, новости и модерация.",
+          description: "Главный сервер всей команды Laconio Paxmain: планёрки, новости и модерация.",
           isPrivate: false,
           permissions: { owner: "edit", partner: "edit", coder: "comment", designer: "comment", moderator: "comment" },
           userOverrides: [],
@@ -5319,7 +5319,7 @@
               time: "18:15",
               category: "voice",
               actorId: "u-maksim",
-              targetLabel: "🔊 Штаб и планёрки",
+              targetLabel: "Штаб и планёрки",
               actionTitle: "Серверный мут участника",
               message: "Выдан временный Server Mute во время записи анонса ивента, затем снят."
             },
@@ -5401,7 +5401,7 @@
               time: "13:05",
               category: "channels",
               actorId: "u-alexey",
-              targetLabel: "🔊 Разбор крафтов и кода",
+              targetLabel: "Разбор крафтов и кода",
               actionTitle: "Добавлено переопределение для @ivan",
               message: "Ивану выданы права модерации голоса и управления комнатой."
             },
@@ -5582,7 +5582,7 @@
               time: "19:40",
               category: "voice",
               actorId: "u-maksim",
-              targetLabel: "🔊 Штаб PvP",
+              targetLabel: "Штаб PvP",
               actionTitle: "Кик участника из голоса",
               message: "Отключён неактивный микрофон во время разбора ТНТ-нагрузки."
             }

@@ -397,7 +397,8 @@
 
       // Sidebar
       'nav.serverStatus': 'Состояние сервера',
-      'nav.obsidianGraph': 'Карта связей (Obsidian)',
+      'nav.obsidianGraph': 'Карта связей',
+      'nav.backToBoards': 'К доскам',
       'nav.chatHub': 'Чат и связь',
       'nav.aiCorner': 'Уголок ИИ',
       'nav.knowledgeBase': 'База знаний',
@@ -522,7 +523,8 @@
 
       // Sidebar
       'nav.serverStatus': 'Стан сервера',
-      'nav.obsidianGraph': 'Карта зв’язків (Obsidian)',
+      'nav.obsidianGraph': 'Карта зв’язків',
+      'nav.backToBoards': 'До дощок',
       'nav.chatHub': 'Чат і зв’язок',
       'nav.aiCorner': 'Куточок ШІ',
       'nav.knowledgeBase': 'База знань',
@@ -647,7 +649,8 @@
 
       // Sidebar
       'nav.serverStatus': 'Server Status',
-      'nav.obsidianGraph': 'Link Graph (Obsidian)',
+      'nav.obsidianGraph': 'Link Graph',
+      'nav.backToBoards': 'To boards',
       'nav.chatHub': 'Chat & Voice',
       'nav.aiCorner': 'AI Corner',
       'nav.knowledgeBase': 'Knowledge Base',
@@ -759,7 +762,8 @@
     uk: {
       'Состояние сервера': 'Стан сервера',
       'Состояние сервера и диагностика': 'Стан сервера та діагностика',
-      'Карта связей (Obsidian)': 'Карта зв’язків (Obsidian)',
+      'Карта связей': 'Карта зв’язків',
+      'К доскам': 'До дощок',
       'Чат и связь': 'Чат і зв’язок',
       'Уголок ИИ': 'Куточок ШІ',
       'База знаний': 'База знань',
@@ -843,7 +847,8 @@
     en: {
       'Состояние сервера': 'Server Status',
       'Состояние сервера и диагностика': 'Server Status & Diagnostics',
-      'Карта связей (Obsidian)': 'Link Graph (Obsidian)',
+      'Карта связей': 'Link Graph',
+      'К доскам': 'To boards',
       'Чат и связь': 'Chat & Voice',
       'Уголок ИИ': 'AI Corner',
       'База знаний': 'Knowledge Base',

@@ -52,7 +52,7 @@
         <div class="popover-anchor">
           <button id="server-status-btn" class="cu-status-pill" type="button" aria-expanded="false">
             <span id="server-status-dot" class="status-dot online"></span>
-            <span id="server-status-label">Laconio RPG • MCP</span>
+            <span id="server-status-label">Laconio Paxmain • MCP</span>
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
@@ -98,9 +98,16 @@
         </div>
 
         <div class="popover-anchor">
-          <button id="theme-toggle-btn" class="cu-top-btn cu-icon-only" type="button" title="Тема интерфейса" aria-expanded="false">
-            <span id="theme-toggle-icon" aria-hidden="true">🖥️</span>
-          </button>
+          <div id="theme-split-group" class="cu-theme-split" role="group" aria-label="Тема интерфейса">
+            <button id="theme-toggle-btn" class="cu-top-btn cu-icon-only cu-theme-main-btn" type="button" title="Сменить тему (Системная → Светлая → Тёмная)">
+              <span id="theme-toggle-icon" aria-hidden="true"></span>
+            </button>
+            <button id="theme-menu-arrow-btn" class="cu-top-btn cu-theme-arrow-btn" type="button" title="Выбрать тему из списка" aria-expanded="false" aria-haspopup="menu" aria-controls="theme-dropdown-menu">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
           <div id="theme-dropdown-menu" class="cu-popover cu-theme-menu hidden" role="menu" aria-label="Тема интерфейса"></div>
         </div>
 

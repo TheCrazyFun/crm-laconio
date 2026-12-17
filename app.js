@@ -60,9 +60,9 @@
 
   const THEME_STORAGE_KEY = 'crm_laconio_theme_v1';
   const THEME_OPTIONS = [
-    { id: 'system', label: 'Системная', icon: '🖥️' },
-    { id: 'light', label: 'Светлая', icon: '☀️' },
-    { id: 'dark', label: 'Тёмная', icon: '🌙' }
+    { id: 'system', label: 'Системная', iconName: 'monitor', tone: 'slate' },
+    { id: 'light', label: 'Светлая', iconName: 'sun', tone: 'amber' },
+    { id: 'dark', label: 'Тёмная', iconName: 'moon', tone: 'indigo' }
   ];
 
   function loadThemePreference() {
@@ -961,9 +961,26 @@
       edit: `<svg ${base}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
       flag: `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`,
       close: `<svg ${base}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+      sun: `<svg ${base}><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`,
+      moon: `<svg ${base}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
+      pin: `<svg ${base}><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>`,
+      'mic-off': `<svg ${base}><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>`,
+      'headphones-off': `<svg ${base}><path d="M3 18v-6a9 9 0 0 1 14.7-7M21 12v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
+      clipboard: `<svg ${base}><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>`,
+      'check-square': `<svg ${base}><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
+      smartphone: `<svg ${base}><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
+      refresh: `<svg ${base}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
+      shuffle: `<svg ${base}><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`,
+      trash: `<svg ${base}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+      stop: `<svg ${base}><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
+      languages: `<svg ${base}><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
     return map[name] || map.folder;
+  }
+
+  function colorIconSvg(name, size, tone) {
+    return `<span class="ui-ico ui-ico-${esc(tone || 'slate')}">${iconSvg(name, size)}</span>`;
   }
 
   function renderSpaceAvatarHtml(space, sizePx) {
@@ -1163,7 +1180,7 @@
           <div class="uhc-subline">
             <span class="mono">@${esc(user.username || 'user')}</span>
             <span>· ${esc(statusMeta.label)}</span>
-            ${voiceCh ? `<span style="color:var(--cu-green-text)">· 🔊 ${esc(voiceCh.name)}</span>` : ''}
+            ${voiceCh ? `<span style="color:var(--cu-green-text);display:inline-flex;align-items:center;gap:3px">· ${colorIconSvg('volume', 11, 'emerald')} ${esc(voiceCh.name)}</span>` : ''}
           </div>
           ${chNick && chNick !== user.name ? `<div style="margin-top:4px"><span class="ch-nick-tag">В канале: ${esc(chNick)}</span></div>` : ''}
         </div>
@@ -1512,10 +1529,10 @@
     if (idx === -1) {
       mod.mutedUserIds.push(targetUserId);
       if (targetUserId === getCurrentSimUser().id) state.voiceMuted = true;
-      showToast(`🎙️ Server Mute: ${target.name} замучен в голосе`, 'warning');
+      showToast(`Server Mute: ${target.name} замучен в голосе`, 'warning');
     } else {
       mod.mutedUserIds.splice(idx, 1);
-      showToast(`🎙️ Снят Server Mute с ${target.name}`, 'success');
+      showToast(`Снят Server Mute с ${target.name}`, 'success');
     }
     renderAll();
   }
@@ -1535,10 +1552,10 @@
         state.voiceDeafened = true;
         state.voiceMuted = true;
       }
-      showToast(`🎧 Server Deafen: ${target.name} заглушен в голосе`, 'warning');
+      showToast(`Server Deafen: ${target.name} заглушен в голосе`, 'warning');
     } else {
       mod.deafenedUserIds.splice(idx, 1);
-      showToast(`🎧 Снят Server Deafen с ${target.name}`, 'success');
+      showToast(`Снят Server Deafen с ${target.name}`, 'success');
     }
     renderAll();
   }
@@ -1559,7 +1576,7 @@
       state.activeVoiceChannelId = null;
       if (voiceTimerHandle) { clearInterval(voiceTimerHandle); voiceTimerHandle = null; }
     }
-    showToast(`❌ ${target.name} отключён от голосовой комнаты`, 'warning');
+    showToast(`${target.name} отключён от голосовой комнаты`, 'warning');
     renderAll();
   }
 
@@ -1583,7 +1600,7 @@
       state.activeVoiceChannelId = dest.id;
       state.activeChannelId = dest.id;
     }
-    showToast(`🔊 ${getUser(targetUserId).name} перемещён в «${dest.name}»`, 'info');
+    showToast(`${getUser(targetUserId).name} перемещён в «${dest.name}»`, 'info');
     renderAll();
   }
 
@@ -1980,7 +1997,7 @@
     state.voiceDeafened = false;
     state.voiceScreenShare = false;
     startVoiceTimer();
-    showToast(`Подключено к голосу: 🔊 ${targetCh.name}`, 'success');
+    showToast(`Подключено к голосу: ${targetCh.name}`, 'success');
     renderAll();
   }
 
@@ -2190,18 +2207,19 @@
       `;
     }
 
-    if (themeIcon) themeIcon.textContent = getThemeMeta(state.theme).icon;
-    const themeBtn = document.getElementById('theme-toggle-btn');
+    const curThemeMeta = getThemeMeta(state.theme);
+    if (themeIcon) themeIcon.innerHTML = colorIconSvg(curThemeMeta.iconName, 14, curThemeMeta.tone);
+    const themeArrowBtn = document.getElementById('theme-menu-arrow-btn');
     const themeMenu = document.getElementById('theme-dropdown-menu');
     const themeOpen = state.openPopover === 'theme';
-    if (themeBtn) themeBtn.setAttribute('aria-expanded', String(themeOpen));
+    if (themeArrowBtn) themeArrowBtn.setAttribute('aria-expanded', String(themeOpen));
     if (themeMenu) {
       themeMenu.classList.toggle('hidden', !themeOpen);
       themeMenu.innerHTML = `
         <div class="cu-role-menu-title">Тема интерфейса</div>
         ${THEME_OPTIONS.map((opt) => `
           <button type="button" class="theme-check-item ${state.theme === opt.id ? 'active' : ''}" data-pick-global-theme="${opt.id}" role="menuitemradio" aria-checked="${state.theme === opt.id ? 'true' : 'false'}">
-            <span class="theme-check-left"><span>${opt.icon}</span><span>${opt.label}</span></span>
+            <span class="theme-check-left">${colorIconSvg(opt.iconName, 14, opt.tone)}<span>${opt.label}</span></span>
             ${state.theme === opt.id ? `<span class="theme-check-mark">${iconSvg('check', 14)}</span>` : ''}
           </button>
         `).join('')}
@@ -2333,10 +2351,10 @@
     if (effectiveCat === 'all' || effectiveCat === 'ui') {
       const uiEntries = [
         { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
-        { group: 'Интерфейс', icon: 'network', title: 'Карта связей (Obsidian)', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'obsidian graph map карта граф дерево связи' },
+        { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
         { group: 'Интерфейс', icon: 'message', title: 'Чат и связь', sub: 'Текстовые каналы и голосовые комнаты', badge: 'Раздел', kind: 'special', value: 'chat-hub', keywords: 'chat voice чат голос каналы связь' },
-        { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
-        { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? '🔒 Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
+        { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
+        { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? 'Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
         { group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с 48 иконками и Apple эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
         { group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на борде разработчиков или через MCP', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp' },
         { group: 'Быстрые действия', icon: 'hash', title: 'Создать канал (текст / голос)', sub: 'Добавить текстовый или голосовой канал с RBAC', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат' },
@@ -2352,7 +2370,7 @@
           icon: 'kanban',
           title: 'Борда разработчиков',
           sub: `${devLoc.space.name} · Доска и Список задач`,
-          badge: dAcc === 'none' ? '🔒 Закрыто' : 'Борда',
+          badge: dAcc === 'none' ? 'Закрыто' : 'Борда',
           locked: dAcc === 'none',
           kind: 'branch',
           value: devLoc.branch.id,
@@ -2433,7 +2451,7 @@
             spaceAvatar: sp,
             title: sp.name,
             sub: sp.description || `Пространство · ${(sp.folders || []).length} папок`,
-            badge: spAcc === 'none' ? '🔒 Нет доступа' : 'Пространство',
+            badge: spAcc === 'none' ? 'Нет доступа' : 'Пространство',
             locked: spAcc === 'none',
             kind: 'branch',
             value: firstBr.id
@@ -2447,7 +2465,7 @@
               icon: dl.icon || 'list',
               title: dl.name,
               sub: `${sp.name} · Прямой лист`,
-              badge: dlAcc === 'none' ? '🔒 Нет доступа' : 'Лист',
+              badge: dlAcc === 'none' ? 'Нет доступа' : 'Лист',
               locked: dlAcc === 'none',
               kind: 'branch',
               value: dl.id
@@ -2463,7 +2481,7 @@
                 icon: br.icon || 'kanban',
                 title: br.name,
                 sub: `${sp.name} / ${fl.name}`,
-                badge: brAcc === 'none' ? '🔒 Нет доступа' : 'Лист',
+                badge: brAcc === 'none' ? 'Нет доступа' : 'Лист',
                 locked: brAcc === 'none',
                 kind: 'branch',
                 value: br.id
@@ -2484,7 +2502,7 @@
             spaceAvatar: cs,
             title: cs.name,
             sub: cs.description || `${(cs.channels || []).length} каналов`,
-            badge: csAcc === 'none' ? '🔒 Закрыт' : 'Сервер',
+            badge: csAcc === 'none' ? 'Закрыт' : 'Сервер',
             locked: csAcc === 'none',
             kind: 'chat-space',
             value: cs.id
@@ -2496,9 +2514,9 @@
             items.push({
               group: 'Каналы чата и голос',
               icon: ch.kind === 'voice' ? 'volume' : 'hash',
-              title: `${ch.kind === 'voice' ? '🔊 ' : '#'}${ch.name}`,
+              title: `${ch.kind === 'voice' ? '' : '#'}${ch.name}`,
               sub: `${cs.name} · ${ch.topic || (ch.kind === 'voice' ? 'Голосовой канал' : 'Текстовый канал')}`,
-              badge: chAcc === 'none' ? '🔒 Закрыт' : ch.kind === 'voice' ? 'Войти в голос' : ch.hasUnread ? 'Непрочит.' : 'Канал',
+              badge: chAcc === 'none' ? 'Закрыт' : ch.kind === 'voice' ? 'Войти в голос' : ch.hasUnread ? 'Непрочит.' : 'Канал',
               locked: chAcc === 'none',
               kind: 'channel',
               value: ch.id,
@@ -2520,7 +2538,7 @@
             icon: 'kanban',
             title: `${t.code} · ${t.title}`,
             sub: `${t.source === 'mcp' ? 'MCP' : 'Ручная'} · ${(STATUS_COLUMNS.find((c) => c.id === t.status) || {}).title || t.status}`,
-            badge: acc === 'none' ? '🔒 Закрыто' : t.code,
+            badge: acc === 'none' ? 'Закрыто' : t.code,
             locked: acc === 'none',
             kind: 'task',
             value: t.id
@@ -2548,7 +2566,7 @@
             icon: 'sparkles',
             title: `${ai.code} · ${ai.title}`,
             sub: `${ai.topic} · ${ai.agentModel}`,
-            badge: aiAccess === 'none' ? '🔒 Закрыто' : 'AI',
+            badge: aiAccess === 'none' ? 'Закрыто' : 'AI',
             locked: aiAccess === 'none',
             kind: 'ai-task',
             value: ai.topic
@@ -2567,7 +2585,7 @@
             icon: 'book',
             title: art.title,
             sub: art.summary || art.repoPath || 'Документация сервера',
-            badge: kbAccess === 'none' ? '🔒 Закрыто' : 'БЗ',
+            badge: kbAccess === 'none' ? 'Закрыто' : 'БЗ',
             locked: kbAccess === 'none',
             kind: 'kb',
             value: art.id
@@ -2648,7 +2666,7 @@
                 <span class="qs-title">${highlightMatchHtml(it.title, highlightTerm)}</span>
                 <span class="qs-sub">${highlightMatchHtml(it.sub, highlightTerm)}</span>
               </span>
-              <span class="qs-badge">${esc(it.badge || '')}</span>
+              <span class="qs-badge">${it.locked ? `${colorIconSvg('lock', 10, 'rose')} ` : ''}${esc(it.badge || '')}</span>
             </button>
           `;
         })
@@ -3008,10 +3026,10 @@
               </button>
               ${topCsOpen ? renderChatSpaceDropdownMenuHtml(srv, cs, state.activeRoleId) : ''}
             </div>
-            ${ch ? `<span class="cu-crumb-sep cu-chat-crumb-ch">·</span><span class="cu-chat-crumb-ch" style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.kind === 'voice' ? '🔊 ' : '#'}${esc(ch.name)}</span>` : ''}
+            ${ch ? `<span class="cu-crumb-sep cu-chat-crumb-ch">·</span><span class="cu-chat-crumb-ch" style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.kind === 'voice' ? colorIconSvg('volume', 11, 'emerald') : '#'}${esc(ch.name)}</span>` : ''}
           </div>
           <div class="cu-chat-top-actions">
-            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">📋 <span>Журнал</span></button>` : ''}
+            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">${colorIconSvg('clipboard', 12, 'slate')} <span>Журнал</span></button>` : ''}
             ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
             <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top">${iconSvg('plus', 12)} <span>Канал</span></button>
           </div>
@@ -3046,10 +3064,10 @@
             <span class="cu-space-avatar" style="background:#7b68ee;width:18px;height:18px">${iconSvg('network', 11)}</span>
             <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
             <span class="cu-crumb-sep">/</span>
-            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Карта связей (Obsidian)</strong>
+            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t('nav.obsidianGraph'))}</strong>
             <span class="obs-header-sub">Задачи · Подзадачи · Вики · ИИ</span>
           </div>
-          <button type="button" class="btn btn-xs" id="exit-obsidian-btn" style="flex-shrink:0">← К доскам CRM-локонио</button>
+          <button type="button" class="btn btn-xs" id="exit-obsidian-btn" style="flex-shrink:0">← ${esc(t('nav.backToBoards'))}</button>
         </div>
       `;
       renderObsidianGraphView(contentEl);
@@ -3757,7 +3775,7 @@
     state.obsSelectedNodeId = nodeId;
     if (typeof isolateOpt === 'boolean') state.obsIsolatePinned = isolateOpt;
     const node = currentObsGraphCache.allNodes[nodeId];
-    showToast(`📌 Закреплены связи: «${node.label}»`, 'info');
+    showToast(`Закреплены связи: «${node.label}»`, 'info');
     renderMainCanvas();
   }
 
@@ -3766,7 +3784,7 @@
     state.obsPinnedEdge = { source, target, label: label || 'связь' };
     state.obsPinnedNodeId = null;
     state.obsSelectedNodeId = source;
-    showToast(`📌 Закреплена связь: ${label || 'линия'}`, 'info');
+    showToast(`Закреплена связь: ${label || 'линия'}`, 'info');
     renderMainCanvas();
   }
 
@@ -3815,7 +3833,7 @@
             <span class="role-dot" style="background:${col}"></span>
             <span class="tree-label">${esc(art.title.split('—')[0].trim())}</span>
             ${deg ? `<span class="obs-tree-deg" title="${deg} связей">${deg}</span>` : ''}
-            <button type="button" class="obs-tree-pin-btn" data-obs-pin-toggle="${esc(art.id)}" title="${isPinned ? 'Открепить связи' : 'Закрепить связи'}">📌</button>
+            <button type="button" class="obs-tree-pin-btn" data-obs-pin-toggle="${esc(art.id)}" title="${isPinned ? 'Открепить связи' : 'Закрепить связи'}">${colorIconSvg('pin', 11, isPinned ? 'amber' : 'slate')}</button>
           </div>
         `;
       })
@@ -3840,7 +3858,7 @@
               }
               <span class="tree-label">${esc(t.code)} ${esc(t.title)}</span>
               ${subs.length ? `<span class="obs-tree-deg" title="Подзадачи">${doneSub}/${subs.length}</span>` : deg ? `<span class="obs-tree-deg" title="${deg} связей">${deg}</span>` : ''}
-              <button type="button" class="obs-tree-pin-btn" data-obs-pin-toggle="${esc(t.id)}" title="${isPinned ? 'Открепить связи' : 'Закрепить связи'}">📌</button>
+              <button type="button" class="obs-tree-pin-btn" data-obs-pin-toggle="${esc(t.id)}" title="${isPinned ? 'Открепить связи' : 'Закрепить связи'}">${colorIconSvg('pin', 11, isPinned ? 'amber' : 'slate')}</button>
             </div>
             ${
               subs.length && isExpanded
@@ -3874,7 +3892,7 @@
             <span class="role-dot" style="background:${OBS_TYPE_COLORS.concept}"></span>
             <span class="tree-label">${esc(c.title)}</span>
             ${deg ? `<span class="obs-tree-deg">${deg}</span>` : ''}
-            <button type="button" class="obs-tree-pin-btn" data-obs-pin-toggle="${esc(c.id)}" title="${isPinned ? 'Открепить' : 'Закрепить связи'}">📌</button>
+            <button type="button" class="obs-tree-pin-btn" data-obs-pin-toggle="${esc(c.id)}" title="${isPinned ? 'Открепить' : 'Закрепить связи'}">${colorIconSvg('pin', 11, isPinned ? 'amber' : 'slate')}</button>
           </div>
         `;
       }),
@@ -3886,7 +3904,7 @@
             <span class="role-dot" style="background:${OBS_TYPE_COLORS.ai}"></span>
             <span class="tree-label">${esc(ai.code)} ${esc(ai.title)}</span>
             ${deg ? `<span class="obs-tree-deg">${deg}</span>` : ''}
-            <button type="button" class="obs-tree-pin-btn" data-obs-pin-toggle="${esc(ai.id)}" title="${isPinned ? 'Открепить' : 'Закрепить связи'}">📌</button>
+            <button type="button" class="obs-tree-pin-btn" data-obs-pin-toggle="${esc(ai.id)}" title="${isPinned ? 'Открепить' : 'Закрепить связи'}">${colorIconSvg('pin', 11, isPinned ? 'amber' : 'slate')}</button>
           </div>
         `;
       })
@@ -3954,7 +3972,7 @@
       const edgeText = `${sNode ? sNode.label : state.obsPinnedEdge.source} ↔ ${tNode ? tNode.label : state.obsPinnedEdge.target}`;
       pinnedBannerHtml = `
         <div class="obs-pinned-bar" id="obs-pinned-bar">
-          <span>📌 Связь:</span>
+          <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('pin', 12, 'amber')} Связь:</span>
           <span class="obs-pinned-title" title="${esc(edgeText)}">${esc(edgeText)}</span>
           <button type="button" class="obs-pinned-btn ${state.obsIsolatePinned ? 'active' : ''}" id="obs-toggle-isolate-btn">Скрыть остальные</button>
           <button type="button" class="obs-pinned-btn" id="obs-unpin-btn">Открепить ×</button>
@@ -3964,7 +3982,7 @@
       const pinDeg = graph.edges.filter((e) => e.source === pinnedNode.id || e.target === pinnedNode.id).length;
       pinnedBannerHtml = `
         <div class="obs-pinned-bar" id="obs-pinned-bar">
-          <span>📌 Закреплено:</span>
+          <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('pin', 12, 'amber')} Закреплено:</span>
           <span class="obs-pinned-title" title="${esc(pinnedNode.fullTitle)}">«${esc(pinnedNode.label)}»</span>
           <span style="opacity:0.72">· ${pinDeg} связей</span>
           <button type="button" class="obs-pinned-btn ${state.obsIsolatePinned ? 'active' : ''}" id="obs-toggle-isolate-btn">Скрыть остальные</button>
@@ -4005,7 +4023,7 @@
           <p style="margin:0;font-size:12px;opacity:0.84;line-height:1.48">${esc(selectedNode.summary || '')}</p>
 
           <button type="button" class="btn btn-xs ${isPinnedSel ? 'btn-primary' : ''}" style="width:100%" data-obs-pin-toggle="${esc(selectedNode.id)}">
-            ${isPinnedSel ? '📌 Открепить связи' : '📌 Закрепить только эти связи'}
+            ${colorIconSvg('pin', 12, isPinnedSel ? 'amber' : 'purple')} <span>${isPinnedSel ? 'Открепить связи' : 'Закрепить только эти связи'}</span>
           </button>
 
           ${
@@ -4089,21 +4107,21 @@
           <div class="obs-tree-scroll">
             <div>
               <button type="button" class="obs-tree-section-head" data-obs-toggle-section="wiki">
-                <span>${secWikiOpen ? '▾' : '▸'} 📘 База знаний и Вики</span>
+                <span style="display:inline-flex;align-items:center;gap:5px">${secWikiOpen ? '▾' : '▸'} ${colorIconSvg('book', 12, 'sky')} База знаний и Вики</span>
                 <span class="obs-tree-deg">${wikiArticles.length}</span>
               </button>
               ${secWikiOpen ? wikiTreeHtml : ''}
             </div>
             <div>
               <button type="button" class="obs-tree-section-head" data-obs-toggle-section="tasks">
-                <span>${secTasksOpen ? '▾' : '▸'} 📋 Задачи</span>
+                <span style="display:inline-flex;align-items:center;gap:5px">${secTasksOpen ? '▾' : '▸'} ${colorIconSvg('clipboard', 12, 'purple')} Задачи</span>
                 <span class="obs-tree-deg">${devTasks.length}</span>
               </button>
               ${secTasksOpen ? tasksTreeHtml : ''}
             </div>
             <div>
               <button type="button" class="obs-tree-section-head" data-obs-toggle-section="concepts">
-                <span>${secConceptsOpen ? '▾' : '▸'} 💡 Концепты и ИИ</span>
+                <span style="display:inline-flex;align-items:center;gap:5px">${secConceptsOpen ? '▾' : '▸'} ${colorIconSvg('lightbulb', 12, 'amber')} Концепты и ИИ</span>
                 <span class="obs-tree-deg">${conceptItems.length + aiItems.length}</span>
               </button>
               ${secConceptsOpen ? conceptAiHtml : ''}
@@ -4123,7 +4141,7 @@
             </div>
             <div class="obs-ctrl-pill">
               <button type="button" class="obs-ctrl-btn ${state.obsShowSubtasks ? 'active' : ''}" id="obs-toggle-subtasks-btn" title="Показать или скрыть листья подзадач на графе">Подзадачи</button>
-              <button type="button" class="obs-ctrl-btn ${state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="dark">Obsidian</button>
+              <button type="button" class="obs-ctrl-btn ${state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="dark">Тёмная</button>
               <button type="button" class="obs-ctrl-btn ${!state.obsDarkCanvas ? 'active' : ''}" data-obs-theme="light">Светлая</button>
             </div>
             <div class="obs-ctrl-pill">
@@ -4373,7 +4391,7 @@
         <div class="cu-card-footer">
           ${firstKb ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(firstKb.id)}" data-stop-card-click="1" title="${esc(firstKb.title)}">${iconSvg('book', 11)} ${esc(kbShort)}</button>` : `<span></span>`}
           <div class="cu-card-meta">
-            ${subTotal ? `<span title="Подзадачи">☑ ${subDone}/${subTotal}</span>` : ''}
+            ${subTotal ? `<span title="Подзадачи" style="display:inline-flex;align-items:center;gap:3px">${colorIconSvg('check-square', 11, 'emerald')} ${subDone}/${subTotal}</span>` : ''}
             ${(task.comments || []).length ? `<span>${iconSvg('message', 11)} ${task.comments.length}</span>` : ''}
             ${renderAvatarCircleHtml(assignee, { sm: true, styleExtra: 'cursor:pointer', attrs: `data-user-hover="${esc(assignee.id)}" data-stop-card-click="1" title="${esc(assignee.name)}"` })}
           </div>
@@ -4406,7 +4424,7 @@
               const subList = t.subtasks || [];
               const subExpanded = state.expandedListTaskIds.has(t.id);
               const subToggleBtn = subList.length
-                ? `<button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;font-size:10.5px" data-toggle-list-subtasks="${esc(t.id)}" data-stop-card-click="1" title="Показать подзадачи">${subExpanded ? '▾' : '▸'} ☑ ${subList.filter((s) => s.done).length}/${subList.length}</button>`
+                ? `<button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;font-size:10.5px" data-toggle-list-subtasks="${esc(t.id)}" data-stop-card-click="1" title="Показать подзадачи">${subExpanded ? '▾' : '▸'} ${colorIconSvg('check-square', 10, 'emerald')} ${subList.filter((s) => s.done).length}/${subList.length}</button>`
                 : '';
               const subRowsHtml =
                 subList.length && subExpanded
@@ -4712,8 +4730,8 @@
                             <span class="ch-speaking-dot" style="${sMuted || sDeaf ? 'background:var(--cu-red);box-shadow:none' : ''}"></span>
                             ${renderAvatarCircleHtml(u, { sm: true, sizePx: 17, fontSizePx: 8 })}
                             <span class="tree-label">${esc(getChannelDisplayName(u, vc))}</span>
-                            ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">🎙️✕</span>` : ''}
-                            ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">🎧✕</span>` : ''}
+                            ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">${colorIconSvg('mic-off', 11, 'rose')}</span>` : ''}
+                            ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">${colorIconSvg('headphones-off', 11, 'rose')}</span>` : ''}
                           </div>
                         `;
                       })
@@ -4780,8 +4798,8 @@
                   const modBtns =
                     canMute || canDeaf || canKick
                       ? `<span class="ch-voice-pill-mod" data-stop-card-click="1">
-                          ${canMute ? `<button type="button" class="${sMuted ? 'is-active' : ''}" data-voice-mod="mute" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Server Mute">🎙️</button>` : ''}
-                          ${canDeaf ? `<button type="button" class="${sDeaf ? 'is-active' : ''}" data-voice-mod="deafen" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Server Deafen">🎧</button>` : ''}
+                          ${canMute ? `<button type="button" class="${sMuted ? 'is-active' : ''}" data-voice-mod="mute" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Server Mute">${colorIconSvg(sMuted ? 'mic-off' : 'mic', 11, sMuted ? 'rose' : 'emerald')}</button>` : ''}
+                          ${canDeaf ? `<button type="button" class="${sDeaf ? 'is-active' : ''}" data-voice-mod="deafen" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Server Deafen">${colorIconSvg(sDeaf ? 'headphones-off' : 'headphones', 11, sDeaf ? 'rose' : 'purple')}</button>` : ''}
                           ${canKick ? `<button type="button" data-voice-mod="kick" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Выгнать из голоса">✕</button>` : ''}
                         </span>`
                       : '';
@@ -4869,7 +4887,7 @@
       const msgs = activeCh.messages || [];
       bodyHtml = `
         <div class="chat-messages-scroll" id="hub-messages-scroll">
-          ${msgs.length ? msgs.map((m) => renderChatMessageHtml(m, activeCh)).join('') : `<div style="padding:28px 10px;text-align:center;color:var(--text-muted);font-size:12.5px">В канале ${activeCh.kind === 'voice' ? '🔊 ' : '# '}${esc(activeCh.name)} пока нет сообщений. Напишите первым!</div>`}
+          ${msgs.length ? msgs.map((m) => renderChatMessageHtml(m, activeCh)).join('') : `<div style="padding:28px 10px;text-align:center;color:var(--text-muted);font-size:12.5px">В канале ${activeCh.kind === 'voice' ? '' : '# '}${esc(activeCh.name)} пока нет сообщений. Напишите первым!</div>`}
         </div>
         <div class="cu-brain-dock">
           <div id="main-mention-popup" class="mention-popup hidden" role="listbox"></div>
@@ -4877,7 +4895,7 @@
             <div class="cu-composer-wrap">
               <input id="main-chat-input" type="text" autocomplete="off" placeholder="${
                 canWrite
-                  ? `Написать в ${activeCh.kind === 'voice' ? '🔊 ' : '#'}${activeCh.name} (@username для упоминания)...`
+                  ? `Написать в ${activeCh.kind === 'voice' ? '' : '#'}${activeCh.name} (@username для упоминания)...`
                   : 'Только чтение — отправка сообщений отключена для вашей роли'
               }" ${canWrite ? '' : 'disabled'} />
               <button type="submit" class="btn btn-primary btn-sm" ${canWrite ? '' : 'disabled'}>Отправить</button>
@@ -4911,8 +4929,8 @@
               <div class="tree-label" style="font-weight:550;color:var(--text-primary)">${esc(chName)}</div>
               <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayU.username || 'user')}</span></div>
             </div>
-            ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">🎙️</span>` : ''}
-            ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">🎧</span>` : ''}
+            ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">${colorIconSvg('mic-off', 11, 'rose')}</span>` : ''}
+            ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">${colorIconSvg('headphones-off', 11, 'rose')}</span>` : ''}
           </div>
         `;
       };
@@ -4947,14 +4965,14 @@
             ${
               systemListHtml
                 ? `<div>
-                     <div class="ch-cat-head"><span>⚙️ Системные</span></div>
+                     <div class="ch-cat-head"><span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('cog', 11, 'slate')} Системные</span></div>
                      <div class="ch-list">${systemListHtml}</div>
                    </div>`
                 : ''
             }
             <div>
               <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="voice">
-                <span>🔊 Голосовые</span>
+                <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('volume', 11, 'emerald')} Голосовые</span>
                 <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="voice" title="Новый голосовой канал">${iconSvg('plus', 11)}</button>
               </div>
               <div class="ch-list">${voiceListHtml}</div>
@@ -4992,9 +5010,9 @@
             <div class="ch-header-actions">
               ${
                 connectedVoiceCh
-                  ? `<button type="button" class="btn btn-xs btn-success-soft" data-select-channel="${esc(connectedVoiceCh.id)}">🎙️ В голосе</button>`
+                  ? `<button type="button" class="btn btn-xs btn-success-soft" data-select-channel="${esc(connectedVoiceCh.id)}">${colorIconSvg('mic', 12, 'emerald')} <span>В голосе</span></button>`
                   : headerVoiceTarget
-                  ? `<button type="button" class="btn btn-xs" data-join-voice="${esc(headerVoiceTarget.id)}">🔊 Голос</button>`
+                  ? `<button type="button" class="btn btn-xs" data-join-voice="${esc(headerVoiceTarget.id)}">${colorIconSvg('volume', 12, 'emerald')} <span>Голос</span></button>`
                   : ''
               }
               ${activeCh ? `<button type="button" class="btn btn-xs" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}" title="Права доступа к каналу">${iconSvg('shield', 12)} Права</button>` : ''}
@@ -5098,9 +5116,14 @@
     // 3. Compact 1-Row Feature Toggles
     const togglesBar = document.getElementById('ai-feature-toggles-bar');
     if (togglesBar) {
-      const icons = { kb: '📚', mcp: '🔌', web: '🌐', swarm: '🐝' };
+      const icons = {
+        kb: colorIconSvg('book', 11, 'sky'),
+        mcp: colorIconSvg('plug', 11, 'emerald'),
+        web: colorIconSvg('globe', 11, 'amber'),
+        swarm: colorIconSvg('network', 11, 'purple')
+      };
       togglesBar.innerHTML = state.aiFeatureToggles
-        .map((ft) => `<button type="button" class="ai-feat-toggle ${ft.enabled ? 'active' : ''}" data-toggle-ai-feat="${esc(ft.id)}">${icons[ft.id] || '•'} ${esc(ft.label)}</button>`)
+        .map((ft) => `<button type="button" class="ai-feat-toggle ${ft.enabled ? 'active' : ''}" data-toggle-ai-feat="${esc(ft.id)}">${icons[ft.id] || '•'} <span>${esc(ft.label)}</span></button>`)
         .join('');
     }
 
@@ -6247,12 +6270,12 @@
             <button type="button" class="btn btn-xs btn-primary" data-insert-mention="${esc(user.username || 'user')}">@ Упомянуть @${esc(user.username || 'user')}</button>
             ${
               voiceCh && !user.isAI && canModerateVoiceTarget(voiceCh, user.id, 'muteMembers')
-                ? `<button type="button" class="btn btn-xs" data-voice-mod="mute" data-user-id="${esc(user.id)}" data-channel-id="${esc(voiceCh.id)}">${sMuted ? '🎙️ Снять Mute' : '🎙️ Server Mute'}</button>`
+                ? `<button type="button" class="btn btn-xs" data-voice-mod="mute" data-user-id="${esc(user.id)}" data-channel-id="${esc(voiceCh.id)}">${colorIconSvg(sMuted ? 'mic-off' : 'mic', 11, sMuted ? 'rose' : 'emerald')} ${sMuted ? 'Снять Mute' : 'Server Mute'}</button>`
                 : ''
             }
             ${
               voiceCh && !user.isAI && canModerateVoiceTarget(voiceCh, user.id, 'deafenMembers')
-                ? `<button type="button" class="btn btn-xs" data-voice-mod="deafen" data-user-id="${esc(user.id)}" data-channel-id="${esc(voiceCh.id)}">${sDeaf ? '🎧 Снять Deafen' : '🎧 Server Deafen'}</button>`
+                ? `<button type="button" class="btn btn-xs" data-voice-mod="deafen" data-user-id="${esc(user.id)}" data-channel-id="${esc(voiceCh.id)}">${colorIconSvg(sDeaf ? 'headphones-off' : 'headphones', 11, sDeaf ? 'rose' : 'purple')} ${sDeaf ? 'Снять Deafen' : 'Server Deafen'}</button>`
                 : ''
             }
             ${
@@ -6268,7 +6291,7 @@
               ? `
                 <div class="up-card-channel-box">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                    <span class="up-card-channel-label">Ник в канале «${ch.kind === 'voice' ? '🔊 ' : '#'}${esc(ch.name)}»</span>
+                    <span class="up-card-channel-label">Ник в канале «${ch.kind === 'voice' ? '' : '#'}${esc(ch.name)}»</span>
                     ${chNick ? `<span class="ch-nick-tag">Локальный ник</span>` : ''}
                   </div>
                   <div style="font-size:13.5px;font-weight:650;color:var(--text-primary)">
@@ -6546,7 +6569,7 @@
             <label for="cs-afk-ch">Канал AFK</label>
             <select id="cs-afk-ch" class="form-select">
               <option value="" ${!m.draftAfkCh ? 'selected' : ''}>Без AFK-канала</option>
-              ${voiceChs.map((c) => `<option value="${esc(c.id)}" ${m.draftAfkCh === c.id ? 'selected' : ''}>🔊 ${esc(c.name)}</option>`).join('')}
+              ${voiceChs.map((c) => `<option value="${esc(c.id)}" ${m.draftAfkCh === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -6687,7 +6710,7 @@
                 ${ranges.map((rg) => `<button type="button" class="afk-preset-pill ${(m.auditRange || 'all') === rg.id ? 'active' : ''}" data-audit-range="${rg.id}">${rg.label}</button>`).join('')}
               </div>
             </div>
-            ${canClearLog ? `<button type="button" class="btn btn-xs" style="color:var(--cu-red-text)" id="clear-audit-log-btn">🗑️ Очистить журнал</button>` : ''}
+            ${canClearLog ? `<button type="button" class="btn btn-xs" style="color:var(--cu-red-text)" id="clear-audit-log-btn">${colorIconSvg('trash', 12, 'rose')} <span>Очистить журнал</span></button>` : ''}
           </div>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text-muted)">
@@ -6713,7 +6736,7 @@
             <div class="settings-tabs">
               <button type="button" class="settings-tab-btn ${tab === 'overview' ? 'active' : ''}" data-cs-tab="overview">Обзор и название</button>
               <button type="button" class="settings-tab-btn ${tab === 'roles' ? 'active' : ''}" data-cs-tab="roles">Роли и участники</button>
-              ${isEdit ? `<button type="button" class="settings-tab-btn ${tab === 'audit' ? 'active' : ''}" data-cs-tab="audit">📋 Журнал действий</button>` : ''}
+              ${isEdit ? `<button type="button" class="settings-tab-btn ${tab === 'audit' ? 'active' : ''}" data-cs-tab="audit">${colorIconSvg('clipboard', 13, 'slate')} <span>Журнал действий</span></button>` : ''}
             </div>
             ${tabHtml}
           </div>
@@ -6775,7 +6798,7 @@
               <label>Тип канала</label>
               <div class="sp-picker-tabs" style="margin:0">
                 <button type="button" class="sp-picker-tab ${m.draftKind === 'text' ? 'active' : ''}" data-ch-draft-kind="text"># Текстовый канал</button>
-                <button type="button" class="sp-picker-tab ${m.draftKind === 'voice' ? 'active' : ''}" data-ch-draft-kind="voice">🔊 Голосовой канал</button>
+                <button type="button" class="sp-picker-tab ${m.draftKind === 'voice' ? 'active' : ''}" data-ch-draft-kind="voice">${colorIconSvg('volume', 13, 'emerald')} <span>Голосовой канал</span></button>
               </div>
             </div>
 
@@ -6795,7 +6818,7 @@
                 ${iconSvg('lock', 14)}
                 <span><strong>Закрытый канал:</strong> ${m.draftPrivate ? 'Доступ только выбранным ролям' : 'Открыт команде по умолчанию'}</span>
               </div>
-              <button type="button" class="btn btn-xs" id="ch-toggle-private-btn">${m.draftPrivate ? 'Сделать открытым' : '🔒 Сделать закрытым'}</button>
+              <button type="button" class="btn btn-xs" id="ch-toggle-private-btn">${m.draftPrivate ? 'Сделать открытым' : `${colorIconSvg('lock', 11, 'amber')} Сделать закрытым`}</button>
             </div>
 
             <div>
@@ -7086,7 +7109,7 @@
         avatarStudioBody = `
           <div style="display:flex;flex-direction:column;gap:9px">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn btn-sm btn-primary" id="prof-avatar-upload-btn">📁 Выбрать файл / логотип</button>
+              <button type="button" class="btn btn-sm btn-primary" id="prof-avatar-upload-btn">${colorIconSvg('folder', 13, 'amber')} <span>Выбрать файл / логотип</span></button>
               <input id="prof-avatar-file" type="file" accept="image/*" class="hidden" />
               ${m.draftCropSrc ? `<button type="button" class="btn btn-sm btn-success-soft" id="prof-apply-crop-btn">✓ Применить кадр</button>` : ''}
               ${m.draftCropSrc ? `<button type="button" class="btn btn-xs btn-ghost" id="prof-reset-crop-btn">↺ Сбросить масштаб</button>` : ''}
@@ -7126,11 +7149,11 @@
             <div style="display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap">
               ${
                 camOn
-                  ? `<button type="button" class="btn btn-sm btn-primary" id="prof-cam-snap-btn">📸 Сделать фото</button>
-                     <button type="button" class="btn btn-xs" id="prof-cam-flip-btn">🔄 Камера (${m.cameraFacing === 'environment' ? 'Задняя' : 'Фронтальная'})</button>
+                  ? `<button type="button" class="btn btn-sm btn-primary" id="prof-cam-snap-btn">${colorIconSvg('camera', 13, 'sky')} <span>Сделать фото</span></button>
+                     <button type="button" class="btn btn-xs" id="prof-cam-flip-btn">${colorIconSvg('refresh', 12, 'indigo')} <span>Камера (${m.cameraFacing === 'environment' ? 'Задняя' : 'Фронтальная'})</span></button>
                      <button type="button" class="btn btn-xs btn-ghost" id="prof-cam-stop-btn">Выключить</button>`
-                  : `<button type="button" class="btn btn-sm btn-primary" id="prof-cam-start-btn">📸 Включить камеру</button>
-                     <button type="button" class="btn btn-sm" id="prof-cam-native-btn">📱 Камера телефона / Файл</button>`
+                  : `<button type="button" class="btn btn-sm btn-primary" id="prof-cam-start-btn">${colorIconSvg('camera', 13, 'sky')} <span>Включить камеру</span></button>
+                     <button type="button" class="btn btn-sm" id="prof-cam-native-btn">${colorIconSvg('smartphone', 13, 'purple')} <span>Камера телефона / Файл</span></button>`
               }
               <input id="prof-camera-native-file" type="file" accept="image/*" capture="user" class="hidden" />
             </div>
@@ -7150,7 +7173,7 @@
                 <button type="button" class="sp-picker-tab ${avTab === 'initials' ? 'active' : ''}" data-prof-avatar-tab="initials">Буквы</button>
                 <button type="button" class="sp-picker-tab ${avTab === 'emoji' ? 'active' : ''}" data-prof-avatar-tab="emoji">Эмодзи</button>
                 <button type="button" class="sp-picker-tab ${avTab === 'image' ? 'active' : ''}" data-prof-avatar-tab="image">Файл / Лого</button>
-                <button type="button" class="sp-picker-tab ${avTab === 'camera' ? 'active' : ''}" data-prof-avatar-tab="camera">📸 Камера</button>
+                <button type="button" class="sp-picker-tab ${avTab === 'camera' ? 'active' : ''}" data-prof-avatar-tab="camera">${colorIconSvg('camera', 12, 'sky')} <span>Камера</span></button>
               </div>
             </div>
           </div>
@@ -7161,7 +7184,7 @@
           <div class="form-field">
             <label for="prof-username" style="display:flex;align-items:center;justify-content:space-between">
               <span>@Юзернейм</span>
-              <button type="button" class="btn btn-xs btn-ghost" id="prof-random-username-btn" style="padding:1px 5px;font-size:10.5px">🎲 Случайный</button>
+              <button type="button" class="btn btn-xs btn-ghost" id="prof-random-username-btn" style="padding:1px 5px;font-size:10.5px">${colorIconSvg('shuffle', 11, 'purple')} <span>Случайный</span></button>
             </label>
             <input id="prof-username" class="form-input mono" type="text" required value="${esc(draftUname)}" placeholder="dog558" autocomplete="off" />
             ${unameStatusHtml}
@@ -7179,13 +7202,13 @@
                 <div class="theme-select-box">
                   <input type="hidden" id="prof-theme" value="${esc(curTheme)}" />
                   <button type="button" id="prof-theme-btn" class="form-select theme-select-trigger" data-prof-theme-toggle="1" aria-expanded="${ddOpen ? 'true' : 'false'}">
-                    <span class="theme-select-val"><span>${meta.icon}</span><span>${esc(meta.label)}</span></span>
+                    <span class="theme-select-val">${colorIconSvg(meta.iconName, 14, meta.tone)}<span>${esc(meta.label)}</span></span>
                     <span style="display:inline-flex;opacity:0.7">${iconSvg('chevron', 12)}</span>
                   </button>
                   <div id="prof-theme-menu" class="theme-select-menu ${ddOpen ? '' : 'hidden'}" role="listbox">
                     ${THEME_OPTIONS.map((opt) => `
                       <button type="button" class="theme-check-item ${curTheme === opt.id ? 'active' : ''}" data-prof-pick-theme="${opt.id}" role="option" aria-selected="${curTheme === opt.id ? 'true' : 'false'}">
-                        <span class="theme-check-left"><span>${opt.icon}</span><span>${opt.label}</span></span>
+                        <span class="theme-check-left">${colorIconSvg(opt.iconName, 14, opt.tone)}<span>${opt.label}</span></span>
                         ${curTheme === opt.id ? `<span class="theme-check-mark">${iconSvg('check', 14)}</span>` : ''}
                       </button>
                     `).join('')}
@@ -7245,7 +7268,7 @@
               <div style="font-size:12.5px;font-weight:650;color:var(--text-primary)">Проверка микрофона (Mic Test)</div>
               <div style="font-size:11px;color:var(--text-muted)">Проверьте уровень входного сигнала и шумоподавление</div>
             </div>
-            <button type="button" class="btn btn-sm ${state.micTestActive ? 'btn-danger-soft' : 'btn-primary'}" id="toggle-mic-test-btn">${state.micTestActive ? '⏹ Остановить' : '🎙️ Проверить'}</button>
+            <button type="button" class="btn btn-sm ${state.micTestActive ? 'btn-danger-soft' : 'btn-primary'}" id="toggle-mic-test-btn">${state.micTestActive ? `${colorIconSvg('stop', 12, 'rose')} <span>Остановить</span>` : `${colorIconSvg('mic', 13, 'emerald')} <span>Проверить</span>`}</button>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
             <div class="mic-vu-track"><div id="mic-vu-fill" class="mic-vu-fill"></div></div>
@@ -7440,7 +7463,7 @@
                 </div>
                 <div class="cu-settings-row-control">
                   <div class="cu-pill-select">
-                    <span class="cu-pill-select-icon" aria-hidden="true">文A</span>
+                    <span class="cu-pill-select-icon" aria-hidden="true">${colorIconSvg('languages', 14, 'indigo')}</span>
                     <select id="pref-lang-select" aria-label="${esc(t('settings.region.language'))}">
                       ${langOptions
                         .map((lo) => `<option value="${esc(lo.id)}" ${prefs.languageChoice === lo.id ? 'selected' : ''}>${esc(lo.nativeLabel || t(lo.labelKey))}</option>`)
@@ -7456,7 +7479,7 @@
                 </div>
                 <div class="cu-settings-row-control">
                   <div class="cu-pill-select">
-                    <span class="cu-pill-select-icon" aria-hidden="true">🌐</span>
+                    <span class="cu-pill-select-icon" aria-hidden="true">${colorIconSvg('globe', 14, 'sky')}</span>
                     <select id="pref-tz-select" aria-label="${esc(t('settings.region.timezone'))}">
                       ${tzList
                         .map((tz) => `<option value="${esc(tz.id)}" ${prefs.timezone === tz.id ? 'selected' : ''}>${esc(tz.display)}</option>`)
@@ -7532,7 +7555,7 @@
                 </div>
                 <div class="cu-settings-row-control">
                   <div class="cu-pill-select">
-                    <span class="cu-pill-select-icon" aria-hidden="true">📅</span>
+                    <span class="cu-pill-select-icon" aria-hidden="true">${colorIconSvg('calendar', 14, 'amber')}</span>
                     <select id="pref-date-format-select" aria-label="${esc(t('settings.datetime.dateFormat'))}">
                       ${dateFormats
                         .map((df) => `<option value="${esc(df.id)}" ${prefs.dateFormat === df.id ? 'selected' : ''}>${esc(df.label)}</option>`)
@@ -7564,9 +7587,9 @@
           <div class="modal-body">
             <div class="settings-tabs">
               <button type="button" class="settings-tab-btn ${activeTab === 'profile' ? 'active' : ''}" data-settings-tab="profile">${esc(t('settings.tab.profile'))}</button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'appearance' ? 'active' : ''}" data-settings-tab="appearance">🌐 ${esc(t('settings.tab.appearance'))}</button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'voice' ? 'active' : ''}" data-settings-tab="voice">🎙️ ${esc(t('settings.tab.voice'))}</button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'chat' ? 'active' : ''}" data-settings-tab="chat">💬 ${esc(t('settings.tab.chat'))}</button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'appearance' ? 'active' : ''}" data-settings-tab="appearance">${colorIconSvg('globe', 13, 'sky')} <span>${esc(t('settings.tab.appearance'))}</span></button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'voice' ? 'active' : ''}" data-settings-tab="voice">${colorIconSvg('mic', 13, 'emerald')} <span>${esc(t('settings.tab.voice'))}</span></button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'chat' ? 'active' : ''}" data-settings-tab="chat">${colorIconSvg('message', 13, 'purple')} <span>${esc(t('settings.tab.chat'))}</span></button>
             </div>
             ${tabBody}
           </div>
@@ -8005,8 +8028,8 @@
       if (!art) return;
       showContextMenu(clientX, clientY, `Вики · ${art.title}`, [
         { icon: 'book', label: 'Открыть статью', onClick: () => openKbArticle(art.id) },
-        { icon: 'network', label: 'Показать в Карте связей (Obsidian)', onClick: () => { state.obsSelectedNodeId = art.id; state.obsInspectorOpen = true; state.specialView = 'obsidian-graph'; renderAll(); } },
-        { icon: 'message', label: 'Поделиться в чат канала', onClick: () => { addTeamChatMessage(`📘 Делюсь статьёй БЗ: **${art.title}**`, true); showToast(`Ссылка на «${art.title}» отправлена в чат`, 'success'); } },
+        { icon: 'network', label: 'Показать в Карте связей', onClick: () => { state.obsSelectedNodeId = art.id; state.obsInspectorOpen = true; state.specialView = 'obsidian-graph'; renderAll(); } },
+        { icon: 'message', label: 'Поделиться в чат канала', onClick: () => { addTeamChatMessage(`Делюсь статьёй БЗ: **${art.title}**`, true); showToast(`Ссылка на «${art.title}» отправлена в чат`, 'success'); } },
         { sep: true },
         { icon: 'close', label: 'Удалить статью', danger: true, onClick: () => { srv.knowledgeBase.articles = srv.knowledgeBase.articles.filter((a) => a.id !== art.id); renderAll(); showToast(`Статья «${art.title}» удалена`, 'warning'); } }
       ]);
@@ -8081,7 +8104,7 @@
           }
         }
       );
-      showContextMenu(clientX, clientY, `${ch.kind === 'voice' ? '🔊' : '#'} ${ch.name}`, entries);
+      showContextMenu(clientX, clientY, `${ch.kind === 'voice' ? '' : '# '}${ch.name}`, entries);
       return;
     }
 
@@ -9444,6 +9467,18 @@
 
     // Theme Dropdown & Selection (Topbar & Profile Settings)
     if (target.closest('#theme-toggle-btn')) {
+      const order = ['system', 'light', 'dark'];
+      const curIdx = Math.max(0, order.indexOf(state.theme));
+      const nextTheme = order[(curIdx + 1) % order.length];
+      state.theme = nextTheme;
+      saveThemePreference(nextTheme);
+      state.openPopover = null;
+      if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = nextTheme;
+      renderTopbar();
+      showToast(`Тема: ${getThemeMeta(nextTheme).label}`, 'info');
+      return;
+    }
+    if (target.closest('#theme-menu-arrow-btn')) {
       state.openPopover = state.openPopover === 'theme' ? null : 'theme';
       renderTopbar();
       return;
@@ -11224,7 +11259,7 @@
               actorId: getCurrentSimUser().id,
               targetLabel: name,
               actionTitle: 'Создание сервера',
-              message: `Создан сервер «${name}» с каналами #системный, #общий и 🔊 Основной голосовой.`
+              message: `Создан сервер «${name}» с каналами #системный, #общий и голосовой комнатой Основной голосовой.`
             }
           ],
           channels: [
@@ -11357,10 +11392,10 @@
         };
         channels.push(newCh);
         state.activeChannelId = newCh.id;
-        appendChatAuditLog(getActiveChatSpace(srv), 'channels', `${kind === 'voice' ? '🔊 ' : '#'}${cleanName}`, 'Создание канала', `Создан ${kind === 'voice' ? 'голосовой' : 'текстовый'} канал «${cleanName}».`);
+        appendChatAuditLog(getActiveChatSpace(srv), 'channels', `${kind === 'voice' ? '' : '#'}${cleanName}`, 'Создание канала', `Создан ${kind === 'voice' ? 'голосовой' : 'текстовый'} канал «${cleanName}».`);
         closeModal();
         renderAll();
-        showToast(`Канал ${kind === 'voice' ? '🔊 ' : '#'}${cleanName} создан`, 'success');
+        showToast(`Канал ${kind === 'voice' ? '' : '#'}${cleanName} создан`, 'success');
       }
       return;
     }

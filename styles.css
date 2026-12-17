@@ -7593,3 +7593,121 @@ body.compact-cards .ai-task-card {
     justify-content: flex-start;
   }
 }
+
+/* Split Theme Switcher (Cycle + Dropdown Arrow) & Minimalist Colored SVG Icons */
+.cu-theme-split {
+  display: inline-flex;
+  align-items: center;
+  height: 29px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: var(--cu-topbar-pill-bg);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.cu-theme-split .cu-theme-main-btn {
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent;
+  padding: 0;
+}
+
+.cu-theme-split .cu-theme-arrow-btn {
+  width: 19px !important;
+  min-width: 19px !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  border: none !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.13) !important;
+  border-radius: 0 !important;
+  background: transparent;
+  padding: 0;
+  justify-content: center;
+  color: var(--cu-topbar-muted);
+}
+
+.cu-theme-split .cu-theme-main-btn:hover,
+.cu-theme-split .cu-theme-arrow-btn:hover,
+.cu-theme-split .cu-theme-arrow-btn[aria-expanded="true"] {
+  background: var(--cu-topbar-pill-hover);
+  color: var(--cu-topbar-text);
+}
+
+#theme-toggle-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Dark topbar always contrasts softly with pastel theme SVG tones */
+.cu-theme-split .ui-ico-amber { color: #fbbf24; }
+.cu-theme-split .ui-ico-indigo { color: #a5b4fc; }
+.cu-theme-split .ui-ico-slate { color: #cbd5e1; }
+
+.ui-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.ui-ico-amber { color: #d97706; }
+.ui-ico-indigo { color: #5b5bd6; }
+.ui-ico-slate { color: #64748b; }
+.ui-ico-sky { color: #0284c7; }
+.ui-ico-emerald { color: #059669; }
+.ui-ico-purple { color: #7b68ee; }
+.ui-ico-rose { color: #e11d48; }
+
+:root[data-theme='dark'] .ui-ico-amber { color: #eab308; }
+:root[data-theme='dark'] .ui-ico-indigo { color: #818cf8; }
+:root[data-theme='dark'] .ui-ico-slate { color: #94a3b8; }
+:root[data-theme='dark'] .ui-ico-sky { color: #38bdf8; }
+:root[data-theme='dark'] .ui-ico-emerald { color: #34d399; }
+:root[data-theme='dark'] .ui-ico-purple { color: #a78bfa; }
+:root[data-theme='dark'] .ui-ico-rose { color: #fb7185; }
+
+.btn-primary .ui-ico,
+.sp-picker-tab.active .ui-ico,
+.obs-ctrl-btn.active .ui-ico {
+  color: currentColor;
+}
+
+.cu-pill-select-icon .ui-ico {
+  display: inline-flex;
+}
+
+@media (min-width: 1600px) {
+  .cu-theme-split {
+    height: 36px;
+  }
+  .cu-theme-split .cu-theme-main-btn {
+    width: 34px !important;
+    min-width: 34px !important;
+  }
+  .cu-theme-split .cu-theme-arrow-btn {
+    width: 22px !important;
+    min-width: 22px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .cu-theme-split {
+    height: 34px;
+  }
+  .cu-theme-split .cu-theme-main-btn {
+    width: 31px !important;
+    min-width: 31px !important;
+  }
+  .cu-theme-split .cu-theme-arrow-btn {
+    width: 21px !important;
+    min-width: 21px !important;
+  }
+}
