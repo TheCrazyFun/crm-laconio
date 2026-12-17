@@ -5,7 +5,6 @@
 .vscode
 .idea
 Dockerfile
-nginx.conf
 *.md
 *.ps1
 *.log
