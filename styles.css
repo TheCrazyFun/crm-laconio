@@ -5226,6 +5226,26 @@ body.compact-cards .ai-task-card {
   gap: 4px;
 }
 
+.cu-chat-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cu-chat-srv-short {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1180px) {
+  .cu-chat-srv-short,
+  .cu-chat-crumb-ch,
+  .cu-hide-narrow {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
   .discord-rbac-split {
     grid-template-columns: 1fr;

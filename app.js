@@ -2161,11 +2161,11 @@
       const ch = getActiveChannel(srv);
       const topCsOpen = state.openPopover === 'chat-space-top';
       headerEl.innerHTML = `
-        <div class="cu-breadcrumb-bar">
+        <div class="cu-breadcrumb-bar cu-chat-crumb-bar">
           <div class="cu-breadcrumbs">
             <span class="cu-space-avatar" style="background:${esc(srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('message', 11)}</span>
-            <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
-            <span class="cu-crumb-sep">/</span>
+            <span class="cu-chat-srv-short">${esc(srv.shortName)}</span>
+            <span class="cu-crumb-sep cu-chat-srv-short">/</span>
             <div class="popover-anchor">
               <button type="button" class="cu-crumb-btn is-current ${topCsOpen ? 'open' : ''}" data-toggle-crumb="chat-space-top" data-ctx="chat-space" data-ctx-id="${esc(cs ? cs.id : '')}" title="Переключить сервер">
                 ${renderChatSpaceAvatarHtml(cs, 16)}
@@ -2174,11 +2174,11 @@
               </button>
               ${topCsOpen ? renderChatSpaceDropdownMenuHtml(srv, cs, state.activeRoleId) : ''}
             </div>
-            ${ch ? `<span class="cu-crumb-sep">·</span><span style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.kind === 'voice' ? '🔊 ' : '#'}${esc(ch.name)}</span>` : ''}
+            ${ch ? `<span class="cu-crumb-sep cu-chat-crumb-ch">·</span><span class="cu-chat-crumb-ch" style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.kind === 'voice' ? '🔊 ' : '#'}${esc(ch.name)}</span>` : ''}
           </div>
-          <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0">
+          <div class="cu-chat-top-actions">
             ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">📋 <span>Журнал</span></button>` : ''}
-            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span>Настройки</span></button>` : ''}
+            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
             <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top">${iconSvg('plus', 12)} <span>Канал</span></button>
           </div>
         </div>
