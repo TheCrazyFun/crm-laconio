@@ -89,6 +89,164 @@
     return THEME_OPTIONS.find((t) => t.id === mode) || THEME_OPTIONS[0];
   }
 
+  // =========================================================================
+  // Individual Per-User Regional, Language, Font Size & UI Scale Preferences
+  // =========================================================================
+
+  const LOCALE_API = window.CRM_LOCALE || null;
+  const USER_PREFS_STORAGE_PREFIX = 'crm_laconio_user_prefs_';
+  const USER_PREFS_STORAGE_SUFFIX = '_v1';
+  const userPrefsCache = {};
+
+  function getDefaultRegionalPrefs() {
+    if (LOCALE_API && typeof LOCALE_API.detectSystemRegionalDefaults === 'function') {
+      return LOCALE_API.detectSystemRegionalDefaults();
+    }
+    return {
+      languageChoice: 'system',
+      timezone: 'Europe/Kyiv',
+      timeFormat: '24h',
+      dateFormat: 'dd.mm.yyyy',
+      weekStart: 'monday',
+      notifyTimezoneChange: true,
+      fontSizePx: 13.5,
+      uiScale: 1.0
+    };
+  }
+
+  function sanitizeUserPrefs(raw) {
+    const def = getDefaultRegionalPrefs();
+    const p = raw && typeof raw === 'object' ? raw : {};
+    const validLangs = ['system', 'ru', 'uk', 'en'];
+    const validDates = ['dd/mm/yyyy', 'dd.mm.yyyy', 'mm/dd/yyyy', 'yyyy-mm-dd'];
+    const tzNorm =
+      LOCALE_API && typeof LOCALE_API.normalizeTimeZoneId === 'function'
+        ? LOCALE_API.normalizeTimeZoneId(p.timezone || def.timezone)
+        : p.timezone || def.timezone || 'Europe/Kyiv';
+    const fontPxNum = Number(p.fontSizePx);
+    const scaleNum = Number(p.uiScale);
+    return {
+      languageChoice: validLangs.includes(p.languageChoice) ? p.languageChoice : def.languageChoice,
+      timezone: tzNorm,
+      timeFormat: p.timeFormat === '12h' || p.timeFormat === '24h' ? p.timeFormat : def.timeFormat,
+      dateFormat: validDates.includes(p.dateFormat) ? p.dateFormat : def.dateFormat,
+      weekStart: p.weekStart === 'sunday' || p.weekStart === 'monday' ? p.weekStart : def.weekStart,
+      notifyTimezoneChange: typeof p.notifyTimezoneChange === 'boolean' ? p.notifyTimezoneChange : true,
+      fontSizePx: Number.isFinite(fontPxNum) ? Math.min(18, Math.max(12, Math.round(fontPxNum * 2) / 2)) : 13.5,
+      uiScale: Number.isFinite(scaleNum) ? Math.min(1.2, Math.max(0.85, Math.round(scaleNum * 100) / 100)) : 1.0
+    };
+  }
+
+  function getUserPrefsStorageKey(userId) {
+    return `${USER_PREFS_STORAGE_PREFIX}${userId || 'u-alexey'}${USER_PREFS_STORAGE_SUFFIX}`;
+  }
+
+  function saveUserRegionalPrefs(userId, prefs) {
+    const uid = userId || 'u-alexey';
+    const clean = sanitizeUserPrefs(prefs);
+    userPrefsCache[uid] = clean;
+    try {
+      window.localStorage.setItem(getUserPrefsStorageKey(uid), JSON.stringify(clean));
+    } catch (_) {}
+    return clean;
+  }
+
+  function loadUserRegionalPrefs(userId) {
+    const uid = userId || 'u-alexey';
+    if (userPrefsCache[uid]) return userPrefsCache[uid];
+    try {
+      const raw = window.localStorage.getItem(getUserPrefsStorageKey(uid));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const clean = sanitizeUserPrefs(parsed);
+        userPrefsCache[uid] = clean;
+        return clean;
+      }
+    } catch (_) {}
+    // First visit / new user -> capture system defaults automatically and persist per user
+    const detected = sanitizeUserPrefs(getDefaultRegionalPrefs());
+    return saveUserRegionalPrefs(uid, detected);
+  }
+
+  function getActiveUserPrefs() {
+    const uid = typeof getCurrentSimUser === 'function' ? getCurrentSimUser().id : 'u-alexey';
+    return loadUserRegionalPrefs(uid);
+  }
+
+  function getActiveLang() {
+    const prefs = getActiveUserPrefs();
+    if (LOCALE_API && typeof LOCALE_API.resolveLanguage === 'function') {
+      return LOCALE_API.resolveLanguage(prefs.languageChoice);
+    }
+    return 'ru';
+  }
+
+  function t(key, params) {
+    if (LOCALE_API && typeof LOCALE_API.t === 'function') {
+      return LOCALE_API.t(key, getActiveLang(), params);
+    }
+    return key;
+  }
+
+  function tr(text) {
+    if (LOCALE_API && typeof LOCALE_API.translateUiPhrase === 'function') {
+      return LOCALE_API.translateUiPhrase(text, getActiveLang());
+    }
+    return String(text || '');
+  }
+
+  function applyUserAppearanceAndLocale(prefsOverride) {
+    const prefs = prefsOverride || getActiveUserPrefs();
+    const lang = LOCALE_API && typeof LOCALE_API.resolveLanguage === 'function'
+      ? LOCALE_API.resolveLanguage(prefs.languageChoice)
+      : 'ru';
+    const rootEl = document.documentElement;
+    if (rootEl) {
+      rootEl.setAttribute('lang', lang);
+      rootEl.style.setProperty('--user-font-size', `${prefs.fontSizePx}px`);
+      rootEl.style.setProperty('--ui-scale', String(prefs.uiScale));
+    }
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const k = el.getAttribute('data-i18n');
+      if (k) el.textContent = t(k);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const k = el.getAttribute('data-i18n-placeholder');
+      if (k) el.setAttribute('placeholder', t(k));
+    });
+  }
+
+  function formatDisplayTime(rawTime, isoTimestamp) {
+    const prefs = getActiveUserPrefs();
+    if (isoTimestamp && LOCALE_API && typeof LOCALE_API.formatTimeOnly === 'function') {
+      return LOCALE_API.formatTimeOnly(isoTimestamp, prefs);
+    }
+    const s = String(rawTime || '').trim();
+    if (/^\d{1,2}:\d{2}$/.test(s) && LOCALE_API && typeof LOCALE_API.formatTimeOnly === 'function') {
+      return LOCALE_API.formatTimeOnly(s, prefs);
+    }
+    if (s === 'Только что' || s === 'Сейчас') {
+      const lang = getActiveLang();
+      if (lang === 'en') return s === 'Сейчас' ? 'Now' : 'Just now';
+      if (lang === 'uk') return s === 'Сейчас' ? 'Зараз' : 'Щойно';
+    }
+    return s;
+  }
+
+  function formatAuditDateTime(entry) {
+    const prefs = getActiveUserPrefs();
+    if (!entry) return '';
+    if (entry.isoTimestamp && LOCALE_API && typeof LOCALE_API.formatDateTime === 'function') {
+      return LOCALE_API.formatDateTime(entry.isoTimestamp, prefs);
+    }
+    if (LOCALE_API && typeof LOCALE_API.formatDateOnly === 'function' && typeof LOCALE_API.formatTimeOnly === 'function') {
+      const dStr = entry.date ? LOCALE_API.formatDateOnly(entry.date, prefs) : '';
+      const tStr = entry.time ? LOCALE_API.formatTimeOnly(entry.time, prefs) : '';
+      return `${dStr} ${tStr}`.trim();
+    }
+    return `${entry.date || ''} ${entry.time || ''}`.trim();
+  }
+
   const CUSTOM_LOGO_STORAGE_KEY = 'crm_laconio_custom_logo_v1';
 
   function readCustomLogoFromLocalStorage() {
@@ -1458,6 +1616,7 @@
     cs.auditLog = cs.auditLog || [];
     cs.auditLog.unshift({
       id: `aud-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      isoTimestamp: now.toISOString(),
       date: `${yyyy}-${mm}-${dd}`,
       time: `${hh}:${min}`,
       category: category || 'system',
@@ -1475,7 +1634,8 @@
         sysCh.messages.push({
           id: `sys-${Date.now()}`,
           authorId: actor.id,
-          time: 'Только что',
+          isoTimestamp: now.toISOString(),
+          time: `${hh}:${min}`,
           text: `**[${actionTitle}]** ${message}`
         });
       }
@@ -1897,6 +2057,7 @@
   // =========================================================================
 
   function renderTopbar() {
+    applyUserAppearanceAndLocale();
     const effTheme = getEffectiveTheme(state.theme);
     document.documentElement.setAttribute('data-theme', effTheme);
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
@@ -1939,7 +2100,7 @@
       srvPop.classList.toggle('hidden', !srvOpen);
       const ss = srv.serverStatus || {};
       srvPop.innerHTML = `
-        <div class="cu-role-menu-title">Серверы и проекты CRM Laconio</div>
+        <div class="cu-role-menu-title">${esc(t('topbar.serverMenuTitle'))}</div>
         <div style="display:flex;flex-direction:column;gap:3px">
           ${state.servers
             .map((s) => {
@@ -1967,22 +2128,22 @@
           <div class="popover-row"><span class="popover-label">Репозиторий</span><span class="popover-val mono" style="font-size:10.5px">${esc(ss.repo)}</span></div>
         </div>
         <div style="display:flex;gap:6px">
-          <button type="button" class="btn btn-xs" style="flex:1" data-open-special="server-analytics">${iconSvg('activity', 12)} Диагностика</button>
-          <button type="button" class="btn btn-primary btn-xs" id="open-new-server-btn" style="flex:1">${iconSvg('plus', 12)} Новый сервер</button>
+          <button type="button" class="btn btn-xs" style="flex:1" data-open-special="server-analytics">${iconSvg('activity', 12)} ${esc(t('topbar.diagnostics'))}</button>
+          <button type="button" class="btn btn-primary btn-xs" id="open-new-server-btn" style="flex:1">${iconSvg('plus', 12)} ${esc(t('topbar.newServer'))}</button>
         </div>
       `;
     }
 
     const activeRole = getRole(state.activeRoleId);
     if (roleDot) roleDot.style.background = activeRole.color;
-    if (roleName) roleName.textContent = activeRole.name;
+    if (roleName) roleName.textContent = tr(activeRole.name);
     const roleOpen = state.openPopover === 'role';
     if (roleBtn) roleBtn.setAttribute('aria-expanded', String(roleOpen));
 
     if (roleMenu) {
       roleMenu.classList.toggle('hidden', !roleOpen);
       roleMenu.innerHTML = `
-        <div class="cu-role-menu-title">Симулятор роли (RBAC)</div>
+        <div class="cu-role-menu-title">${esc(tr('Симулятор роли (RBAC)'))}</div>
         ${getSortedRoles()
           .map((r) => {
             const active = r.id === state.activeRoleId && !state.activeUserId;
@@ -1991,7 +2152,7 @@
                 <span class="role-dot" style="background:${esc(r.color)};margin-top:5px"></span>
                 <div style="flex:1;min-width:0">
                   <div class="cu-role-option-name">
-                    <span>${esc(r.name)}</span>
+                    <span>${esc(tr(r.name))}</span>
                     <span class="ag-model-tag" style="margin-left:auto">${esc(r.badge)} · ${r.rank || 0}</span>
                   </div>
                   <div class="cu-role-option-desc">${esc(r.description)}</div>
@@ -2092,28 +2253,28 @@
     const unreadChats = getUnreadChatsCount(srv);
 
     navEl.innerHTML = `
-      <button type="button" class="mbn-btn ${isBoards ? 'active' : ''}" data-mobile-nav="boards" aria-label="Доски и пространства">
+      <button type="button" class="mbn-btn ${isBoards ? 'active' : ''}" data-mobile-nav="boards" aria-label="${esc(t('nav.boards'))}">
         ${iconSvg('kanban', 18)}
-        <span>Доски</span>
+        <span>${esc(t('nav.boards'))}</span>
       </button>
-      <button type="button" class="mbn-btn ${isChat && !isAiDrawer ? 'active' : ''}" data-mobile-nav="chat" aria-label="Чат и связь">
+      <button type="button" class="mbn-btn ${isChat && !isAiDrawer ? 'active' : ''}" data-mobile-nav="chat" aria-label="${esc(t('nav.chatHub'))}">
         <span class="mbn-icon-wrap">
           ${iconSvg('message', 18)}
           ${unreadChats > 0 ? `<span class="mbn-badge">${unreadChats > 99 ? '99+' : unreadChats}</span>` : ''}
         </span>
-        <span>Чат</span>
+        <span>${esc(t('nav.chatShort'))}</span>
       </button>
-      <button type="button" class="mbn-btn ${isObs && !isAiDrawer ? 'active' : ''}" data-mobile-nav="obsidian" aria-label="Карта связей">
+      <button type="button" class="mbn-btn ${isObs && !isAiDrawer ? 'active' : ''}" data-mobile-nav="obsidian" aria-label="${esc(t('nav.obsidianGraph'))}">
         ${iconSvg('network', 18)}
-        <span>Граф</span>
+        <span>${esc(t('nav.graphShort'))}</span>
       </button>
-      <button type="button" class="mbn-btn ${isAnalytics && !isAiDrawer ? 'active' : ''}" data-mobile-nav="analytics" aria-label="Состояние сервера">
+      <button type="button" class="mbn-btn ${isAnalytics && !isAiDrawer ? 'active' : ''}" data-mobile-nav="analytics" aria-label="${esc(t('nav.serverStatus'))}">
         ${iconSvg('activity', 18)}
-        <span>Сервер</span>
+        <span>${esc(t('nav.serverShort'))}</span>
       </button>
-      <button type="button" class="mbn-btn ${isAiDrawer ? 'active' : ''}" data-mobile-nav="ai" aria-label="ИИ-Агент">
+      <button type="button" class="mbn-btn ${isAiDrawer ? 'active' : ''}" data-mobile-nav="ai" aria-label="${esc(t('topbar.aiAgent'))}">
         <span class="cu-sparkle-grad" style="font-size:17px;line-height:1">✦</span>
-        <span>ИИ</span>
+        <span>${esc(t('nav.aiShort'))}</span>
       </button>
     `;
   }
@@ -2635,23 +2796,23 @@
       quickEl.innerHTML = `
         <button type="button" class="cu-nav-item ${state.specialView === 'server-analytics' ? 'active' : ''}" data-open-special="server-analytics">
           ${iconSvg('activity', 14)}
-          <span class="tree-label">Состояние сервера</span>
+          <span class="tree-label">${esc(t('nav.serverStatus'))}</span>
           <span class="cu-nav-count mono" style="color:${tpsColor};font-weight:650">${Number(tpsVal).toFixed(1)} TPS</span>
         </button>
         <button type="button" class="cu-nav-item ${state.specialView === 'obsidian-graph' ? 'active' : ''}" data-open-special="obsidian-graph">
           ${iconSvg('network', 14)}
-          <span class="tree-label">Карта связей (Obsidian)</span>
+          <span class="tree-label">${esc(t('nav.obsidianGraph'))}</span>
         </button>
         <button type="button" class="cu-nav-item ${state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat') ? 'active' : ''}" data-open-special="chat-hub">
           ${iconSvg('message', 14)}
-          <span class="tree-label">Чат и связь</span>
-          ${unreadChats > 0 ? `<span class="cu-unread-badge" title="Непрочитанные чаты: ${unreadChats}">${unreadChats}</span>` : ''}
+          <span class="tree-label">${esc(t('nav.chatHub'))}</span>
+          ${unreadChats > 0 ? `<span class="cu-unread-badge" title="${esc(t('nav.chatHub'))}: ${unreadChats}">${unreadChats}</span>` : ''}
         </button>
         ${
           aiLoc
             ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'ai-board' ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}">
                 ${aiLocked ? iconSvg('lock', 14) : `<span class="cu-sparkle-grad" style="width:14px;text-align:center">✦</span>`}
-                <span class="tree-label">Уголок ИИ</span>
+                <span class="tree-label">${esc(t('nav.aiCorner'))}</span>
               </button>`
             : ''
         }
@@ -2659,7 +2820,7 @@
           kbLoc
             ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'kb' ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}">
                 ${kbLocked ? iconSvg('lock', 14) : iconSvg('book', 14)}
-                <span class="tree-label">База знаний</span>
+                <span class="tree-label">${esc(t('nav.knowledgeBase'))}</span>
               </button>`
             : ''
         }
@@ -2905,17 +3066,17 @@
     if (access !== 'none') {
       if (loc.branch.type === 'dev-board') {
         viewTabsHtml = `
-          <button type="button" class="cu-view-tab ${state.devViewMode === 'board' ? 'active' : ''}" data-dev-view="board">${iconSvg('kanban', 13)} <span>Доска</span></button>
-          <button type="button" class="cu-view-tab ${state.devViewMode === 'list' ? 'active' : ''}" data-dev-view="list">${iconSvg('list', 13)} <span>Список</span></button>
+          <button type="button" class="cu-view-tab ${state.devViewMode === 'board' ? 'active' : ''}" data-dev-view="board">${iconSvg('kanban', 13)} <span>${esc(t('view.board'))}</span></button>
+          <button type="button" class="cu-view-tab ${state.devViewMode === 'list' ? 'active' : ''}" data-dev-view="list">${iconSvg('list', 13)} <span>${esc(t('view.list'))}</span></button>
         `;
         inlineToolbarHtml = `
           <div class="cu-filter-group">
-            <button type="button" class="cu-filter-btn ${state.devFilter === 'all' ? 'active' : ''}" data-dev-filter="all">Все</button>
-            <button type="button" class="cu-filter-btn ${state.devFilter === 'mcp' ? 'active' : ''}" data-dev-filter="mcp">MCP</button>
-            <button type="button" class="cu-filter-btn ${state.devFilter === 'ai_review' ? 'active' : ''}" data-dev-filter="ai_review">Ждут аппрув</button>
+            <button type="button" class="cu-filter-btn ${state.devFilter === 'all' ? 'active' : ''}" data-dev-filter="all">${esc(t('filter.all'))}</button>
+            <button type="button" class="cu-filter-btn ${state.devFilter === 'mcp' ? 'active' : ''}" data-dev-filter="mcp">${esc(t('filter.mcp'))}</button>
+            <button type="button" class="cu-filter-btn ${state.devFilter === 'ai_review' ? 'active' : ''}" data-dev-filter="ai_review">${esc(t('filter.aiReview'))}</button>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="new-task-btn" ${editable ? '' : 'disabled title="Нет прав редактирования"'}>
-            ${iconSvg('plus', 13)} <span>Добавить задачу</span>
+            ${iconSvg('plus', 13)} <span>${esc(t('view.addTaskFull'))}</span>
           </button>
         `;
       } else if (loc.branch.type === 'ai-board') {
@@ -3024,8 +3185,8 @@
           </div>
           ${access !== 'edit' ? `<span class="access-pill access-${access}" style="flex-shrink:0;margin-left:4px">${ACCESS_LABELS[access]}</span>` : ''}
         </div>
-        <button type="button" class="btn btn-xs" id="branch-perms-btn" style="flex-shrink:0" title="Настройка прав доступа (RBAC)">
-          ${iconSvg('shield', 12)} <span>Поделиться и права</span>
+        <button type="button" class="btn btn-xs" id="branch-perms-btn" style="flex-shrink:0" title="${esc(t('common.permissions'))}">
+          ${iconSvg('shield', 12)} <span>${esc(t('view.shareAndPerms'))}</span>
         </button>
       </div>
       ${
@@ -4150,10 +4311,10 @@
         <section class="cu-column" style="--col-color:${col.color}">
           <div class="cu-col-header">
             <div class="cu-col-top">
-              <span class="cu-status-badge" style="background:${col.color}">${esc(col.title)}</span>
+              <span class="cu-status-badge" style="background:${col.color}">${esc(t(`status.${col.id}`))}</span>
               <span class="cu-col-count">${colTasks.length}</span>
             </div>
-            ${col.subtitle ? `<div class="cu-col-sub">${esc(col.subtitle)}</div>` : ''}
+            ${col.subtitle ? `<div class="cu-col-sub">${esc(t('status.aiReviewSub'))}</div>` : ''}
           </div>
           <div class="cu-cards">${cardsHtml}</div>
         </section>
@@ -4192,8 +4353,8 @@
           <p class="cu-ai-summary">${esc(task.aiProposal.summary)}</p>
           <div class="cu-diff-line" title="${esc(task.aiProposal.repoDiffSummary)}">${esc(task.aiProposal.repoDiffSummary)}</div>
           <div class="cu-approval-row" data-stop-card-click="1">
-            <button type="button" class="btn btn-success-soft" data-approve-task="${esc(task.id)}" ${canApprove ? '' : 'disabled title="Нужно право Одобрение задач от ИИ"'}>Одобрить</button>
-            <button type="button" class="btn btn-ghost" data-reject-task="${esc(task.id)}" ${canApprove ? '' : 'disabled'}>Доработать</button>
+            <button type="button" class="btn btn-success-soft" data-approve-task="${esc(task.id)}" ${canApprove ? '' : 'disabled title="Нужно право Одобрение задач от ИИ"'}>${esc(t('action.approve'))}</button>
+            <button type="button" class="btn btn-ghost" data-reject-task="${esc(task.id)}" ${canApprove ? '' : 'disabled'}>${esc(t('action.rework'))}</button>
           </div>
         </article>
       `;
@@ -4486,7 +4647,7 @@
             <button type="button" class="chat-author-btn" data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${hasChNick ? `Ник в канале · Основной: ${esc(author.name)} (@${esc(author.username)})` : `@${esc(author.username)}`}">${esc(displayName)}</button>
             ${hasChNick ? `<span class="ch-nick-tag" title="Основной ник: ${esc(author.name)}">ник канала</span>` : ''}
             ${author.isAI ? `<span class="model-badge ${getModelClass(msg.modelTag || author.name)}">${esc(msg.modelTag || 'AI')}</span>` : ''}
-            <span class="chat-time">${esc(msg.time)}</span>
+            <span class="chat-time">${esc(formatDisplayTime(msg.time, msg.isoTimestamp))}</span>
           </div>
           <div class="chat-text">${formatInlineMd(msg.text)}</div>
           ${showEmbeds && (msg.linkedTaskCode || msg.linkedKbId) ? `<div style="display:flex;gap:10px;margin-top:4px">${msg.linkedTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>` : ''}${msg.linkedKbId ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>` : ''}</div>` : ''}
@@ -6226,7 +6387,7 @@
                 <span class="mono" style="font-size:10.5px;color:var(--text-muted)">@${esc(actor.username || 'user')}</span>
                 <span class="audit-cat-badge audit-cat-${esc(e.category || 'system')}">${esc(catLabels[e.category] || 'Система')}</span>
               </div>
-              <span class="mono" style="font-size:10.5px;color:var(--text-muted)">${esc(e.date)} ${esc(e.time)}</span>
+              <span class="mono" style="font-size:10.5px;color:var(--text-muted)">${esc(formatAuditDateTime(e))}</span>
             </div>
             <div style="font-size:12.5px;color:var(--text-primary)"><strong>${esc(e.actionTitle)}</strong> · <span style="color:var(--text-secondary)">${esc(e.targetLabel)}</span></div>
             <div style="font-size:12px;color:var(--text-secondary);line-height:1.4">${esc(e.message)}</div>
@@ -6859,12 +7020,12 @@
     const p = state.userProfile;
     const vs = p.voiceSettings;
     const cs = p.chatSettings;
+    const curUser = getCurrentSimUser();
     const activeTab = (state.modal && state.modal.activeTab) || 'profile';
     const draftColor = (state.modal && state.modal.draftColor) || p.avatarColor;
 
     let tabBody = '';
     if (activeTab === 'profile') {
-      const curUser = getCurrentSimUser();
       const draftUname = state.modal.draftUsername !== undefined ? state.modal.draftUsername : curUser.username || p.username || 'username1';
       const draftDispName = state.modal.draftDisplayName !== undefined ? state.modal.draftDisplayName : curUser.name || p.name;
       const validFmt = isUsernameValidFormat(draftUname);
@@ -7149,7 +7310,7 @@
           <label class="pref-toggle-row"><span>Подтверждать выход из голосового канала</span><input id="vs-confirm-dc" type="checkbox" ${vs.confirmDisconnect ? 'checked' : ''} /></label>
         </div>
       `;
-    } else {
+    } else if (activeTab === 'chat') {
       tabBody = `
         <div class="form-grid-2">
           <div class="form-field">
@@ -7174,29 +7335,244 @@
           <label class="pref-toggle-row"><span>Звуки входа/выхода и мута в голосовых каналах</span><input id="cs-voice-sounds" type="checkbox" ${cs.voiceSounds ? 'checked' : ''} /></label>
         </div>
       `;
+    } else if (activeTab === 'appearance') {
+      const prefs = getActiveUserPrefs();
+      const tzList = LOCALE_API && typeof LOCALE_API.getTimezoneList === 'function'
+        ? LOCALE_API.getTimezoneList()
+        : [{ id: 'Europe/Kyiv', display: 'Europe/Kyiv (UTC+02:00)' }];
+      const tzInfo = LOCALE_API && typeof LOCALE_API.getTimezoneInfo === 'function'
+        ? LOCALE_API.getTimezoneInfo(prefs.timezone)
+        : { id: prefs.timezone, display: prefs.timezone };
+      const langOptions = LOCALE_API && Array.isArray(LOCALE_API.SUPPORTED_LANGUAGES)
+        ? LOCALE_API.SUPPORTED_LANGUAGES
+        : [
+            { id: 'system', labelKey: 'lang.system' },
+            { id: 'ru', labelKey: 'lang.ru', nativeLabel: 'Русский' },
+            { id: 'uk', labelKey: 'lang.uk', nativeLabel: 'Українська' },
+            { id: 'en', labelKey: 'lang.en', nativeLabel: 'English' }
+          ];
+      const dateFormats = LOCALE_API && Array.isArray(LOCALE_API.DATE_FORMATS)
+        ? LOCALE_API.DATE_FORMATS
+        : [
+            { id: 'dd/mm/yyyy', label: 'dd/mm/yyyy' },
+            { id: 'dd.mm.yyyy', label: 'dd.mm.yyyy' },
+            { id: 'mm/dd/yyyy', label: 'mm/dd/yyyy' },
+            { id: 'yyyy-mm-dd', label: 'yyyy-mm-dd' }
+          ];
+      const fontPresets = [
+        { val: 12, label: '12px' },
+        { val: 13.5, label: `13.5px (${t('settings.scale.presetDefault')})` },
+        { val: 15, label: '15px' },
+        { val: 16, label: '16px' },
+        { val: 18, label: '18px' }
+      ];
+      const scalePresets = [
+        { val: 0.85, label: '85%' },
+        { val: 0.95, label: '95%' },
+        { val: 1.0, label: `100% (${t('settings.scale.presetDefault')})` },
+        { val: 1.1, label: '110%' },
+        { val: 1.2, label: '120%' }
+      ];
+      const livePreview = LOCALE_API && typeof LOCALE_API.formatDateTime === 'function'
+        ? LOCALE_API.formatDateTime(new Date(), prefs)
+        : new Date().toLocaleString();
+      const weekStartLabel = prefs.weekStart === 'sunday' ? t('settings.datetime.sunday') : t('settings.datetime.monday');
+
+      tabBody = `
+        <div class="cu-settings-stack">
+          <!-- Card 1: Font Size & Interface Scale -->
+          <section class="cu-settings-section">
+            <div class="cu-settings-section-head">
+              <div>
+                <h3 class="cu-settings-section-title">${esc(t('settings.scale.title'))}</h3>
+                <p class="cu-settings-section-sub">${esc(t('settings.scale.subtitle'))}</p>
+              </div>
+              <button type="button" class="btn btn-xs btn-ghost" id="pref-reset-scale-btn">${esc(t('settings.scale.reset'))}</button>
+            </div>
+            <div class="cu-settings-card">
+              <div class="cu-settings-row align-top">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.scale.fontSize'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.scale.fontSizeHint'))}</div>
+                </div>
+                <div class="cu-scale-controls">
+                  <div class="cu-scale-range-row">
+                    <input id="pref-font-size-range" type="range" min="12" max="18" step="0.5" value="${prefs.fontSizePx}" />
+                    <span id="pref-font-size-val" class="cu-scale-val-pill">${prefs.fontSizePx}px</span>
+                  </div>
+                  <div class="cu-scale-chips">
+                    ${fontPresets
+                      .map((fp) => `<button type="button" class="cu-scale-chip ${Math.abs(prefs.fontSizePx - fp.val) < 0.01 ? 'active' : ''}" data-set-font-size="${fp.val}">${esc(fp.label)}</button>`)
+                      .join('')}
+                  </div>
+                </div>
+              </div>
+              <div class="cu-settings-row align-top">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.scale.uiScale'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.scale.uiScaleHint'))}</div>
+                </div>
+                <div class="cu-scale-controls">
+                  <div class="cu-scale-chips">
+                    ${scalePresets
+                      .map((sp) => `<button type="button" class="cu-scale-chip ${Math.abs(prefs.uiScale - sp.val) < 0.01 ? 'active' : ''}" data-set-ui-scale="${sp.val}">${esc(sp.label)}</button>`)
+                      .join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Card 2: Language & Region -->
+          <section class="cu-settings-section">
+            <div class="cu-settings-section-head">
+              <div>
+                <h3 class="cu-settings-section-title">${esc(t('settings.region.title'))}</h3>
+                <p class="cu-settings-section-sub">${esc(t('settings.region.subtitle'))}</p>
+              </div>
+              <button type="button" class="btn btn-xs btn-ghost" id="pref-detect-system-btn">${esc(t('settings.region.detectSystem'))}</button>
+            </div>
+            <div class="cu-settings-card">
+              <div class="cu-settings-row">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.region.language'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.region.languageHint'))}</div>
+                </div>
+                <div class="cu-settings-row-control">
+                  <div class="cu-pill-select">
+                    <span class="cu-pill-select-icon" aria-hidden="true">文A</span>
+                    <select id="pref-lang-select" aria-label="${esc(t('settings.region.language'))}">
+                      ${langOptions
+                        .map((lo) => `<option value="${esc(lo.id)}" ${prefs.languageChoice === lo.id ? 'selected' : ''}>${esc(lo.nativeLabel || t(lo.labelKey))}</option>`)
+                        .join('')}
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="cu-settings-row">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.region.timezone'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.region.timezoneHint'))}</div>
+                </div>
+                <div class="cu-settings-row-control">
+                  <div class="cu-pill-select">
+                    <span class="cu-pill-select-icon" aria-hidden="true">🌐</span>
+                    <select id="pref-tz-select" aria-label="${esc(t('settings.region.timezone'))}">
+                      ${tzList
+                        .map((tz) => `<option value="${esc(tz.id)}" ${prefs.timezone === tz.id ? 'selected' : ''}>${esc(tz.display)}</option>`)
+                        .join('')}
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="cu-settings-row">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.region.notifyTz'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.region.notifyTzHint'))}</div>
+                </div>
+                <div class="cu-settings-row-control">
+                  <label class="cu-switch">
+                    <input id="pref-notify-tz" type="checkbox" ${prefs.notifyTimezoneChange ? 'checked' : ''} />
+                    <span class="cu-switch-track"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Card 3: Time & Date Format -->
+          <section class="cu-settings-section">
+            <div class="cu-settings-section-head">
+              <div>
+                <h3 class="cu-settings-section-title">${esc(t('settings.datetime.title'))}</h3>
+                <p class="cu-settings-section-sub">${esc(t('settings.datetime.subtitle'))}</p>
+              </div>
+            </div>
+            <div class="cu-settings-card">
+              <div class="cu-settings-row align-top">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.datetime.weekStart'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.datetime.weekStartHint'))}</div>
+                </div>
+                <div class="cu-settings-row-control">
+                  <div class="cu-radio-stack">
+                    <label class="cu-radio-option">
+                      <input type="radio" name="pref-week-start" value="sunday" ${prefs.weekStart === 'sunday' ? 'checked' : ''} />
+                      <span>${esc(t('settings.datetime.sunday'))}</span>
+                    </label>
+                    <label class="cu-radio-option">
+                      <input type="radio" name="pref-week-start" value="monday" ${prefs.weekStart === 'monday' ? 'checked' : ''} />
+                      <span>${esc(t('settings.datetime.monday'))}</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="cu-settings-row align-top">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.datetime.timeFormat'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.datetime.timeFormatHint'))}</div>
+                </div>
+                <div class="cu-settings-row-control">
+                  <div class="cu-radio-stack">
+                    <label class="cu-radio-option">
+                      <input type="radio" name="pref-time-format" value="24h" ${prefs.timeFormat === '24h' ? 'checked' : ''} />
+                      <span>${esc(t('settings.datetime.24h'))}</span>
+                    </label>
+                    <label class="cu-radio-option">
+                      <input type="radio" name="pref-time-format" value="12h" ${prefs.timeFormat === '12h' ? 'checked' : ''} />
+                      <span>${esc(t('settings.datetime.12h'))}</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="cu-settings-row">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.datetime.dateFormat'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.datetime.dateFormatHint'))}</div>
+                </div>
+                <div class="cu-settings-row-control">
+                  <div class="cu-pill-select">
+                    <span class="cu-pill-select-icon" aria-hidden="true">📅</span>
+                    <select id="pref-date-format-select" aria-label="${esc(t('settings.datetime.dateFormat'))}">
+                      ${dateFormats
+                        .map((df) => `<option value="${esc(df.id)}" ${prefs.dateFormat === df.id ? 'selected' : ''}>${esc(df.label)}</option>`)
+                        .join('')}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="cu-live-preview-banner">
+              <span class="cu-live-preview-label">${esc(t('settings.datetime.preview'))}</span>
+              <span id="pref-live-datetime-preview" class="cu-live-preview-value">${esc(livePreview)} · ${esc(tzInfo.display)} · ${esc(weekStartLabel)}</span>
+            </div>
+          </section>
+        </div>
+      `;
     }
 
     root.innerHTML = `
       <div class="modal-card wide">
         <div class="modal-header">
           <div>
-            <h2 class="modal-title">${iconSvg('cog', 16)} Настройки пользователя и звука</h2>
-            <p class="modal-subtitle">Профиль CRM Laconio, микрофон, аудио-устройства и чат</p>
+            <h2 class="modal-title">${iconSvg('cog', 16)} ${esc(t('settings.title'))}</h2>
+            <p class="modal-subtitle">${esc(curUser.name)} · @${esc(curUser.username || 'user')}</p>
           </div>
           <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
         </div>
         <form id="profile-settings-form">
           <div class="modal-body">
             <div class="settings-tabs">
-              <button type="button" class="settings-tab-btn ${activeTab === 'profile' ? 'active' : ''}" data-settings-tab="profile">Профиль</button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'voice' ? 'active' : ''}" data-settings-tab="voice">🎙️ Голос и видео</button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'chat' ? 'active' : ''}" data-settings-tab="chat">💬 Текст и чат</button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'profile' ? 'active' : ''}" data-settings-tab="profile">${esc(t('settings.tab.profile'))}</button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'appearance' ? 'active' : ''}" data-settings-tab="appearance">🌐 ${esc(t('settings.tab.appearance'))}</button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'voice' ? 'active' : ''}" data-settings-tab="voice">🎙️ ${esc(t('settings.tab.voice'))}</button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'chat' ? 'active' : ''}" data-settings-tab="chat">💬 ${esc(t('settings.tab.chat'))}</button>
             </div>
             ${tabBody}
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" data-close-modal="1">Закрыть</button>
-            <button type="submit" class="btn btn-primary">Сохранить настройки</button>
+            <button type="button" class="btn btn-ghost" data-close-modal="1">${esc(t('common.close'))}</button>
+            <button type="submit" class="btn btn-primary">${esc(t('common.saveChanges'))}</button>
           </div>
         </form>
       </div>
@@ -8080,10 +8456,12 @@
     const targetCh = fromPanel ? getActiveTextChannel(srv) : getActiveChannel(srv);
     if (!targetCh) return;
     targetCh.messages = targetCh.messages || [];
+    const nowIso = new Date().toISOString();
     targetCh.messages.push({
       id: `msg-${Date.now()}`,
       authorId: simUser.id,
-      time: 'Только что',
+      isoTimestamp: nowIso,
+      time: formatDisplayTime('', nowIso),
       text: trimmed,
       isAI: false,
       linkedTaskCode: null,
@@ -8093,10 +8471,12 @@
     // Quick AI reply when mentioning @AI or @Gemini in channel chat
     if (/@(ai|ии|gemini|claude|gpt)/i.test(trimmed)) {
       const m = getActiveModel();
+      const aiNowIso = new Date().toISOString();
       targetCh.messages.push({
         id: `msg-ai-${Date.now() + 1}`,
         authorId: 'gemini-agent',
-        time: 'Только что',
+        isoTimestamp: aiNowIso,
+        time: formatDisplayTime('', aiNowIso),
         modelTag: m.name,
         isAI: true,
         text: `Принял в канале **#${targetCh.name}** (${srv.shortName})! Модель **${m.name}** сверила контекст Базы знаний — если нужно применить правки на сервере, запустите задачу в правой панели ИИ-Агента.`
@@ -8106,6 +8486,7 @@
   }
 
   function renderAll() {
+    applyUserAppearanceAndLocale();
     renderTopbar();
     renderSidebar();
     renderMainCanvas();
@@ -8909,6 +9290,51 @@
       renderModal();
       return;
     }
+    const fontPresetBtn = target.closest('[data-set-font-size]');
+    if (fontPresetBtn && state.modal && state.modal.type === 'profile') {
+      const uid = getCurrentSimUser().id;
+      const next = Object.assign({}, getActiveUserPrefs(), { fontSizePx: Number(fontPresetBtn.dataset.setFontSize) });
+      saveUserRegionalPrefs(uid, next);
+      applyUserAppearanceAndLocale(next);
+      renderModal();
+      return;
+    }
+    const scalePresetBtn = target.closest('[data-set-ui-scale]');
+    if (scalePresetBtn && state.modal && state.modal.type === 'profile') {
+      const uid = getCurrentSimUser().id;
+      const next = Object.assign({}, getActiveUserPrefs(), { uiScale: Number(scalePresetBtn.dataset.setUiScale) });
+      saveUserRegionalPrefs(uid, next);
+      applyUserAppearanceAndLocale(next);
+      renderModal();
+      return;
+    }
+    if (target.closest('#pref-reset-scale-btn') && state.modal && state.modal.type === 'profile') {
+      const uid = getCurrentSimUser().id;
+      const next = Object.assign({}, getActiveUserPrefs(), { fontSizePx: 13.5, uiScale: 1.0 });
+      saveUserRegionalPrefs(uid, next);
+      applyUserAppearanceAndLocale(next);
+      renderModal();
+      showToast(t('toast.regionalApplied'), 'info');
+      return;
+    }
+    if (target.closest('#pref-detect-system-btn') && state.modal && state.modal.type === 'profile') {
+      const uid = getCurrentSimUser().id;
+      const cur = getActiveUserPrefs();
+      const sysDef = getDefaultRegionalPrefs();
+      const next = Object.assign({}, cur, {
+        languageChoice: 'system',
+        timezone: sysDef.timezone,
+        timeFormat: sysDef.timeFormat,
+        dateFormat: sysDef.dateFormat,
+        weekStart: sysDef.weekStart
+      });
+      saveUserRegionalPrefs(uid, next);
+      applyUserAppearanceAndLocale(next);
+      renderAll();
+      renderModal();
+      showToast(t('toast.tzDetected'), 'success');
+      return;
+    }
     const profAvTabBtn = target.closest('[data-prof-avatar-tab]');
     if (profAvTabBtn && state.modal && state.modal.type === 'profile') {
       syncIconModalDrafts();
@@ -9070,7 +9496,8 @@
       state.activeRoleId = roleBtn.dataset.simRole;
       state.activeUserId = null;
       state.openPopover = null;
-      showToast(`Роль: «${getRole(state.activeRoleId).name}»`, 'info');
+      applyUserAppearanceAndLocale(getActiveUserPrefs());
+      showToast(`${t('topbar.rolePrefix')} «${tr(getRole(state.activeRoleId).name)}»`, 'info');
       renderAll();
       return;
     }
@@ -9080,6 +9507,7 @@
       state.activeUserId = u.id;
       state.activeRoleId = u.roleId;
       state.openPopover = null;
+      applyUserAppearanceAndLocale(loadUserRegionalPrefs(u.id));
       showToast(`Активный пользователь: ${u.name} (@${u.username})`, 'info');
       renderAll();
       return;
@@ -9940,6 +10368,34 @@
       renderMainCanvas();
       return;
     }
+    if (
+      state.modal &&
+      state.modal.type === 'profile' &&
+      (e.target.id === 'pref-lang-select' ||
+        e.target.id === 'pref-tz-select' ||
+        e.target.id === 'pref-notify-tz' ||
+        e.target.id === 'pref-date-format-select' ||
+        e.target.name === 'pref-week-start' ||
+        e.target.name === 'pref-time-format')
+    ) {
+      const uid = getCurrentSimUser().id;
+      const cur = Object.assign({}, getActiveUserPrefs());
+      if (e.target.id === 'pref-lang-select') cur.languageChoice = e.target.value;
+      else if (e.target.id === 'pref-tz-select') cur.timezone = e.target.value;
+      else if (e.target.id === 'pref-notify-tz') cur.notifyTimezoneChange = e.target.checked;
+      else if (e.target.id === 'pref-date-format-select') cur.dateFormat = e.target.value;
+      else if (e.target.name === 'pref-week-start') cur.weekStart = e.target.value;
+      else if (e.target.name === 'pref-time-format') cur.timeFormat = e.target.value;
+      const saved = saveUserRegionalPrefs(uid, cur);
+      applyUserAppearanceAndLocale(saved);
+      const modalBody = document.querySelector('#modal-root .modal-body');
+      const prevScroll = modalBody ? modalBody.scrollTop : 0;
+      renderAll();
+      renderModal();
+      const modalBodyAfter = document.querySelector('#modal-root .modal-body');
+      if (modalBodyAfter) modalBodyAfter.scrollTop = prevScroll;
+      return;
+    }
     if (e.target.id === 'show-locked-toggle') {
       state.showLockedItems = e.target.checked;
       if (!state.showLockedItems) {
@@ -10088,6 +10544,19 @@
       renderModal();
       return;
     }
+    if (e.target.id === 'pref-font-size-range' && state.modal && state.modal.type === 'profile') {
+      const uid = getCurrentSimUser().id;
+      const val = Number(e.target.value);
+      const next = Object.assign({}, getActiveUserPrefs(), { fontSizePx: val });
+      saveUserRegionalPrefs(uid, next);
+      applyUserAppearanceAndLocale(next);
+      const valEl = document.getElementById('pref-font-size-val');
+      if (valEl) valEl.textContent = `${next.fontSizePx}px`;
+      document.querySelectorAll('[data-set-font-size]').forEach((btn) => {
+        btn.classList.toggle('active', Math.abs(Number(btn.dataset.setFontSize) - next.fontSizePx) < 0.01);
+      });
+      return;
+    }
     if (e.target.id === 'vs-input-vol') {
       state.userProfile.voiceSettings.inputVolume = Number(e.target.value);
       const lbl = document.getElementById('vs-input-vol-val');
@@ -10179,9 +10648,12 @@
         _registered: true
       };
       state.users.push(newUser);
+      // Automatically capture system regional & appearance defaults for the newly registered user
+      const newUserDefaults = saveUserRegionalPrefs(newUser.id, getDefaultRegionalPrefs());
       if (switchNow) {
         state.activeUserId = newUser.id;
         state.activeRoleId = roleId;
+        applyUserAppearanceAndLocale(newUserDefaults);
       }
       closeModal();
       renderAll();
@@ -10296,6 +10768,29 @@
         if (pAi) state.userProfile.prefs.notifyAiApproval = pAi.checked;
         if (pSnd) state.userProfile.prefs.notifyChatSound = pSnd.checked;
         if (pCmp) state.userProfile.prefs.compactCards = pCmp.checked;
+      } else if (tab === 'appearance') {
+        const uid = getCurrentSimUser().id;
+        const cur = Object.assign({}, getActiveUserPrefs());
+        const fRange = document.getElementById('pref-font-size-range');
+        const langSel = document.getElementById('pref-lang-select');
+        const tzSel = document.getElementById('pref-tz-select');
+        const notifyTz = document.getElementById('pref-notify-tz');
+        const dateFmtSel = document.getElementById('pref-date-format-select');
+        const weekRadio = document.querySelector('input[name="pref-week-start"]:checked');
+        const timeRadio = document.querySelector('input[name="pref-time-format"]:checked');
+        if (fRange) cur.fontSizePx = Number(fRange.value);
+        if (langSel) cur.languageChoice = langSel.value;
+        if (tzSel) cur.timezone = tzSel.value;
+        if (notifyTz) cur.notifyTimezoneChange = notifyTz.checked;
+        if (dateFmtSel) cur.dateFormat = dateFmtSel.value;
+        if (weekRadio) cur.weekStart = weekRadio.value;
+        if (timeRadio) cur.timeFormat = timeRadio.value;
+        const saved = saveUserRegionalPrefs(uid, cur);
+        applyUserAppearanceAndLocale(saved);
+        closeModal();
+        renderAll();
+        showToast(t('toast.regionalApplied'), 'success');
+        return;
       } else if (tab === 'voice') {
         const vs = state.userProfile.voiceSettings;
         const inDev = document.getElementById('vs-input-device');

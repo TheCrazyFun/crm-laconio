@@ -1,0 +1,978 @@
+(function () {
+  const DEFAULT_FALLBACK_TIMEZONE = 'Europe/Kyiv';
+  const DEFAULT_FONT_SIZE_PX = 13.5;
+  const DEFAULT_UI_SCALE = 1.0;
+
+  const SUPPORTED_LANGUAGES = [
+    { id: 'system', labelKey: 'lang.system' },
+    { id: 'ru', labelKey: 'lang.ru', nativeLabel: 'Русский' },
+    { id: 'uk', labelKey: 'lang.uk', nativeLabel: 'Українська' },
+    { id: 'en', labelKey: 'lang.en', nativeLabel: 'English' }
+  ];
+
+  const DATE_FORMATS = [
+    { id: 'dd/mm/yyyy', label: 'dd/mm/yyyy', example: '25/12/2026' },
+    { id: 'dd.mm.yyyy', label: 'dd.mm.yyyy', example: '25.12.2026' },
+    { id: 'mm/dd/yyyy', label: 'mm/dd/yyyy', example: '12/25/2026' },
+    { id: 'yyyy-mm-dd', label: 'yyyy-mm-dd', example: '2026-12-25' }
+  ];
+
+  const POPULAR_TIMEZONES = [
+    'Europe/Kyiv',
+    'Europe/Warsaw',
+    'Europe/Berlin',
+    'Europe/Prague',
+    'Europe/Vienna',
+    'Europe/London',
+    'Europe/Paris',
+    'Europe/Amsterdam',
+    'Europe/Madrid',
+    'Europe/Rome',
+    'Europe/Zurich',
+    'Europe/Stockholm',
+    'Europe/Helsinki',
+    'Europe/Tallinn',
+    'Europe/Riga',
+    'Europe/Vilnius',
+    'Europe/Athens',
+    'Europe/Bucharest',
+    'Europe/Istanbul',
+    'Europe/Moscow',
+    'Europe/Minsk',
+    'Asia/Tbilisi',
+    'Asia/Yerevan',
+    'Asia/Baku',
+    'Asia/Dubai',
+    'Asia/Almaty',
+    'Asia/Tashkent',
+    'Asia/Singapore',
+    'Asia/Shanghai',
+    'Asia/Tokyo',
+    'Asia/Seoul',
+    'Australia/Sydney',
+    'America/New_York',
+    'America/Toronto',
+    'America/Chicago',
+    'America/Denver',
+    'America/Los_Angeles',
+    'America/Sao_Paulo',
+    'UTC'
+  ];
+
+  function getSystemLocaleString() {
+    try {
+      if (typeof navigator !== 'undefined') {
+        if (navigator.language) return String(navigator.language);
+        if (Array.isArray(navigator.languages) && navigator.languages.length) {
+          return String(navigator.languages[0]);
+        }
+      }
+    } catch (_) {}
+    return 'ru-RU';
+  }
+
+  function resolveLanguage(languageChoice) {
+    if (languageChoice === 'ru' || languageChoice === 'uk' || languageChoice === 'en') {
+      return languageChoice;
+    }
+    const nav = getSystemLocaleString().toLowerCase();
+    if (nav.startsWith('uk')) return 'uk';
+    if (nav.startsWith('en')) return 'en';
+    return 'ru';
+  }
+
+  function getLocaleTagForLang(lang) {
+    const resolved = resolveLanguage(lang);
+    if (resolved === 'uk') return 'uk-UA';
+    if (resolved === 'en') return 'en-US';
+    return 'ru-RU';
+  }
+
+  function isValidTimeZone(tz) {
+    if (!tz || typeof tz !== 'string') return false;
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function normalizeTimeZoneId(tz) {
+    if (!tz || typeof tz !== 'string') return DEFAULT_FALLBACK_TIMEZONE;
+    const trimmed = tz.trim();
+    if (trimmed === 'Europe/Kiev' && isValidTimeZone('Europe/Kyiv')) return 'Europe/Kyiv';
+    if (isValidTimeZone(trimmed)) return trimmed;
+    if (trimmed === 'Europe/Kyiv' && isValidTimeZone('Europe/Kiev')) return 'Europe/Kiev';
+    return isValidTimeZone(DEFAULT_FALLBACK_TIMEZONE) ? DEFAULT_FALLBACK_TIMEZONE : 'UTC';
+  }
+
+  function detectSystemTimeFormat(sysLocale) {
+    try {
+      const opts = new Intl.DateTimeFormat(sysLocale, { hour: 'numeric' }).resolvedOptions();
+      if (typeof opts.hour12 === 'boolean') {
+        return opts.hour12 ? '12h' : '24h';
+      }
+    } catch (_) {}
+    return '24h';
+  }
+
+  function detectSystemDateFormat(sysLocale) {
+    try {
+      const sample = new Date(Date.UTC(2026, 10, 25, 12, 0, 0));
+      const parts = new Intl.DateTimeFormat(sysLocale, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        timeZone: 'UTC'
+      }).formatToParts(sample);
+
+      const order = [];
+      let sep = '.';
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        if (p.type === 'day' || p.type === 'month' || p.type === 'year') {
+          order.push(p.type);
+        } else if (p.type === 'literal' && order.length === 1) {
+          const lit = p.value.trim();
+          if (lit === '/' || lit === '.' || lit === '-') sep = lit;
+        }
+      }
+      const key = order.join('-');
+      if (key === 'year-month-day') return 'yyyy-mm-dd';
+      if (key === 'month-day-year') return 'mm/dd/yyyy';
+      if (key === 'day-month-year') return sep === '/' ? 'dd/mm/yyyy' : 'dd.mm.yyyy';
+    } catch (_) {}
+    return 'dd.mm.yyyy';
+  }
+
+  function detectSystemWeekStart(sysLocale) {
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.Locale === 'function') {
+        const loc = new Intl.Locale(sysLocale);
+        const info = typeof loc.getWeekInfo === 'function' ? loc.getWeekInfo() : loc.weekInfo;
+        if (info && typeof info.firstDay === 'number') {
+          return info.firstDay === 7 ? 'sunday' : 'monday';
+        }
+      }
+    } catch (_) {}
+    const parts = String(sysLocale || '').split(/[-_]/);
+    const region = parts.length > 1 ? parts[1].toUpperCase() : '';
+    const sundayRegions = ['US', 'CA', 'JP', 'BR', 'IL', 'PH', 'TW', 'MX', 'CO', 'ZA'];
+    if (sundayRegions.indexOf(region) !== -1) return 'sunday';
+    return 'monday';
+  }
+
+  function detectSystemRegionalDefaults() {
+    const sysLocale = getSystemLocaleString();
+    let tz = DEFAULT_FALLBACK_TIMEZONE;
+    try {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected) tz = normalizeTimeZoneId(detected);
+    } catch (_) {
+      tz = normalizeTimeZoneId(DEFAULT_FALLBACK_TIMEZONE);
+    }
+
+    return {
+      languageChoice: 'system',
+      timezone: tz,
+      timeFormat: detectSystemTimeFormat(sysLocale),
+      dateFormat: detectSystemDateFormat(sysLocale),
+      weekStart: detectSystemWeekStart(sysLocale),
+      notifyTimezoneChange: true,
+      fontSizePx: DEFAULT_FONT_SIZE_PX,
+      uiScale: DEFAULT_UI_SCALE
+    };
+  }
+
+  function computeOffsetMinutes(tzId, refDate) {
+    const d = refDate instanceof Date ? refDate : new Date();
+    if (tzId === 'UTC' || tzId === 'Etc/UTC' || tzId === 'Etc/GMT') return 0;
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: tzId,
+        timeZoneName: 'longOffset'
+      }).formatToParts(d);
+      const tzPart = parts.find(function (p) { return p.type === 'timeZoneName'; });
+      if (tzPart && tzPart.value) {
+        const m = tzPart.value.match(/GMT([+-])(\d{1,2}):?(\d{2})?/i);
+        if (m) {
+          const sign = m[1] === '-' ? -1 : 1;
+          const hrs = parseInt(m[2], 10) || 0;
+          const mins = parseInt(m[3] || '0', 10) || 0;
+          return sign * (hrs * 60 + mins);
+        }
+        if (/^GMT$/i.test(tzPart.value.trim()) || /^UTC$/i.test(tzPart.value.trim())) return 0;
+      }
+    } catch (_) {}
+
+    // Fallback via UTC vs local formatted parts
+    try {
+      const p = new Intl.DateTimeFormat('en-US', {
+        timeZone: tzId,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(d);
+      const map = {};
+      for (let i = 0; i < p.length; i++) map[p[i].type] = parseInt(p[i].value, 10);
+      const hr = map.hour === 24 ? 0 : map.hour;
+      const asUtc = Date.UTC(map.year, map.month - 1, map.day, hr, map.minute);
+      const origUtc = Date.UTC(
+        d.getUTCFullYear(),
+        d.getUTCMonth(),
+        d.getUTCDate(),
+        d.getUTCHours(),
+        d.getUTCMinutes()
+      );
+      return Math.round((asUtc - origUtc) / 60000);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function formatOffsetLabel(offsetMinutes) {
+    const sign = offsetMinutes < 0 ? '-' : '+';
+    const abs = Math.abs(offsetMinutes);
+    const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+    const mm = String(abs % 60).padStart(2, '0');
+    return 'UTC' + sign + hh + ':' + mm;
+  }
+
+  let cachedTimezones = null;
+
+  function getTimezoneList() {
+    if (cachedTimezones) return cachedTimezones;
+    const rawSet = new Set();
+    const now = new Date();
+
+    for (let i = 0; i < POPULAR_TIMEZONES.length; i++) {
+      const z = POPULAR_TIMEZONES[i];
+      if (isValidTimeZone(z)) rawSet.add(z);
+    }
+
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.supportedValuesOf === 'function') {
+        const supported = Intl.supportedValuesOf('timeZone');
+        for (let i = 0; i < supported.length; i++) {
+          const z = supported[i];
+          if (z === 'Europe/Kiev' && rawSet.has('Europe/Kyiv')) continue;
+          rawSet.add(z);
+        }
+      }
+    } catch (_) {}
+
+    const list = [];
+    rawSet.forEach(function (id) {
+      const offsetMinutes = computeOffsetMinutes(id, now);
+      const offsetLabel = formatOffsetLabel(offsetMinutes);
+      list.push({
+        id: id,
+        offsetMinutes: offsetMinutes,
+        offsetLabel: offsetLabel,
+        display: id + ' (' + offsetLabel + ')'
+      });
+    });
+
+    list.sort(function (a, b) {
+      if (a.offsetMinutes !== b.offsetMinutes) return a.offsetMinutes - b.offsetMinutes;
+      return a.id.localeCompare(b.id);
+    });
+
+    cachedTimezones = list;
+    return list;
+  }
+
+  function getTimezoneInfo(tzId) {
+    const norm = normalizeTimeZoneId(tzId);
+    const list = getTimezoneList();
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id === norm) return list[i];
+    }
+    const offsetMinutes = computeOffsetMinutes(norm, new Date());
+    const offsetLabel = formatOffsetLabel(offsetMinutes);
+    return { id: norm, offsetMinutes: offsetMinutes, offsetLabel: offsetLabel, display: norm + ' (' + offsetLabel + ')' };
+  }
+
+  function coerceDate(dateInput) {
+    if (dateInput instanceof Date && !isNaN(dateInput.getTime())) return dateInput;
+    if (typeof dateInput === 'number' && isFinite(dateInput)) return new Date(dateInput);
+    if (typeof dateInput === 'string') {
+      const trimmed = dateInput.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        const p = trimmed.split('-');
+        return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12, 0, 0));
+      }
+      if (/^\d{1,2}:\d{2}$/.test(trimmed)) {
+        const hm = trimmed.split(':');
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(hm[0]), Number(hm[1]), 0);
+      }
+      const parsed = new Date(trimmed);
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+    return new Date();
+  }
+
+  function formatTimeOnly(dateInput, prefs) {
+    const d = coerceDate(dateInput);
+    const p = prefs || {};
+    const tz = normalizeTimeZoneId(p.timezone || DEFAULT_FALLBACK_TIMEZONE);
+    const hour12 = p.timeFormat === '12h';
+    const localeTag = hour12 ? 'en-US' : getLocaleTagForLang(p.languageChoice || 'system');
+    try {
+      return new Intl.DateTimeFormat(localeTag, {
+        timeZone: tz,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: hour12
+      }).format(d);
+    } catch (_) {
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return hh + ':' + mm;
+    }
+  }
+
+  function formatDateOnly(dateInput, prefs) {
+    const d = coerceDate(dateInput);
+    const p = prefs || {};
+    const tz = normalizeTimeZoneId(p.timezone || DEFAULT_FALLBACK_TIMEZONE);
+    const fmt = p.dateFormat || 'dd.mm.yyyy';
+    let dd = '01';
+    let mm = '01';
+    let yyyy = '2026';
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(d);
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i].type === 'day') dd = parts[i].value.padStart(2, '0');
+        else if (parts[i].type === 'month') mm = parts[i].value.padStart(2, '0');
+        else if (parts[i].type === 'year') yyyy = parts[i].value;
+      }
+    } catch (_) {
+      dd = String(d.getDate()).padStart(2, '0');
+      mm = String(d.getMonth() + 1).padStart(2, '0');
+      yyyy = String(d.getFullYear());
+    }
+
+    if (fmt === 'dd/mm/yyyy') return dd + '/' + mm + '/' + yyyy;
+    if (fmt === 'mm/dd/yyyy') return mm + '/' + dd + '/' + yyyy;
+    if (fmt === 'yyyy-mm-dd') return yyyy + '-' + mm + '-' + dd;
+    return dd + '.' + mm + '.' + yyyy;
+  }
+
+  function formatDateTime(dateInput, prefs) {
+    return formatDateOnly(dateInput, prefs) + ', ' + formatTimeOnly(dateInput, prefs);
+  }
+
+  // =========================================================================
+  // Translations Dictionary: Russian (ru), Ukrainian (uk), English (en)
+  // =========================================================================
+
+  const DICT = {
+    ru: {
+      // Language names
+      'lang.system': 'Системный (авто)',
+      'lang.ru': 'Русский',
+      'lang.uk': 'Українська',
+      'lang.en': 'English',
+
+      // Topbar
+      'topbar.searchPlaceholder': 'Поиск задач, каналов, БЗ...',
+      'topbar.rolePrefix': 'Роль:',
+      'topbar.aiAgent': 'ИИ-Агент',
+      'topbar.themeToggle': 'Сменить тему',
+      'topbar.navTitle': 'Навигация',
+      'topbar.serverMenuTitle': 'Серверы и проекты CRM Laconio',
+      'topbar.diagnostics': 'Диагностика',
+      'topbar.newServer': 'Новый сервер',
+
+      // Sidebar
+      'nav.serverStatus': 'Состояние сервера',
+      'nav.obsidianGraph': 'Карта связей (Obsidian)',
+      'nav.chatHub': 'Чат и связь',
+      'nav.aiCorner': 'Уголок ИИ',
+      'nav.knowledgeBase': 'База знаний',
+      'nav.spaces': 'Пространства',
+      'nav.locks': 'Замки',
+      'nav.createSpace': 'Создать пространство',
+      'nav.boards': 'Доски',
+      'nav.chatShort': 'Чат',
+      'nav.graphShort': 'Граф',
+      'nav.serverShort': 'Сервер',
+      'nav.aiShort': 'ИИ',
+
+      // Views & Board
+      'view.board': 'Доска',
+      'view.list': 'Список',
+      'view.shareAndPerms': 'Поделиться и права',
+      'view.addTask': 'Задача',
+      'view.addTaskFull': 'Добавить задачу',
+      'filter.all': 'Все',
+      'filter.mcp': 'MCP',
+      'filter.aiReview': 'Ждут аппрув',
+      'status.backlog': 'Бэклог',
+      'status.in_progress': 'В работе',
+      'status.ai_review': 'На проверке (от ИИ)',
+      'status.done': 'Готово',
+      'status.aiReviewSub': 'Закрывает только разработчик',
+      'action.approve': 'Одобрить',
+      'action.approveAndClose': 'Одобрить и закрыть',
+      'action.rework': 'Доработать',
+
+      // Right Panel
+      'panel.aiAgent': 'ИИ-Агент',
+      'panel.teamChat': 'Чат команды',
+      'panel.run': 'Запустить',
+      'panel.send': 'Отправить',
+      'panel.agentPlaceholder': 'Спросите ИИ-агента или опишите правку сервера...',
+      'panel.chatPlaceholder': 'Написать в чат команды...',
+
+      // Profile & Settings Modal Tabs
+      'settings.title': 'Настройки пользователя',
+      'settings.tab.profile': 'Профиль',
+      'settings.tab.appearance': 'Язык и вид',
+      'settings.tab.voice': 'Голос и видео',
+      'settings.tab.chat': 'Текст и чат',
+
+      // Card 1: Font Size & Interface Scale
+      'settings.scale.title': 'Размер шрифта и интерфейса',
+      'settings.scale.subtitle': 'Настройте плотность и масштаб интерфейса под ваш экран (индивидуально для аккаунта).',
+      'settings.scale.fontSize': 'Размер шрифта',
+      'settings.scale.fontSizeHint': 'Базовый размер текста интерфейса (стандарт 13.5px).',
+      'settings.scale.uiScale': 'Масштаб интерфейса',
+      'settings.scale.uiScaleHint': 'Пропорционально изменяет панели, кнопки и карточки.',
+      'settings.scale.presetDefault': 'Стандарт',
+      'settings.scale.reset': 'Сбросить к стандарту',
+
+      // Card 2: Language & Region
+      'settings.region.title': 'Язык и регион',
+      'settings.region.subtitle': 'Настройте предпочтения языка и часового пояса для вашего профиля.',
+      'settings.region.language': 'Язык',
+      'settings.region.languageHint': 'Выберите язык интерфейса CRM Laconio.',
+      'settings.region.timezone': 'Часовой пояс',
+      'settings.region.timezoneHint': 'Используется для отображения времени сообщений, логов и событий.',
+      'settings.region.notifyTz': 'Уведомлять о смене часового пояса',
+      'settings.region.notifyTzHint': 'Показать уведомление, если системный часовой пояс устройства изменится.',
+      'settings.region.detectSystem': 'Определить по системе',
+
+      // Card 3: Time & Date Format
+      'settings.datetime.title': 'Формат времени и дат',
+      'settings.datetime.subtitle': 'Настройте отображение календаря, часов и дат в вашем интерфейсе.',
+      'settings.datetime.weekStart': 'Начало календарной недели',
+      'settings.datetime.weekStartHint': 'Какой день отображается первым в календарях и расписаниях.',
+      'settings.datetime.sunday': 'Воскресенье',
+      'settings.datetime.monday': 'Понедельник',
+      'settings.datetime.timeFormat': 'Формат времени',
+      'settings.datetime.timeFormatHint': 'Выберите 24-часовой или 12-часовой (AM/PM) формат часов.',
+      'settings.datetime.24h': '24-часовой',
+      'settings.datetime.12h': '12-часовой',
+      'settings.datetime.dateFormat': 'Формат даты',
+      'settings.datetime.dateFormatHint': 'Порядок отображения дня, месяца и года.',
+      'settings.datetime.preview': 'Превью даты и времени:',
+
+      // Common Modals & Actions
+      'common.save': 'Сохранить',
+      'common.saveChanges': 'Сохранить изменения',
+      'common.cancel': 'Отмена',
+      'common.close': 'Закрыть',
+      'common.create': 'Создать',
+      'common.delete': 'Удалить',
+      'common.edit': 'Редактировать',
+      'common.permissions': 'Права доступа',
+      'common.auditLog': 'Журнал действий',
+      'common.serverSettings': 'Настройка сервера',
+      'common.roles': 'Роли и права',
+      'common.channels': 'Каналы',
+      'common.members': 'Участники',
+
+      // Common Toasts
+      'toast.settingsSaved': 'Настройки профиля сохранены',
+      'toast.regionalApplied': 'Язык, масштаб и часовой пояс применены',
+      'toast.tzDetected': 'Определены системные региональные настройки',
+      'toast.taskApproved': 'Задача одобрена и переведена в «Готово»',
+      'toast.taskRework': 'Задача возвращена на доработку',
+      'toast.copied': 'Скопировано в буфер обмена'
+    },
+
+    uk: {
+      // Language names
+      'lang.system': 'Системна (авто)',
+      'lang.ru': 'Русский',
+      'lang.uk': 'Українська',
+      'lang.en': 'English',
+
+      // Topbar
+      'topbar.searchPlaceholder': 'Пошук завдань, каналів, БЗ...',
+      'topbar.rolePrefix': 'Роль:',
+      'topbar.aiAgent': 'ШІ-Агент',
+      'topbar.themeToggle': 'Змінити тему',
+      'topbar.navTitle': 'Навігація',
+      'topbar.serverMenuTitle': 'Сервери та проєкти CRM Laconio',
+      'topbar.diagnostics': 'Діагностика',
+      'topbar.newServer': 'Новий сервер',
+
+      // Sidebar
+      'nav.serverStatus': 'Стан сервера',
+      'nav.obsidianGraph': 'Карта зв’язків (Obsidian)',
+      'nav.chatHub': 'Чат і зв’язок',
+      'nav.aiCorner': 'Куточок ШІ',
+      'nav.knowledgeBase': 'База знань',
+      'nav.spaces': 'Простори',
+      'nav.locks': 'Замки',
+      'nav.createSpace': 'Створити простір',
+      'nav.boards': 'Дошки',
+      'nav.chatShort': 'Чат',
+      'nav.graphShort': 'Граф',
+      'nav.serverShort': 'Сервер',
+      'nav.aiShort': 'ШІ',
+
+      // Views & Board
+      'view.board': 'Дошка',
+      'view.list': 'Список',
+      'view.shareAndPerms': 'Поділитися і права',
+      'view.addTask': 'Завдання',
+      'view.addTaskFull': 'Додати завдання',
+      'filter.all': 'Усі',
+      'filter.mcp': 'MCP',
+      'filter.aiReview': 'Чекають апрув',
+      'status.backlog': 'Беклог',
+      'status.in_progress': 'У роботі',
+      'status.ai_review': 'На перевірці (від ШІ)',
+      'status.done': 'Готово',
+      'status.aiReviewSub': 'Закриває лише розробник',
+      'action.approve': 'Схвалити',
+      'action.approveAndClose': 'Схвалити і закрити',
+      'action.rework': 'На доопрацювання',
+
+      // Right Panel
+      'panel.aiAgent': 'ШІ-Агент',
+      'panel.teamChat': 'Чат команди',
+      'panel.run': 'Запустити',
+      'panel.send': 'Надіслати',
+      'panel.agentPlaceholder': 'Запитайте ШІ-агента або опишіть правку сервера...',
+      'panel.chatPlaceholder': 'Написати в чат команди...',
+
+      // Profile & Settings Modal Tabs
+      'settings.title': 'Налаштування користувача',
+      'settings.tab.profile': 'Профіль',
+      'settings.tab.appearance': 'Мова і вигляд',
+      'settings.tab.voice': 'Голос і відео',
+      'settings.tab.chat': 'Текст і чат',
+
+      // Card 1: Font Size & Interface Scale
+      'settings.scale.title': 'Розмір шрифту та інтерфейсу',
+      'settings.scale.subtitle': 'Налаштуйте щільність і масштаб інтерфейсу під ваш екран (індивідуально для акаунту).',
+      'settings.scale.fontSize': 'Розмір шрифту',
+      'settings.scale.fontSizeHint': 'Базовий розмір тексту інтерфейсу (стандарт 13.5px).',
+      'settings.scale.uiScale': 'Масштаб інтерфейсу',
+      'settings.scale.uiScaleHint': 'Пропорційно змінює панелі, кнопки та картки.',
+      'settings.scale.presetDefault': 'Стандарт',
+      'settings.scale.reset': 'Скинути до стандарту',
+
+      // Card 2: Language & Region
+      'settings.region.title': 'Мова та регіон',
+      'settings.region.subtitle': 'Налаштуйте вподобання мови та часового поясу для вашого профілю.',
+      'settings.region.language': 'Мова',
+      'settings.region.languageHint': 'Оберіть мову інтерфейсу CRM Laconio.',
+      'settings.region.timezone': 'Часовий пояс',
+      'settings.region.timezoneHint': 'Використовується для відображення часу повідомлень, логів і подій.',
+      'settings.region.notifyTz': 'Сповіщати про зміну часового поясу',
+      'settings.region.notifyTzHint': 'Показати сповіщення, якщо системний часовий пояс пристрою зміниться.',
+      'settings.region.detectSystem': 'Визначити за системою',
+
+      // Card 3: Time & Date Format
+      'settings.datetime.title': 'Формат часу і дат',
+      'settings.datetime.subtitle': 'Налаштуйте відображення календаря, годинника та дат у вашому інтерфейсі.',
+      'settings.datetime.weekStart': 'Початок календарного тижня',
+      'settings.datetime.weekStartHint': 'Який день відображається першим у календарях та розкладах.',
+      'settings.datetime.sunday': 'Неділя',
+      'settings.datetime.monday': 'Понеділок',
+      'settings.datetime.timeFormat': 'Формат часу',
+      'settings.datetime.timeFormatHint': 'Оберіть 24-годинний або 12-годинний (AM/PM) формат годинника.',
+      'settings.datetime.24h': '24-годинний',
+      'settings.datetime.12h': '12-годинний',
+      'settings.datetime.dateFormat': 'Формат дати',
+      'settings.datetime.dateFormatHint': 'Порядок відображення дня, місяця та року.',
+      'settings.datetime.preview': 'Попередній перегляд дати й часу:',
+
+      // Common Modals & Actions
+      'common.save': 'Зберегти',
+      'common.saveChanges': 'Зберегти зміни',
+      'common.cancel': 'Скасувати',
+      'common.close': 'Закрити',
+      'common.create': 'Створити',
+      'common.delete': 'Видалити',
+      'common.edit': 'Редагувати',
+      'common.permissions': 'Права доступу',
+      'common.auditLog': 'Журнал дій',
+      'common.serverSettings': 'Налаштування сервера',
+      'common.roles': 'Ролі та права',
+      'common.channels': 'Канали',
+      'common.members': 'Учасники',
+
+      // Common Toasts
+      'toast.settingsSaved': 'Налаштування профілю збережено',
+      'toast.regionalApplied': 'Мову, масштаб і часовий пояс застосовано',
+      'toast.tzDetected': 'Визначено системні регіональні налаштування',
+      'toast.taskApproved': 'Завдання схвалено та переведено в «Готово»',
+      'toast.taskRework': 'Завдання повернуто на доопрацювання',
+      'toast.copied': 'Скопійовано до буфера обміну'
+    },
+
+    en: {
+      // Language names
+      'lang.system': 'System (auto)',
+      'lang.ru': 'Русский',
+      'lang.uk': 'Українська',
+      'lang.en': 'English',
+
+      // Topbar
+      'topbar.searchPlaceholder': 'Search tasks, channels, wiki...',
+      'topbar.rolePrefix': 'Role:',
+      'topbar.aiAgent': 'AI Agent',
+      'topbar.themeToggle': 'Toggle theme',
+      'topbar.navTitle': 'Navigation',
+      'topbar.serverMenuTitle': 'CRM Laconio Servers & Projects',
+      'topbar.diagnostics': 'Diagnostics',
+      'topbar.newServer': 'New server',
+
+      // Sidebar
+      'nav.serverStatus': 'Server Status',
+      'nav.obsidianGraph': 'Link Graph (Obsidian)',
+      'nav.chatHub': 'Chat & Voice',
+      'nav.aiCorner': 'AI Corner',
+      'nav.knowledgeBase': 'Knowledge Base',
+      'nav.spaces': 'Spaces',
+      'nav.locks': 'Locks',
+      'nav.createSpace': 'Create space',
+      'nav.boards': 'Boards',
+      'nav.chatShort': 'Chat',
+      'nav.graphShort': 'Graph',
+      'nav.serverShort': 'Server',
+      'nav.aiShort': 'AI',
+
+      // Views & Board
+      'view.board': 'Board',
+      'view.list': 'List',
+      'view.shareAndPerms': 'Share & Permissions',
+      'view.addTask': 'Task',
+      'view.addTaskFull': 'Add task',
+      'filter.all': 'All',
+      'filter.mcp': 'MCP',
+      'filter.aiReview': 'Awaiting approval',
+      'status.backlog': 'Backlog',
+      'status.in_progress': 'In Progress',
+      'status.ai_review': 'AI Review',
+      'status.done': 'Done',
+      'status.aiReviewSub': 'Developer approval required',
+      'action.approve': 'Approve',
+      'action.approveAndClose': 'Approve & Close',
+      'action.rework': 'Rework',
+
+      // Right Panel
+      'panel.aiAgent': 'AI Agent',
+      'panel.teamChat': 'Team Chat',
+      'panel.run': 'Run',
+      'panel.send': 'Send',
+      'panel.agentPlaceholder': 'Ask the AI agent or describe a server change...',
+      'panel.chatPlaceholder': 'Message team chat...',
+
+      // Profile & Settings Modal Tabs
+      'settings.title': 'User Settings',
+      'settings.tab.profile': 'Profile',
+      'settings.tab.appearance': 'Language & View',
+      'settings.tab.voice': 'Voice & Video',
+      'settings.tab.chat': 'Text & Chat',
+
+      // Card 1: Font Size & Interface Scale
+      'settings.scale.title': 'Font Size & Interface Scale',
+      'settings.scale.subtitle': 'Customize text density and workspace scale for your screen (saved per account).',
+      'settings.scale.fontSize': 'Font size',
+      'settings.scale.fontSizeHint': 'Base UI font size (standard 13.5px).',
+      'settings.scale.uiScale': 'Interface scale',
+      'settings.scale.uiScaleHint': 'Proportionally scales panels, buttons, and cards.',
+      'settings.scale.presetDefault': 'Standard',
+      'settings.scale.reset': 'Reset to default',
+
+      // Card 2: Language & Region
+      'settings.region.title': 'Language & Region',
+      'settings.region.subtitle': 'Customize your language and timezone preferences.',
+      'settings.region.language': 'Language',
+      'settings.region.languageHint': 'Choose the display language for CRM Laconio.',
+      'settings.region.timezone': 'Time zone',
+      'settings.region.timezoneHint': 'Used for timestamps across chat, audit logs, and events.',
+      'settings.region.notifyTz': 'Notify me of time zone changes',
+      'settings.region.notifyTzHint': 'Show a notification if your device system time zone changes.',
+      'settings.region.detectSystem': 'Detect from system',
+
+      // Card 3: Time & Date Format
+      'settings.datetime.title': 'Time & Date Format',
+      'settings.datetime.subtitle': 'Choose how calendars, clocks, and dates appear in your workspace.',
+      'settings.datetime.weekStart': 'Start of the calendar week',
+      'settings.datetime.weekStartHint': 'Which day appears first in calendars and schedules.',
+      'settings.datetime.sunday': 'Sunday',
+      'settings.datetime.monday': 'Monday',
+      'settings.datetime.timeFormat': 'Time format',
+      'settings.datetime.timeFormatHint': 'Choose between 24-hour and 12-hour (AM/PM) clocks.',
+      'settings.datetime.24h': '24 hour',
+      'settings.datetime.12h': '12 hour',
+      'settings.datetime.dateFormat': 'Date format',
+      'settings.datetime.dateFormatHint': 'Order of day, month, and year across dates.',
+      'settings.datetime.preview': 'Live date & time preview:',
+
+      // Common Modals & Actions
+      'common.save': 'Save',
+      'common.saveChanges': 'Save changes',
+      'common.cancel': 'Cancel',
+      'common.close': 'Close',
+      'common.create': 'Create',
+      'common.delete': 'Delete',
+      'common.edit': 'Edit',
+      'common.permissions': 'Permissions',
+      'common.auditLog': 'Audit Log',
+      'common.serverSettings': 'Server Settings',
+      'common.roles': 'Roles & Permissions',
+      'common.channels': 'Channels',
+      'common.members': 'Members',
+
+      // Common Toasts
+      'toast.settingsSaved': 'Profile settings saved',
+      'toast.regionalApplied': 'Language, scale, and time zone applied',
+      'toast.tzDetected': 'System regional defaults detected',
+      'toast.taskApproved': 'Task approved and moved to Done',
+      'toast.taskRework': 'Task returned for rework',
+      'toast.copied': 'Copied to clipboard'
+    }
+  };
+
+  // Direct phrase lookup map for dynamic Russian strings rendered inside app.js
+  const PHRASE_MAP = {
+    uk: {
+      'Состояние сервера': 'Стан сервера',
+      'Состояние сервера и диагностика': 'Стан сервера та діагностика',
+      'Карта связей (Obsidian)': 'Карта зв’язків (Obsidian)',
+      'Чат и связь': 'Чат і зв’язок',
+      'Уголок ИИ': 'Куточок ШІ',
+      'База знаний': 'База знань',
+      'Пространства': 'Простори',
+      'ПРОСТРАНСТВА': 'ПРОСТОРИ',
+      'Замки': 'Замки',
+      'Навигация': 'Навігація',
+      'Доска': 'Дошка',
+      'Список': 'Список',
+      'Доски': 'Дошки',
+      'Чат': 'Чат',
+      'Граф': 'Граф',
+      'Сервер': 'Сервер',
+      'ИИ': 'ШІ',
+      'ИИ-Агент': 'ШІ-Агент',
+      'Чат команды': 'Чат команди',
+      'Бэклог': 'Беклог',
+      'В работе': 'У роботі',
+      'На проверке (от ИИ)': 'На перевірці (від ШІ)',
+      'Закрывает только разработчик': 'Закриває лише розробник',
+      'Готово': 'Готово',
+      'Все': 'Усі',
+      'Ждут аппрув': 'Чекають апрув',
+      'Поделиться и права': 'Поділитися і права',
+      'Задача': 'Завдання',
+      'Добавить задачу': 'Додати завдання',
+      'Новая задача': 'Нове завдання',
+      'Одобрить': 'Схвалити',
+      'Одобрить и закрыть': 'Схвалити і закрити',
+      'Доработать': 'Доопрацювати',
+      'Запустить': 'Запустити',
+      'Отправить': 'Надіслати',
+      'Сохранить': 'Зберегти',
+      'Сохранить изменения': 'Зберегти зміни',
+      'Отмена': 'Скасувати',
+      'Закрыть': 'Закрити',
+      'Создать': 'Створити',
+      'Удалить': 'Видалити',
+      'Редактировать': 'Редагувати',
+      'Права': 'Права',
+      'Права доступа': 'Права доступу',
+      'Настройки': 'Налаштування',
+      'Настройка сервера': 'Налаштування сервера',
+      'Журнал': 'Журнал',
+      'Журнал действий': 'Журнал дій',
+      'Канал': 'Канал',
+      'Каналы': 'Канали',
+      'Участники': 'Учасники',
+      'Профиль': 'Профіль',
+      'Язык и вид': 'Мова і вигляд',
+      'Голос и видео': 'Голос і відео',
+      'Текст и чат': 'Текст і чат',
+      'Роль:': 'Роль:',
+      'Симулятор роли (RBAC)': 'Симулятор ролі (RBAC)',
+      'Настроить и создать роли': 'Налаштувати та створити ролі',
+      'Серверы и проекты CRM Laconio': 'Сервери та проєкти CRM Laconio',
+      'Диагностика': 'Діагностика',
+      'Новый сервер': 'Новий сервер',
+      'Владелец': 'Власник',
+      'Партнёр': 'Партнер',
+      'Кодер': 'Кодер',
+      'Модератор': 'Модератор',
+      'Дизайнер': 'Дизайнер',
+      'Только просмотр': 'Лише перегляд',
+      'Комментирование': 'Коментування',
+      'Редактирование': 'Редагування',
+      'Нет доступа': 'Немає доступу',
+      'Вся карта': 'Уся карта',
+      'Только связи': 'Лише зв’язки',
+      'Древо путей': 'Дерево шляхів',
+      'Подзадачи': 'Підзавдання',
+      'Светлая': 'Світла',
+      'Инспектор': 'Інспектор',
+      'Войти в голос': 'Увійти в голос',
+      'Отключиться': 'Відключитися',
+      'Микрофон': 'Мікрофон',
+      'Звук': 'Звук',
+      'Экран': 'Екран',
+      'ИИ-конспект': 'ШІ-конспект'
+    },
+    en: {
+      'Состояние сервера': 'Server Status',
+      'Состояние сервера и диагностика': 'Server Status & Diagnostics',
+      'Карта связей (Obsidian)': 'Link Graph (Obsidian)',
+      'Чат и связь': 'Chat & Voice',
+      'Уголок ИИ': 'AI Corner',
+      'База знаний': 'Knowledge Base',
+      'Пространства': 'Spaces',
+      'ПРОСТРАНСТВА': 'SPACES',
+      'Замки': 'Locks',
+      'Навигация': 'Navigation',
+      'Доска': 'Board',
+      'Список': 'List',
+      'Доски': 'Boards',
+      'Чат': 'Chat',
+      'Граф': 'Graph',
+      'Сервер': 'Server',
+      'ИИ': 'AI',
+      'ИИ-Агент': 'AI Agent',
+      'Чат команды': 'Team Chat',
+      'Бэклог': 'Backlog',
+      'В работе': 'In Progress',
+      'На проверке (от ИИ)': 'AI Review',
+      'Закрывает только разработчик': 'Developer approval required',
+      'Готово': 'Done',
+      'Все': 'All',
+      'Ждут аппрув': 'Awaiting approval',
+      'Поделиться и права': 'Share & Permissions',
+      'Задача': 'Task',
+      'Добавить задачу': 'Add task',
+      'Новая задача': 'New task',
+      'Одобрить': 'Approve',
+      'Одобрить и закрыть': 'Approve & Close',
+      'Доработать': 'Rework',
+      'Запустить': 'Run',
+      'Отправить': 'Send',
+      'Сохранить': 'Save',
+      'Сохранить изменения': 'Save changes',
+      'Отмена': 'Cancel',
+      'Закрыть': 'Close',
+      'Создать': 'Create',
+      'Удалить': 'Delete',
+      'Редактировать': 'Edit',
+      'Права': 'Permissions',
+      'Права доступа': 'Permissions',
+      'Настройки': 'Settings',
+      'Настройка сервера': 'Server Settings',
+      'Журнал': 'Audit Log',
+      'Журнал действий': 'Audit Log',
+      'Канал': 'Channel',
+      'Каналы': 'Channels',
+      'Участники': 'Members',
+      'Профиль': 'Profile',
+      'Язык и вид': 'Language & View',
+      'Голос и видео': 'Voice & Video',
+      'Текст и чат': 'Text & Chat',
+      'Роль:': 'Role:',
+      'Симулятор роли (RBAC)': 'Role Simulator (RBAC)',
+      'Настроить и создать роли': 'Manage & Create Roles',
+      'Серверы и проекты CRM Laconio': 'CRM Laconio Servers & Projects',
+      'Диагностика': 'Diagnostics',
+      'Новый сервер': 'New server',
+      'Владелец': 'Owner',
+      'Партнёр': 'Partner',
+      'Кодер': 'Developer',
+      'Модератор': 'Moderator',
+      'Дизайнер': 'Designer',
+      'Только просмотр': 'View only',
+      'Комментирование': 'Comment',
+      'Редактирование': 'Edit',
+      'Нет доступа': 'No access',
+      'Вся карта': 'Full Graph',
+      'Только связи': 'Connections Only',
+      'Древо путей': 'Path Tree',
+      'Подзадачи': 'Subtasks',
+      'Светлая': 'Light',
+      'Инспектор': 'Inspector',
+      'Войти в голос': 'Join Voice',
+      'Отключиться': 'Disconnect',
+      'Микрофон': 'Microphone',
+      'Звук': 'Audio',
+      'Экран': 'Screen',
+      'ИИ-конспект': 'AI Summary'
+    }
+  };
+
+  function t(key, lang, params) {
+    const resolved = resolveLanguage(lang);
+    const table = DICT[resolved] || DICT.ru;
+    let str = (table && Object.prototype.hasOwnProperty.call(table, key))
+      ? table[key]
+      : (Object.prototype.hasOwnProperty.call(DICT.ru, key) ? DICT.ru[key] : key);
+
+    if (params && typeof params === 'object') {
+      Object.keys(params).forEach(function (pk) {
+        str = str.replace(new RegExp('\\{' + pk + '\\}', 'g'), String(params[pk]));
+      });
+    }
+    return str;
+  }
+
+  function translateUiPhrase(text, lang) {
+    if (text === null || text === undefined) return '';
+    const raw = String(text);
+    const resolved = resolveLanguage(lang);
+    if (resolved === 'ru') return raw;
+    const map = PHRASE_MAP[resolved];
+    if (!map) return raw;
+    if (Object.prototype.hasOwnProperty.call(map, raw)) return map[raw];
+    const trimmed = raw.trim();
+    if (Object.prototype.hasOwnProperty.call(map, trimmed)) {
+      return raw.replace(trimmed, map[trimmed]);
+    }
+    return raw;
+  }
+
+  window.CRM_LOCALE = {
+    DEFAULT_FALLBACK_TIMEZONE: DEFAULT_FALLBACK_TIMEZONE,
+    DEFAULT_FONT_SIZE_PX: DEFAULT_FONT_SIZE_PX,
+    DEFAULT_UI_SCALE: DEFAULT_UI_SCALE,
+    SUPPORTED_LANGUAGES: SUPPORTED_LANGUAGES,
+    DATE_FORMATS: DATE_FORMATS,
+    DICT: DICT,
+    resolveLanguage: resolveLanguage,
+    getLocaleTagForLang: getLocaleTagForLang,
+    normalizeTimeZoneId: normalizeTimeZoneId,
+    detectSystemRegionalDefaults: detectSystemRegionalDefaults,
+    getTimezoneList: getTimezoneList,
+    getTimezoneInfo: getTimezoneInfo,
+    formatTimeOnly: formatTimeOnly,
+    formatDateOnly: formatDateOnly,
+    formatDateTime: formatDateTime,
+    t: t,
+    translateUiPhrase: translateUiPhrase
+  };
+})();

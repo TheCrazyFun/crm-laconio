@@ -69,7 +69,7 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input id="global-search-input" type="search" placeholder="Поиск: каналы #, задачи, вики, интерфейс..." autocomplete="off" />
+            <input id="global-search-input" type="search" data-i18n-placeholder="topbar.searchPlaceholder" placeholder="Поиск: каналы #, задачи, вики, интерфейс..." autocomplete="off" />
             <kbd id="global-search-kbd" class="cu-kbd" title="Открыть быстрый поиск и переходы (Ctrl + K)">Ctrl + K</kbd>
           </div>
           <div id="global-search-popover" class="cu-popover cu-search-popover hidden" role="listbox" aria-label="Быстрый поиск CRM Laconio"></div>
@@ -88,7 +88,7 @@
         <div class="popover-anchor">
           <button id="role-dropdown-btn" class="cu-top-btn cu-role-trigger" type="button" aria-expanded="false">
             <span id="role-trigger-dot" class="role-dot"></span>
-            <span class="cu-role-prefix">Роль:</span>
+            <span class="cu-role-prefix" data-i18n="topbar.rolePrefix">Роль:</span>
             <span id="role-trigger-name">Владелец</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <polyline points="6 9 12 15 18 9"></polyline>
@@ -106,7 +106,7 @@
 
         <button id="toggle-right-panel-btn" class="cu-top-btn cu-brain-btn active" type="button" title="Открыть или скрыть ИИ-Агент Antigravity">
           <span class="cu-sparkle-grad">✦</span>
-          <span>ИИ-Агент</span>
+          <span data-i18n="topbar.aiAgent">ИИ-Агент</span>
         </button>
       </div>
     </header>
@@ -118,7 +118,7 @@
       <!-- Left CRM-локонио Sidebar (252px) -->
       <aside class="cu-sidebar" aria-label="Навигация рабочего пространства">
         <div class="cu-mobile-sidebar-bar">
-          <span class="cu-mobile-sidebar-title">Навигация</span>
+          <span class="cu-mobile-sidebar-title" data-i18n="topbar.navTitle">Навигация</span>
           <button id="mobile-sidebar-close-btn" class="cu-icon-btn" type="button" aria-label="Закрыть навигацию" title="Закрыть">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -132,11 +132,11 @@
         <div class="cu-sidebar-divider"></div>
 
         <div class="cu-spaces-header">
-          <span class="cu-section-label">Пространства</span>
+          <span class="cu-section-label" data-i18n="nav.spaces">Пространства</span>
           <div class="cu-spaces-header-actions">
             <label class="cu-locks-toggle" title="Показывать закрытые ветки с иконкой замка">
               <input id="show-locked-toggle" type="checkbox" checked />
-              <span>Замки</span>
+              <span data-i18n="nav.locks">Замки</span>
             </label>
             <button id="create-space-btn" class="cu-icon-btn cu-add-space-btn" type="button" title="Создать пространство">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
@@ -168,10 +168,10 @@
           <div class="cu-brain-tabs" role="tablist">
             <button class="cu-brain-tab active" data-right-tab="agent" type="button">
               <span class="cu-sparkle-grad">✦</span>
-              <span>ИИ-Агент</span>
+              <span data-i18n="panel.aiAgent">ИИ-Агент</span>
             </button>
             <button class="cu-brain-tab" data-right-tab="chat" type="button">
-              <span>Чат команды</span>
+              <span data-i18n="panel.teamChat">Чат команды</span>
               <span id="chat-tab-count" class="cu-tab-badge">6</span>
             </button>
           </div>
@@ -204,8 +204,8 @@
             <div id="agent-scenarios-list" class="cu-sparkle-chips"></div>
             <form id="agent-form" class="cu-composer-form">
               <div class="cu-composer-wrap">
-                <textarea id="agent-input" rows="2" placeholder="Поручите задачу локальному серверу или БЗ..."></textarea>
-                <button id="agent-send-btn" class="btn btn-primary btn-sm" type="submit">Запустить</button>
+                <textarea id="agent-input" rows="2" data-i18n-placeholder="panel.agentPlaceholder" placeholder="Поручите задачу локальному серверу или БЗ..."></textarea>
+                <button id="agent-send-btn" class="btn btn-primary btn-sm" type="submit" data-i18n="panel.run">Запустить</button>
               </div>
             </form>
           </div>
@@ -218,8 +218,8 @@
           <div class="cu-brain-dock">
             <form id="panel-chat-form" class="cu-composer-form">
               <div class="cu-composer-wrap">
-                <input id="panel-chat-input" type="text" placeholder="Написать команде..." />
-                <button id="panel-chat-send-btn" class="btn btn-primary btn-sm" type="submit">Отправить</button>
+                <input id="panel-chat-input" type="text" data-i18n-placeholder="panel.chatPlaceholder" placeholder="Написать команде..." />
+                <button id="panel-chat-send-btn" class="btn btn-primary btn-sm" type="submit" data-i18n="panel.send">Отправить</button>
               </div>
             </form>
           </div>
@@ -241,6 +241,7 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="./emojis.js"></script>
+  <script src="./i18n.js"></script>
   <script src="./data.js"></script>
   <script src="./app.js"></script>
 </body>
