@@ -4353,3 +4353,504 @@ body.compact-cards .ai-task-card {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Universal Right-Click Context Menu (#context-menu)
+   ========================================================================== */
+
+.ctx-menu {
+  position: fixed;
+  min-width: 224px;
+  max-width: 286px;
+  max-height: calc(100vh - 20px);
+  overflow-y: auto;
+  background: var(--bg-popover);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  z-index: 260;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  user-select: none;
+}
+
+.ctx-menu.hidden {
+  display: none;
+}
+
+.ctx-head {
+  padding: 4px 8px 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctx-sep {
+  height: 1px;
+  background: var(--border-hairline);
+  margin: 4px 4px;
+}
+
+.ctx-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6.5px 9px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.ctx-item:hover:not(:disabled) {
+  background: var(--cu-purple-soft);
+  color: var(--cu-purple-text);
+}
+
+.ctx-item.is-danger {
+  color: var(--cu-red-text);
+}
+
+.ctx-item.is-danger:hover:not(:disabled) {
+  background: var(--cu-red-soft);
+  color: var(--cu-red-text);
+}
+
+.ctx-item:disabled,
+.ctx-item.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ctx-item-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.ctx-item:hover:not(:disabled) .ctx-item-icon {
+  color: currentColor;
+}
+
+.ctx-item.is-danger .ctx-item-icon {
+  color: var(--cu-red);
+}
+
+.ctx-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-sub-badge {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ctx-pills-group {
+  padding: 4px 6px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ctx-pills-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0 2px;
+}
+
+.ctx-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ctx-pill {
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border-radius: 5px;
+  padding: 3px 6.5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.ctx-pill:hover {
+  border-color: var(--cu-purple);
+  color: var(--text-primary);
+}
+
+.ctx-pill.active {
+  background: var(--cu-purple-soft);
+  border-color: var(--cu-purple);
+  color: var(--cu-purple-text);
+}
+
+/* ==========================================================================
+   4-Level Hierarchy (Direct Lists + Expandable Subtasks in List View)
+   ========================================================================== */
+
+.tree-direct-list {
+  padding-left: 16px;
+}
+
+.cu-list-subtasks-row {
+  padding: 5px 14px 8px 42px;
+  background: var(--bg-subtle);
+  border-top: 1px dashed var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cu-list-subtask-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cu-list-subtask-item:hover {
+  background: var(--bg-hover);
+}
+
+/* ==========================================================================
+   Discord Granular Channel RBAC Matrix (Roles + Specific Users, 3-State)
+   ========================================================================== */
+
+.rbac-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.rbac-tab-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.rbac-tab-btn.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09);
+}
+
+.discord-rbac-split {
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 12px;
+  min-height: 290px;
+}
+
+.discord-rbac-entities {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  max-height: 360px;
+}
+
+.discord-rbac-entity-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6.5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.discord-rbac-entity-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.discord-rbac-entity-btn.active {
+  background: var(--cu-purple-soft);
+  color: var(--cu-purple-text);
+}
+
+.discord-perm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+.discord-perm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.discord-perm-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.discord-perm-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.discord-perm-group {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tri-switch {
+  display: inline-flex;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tri-btn {
+  width: 26px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tri-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tri-btn.is-deny {
+  background: var(--cu-red);
+  color: #ffffff;
+}
+
+.tri-btn.is-inherit {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tri-btn.is-allow {
+  background: var(--cu-green);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   Voice Moderation Badges & Mini-Actions
+   ========================================================================== */
+
+.ch-mod-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--cu-red-soft);
+  color: var(--cu-red-text);
+  font-weight: 700;
+}
+
+.ch-voice-pill-mod {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 3px;
+}
+
+.ch-voice-pill-mod button {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.ch-voice-pill-mod button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.ch-voice-pill-mod button.is-active {
+  background: var(--cu-red-soft);
+  color: var(--cu-red-text);
+}
+
+/* ==========================================================================
+   Discord-Style Multi-Tab Settings Modal (Profile, Voice & Audio, Text & Chat)
+   ========================================================================== */
+
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.settings-tab-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.settings-tab-btn.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09);
+}
+
+.audio-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.audio-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--cu-purple);
+}
+
+.audio-slider-val {
+  min-width: 44px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.mic-test-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mic-vu-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--border-card);
+  overflow: hidden;
+  position: relative;
+}
+
+.mic-vu-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #22c55e 0%, #eab308 72%, #ef4444 100%);
+  transition: width 0.09s linear;
+}
+
+/* Chat Density Compact Mode */
+.chat-density-compact .chat-msg-card {
+  padding: 5px 10px;
+  gap: 3px;
+}
+
+.chat-density-compact .chat-text {
+  font-size: 12px;
+  line-height: 1.38;
+}
+
+.chat-density-compact .chat-messages-scroll {
+  gap: 4px;
+}
+
+@media (max-width: 720px) {
+  .discord-rbac-split {
+    grid-template-columns: 1fr;
+  }
+}

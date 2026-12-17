@@ -190,6 +190,24 @@
         userOverrides: [
           { userId: "u-dmitry", access: "comment" }
         ],
+        lists: [
+          {
+            id: "list-rpg-sprint",
+            name: "Спринт и релизы",
+            type: "dev-board",
+            icon: "rocket",
+            badge: "Спринт",
+            description: "Прямой лист спринта и релизов без вложенной папки — задачи текущего патча Laconio RPG.",
+            permissions: {
+              owner: "edit",
+              partner: "comment",
+              coder: "edit",
+              designer: "view",
+              moderator: "none"
+            },
+            userOverrides: []
+          }
+        ],
         folders: [
           {
             id: "f-dev-tasks",
@@ -202,7 +220,7 @@
               moderator: "none"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-dev-board",
                 name: "Борда разработчиков",
@@ -265,7 +283,7 @@
               moderator: "none"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-team-chat",
                 name: "Чат команды и Antigravity",
@@ -319,7 +337,7 @@
               moderator: "view"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-kb-factories",
                 name: "Заводы крафта и рецепты",
@@ -369,7 +387,7 @@
               moderator: "comment"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-kb-events",
                 name: "Ивенты и история",
@@ -439,7 +457,7 @@
               moderator: "comment"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-design-board",
                 name: "Задачи дизайна и арен",
@@ -510,7 +528,7 @@
               moderator: "edit"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-mod-tickets",
                 name: "Жалобы и тикеты баланса",
@@ -825,7 +843,8 @@
         description: "При любом коммите в plugins/Factories/recipes.yml локальный агент автоматически обновляет markdown-таблицу в БЗ и дописывает строку в журнал авто-обновлений.",
         status: "done",
         priority: "high",
-        branchId: "b-dev-board",
+        branchId: "list-rpg-sprint",
+        listId: "list-rpg-sprint",
         spaceId: "dev",
         source: "human",
         assigneeId: "u-sergey",
@@ -910,6 +929,49 @@
           }
         ],
         linkedKbIds: ["kb-event-harvest", "kb-cooking"]
+      },
+      {
+        id: "dev-110",
+        code: "DEV-110",
+        title: "Релиз патча v2.4.2: баланс титана и хотфикс Пресса Т2",
+        description: "Сводный релизный чеклист текущего спринта: собрать утверждённые правки DEV-101 и DEV-104, прогнать смоук-тест на localhost:25565 и выкатить ченджлог.",
+        status: "in_progress",
+        priority: "high",
+        branchId: "list-rpg-sprint",
+        listId: "list-rpg-sprint",
+        spaceId: "dev",
+        source: "human",
+        assigneeId: "u-alexey",
+        aiProposal: null,
+        permissions: {
+          owner: "edit",
+          partner: "comment",
+          coder: "edit",
+          designer: "view",
+          moderator: "view"
+        },
+        userOverrides: [],
+        tags: ["релиз", "спринт", "v2.4.2"],
+        subtasks: [
+          {
+            id: "st-110-1",
+            code: "DEV-110.1",
+            title: "Проверить аппрув DEV-104 и DEV-101 перед сборкой",
+            done: false,
+            assigneeId: "u-ivan",
+            linkedKbId: "kb-factories"
+          },
+          {
+            id: "st-110-2",
+            code: "DEV-110.2",
+            title: "Опубликовать ченджлог патча для комьюнити",
+            done: false,
+            assigneeId: "u-maksim",
+            linkedKbId: "kb-concept"
+          }
+        ],
+        comments: [],
+        linkedKbIds: ["kb-factories", "kb-concept"]
       }
     ],
 
@@ -1582,7 +1644,7 @@
           moderator: "comment"
         },
         userOverrides: [],
-        activeVoiceUserIds: ["u-alexey", "u-ivan"],
+        activeVoiceUserIds: [],
         messages: [
           {
             id: "ch-rpg-v-staff-m1",
@@ -1619,7 +1681,7 @@
           moderator: "none"
         },
         userOverrides: [],
-        activeVoiceUserIds: ["u-sergey"],
+        activeVoiceUserIds: [],
         messages: [
           {
             id: "ch-rpg-v-dev-m1",
@@ -2311,6 +2373,24 @@
           moderator: "none"
         },
         userOverrides: [],
+        lists: [
+          {
+            id: "list-an-wipe",
+            name: "Подготовка к вайпу #8",
+            type: "dev-board",
+            icon: "rocket",
+            badge: "Вайп",
+            description: "Прямой лист подготовки к новому вайпу Laconio Anarchy PvP.",
+            permissions: {
+              owner: "edit",
+              partner: "comment",
+              coder: "edit",
+              designer: "view",
+              moderator: "comment"
+            },
+            userOverrides: []
+          }
+        ],
         folders: [
           {
             id: "f-an-tasks",
@@ -2323,7 +2403,7 @@
               moderator: "none"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-an-dev-board",
                 name: "Борда PvP-разработки",
@@ -2386,7 +2466,7 @@
               moderator: "none"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-an-chat",
                 name: "Штаб Laconio PvP",
@@ -2436,7 +2516,7 @@
               moderator: "view"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-an-kb-raids",
                 name: "Механика рейдов и щитов",
@@ -2524,7 +2604,7 @@
               moderator: "edit"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-an-mod-board",
                 name: "Тикеты и античит-логи",
@@ -3046,7 +3126,7 @@
           moderator: "comment"
         },
         userOverrides: [],
-        activeVoiceUserIds: ["u-sergey", "u-maksim"],
+        activeVoiceUserIds: [],
         messages: [
           {
             id: "ch-an-v-staff-m1",
@@ -3539,6 +3619,24 @@
           moderator: "comment"
         },
         userOverrides: [],
+        lists: [
+          {
+            id: "list-mg-cup",
+            name: "Сетка кубка выходного дня",
+            type: "dev-board",
+            icon: "trophy",
+            badge: "Кубок",
+            description: "Прямой лист задач субботнего турнира BedWars.",
+            permissions: {
+              owner: "edit",
+              partner: "comment",
+              coder: "edit",
+              designer: "edit",
+              moderator: "comment"
+            },
+            userOverrides: []
+          }
+        ],
         folders: [
           {
             id: "f-mg-dev",
@@ -3551,7 +3649,7 @@
               moderator: "comment"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-mg-dev-board",
                 name: "Борда мини-игр",
@@ -3633,7 +3731,7 @@
               moderator: "view"
             },
             userOverrides: [],
-            branches: [
+            lists: [
               {
                 id: "b-mg-kb-bedwars",
                 name: "Конструктор арен BedWars",
@@ -4050,7 +4148,7 @@
           moderator: "comment"
         },
         userOverrides: [],
-        activeVoiceUserIds: ["u-alina"],
+        activeVoiceUserIds: [],
         messages: [
           {
             id: "ch-mg-v-m1",
@@ -4410,8 +4508,60 @@
         notifyAiApproval: true,
         notifyChatSound: true,
         compactCards: false
+      },
+      voiceSettings: {
+        inputDevice: "default-quadcast",
+        outputDevice: "default-dt770",
+        inputVolume: 100,
+        outputVolume: 100,
+        inputMode: "vad",
+        pttKey: "KeyV",
+        pttDelayMs: 200,
+        sensitivityDb: -54,
+        autoSensitivity: true,
+        noiseSuppression: "krisp",
+        echoCancellation: true,
+        autoGainControl: true,
+        bitrateKbps: 96,
+        confirmDisconnect: false
+      },
+      chatSettings: {
+        displayDensity: "cozy",
+        showEmbeds: true,
+        enterToSend: true,
+        notifyLevel: "mentions",
+        voiceSounds: true
       }
     },
+
+    audioDevices: {
+      inputs: [
+        { id: "default-quadcast", label: "По умолчанию (HyperX QuadCast S)" },
+        { id: "shure-mv7", label: "Shure MV7 USB Podcast Microphone" },
+        { id: "rode-nt", label: "Rode NT-USB Mini" },
+        { id: "system-mic", label: "Встроенный микрофон (Realtek Audio)" }
+      ],
+      outputs: [
+        { id: "default-dt770", label: "По умолчанию (Beyerdynamic DT 770 Pro)" },
+        { id: "airpods-pro", label: "AirPods Pro (Bluetooth Stereo)" },
+        { id: "focusrite-2i2", label: "Focusrite Scarlett 2i2 Line Out" },
+        { id: "monitor-speakers", label: "Динамики монитора (NVIDIA HD Audio)" }
+      ]
+    },
+
+    discordPermissionDefs: [
+      { id: "viewChannel", category: "general", label: "Просмотр канала", description: "Видеть канал и историю сообщений" },
+      { id: "sendMessages", category: "text", label: "Отправка сообщений", description: "Писать сообщения в текстовый чат канала" },
+      { id: "manageMessages", category: "text", label: "Управление и удаление сообщений", description: "Удалять и закреплять сообщения других участников" },
+      { id: "mentionAll", category: "text", label: "Упоминания @all / @role", description: "Упоминать всех участников канала или роли" },
+      { id: "manageChannel", category: "general", label: "Управление каналом и правами", description: "Редактировать название, тему и права доступа" },
+      { id: "connect", category: "voice", label: "Подключение к голосу", description: "Подключаться к голосовой комнате" },
+      { id: "speak", category: "voice", label: "Говорить в голосе", description: "Передавать звук с микрофона в голосовой комнате" },
+      { id: "muteMembers", category: "voice", label: "Мутить участников (Server Mute)", description: "Отключать микрофон участникам ниже по рангу" },
+      { id: "deafenMembers", category: "voice", label: "Глушить участников (Server Deafen)", description: "Отключать звук участникам ниже по рангу" },
+      { id: "kickMembers", category: "voice", label: "Выгонять / перемещать из голоса", description: "Отключать или перемещать участников между голосовыми каналами" },
+      { id: "streamScreen", category: "voice", label: "Демонстрация экрана", description: "Транслировать экран и окна игры в голосе" }
+    ],
 
     roles: [
       {
@@ -4419,6 +4569,7 @@
         name: "Владелец",
         color: "#f59e0b",
         badge: "OWNER",
+        rank: 100,
         isOwner: true,
         description: "Полный доступ ко всем пространствам, правам доступа, репозиторию сервера и одобрению задач."
       },
@@ -4427,6 +4578,7 @@
         name: "Партнёр",
         color: "#a855f7",
         badge: "PARTNER",
+        rank: 80,
         isOwner: false,
         description: "Выборочный доступ: управление комьюнити и хроникой, комментирование разработки и экономики."
       },
@@ -4435,6 +4587,7 @@
         name: "Кодер",
         color: "#38bdf8",
         badge: "DEV",
+        rank: 60,
         isOwner: false,
         description: "Полный доступ к разработке, локальному серверу, MCP и ИИ-агентам. Просмотр дизайна и жалоб."
       },
@@ -4443,6 +4596,7 @@
         name: "Дизайнер",
         color: "#ec4899",
         badge: "DESIGN",
+        rank: 40,
         isOwner: false,
         description: "Полный доступ к дизайну и ивентам, комментирование механик. Нет доступа к конфигам сервера и жалобам."
       },
@@ -4451,6 +4605,7 @@
         name: "Модератор",
         color: "#10b981",
         badge: "MOD",
+        rank: 50,
         isOwner: false,
         description: "Полный доступ к жалобам, тикетам и комьюнити, просмотр механик. Скрыты бэкенд-ветки и ИИ-борда."
       }
@@ -4641,6 +4796,7 @@
     serverAnalytics: srvLaconioRpg.serverAnalytics,
     futureConcepts: srvLaconioRpg.futureConcepts,
     obsidianLinks: srvLaconioRpg.obsidianLinks,
+    voiceModerationState: { mutedUserIds: [], deafenedUserIds: [] },
     spaces: srvLaconioRpg.spaces,
     devTasks: srvLaconioRpg.devTasks,
     aiTasks: srvLaconioRpg.aiTasks,
@@ -4649,4 +4805,126 @@
     chatChannels: srvLaconioRpg.chatChannels,
     agentDemoScenarios: srvLaconioRpg.agentDemoScenarios
   };
+
+  // Normalize all 3 servers: 4-level hierarchy (space.lists, folder.lists, task.listId),
+  // clean empty voice channels, voiceModerationState, and full Discord granular channel permissions
+  function buildDiscordPermsForChannel(ch) {
+    var perms = ch.permissions || {};
+    var out = {};
+    var roleKeys = ["owner", "partner", "coder", "designer", "moderator"];
+    roleKeys.forEach(function (rid) {
+      var lvl = perms[rid] || "none";
+      var canView = lvl !== "none";
+      var canWrite = lvl === "edit" || lvl === "comment";
+      var isManage = lvl === "edit";
+      if (rid === "owner") {
+        out[rid] = {
+          viewChannel: true,
+          sendMessages: true,
+          manageMessages: true,
+          mentionAll: true,
+          manageChannel: true,
+          connect: true,
+          speak: true,
+          muteMembers: true,
+          deafenMembers: true,
+          kickMembers: true,
+          streamScreen: true
+        };
+      } else if (rid === "partner") {
+        out[rid] = {
+          viewChannel: canView,
+          sendMessages: canWrite,
+          manageMessages: isManage,
+          mentionAll: canWrite,
+          manageChannel: isManage,
+          connect: canView,
+          speak: canWrite,
+          muteMembers: canView && (!ch.isPrivate || canWrite),
+          deafenMembers: isManage,
+          kickMembers: canView && (!ch.isPrivate || canWrite),
+          streamScreen: canWrite
+        };
+      } else if (rid === "moderator") {
+        var modChannel = !ch.isPrivate || ch.id.indexOf("mod") !== -1 || ch.id.indexOf("anticheat") !== -1 || ch.id.indexOf("events") !== -1;
+        out[rid] = {
+          viewChannel: canView,
+          sendMessages: canWrite,
+          manageMessages: canView && modChannel,
+          mentionAll: canWrite && modChannel,
+          manageChannel: isManage,
+          connect: canView,
+          speak: canWrite,
+          muteMembers: canView && modChannel,
+          deafenMembers: canView && modChannel,
+          kickMembers: canView && modChannel,
+          streamScreen: canWrite
+        };
+      } else if (rid === "coder") {
+        out[rid] = {
+          viewChannel: canView,
+          sendMessages: canWrite,
+          manageMessages: isManage && ch.id.indexOf("dev") !== -1,
+          mentionAll: isManage,
+          manageChannel: isManage && ch.id.indexOf("dev") !== -1,
+          connect: canView,
+          speak: canWrite,
+          muteMembers: false,
+          deafenMembers: false,
+          kickMembers: false,
+          streamScreen: canWrite
+        };
+      } else {
+        // designer
+        out[rid] = {
+          viewChannel: canView,
+          sendMessages: canWrite,
+          manageMessages: isManage && ch.id.indexOf("design") !== -1,
+          mentionAll: isManage,
+          manageChannel: isManage && ch.id.indexOf("design") !== -1,
+          connect: canView,
+          speak: canWrite,
+          muteMembers: false,
+          deafenMembers: false,
+          kickMembers: false,
+          streamScreen: canWrite
+        };
+      }
+    });
+    return out;
+  }
+
+  window.ORGANIZER_DATA.servers.forEach(function (srv) {
+    srv.voiceModerationState = { mutedUserIds: [], deafenedUserIds: [] };
+    (srv.spaces || []).forEach(function (sp) {
+      if (!Array.isArray(sp.lists)) sp.lists = [];
+      (sp.folders || []).forEach(function (f) {
+        if (!Array.isArray(f.lists)) f.lists = [];
+      });
+    });
+    (srv.devTasks || []).forEach(function (t) {
+      if (!t.listId) t.listId = t.branchId;
+      if (!t.branchId) t.branchId = t.listId;
+    });
+    (srv.chatChannels || []).forEach(function (ch) {
+      ch.activeVoiceUserIds = [];
+      ch.discordPerms = buildDiscordPermsForChannel(ch);
+      if (!Array.isArray(ch.discordUserOverrides)) {
+        ch.discordUserOverrides = [];
+      }
+      // Realistic example user overrides for Discord per-user RBAC demo
+      if (ch.id === "ch-rpg-v-dev") {
+        ch.discordUserOverrides.push({
+          userId: "u-ivan",
+          perms: { muteMembers: true, kickMembers: true, manageChannel: true }
+        });
+      } else if (ch.id === "ch-rpg-dev") {
+        ch.discordUserOverrides.push({
+          userId: "u-dmitry",
+          perms: { viewChannel: true, sendMessages: true }
+        });
+      }
+    });
+  });
+  window.ORGANIZER_DATA.voiceModerationState = srvLaconioRpg.voiceModerationState;
 })();

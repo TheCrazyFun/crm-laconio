@@ -67,6 +67,15 @@
 
     aiModelsFlat: flatModelsInit,
     aiFeatureToggles: JSON.parse(JSON.stringify(RAW.aiFeatureToggles || [])),
+    discordPermissionDefs: JSON.parse(JSON.stringify(RAW.discordPermissionDefs || [])),
+    audioDevices: JSON.parse(
+      JSON.stringify(
+        RAW.audioDevices || {
+          inputs: [{ id: 'default-quadcast', label: 'По умолчанию (HyperX QuadCast S)' }],
+          outputs: [{ id: 'default-dt770', label: 'По умолчанию (Beyerdynamic DT 770 Pro)' }]
+        }
+      )
+    ),
     spaceIconPresets: JSON.parse(JSON.stringify(RAW.spaceIconPresets || [])),
     spaceColorPresets: JSON.parse(
       JSON.stringify(
@@ -102,6 +111,7 @@
     expandedSpaceId: 'dev',
     collapsedFolders: new Set(),
     collapsedListGroups: new Set(),
+    expandedListTaskIds: new Set(),
     showLockedItems: true,
 
     // Popovers & Quick Switcher Search
@@ -151,8 +161,42 @@
     agentBusy: false,
     googleAuthLoading: false,
 
-    modal: null
+    modal: null,
+    contextMenu: null,
+    micTestActive: false,
+    pttListening: false
   };
+
+  // Ensure voiceSettings & chatSettings always exist on userProfile
+  state.userProfile.voiceSettings = Object.assign(
+    {
+      inputDevice: 'default-quadcast',
+      outputDevice: 'default-dt770',
+      inputVolume: 100,
+      outputVolume: 100,
+      inputMode: 'vad',
+      pttKey: 'KeyV',
+      pttDelayMs: 200,
+      sensitivityDb: -54,
+      autoSensitivity: true,
+      noiseSuppression: 'krisp',
+      echoCancellation: true,
+      autoGainControl: true,
+      bitrateKbps: 96,
+      confirmDisconnect: false
+    },
+    state.userProfile.voiceSettings || {}
+  );
+  state.userProfile.chatSettings = Object.assign(
+    {
+      displayDensity: 'cozy',
+      showEmbeds: true,
+      enterToSend: true,
+      notifyLevel: 'mentions',
+      voiceSounds: true
+    },
+    state.userProfile.chatSettings || {}
+  );
 
   // =========================================================================
   // Constants, Icons & Provider SVG Logos
@@ -519,26 +563,44 @@
     return state.users.find((u) => !u.isAI && u.roleId === state.activeRoleId) || getUser('u-alexey');
   }
 
+  function getFolderLists(folder) {
+    if (!folder) return [];
+    if (Array.isArray(folder.lists)) return folder.lists;
+    if (Array.isArray(folder.branches)) {
+      folder.lists = folder.branches;
+      return folder.lists;
+    }
+    folder.lists = [];
+    return folder.lists;
+  }
+
   function findBranchLocation(branchId) {
     const srv = getActiveServer();
     for (const space of srv.spaces || []) {
+      for (const directList of space.lists || []) {
+        if (directList.id === branchId) return { space, folder: null, branch: directList };
+      }
       for (const folder of space.folders || []) {
-        for (const branch of folder.branches || []) {
+        for (const branch of getFolderLists(folder)) {
           if (branch.id === branchId) return { space, folder, branch };
         }
       }
     }
-    const sp = srv.spaces[0];
-    const fl = (sp && sp.folders && sp.folders[0]) || { id: 'f-empty', name: 'Основное', branches: [] };
-    const br = (fl.branches && fl.branches[0]) || { id: 'b-empty', name: 'Борда', type: 'dev-board', permissions: { owner: 'edit' } };
+    const sp = srv.spaces && srv.spaces[0];
+    if (sp && sp.lists && sp.lists[0]) return { space: sp, folder: null, branch: sp.lists[0] };
+    const fl = (sp && sp.folders && sp.folders[0]) || { id: 'f-empty', name: 'Основное', lists: [] };
+    const br = getFolderLists(fl)[0] || { id: 'b-empty', name: 'Борда', type: 'dev-board', permissions: { owner: 'edit' } };
     return { space: sp, folder: fl, branch: br };
   }
 
   function findFirstBranchByType(type) {
     const srv = getActiveServer();
     for (const space of srv.spaces || []) {
+      for (const directList of space.lists || []) {
+        if (directList.type === type) return { space, folder: null, branch: directList };
+      }
       for (const folder of space.folders || []) {
-        for (const branch of folder.branches || []) {
+        for (const branch of getFolderLists(folder)) {
           if (branch.type === type) return { space, folder, branch };
         }
       }
@@ -549,23 +611,180 @@
   function getEffectiveAccess(entity, roleId) {
     const role = getRole(roleId);
     if (role && role.isOwner) return 'edit';
-    if (!entity || !entity.permissions) return 'view';
+    if (!entity) return 'view';
+    const simUser = getCurrentSimUser();
+    const ov = (entity.userOverrides || []).find((o) => o.userId === simUser.id);
+    if (ov) return ov.access;
+    if (!entity.permissions) return 'view';
     return entity.permissions[roleId] || 'none';
   }
 
   function getBranchEffectiveAccess(loc, roleId) {
     const role = getRole(roleId);
     if (role && role.isOwner) return 'edit';
-    if (loc.branch && loc.branch.permissions && loc.branch.permissions[roleId]) return loc.branch.permissions[roleId];
-    if (loc.folder && loc.folder.permissions && loc.folder.permissions[roleId]) return loc.folder.permissions[roleId];
+    const simUser = getCurrentSimUser();
+    if (loc.branch) {
+      const bOv = (loc.branch.userOverrides || []).find((o) => o.userId === simUser.id);
+      if (bOv) return bOv.access;
+      if (loc.branch.permissions && loc.branch.permissions[roleId]) return loc.branch.permissions[roleId];
+    }
+    if (loc.folder) {
+      const fOv = (loc.folder.userOverrides || []).find((o) => o.userId === simUser.id);
+      if (fOv) return fOv.access;
+      if (loc.folder.permissions && loc.folder.permissions[roleId]) return loc.folder.permissions[roleId];
+    }
     return getEffectiveAccess(loc.space, roleId);
   }
 
   function canEdit(access) { return ACCESS_ORDER[access] >= ACCESS_ORDER.edit; }
   function canComment(access) { return ACCESS_ORDER[access] >= ACCESS_ORDER.comment; }
 
-  // Multi-Channel Text & Voice Helpers
+  // Multi-Channel Text & Voice Helpers + Granular Discord RBAC & Voice Moderation
   let voiceTimerHandle = null;
+
+  function getVoiceModState(srv) {
+    if (!srv.voiceModerationState) {
+      srv.voiceModerationState = { mutedUserIds: [], deafenedUserIds: [] };
+    }
+    return srv.voiceModerationState;
+  }
+
+  function hasChannelPerm(ch, permId, roleId, userId) {
+    const rId = roleId || state.activeRoleId;
+    const role = getRole(rId);
+    if (role && role.isOwner) return true;
+    if (!ch) return false;
+    const uid = userId || getCurrentSimUser().id;
+    const uOv = (ch.discordUserOverrides || []).find((o) => o.userId === uid);
+    if (uOv && uOv.perms && typeof uOv.perms[permId] === 'boolean') {
+      return uOv.perms[permId];
+    }
+    if (ch.discordPerms && ch.discordPerms[rId] && typeof ch.discordPerms[rId][permId] === 'boolean') {
+      return ch.discordPerms[rId][permId];
+    }
+    const base = (ch.permissions && ch.permissions[rId]) || 'none';
+    if (permId === 'viewChannel' || permId === 'connect') return base !== 'none';
+    if (permId === 'sendMessages' || permId === 'speak' || permId === 'streamScreen') return base === 'comment' || base === 'edit';
+    return base === 'edit';
+  }
+
+  function syncChannelAccessFromDiscordPerms(ch) {
+    if (!ch || !ch.discordPerms) return;
+    ch.permissions = ch.permissions || {};
+    for (const r of state.roles) {
+      if (r.isOwner) {
+        ch.permissions[r.id] = 'edit';
+        continue;
+      }
+      const dp = ch.discordPerms[r.id];
+      if (!dp) continue;
+      if (!dp.viewChannel) ch.permissions[r.id] = 'none';
+      else if (dp.manageChannel || dp.manageMessages) ch.permissions[r.id] = 'edit';
+      else if (dp.sendMessages || dp.speak) ch.permissions[r.id] = 'comment';
+      else ch.permissions[r.id] = 'view';
+    }
+    ch.isPrivate = Object.entries(ch.permissions).some(([rid, lvl]) => rid !== 'owner' && lvl === 'none');
+  }
+
+  function canModerateVoiceTarget(ch, targetUserId, permId) {
+    const actor = getCurrentSimUser();
+    const actorRole = getRole(state.activeRoleId);
+    const targetUser = getUser(targetUserId);
+    const targetRole = getRole(targetUser.roleId);
+    if (!hasChannelPerm(ch, permId, state.activeRoleId, actor.id)) return false;
+    if (permId === 'kickMembers' && targetUserId === actor.id) return false;
+    if (actorRole && actorRole.isOwner) return true;
+    const actorRank = (actorRole && actorRole.rank) || 0;
+    const targetRank = (targetRole && targetRole.rank) || 0;
+    return actorRank > targetRank;
+  }
+
+  function toggleServerMuteUser(targetUserId, ch) {
+    const srv = getActiveServer();
+    if (!canModerateVoiceTarget(ch, targetUserId, 'muteMembers')) {
+      showToast('Недостаточно прав или ранга роли для Server Mute', 'warning');
+      return;
+    }
+    const mod = getVoiceModState(srv);
+    const idx = mod.mutedUserIds.indexOf(targetUserId);
+    const target = getUser(targetUserId);
+    if (idx === -1) {
+      mod.mutedUserIds.push(targetUserId);
+      if (targetUserId === getCurrentSimUser().id) state.voiceMuted = true;
+      showToast(`🎙️ Server Mute: ${target.name} замучен в голосе`, 'warning');
+    } else {
+      mod.mutedUserIds.splice(idx, 1);
+      showToast(`🎙️ Снят Server Mute с ${target.name}`, 'success');
+    }
+    renderAll();
+  }
+
+  function toggleServerDeafenUser(targetUserId, ch) {
+    const srv = getActiveServer();
+    if (!canModerateVoiceTarget(ch, targetUserId, 'deafenMembers')) {
+      showToast('Недостаточно прав или ранга роли для Server Deafen', 'warning');
+      return;
+    }
+    const mod = getVoiceModState(srv);
+    const idx = mod.deafenedUserIds.indexOf(targetUserId);
+    const target = getUser(targetUserId);
+    if (idx === -1) {
+      mod.deafenedUserIds.push(targetUserId);
+      if (targetUserId === getCurrentSimUser().id) {
+        state.voiceDeafened = true;
+        state.voiceMuted = true;
+      }
+      showToast(`🎧 Server Deafen: ${target.name} заглушен в голосе`, 'warning');
+    } else {
+      mod.deafenedUserIds.splice(idx, 1);
+      showToast(`🎧 Снят Server Deafen с ${target.name}`, 'success');
+    }
+    renderAll();
+  }
+
+  function kickUserFromVoice(targetUserId, ch) {
+    const srv = getActiveServer();
+    if (!canModerateVoiceTarget(ch, targetUserId, 'kickMembers')) {
+      showToast('Недостаточно прав или ранга роли для кика из голоса', 'warning');
+      return;
+    }
+    const target = getUser(targetUserId);
+    for (const c of getServerChannels(srv)) {
+      if (c.kind === 'voice' && c.activeVoiceUserIds) {
+        c.activeVoiceUserIds = c.activeVoiceUserIds.filter((uid) => uid !== targetUserId);
+      }
+    }
+    if (targetUserId === getCurrentSimUser().id) {
+      state.activeVoiceChannelId = null;
+      if (voiceTimerHandle) { clearInterval(voiceTimerHandle); voiceTimerHandle = null; }
+    }
+    showToast(`❌ ${target.name} отключён от голосовой комнаты`, 'warning');
+    renderAll();
+  }
+
+  function moveUserToVoiceChannel(targetUserId, targetChannelId) {
+    const srv = getActiveServer();
+    const channels = getServerChannels(srv);
+    const dest = channels.find((c) => c.id === targetChannelId && c.kind === 'voice');
+    if (!dest) return;
+    if (!canModerateVoiceTarget(dest, targetUserId, 'kickMembers')) {
+      showToast('Недостаточно прав для перемещения участника', 'warning');
+      return;
+    }
+    for (const c of channels) {
+      if (c.kind === 'voice' && c.activeVoiceUserIds) {
+        c.activeVoiceUserIds = c.activeVoiceUserIds.filter((uid) => uid !== targetUserId);
+      }
+    }
+    dest.activeVoiceUserIds = dest.activeVoiceUserIds || [];
+    if (!dest.activeVoiceUserIds.includes(targetUserId)) dest.activeVoiceUserIds.push(targetUserId);
+    if (targetUserId === getCurrentSimUser().id) {
+      state.activeVoiceChannelId = dest.id;
+      state.activeChannelId = dest.id;
+    }
+    showToast(`🔊 ${getUser(targetUserId).name} перемещён в «${dest.name}»`, 'info');
+    renderAll();
+  }
 
   function getServerChannels(srv) {
     if (!srv.chatChannels || !srv.chatChannels.length) {
@@ -579,6 +798,8 @@
           isPrivate: false,
           permissions: { owner: 'edit', partner: 'edit', coder: 'comment', designer: 'comment', moderator: 'comment' },
           userOverrides: [],
+          discordPerms: {},
+          discordUserOverrides: [],
           activeVoiceUserIds: [],
           messages: []
         },
@@ -591,6 +812,8 @@
           isPrivate: false,
           permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' },
           userOverrides: [],
+          discordPerms: {},
+          discordUserOverrides: [],
           activeVoiceUserIds: [],
           messages: (srv.teamChat || []).slice()
         }
@@ -604,8 +827,22 @@
     if (role && role.isOwner) return 'edit';
     if (!ch) return 'none';
     const simUser = getCurrentSimUser();
+    const dOv = (ch.discordUserOverrides || []).find((o) => o.userId === simUser.id);
+    if (dOv && dOv.perms) {
+      if (dOv.perms.viewChannel === false) return 'none';
+      if (dOv.perms.manageChannel === true || dOv.perms.manageMessages === true) return 'edit';
+      if (dOv.perms.sendMessages === true || dOv.perms.speak === true) return 'comment';
+      if (dOv.perms.viewChannel === true) return 'view';
+    }
     const ov = (ch.userOverrides || []).find((o) => o.userId === simUser.id);
     if (ov) return ov.access;
+    if (ch.discordPerms && ch.discordPerms[roleId]) {
+      const dp = ch.discordPerms[roleId];
+      if (!dp.viewChannel) return 'none';
+      if (dp.manageChannel || dp.manageMessages) return 'edit';
+      if (dp.sendMessages || dp.speak) return 'comment';
+      return 'view';
+    }
     return (ch.permissions && ch.permissions[roleId]) || 'none';
   }
 
@@ -1001,14 +1238,16 @@
       }
     }
 
-    // 2. Spaces & Branches
+    // 2. Spaces, Direct Lists & Folder Lists
     if ((effectiveCat === 'all' && ql) || effectiveCat === 'spaces') {
       for (const sp of srv.spaces || []) {
         const spAcc = getEffectiveAccess(sp, state.activeRoleId);
-        const firstBr = sp.folders && sp.folders[0] && sp.folders[0].branches && sp.folders[0].branches[0];
+        const firstBr =
+          (sp.lists && sp.lists[0]) ||
+          (sp.folders && sp.folders[0] && getFolderLists(sp.folders[0])[0]);
         if (firstBr && matches([sp.name, sp.description, 'пространство', 'space'])) {
           items.push({
-            group: 'Пространства и ветки',
+            group: 'Пространства и листы',
             spaceAvatar: sp,
             title: sp.name,
             sub: sp.description || `Пространство · ${(sp.folders || []).length} папок`,
@@ -1018,16 +1257,31 @@
             value: firstBr.id
           });
         }
+        for (const dl of sp.lists || []) {
+          const dlAcc = getBranchEffectiveAccess({ space: sp, folder: null, branch: dl }, state.activeRoleId);
+          if (matches([dl.name, sp.name, dl.description, 'лист'])) {
+            items.push({
+              group: 'Пространства и листы',
+              icon: dl.icon || 'list',
+              title: dl.name,
+              sub: `${sp.name} · Прямой лист`,
+              badge: dlAcc === 'none' ? '🔒 Нет доступа' : 'Лист',
+              locked: dlAcc === 'none',
+              kind: 'branch',
+              value: dl.id
+            });
+          }
+        }
         for (const fl of sp.folders || []) {
-          for (const br of fl.branches || []) {
+          for (const br of getFolderLists(fl)) {
             const brAcc = getBranchEffectiveAccess({ space: sp, folder: fl, branch: br }, state.activeRoleId);
-            if (matches([br.name, fl.name, sp.name, br.description])) {
+            if (matches([br.name, fl.name, sp.name, br.description, 'лист', 'папка'])) {
               items.push({
-                group: 'Пространства и ветки',
+                group: 'Пространства и листы',
                 icon: br.icon || 'kanban',
                 title: br.name,
                 sub: `${sp.name} / ${fl.name}`,
-                badge: brAcc === 'none' ? '🔒 Нет доступа' : 'Ветка',
+                badge: brAcc === 'none' ? '🔒 Нет доступа' : 'Лист',
                 locked: brAcc === 'none',
                 kind: 'branch',
                 value: br.id
@@ -1189,7 +1443,7 @@
             : `<span class="qs-icon" style="${it.dotColor ? `color:${esc(it.dotColor)}` : ''}">${iconSvg(it.locked ? 'lock' : it.icon || 'search', 13)}</span>`;
           return `
             ${groupHdr}
-            <button type="button" class="qs-item ${idx === state.searchActiveIndex ? 'active' : ''} ${it.locked ? 'is-locked' : ''}" data-qs-idx="${idx}" role="option" aria-selected="${idx === state.searchActiveIndex}">
+            <button type="button" class="qs-item ${idx === state.searchActiveIndex ? 'active' : ''} ${it.locked ? 'is-locked' : ''}" data-qs-idx="${idx}" ${it.kind === 'task' ? `data-ctx="task" data-ctx-id="${esc(it.value)}"` : ''} role="option" aria-selected="${idx === state.searchActiveIndex}">
               ${iconHtml}
               <span class="qs-main">
                 <span class="qs-title">${highlightMatchHtml(it.title, highlightTerm)}</span>
@@ -1364,76 +1618,104 @@
 
     if (treeEl) {
       let lockedBranches = 0;
+      const renderListRow = (space, folder, branch, isDirect) => {
+        const bAccess = getBranchEffectiveAccess({ space, folder, branch }, state.activeRoleId);
+        const bLocked = bAccess === 'none';
+        if (bLocked) lockedBranches += 1;
+        if (bLocked && !state.showLockedItems) return '';
+
+        const isActive = !state.specialView && branch.id === state.activeBranchId;
+        const cnt = getBranchItemCount(branch, space);
+        return `
+          <div class="cu-branch-row ${isDirect ? 'tree-direct-list' : ''} ${isActive ? 'active' : ''} ${bLocked ? 'is-locked' : ''}"
+               data-branch-id="${esc(branch.id)}"
+               data-ctx="list"
+               data-ctx-space-id="${esc(space.id)}"
+               data-ctx-folder-id="${esc(folder ? folder.id : '')}"
+               data-ctx-id="${esc(branch.id)}"
+               title="${esc(branch.name)} (${ACCESS_LABELS[bAccess]}) · ПКМ — меню">
+            <span style="color:${bLocked ? 'var(--cu-red)' : isActive ? 'var(--cu-purple)' : 'var(--text-muted)'};display:inline-flex;flex-shrink:0">
+              ${bLocked ? iconSvg('lock', 13) : iconSvg(branch.icon || 'list', 13)}
+            </span>
+            <span class="tree-label">${esc(branch.name)}</span>
+            ${cnt !== null && !bLocked ? `<span class="cu-nav-count">${cnt}</span>` : ''}
+            <button type="button" class="perm-trigger-btn"
+                    data-open-perms="branch"
+                    data-space-id="${esc(space.id)}"
+                    data-folder-id="${esc(folder ? folder.id : '')}"
+                    data-branch-id="${esc(branch.id)}"
+                    title="Права листа">
+              ${iconSvg('shield', 12)}
+            </button>
+          </div>
+        `;
+      };
+
       treeEl.innerHTML = (srv.spaces || [])
         .map((space) => {
           const spAccess = getEffectiveAccess(space, state.activeRoleId);
           const spLocked = spAccess === 'none';
           const isExpanded = state.expandedSpaceId === space.id;
 
+          // 1. Direct folderless Lists under Space (Space -> List)
+          let directListsHtml = '';
+          for (const directList of space.lists || []) {
+            directListsHtml += renderListRow(space, null, directList, true);
+          }
+
+          // 2. Folders -> Lists under Space (Space -> Folder -> List)
           let foldersHtml = '';
           for (const folder of space.folders || []) {
             const flCollapsed = state.collapsedFolders.has(folder.id);
             let branchesHtml = '';
-            for (const branch of folder.branches || []) {
-              const bAccess = getBranchEffectiveAccess({ space, folder, branch }, state.activeRoleId);
-              const bLocked = bAccess === 'none';
-              if (bLocked) lockedBranches += 1;
-              if (bLocked && !state.showLockedItems) continue;
-
-              const isActive = !state.specialView && branch.id === state.activeBranchId;
-              const cnt = getBranchItemCount(branch, space);
-              branchesHtml += `
-                <div class="cu-branch-row ${isActive ? 'active' : ''} ${bLocked ? 'is-locked' : ''}"
-                     data-branch-id="${esc(branch.id)}"
-                     title="${esc(branch.name)} (${ACCESS_LABELS[bAccess]})">
-                  <span style="color:${bLocked ? 'var(--cu-red)' : isActive ? 'var(--cu-purple)' : 'var(--text-muted)'};display:inline-flex;flex-shrink:0">
-                    ${bLocked ? iconSvg('lock', 13) : iconSvg(branch.icon, 13)}
-                  </span>
-                  <span class="tree-label">${esc(branch.name)}</span>
-                  ${cnt !== null && !bLocked ? `<span class="cu-nav-count">${cnt}</span>` : ''}
-                  <button type="button" class="perm-trigger-btn"
-                          data-open-perms="branch"
-                          data-space-id="${esc(space.id)}"
-                          data-folder-id="${esc(folder.id)}"
-                          data-branch-id="${esc(branch.id)}"
-                          title="Права ветки">
-                    ${iconSvg('shield', 12)}
-                  </button>
-                </div>
-              `;
+            for (const branch of getFolderLists(folder)) {
+              branchesHtml += renderListRow(space, folder, branch, false);
             }
 
             if (!branchesHtml && !state.showLockedItems) continue;
 
             foldersHtml += `
               <div class="cu-folder-group">
-                <div class="cu-folder-row" data-toggle-folder="${esc(folder.id)}">
+                <div class="cu-folder-row"
+                     data-toggle-folder="${esc(folder.id)}"
+                     data-ctx="folder"
+                     data-ctx-space-id="${esc(space.id)}"
+                     data-ctx-id="${esc(folder.id)}"
+                     title="Папка: ${esc(folder.name)} · ПКМ — меню">
                   <span class="tree-chevron ${flCollapsed ? 'collapsed' : ''}">${iconSvg('chevron', 11)}</span>
                   <span style="color:var(--text-muted);display:inline-flex">${iconSvg('folder', 13)}</span>
                   <span class="tree-label">${esc(folder.name)}</span>
-                  <button type="button" class="perm-trigger-btn"
-                          data-open-perms="folder"
-                          data-space-id="${esc(space.id)}"
-                          data-folder-id="${esc(folder.id)}"
-                          title="Права папки">
-                    ${iconSvg('shield', 11)}
-                  </button>
+                  <div class="space-row-actions">
+                    <button type="button" class="space-action-btn" data-new-branch-folder="${esc(folder.id)}" data-space-id="${esc(space.id)}" title="Новый лист в папке">
+                      ${iconSvg('plus', 11)}
+                    </button>
+                    <button type="button" class="space-action-btn" data-open-perms="folder" data-space-id="${esc(space.id)}" data-folder-id="${esc(folder.id)}" title="Права папки">
+                      ${iconSvg('shield', 11)}
+                    </button>
+                  </div>
                 </div>
                 ${flCollapsed ? '' : `<div class="cu-folder-children">${branchesHtml}</div>`}
               </div>
             `;
           }
 
-          if (spLocked && !state.showLockedItems && !foldersHtml) return '';
+          if (spLocked && !state.showLockedItems && !foldersHtml && !directListsHtml) return '';
 
           return `
             <div class="cu-space-block">
-              <div class="cu-space-row ${spLocked ? 'is-locked' : ''}" data-toggle-space="${esc(space.id)}">
+              <div class="cu-space-row ${spLocked ? 'is-locked' : ''}"
+                   data-toggle-space="${esc(space.id)}"
+                   data-ctx="space"
+                   data-ctx-id="${esc(space.id)}"
+                   title="${esc(space.name)} · ПКМ — меню">
                 <span class="tree-chevron ${isExpanded ? '' : 'collapsed'}">${iconSvg('chevron', 11)}</span>
                 ${renderSpaceAvatarHtml(space, 20)}
                 <span class="tree-label">${esc(space.name)}</span>
                 ${spLocked ? `<span style="color:var(--cu-red);display:inline-flex">${iconSvg('lock', 12)}</span>` : ''}
                 <div class="space-row-actions">
+                  <button type="button" class="space-action-btn" data-new-direct-list="${esc(space.id)}" title="Новый лист в пространстве">
+                    ${iconSvg('plus', 11)}
+                  </button>
                   <button type="button" class="space-action-btn" data-edit-space="${esc(space.id)}" title="Редактировать иконку и пространство">
                     ${iconSvg('edit', 11)}
                   </button>
@@ -1442,7 +1724,7 @@
                   </button>
                 </div>
               </div>
-              ${isExpanded ? `<div class="cu-space-children">${foldersHtml}</div>` : ''}
+              ${isExpanded ? `<div class="cu-space-children">${directListsHtml}${foldersHtml}</div>` : ''}
             </div>
           `;
         })
@@ -1596,44 +1878,51 @@
       ? `
         <div class="cu-popover cu-crumb-menu">
           <div class="cu-role-menu-title">${esc(loc.space.name)}</div>
+          ${(loc.space.lists || []).length ? `<div style="font-size:10.5px;font-weight:650;color:var(--text-muted);padding:4px 8px 2px">Прямые листы</div>` : ''}
+          ${(loc.space.lists || [])
+            .map((dl) => `<button type="button" class="cu-crumb-menu-item ${dl.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(dl.id)}">${iconSvg(dl.icon || 'list', 12)} <span class="tree-label">${esc(dl.name)}</span></button>`)
+            .join('')}
           ${(loc.space.folders || [])
             .map(
               (fl) => `
               <div style="font-size:10.5px;font-weight:650;color:var(--text-muted);padding:4px 8px 2px">${esc(fl.name)}</div>
-              ${(fl.branches || [])
+              ${getFolderLists(fl)
                 .map(
-                  (br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span></button>`
+                  (br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon || 'list', 12)} <span class="tree-label">${esc(br.name)}</span></button>`
                 )
                 .join('')}
             `
             )
             .join('')}
           <div class="cu-crumb-menu-divider"></div>
+          <button type="button" class="cu-crumb-menu-item" style="color:var(--cu-purple-text);font-weight:600" data-new-direct-list="${esc(loc.space.id)}">${iconSvg('plus', 12)} <span>Новый лист</span></button>
+          <button type="button" class="cu-crumb-menu-item" data-new-folder-space="${esc(loc.space.id)}">${iconSvg('folder', 12)} <span>Новая папка</span></button>
           <button type="button" class="cu-crumb-menu-item" data-edit-space="${esc(loc.space.id)}">${iconSvg('edit', 12)} <span>Редактировать пространство</span></button>
           <button type="button" class="cu-crumb-menu-item" data-open-perms="space" data-space-id="${esc(loc.space.id)}">${iconSvg('shield', 12)} <span>Права пространства</span></button>
         </div>
       `
       : '';
 
-    const folderMenuHtml = flMenuOpen
+    const folderMenuHtml = flMenuOpen && loc.folder
       ? `
         <div class="cu-popover cu-crumb-menu">
           <div class="cu-role-menu-title">Папка: ${esc(loc.folder.name)}</div>
-          ${(loc.folder.branches || [])
-            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span></button>`)
+          ${getFolderLists(loc.folder)
+            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon || 'list', 12)} <span class="tree-label">${esc(br.name)}</span></button>`)
             .join('')}
           <div class="cu-crumb-menu-divider"></div>
-          <button type="button" class="cu-crumb-menu-item" style="color:var(--cu-purple-text);font-weight:600" data-new-branch-folder="${esc(loc.folder.id)}" data-space-id="${esc(loc.space.id)}">${iconSvg('plus', 12)} <span>Новая ветка</span></button>
+          <button type="button" class="cu-crumb-menu-item" style="color:var(--cu-purple-text);font-weight:600" data-new-branch-folder="${esc(loc.folder.id)}" data-space-id="${esc(loc.space.id)}">${iconSvg('plus', 12)} <span>Новый лист</span></button>
         </div>
       `
       : '';
 
+    const siblingLists = loc.folder ? getFolderLists(loc.folder) : loc.space.lists || [];
     const branchMenuHtml = brMenuOpen
       ? `
         <div class="cu-popover cu-crumb-menu">
-          <div class="cu-role-menu-title">Ветки в «${esc(loc.folder.name)}»</div>
-          ${(loc.folder.branches || [])
-            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon, 12)} <span class="tree-label">${esc(br.name)}</span>${br.id === loc.branch.id ? `<span style="margin-left:auto">${iconSvg('check', 12)}</span>` : ''}</button>`)
+          <div class="cu-role-menu-title">${loc.folder ? `Листы в «${esc(loc.folder.name)}»` : `Прямые листы «${esc(loc.space.name)}»`}</div>
+          ${siblingLists
+            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon || 'list', 12)} <span class="tree-label">${esc(br.name)}</span>${br.id === loc.branch.id ? `<span style="margin-left:auto">${iconSvg('check', 12)}</span>` : ''}</button>`)
             .join('')}
         </div>
       `
@@ -1649,13 +1938,17 @@
             </button>
             ${spaceMenuHtml}
           </div>
-          <span class="cu-crumb-sep">/</span>
-          <div class="popover-anchor">
-            <button type="button" class="cu-crumb-btn ${flMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-folder" title="${esc(loc.folder.name)}">
-              <span class="crumb-text">${esc(loc.folder.name)}</span>
-            </button>
-            ${folderMenuHtml}
-          </div>
+          ${
+            loc.folder
+              ? `<span class="cu-crumb-sep">/</span>
+                 <div class="popover-anchor">
+                   <button type="button" class="cu-crumb-btn ${flMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-folder" title="${esc(loc.folder.name)}">
+                     <span class="crumb-text">${esc(loc.folder.name)}</span>
+                   </button>
+                   ${folderMenuHtml}
+                 </div>`
+              : ''
+          }
           <span class="cu-crumb-sep">/</span>
           <div class="popover-anchor">
             <button type="button" class="cu-crumb-btn is-current ${brMenuOpen ? 'open' : ''}" data-toggle-crumb="crumb-branch" title="${esc(loc.branch.name)}">
@@ -2243,7 +2536,7 @@
         const active = state.obsSelectedNodeId === t.id;
         return `
           <div>
-            <div class="obs-tree-item ${active ? 'active' : ''}" data-obs-node="${esc(t.id)}">
+            <div class="obs-tree-item ${active ? 'active' : ''}" data-obs-node="${esc(t.id)}" data-ctx="task" data-ctx-id="${esc(t.id)}">
               <span class="role-dot" style="background:${OBS_TYPE_COLORS.task}"></span>
               <span class="tree-label">${esc(t.code)} ${esc(t.title)}</span>
             </div>
@@ -2253,7 +2546,7 @@
                     ${subs
                       .map(
                         (st) => `
-                        <div class="obs-subtask-row ${st.done ? 'is-done' : ''}" data-obs-node="${esc(st.id)}">
+                        <div class="obs-subtask-row ${st.done ? 'is-done' : ''}" data-obs-node="${esc(st.id)}" data-ctx="subtask" data-ctx-task-id="${esc(t.id)}" data-ctx-id="${esc(st.id)}">
                           <input type="checkbox" ${st.done ? 'checked' : ''} data-toggle-subtask="${esc(st.id)}" data-parent-task="${esc(t.id)}" style="accent-color:#7b68ee;margin:0" />
                           <span class="tree-label">${esc(st.code)} ${esc(st.title)}</span>
                         </div>
@@ -2272,7 +2565,7 @@
       .map((art) => {
         const col = art.categoryId === 'mechanics' ? OBS_TYPE_COLORS['kb-mech'] : OBS_TYPE_COLORS['kb-doc'];
         return `
-          <div class="obs-tree-item ${state.obsSelectedNodeId === art.id ? 'active' : ''}" data-obs-node="${esc(art.id)}">
+          <div class="obs-tree-item ${state.obsSelectedNodeId === art.id ? 'active' : ''}" data-obs-node="${esc(art.id)}" data-ctx="kb" data-ctx-id="${esc(art.id)}">
             <span class="role-dot" style="background:${col}"></span>
             <span class="tree-label">${esc(art.title.split('—')[0].trim())}</span>
           </div>
@@ -2542,9 +2835,16 @@
   function getFilteredDevTasks(loc) {
     const srv = getActiveServer();
     let tasks = (srv.devTasks || []).slice();
-    if (loc.branch.filterTag === 'mcp') tasks = tasks.filter((t) => t.source === 'mcp');
-    else if (loc.branch.spaceFilter) tasks = tasks.filter((t) => t.spaceId === loc.branch.spaceFilter);
-    else tasks = tasks.filter((t) => t.spaceId === loc.space.id);
+    if (loc.branch.filterTag === 'mcp') {
+      tasks = tasks.filter((t) => t.source === 'mcp');
+    } else if (loc.folder === null) {
+      // Direct folderless List under Space shows tasks assigned to that specific List
+      tasks = tasks.filter((t) => t.listId === loc.branch.id || t.branchId === loc.branch.id);
+    } else if (loc.branch.spaceFilter) {
+      tasks = tasks.filter((t) => t.spaceId === loc.branch.spaceFilter);
+    } else {
+      tasks = tasks.filter((t) => t.spaceId === loc.space.id);
+    }
 
     if (state.devFilter === 'mcp') tasks = tasks.filter((t) => t.source === 'mcp');
     else if (state.devFilter === 'ai_review') tasks = tasks.filter((t) => t.status === 'ai_review');
@@ -2564,7 +2864,7 @@
     const tasks = getFilteredDevTasks(loc);
 
     const readonlyStrip = !editable
-      ? `<div class="readonly-strip"><span>Режим «${ACCESS_LABELS[branchAccess]}» для роли «${esc(role.name)}» — редактирование и одобрение задач отключены.</span><button type="button" class="btn btn-xs" data-open-perms="branch" data-space-id="${esc(loc.space.id)}" data-folder-id="${esc(loc.folder.id)}" data-branch-id="${esc(loc.branch.id)}">Права</button></div>`
+      ? `<div class="readonly-strip"><span>Режим «${ACCESS_LABELS[branchAccess]}» для роли «${esc(role.name)}» — редактирование и одобрение задач отключены.</span><button type="button" class="btn btn-xs" data-open-perms="branch" data-space-id="${esc(loc.space.id)}" data-folder-id="${esc(loc.folder ? loc.folder.id : '')}" data-branch-id="${esc(loc.branch.id)}">Права</button></div>`
       : '';
 
     if (state.devViewMode === 'list') {
@@ -2611,7 +2911,7 @@
     if (isAiReview) {
       const mClass = getModelClass(task.aiProposal.agentModel);
       return `
-        <article class="cu-card is-ai-review ${task._fresh ? 'highlight-fresh' : ''}" data-open-task="${esc(task.id)}">
+        <article class="cu-card is-ai-review ${task._fresh ? 'highlight-fresh' : ''}" data-open-task="${esc(task.id)}" data-ctx="task" data-ctx-id="${esc(task.id)}">
           <div class="cu-card-top">
             <div class="cu-code-group">
               <span class="cu-task-code">${esc(task.code)}</span>
@@ -2631,7 +2931,7 @@
     }
 
     return `
-      <article class="cu-card ${task._fresh ? 'highlight-fresh' : ''}" data-open-task="${esc(task.id)}">
+      <article class="cu-card ${task._fresh ? 'highlight-fresh' : ''}" data-open-task="${esc(task.id)}" data-ctx="task" data-ctx-id="${esc(task.id)}">
         <div class="cu-card-top">
           <div class="cu-code-group">
             <span class="cu-task-code">${esc(task.code)}</span>
@@ -2672,15 +2972,36 @@
                   ? `<div style="display:flex;gap:5px" data-stop-card-click="1"><button type="button" class="btn btn-xs btn-success-soft" data-approve-task="${esc(t.id)}" ${effectiveEdit ? '' : 'disabled'}>Одобрить</button><button type="button" class="btn btn-xs btn-ghost" data-reject-task="${esc(t.id)}" ${effectiveEdit ? '' : 'disabled'}>Доработать</button></div>`
                   : `<span style="font-size:11.5px;color:var(--text-muted)">${(t.comments || []).length} комм.</span>`;
 
+              const subList = t.subtasks || [];
+              const subExpanded = state.expandedListTaskIds.has(t.id);
+              const subToggleBtn = subList.length
+                ? `<button type="button" class="btn btn-xs btn-ghost" style="padding:1px 5px;font-size:10.5px" data-toggle-list-subtasks="${esc(t.id)}" data-stop-card-click="1" title="Показать подзадачи">${subExpanded ? '▾' : '▸'} ☑ ${subList.filter((s) => s.done).length}/${subList.length}</button>`
+                : '';
+              const subRowsHtml =
+                subList.length && subExpanded
+                  ? `<tr><td colspan="6" style="padding:0"><div class="cu-list-subtasks-row">${subList
+                      .map(
+                        (st) => `
+                        <label class="cu-list-subtask-item" data-ctx="subtask" data-ctx-task-id="${esc(t.id)}" data-ctx-id="${esc(st.id)}" style="cursor:pointer">
+                          <input type="checkbox" ${st.done ? 'checked' : ''} data-toggle-subtask="${esc(st.id)}" data-parent-task="${esc(t.id)}" style="accent-color:var(--cu-purple)" />
+                          <span class="cu-task-code">${esc(st.code)}</span>
+                          <span style="${st.done ? 'text-decoration:line-through;opacity:0.6' : ''}">${esc(st.title)}</span>
+                        </label>
+                      `
+                      )
+                      .join('')}</div></td></tr>`
+                  : '';
+
               return `
-                <tr class="cu-list-row" data-open-task="${esc(t.id)}">
-                  <td><div style="display:flex;align-items:center;gap:8px"><span class="cu-task-code">${esc(t.code)}</span><span style="font-weight:600;color:var(--text-primary)">${esc(t.title)}</span></div></td>
+                <tr class="cu-list-row" data-open-task="${esc(t.id)}" data-ctx="task" data-ctx-id="${esc(t.id)}">
+                  <td><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="cu-task-code">${esc(t.code)}</span><span style="font-weight:600;color:var(--text-primary)">${esc(t.title)}</span>${subToggleBtn}</div></td>
                   <td>${t.source === 'mcp' ? `<span class="mcp-chip">MCP</span>` : `<span style="font-size:11.5px;color:var(--text-muted)">Человек</span>`}</td>
                   <td><div style="display:flex;align-items:center;gap:6px"><span class="avatar-circle sm" style="background:${esc(assignee.avatarColor)}">${esc(assignee.initials)}</span><span style="font-size:12px;color:var(--text-secondary)">${esc(assignee.name.split(' ')[0])}</span></div></td>
                   <td>${priorityFlagHtml(t.priority, true)}</td>
                   <td data-stop-card-click="1">${firstKb ? `<button type="button" class="kb-link-quiet" style="max-width:140px" data-open-kb="${esc(firstKb.id)}">${iconSvg('book', 11)} ${esc(firstKb.title.split('—')[0].trim())}</button>` : `<span style="color:var(--text-muted)">—</span>`}</td>
                   <td>${actionsCell}</td>
                 </tr>
+                ${subRowsHtml}
               `;
             })
             .join('')
@@ -2794,7 +3115,7 @@
 
     const listHtml = filteredArticles.length
       ? filteredArticles
-          .map((art) => `<button type="button" class="cu-doc-item ${activeArticle && art.id === activeArticle.id ? 'active' : ''}" data-select-kb="${esc(art.id)}"><div class="cu-doc-item-title">${esc(art.title)}</div><div class="cu-doc-item-meta"><span>${esc(art.updatedAt)}</span>${art._justUpdated ? `<span class="badge-updated-live">Обновлено</span>` : ''}</div></button>`)
+          .map((art) => `<button type="button" class="cu-doc-item ${activeArticle && art.id === activeArticle.id ? 'active' : ''}" data-select-kb="${esc(art.id)}" data-ctx="kb" data-ctx-id="${esc(art.id)}"><div class="cu-doc-item-title">${esc(art.title)}</div><div class="cu-doc-item-meta"><span>${esc(art.updatedAt)}</span>${art._justUpdated ? `<span class="badge-updated-live">Обновлено</span>` : ''}</div></button>`)
           .join('')
       : `<div style="padding:10px 4px;font-size:12px;color:var(--text-muted)">Ничего не найдено</div>`;
 
@@ -2885,8 +3206,9 @@
   function renderChatMessageHtml(msg) {
     const author = getUser(msg.authorId);
     const role = getRole(author.roleId);
+    const showEmbeds = !state.userProfile.chatSettings || state.userProfile.chatSettings.showEmbeds !== false;
     return `
-      <div class="chat-msg">
+      <div class="chat-msg chat-msg-card" data-ctx="message" data-ctx-id="${esc(msg.id || '')}" data-ctx-author="${esc(author.name)}">
         <span class="avatar-circle sm ${author.isAI ? 'ai-avatar' : ''}" style="background:${esc(author.avatarColor)};margin-top:2px">${esc(author.initials)}</span>
         <div class="chat-msg-body">
           <div class="chat-msg-meta">
@@ -2895,7 +3217,7 @@
             <span class="chat-time">${esc(msg.time)}</span>
           </div>
           <div class="chat-text">${formatInlineMd(msg.text)}</div>
-          ${msg.linkedTaskCode || msg.linkedKbId ? `<div style="display:flex;gap:10px;margin-top:4px">${msg.linkedTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>` : ''}${msg.linkedKbId ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>` : ''}</div>` : ''}
+          ${showEmbeds && (msg.linkedTaskCode || msg.linkedKbId) ? `<div style="display:flex;gap:10px;margin-top:4px">${msg.linkedTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>` : ''}${msg.linkedKbId ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>` : ''}</div>` : ''}
         </div>
       </div>
     `;
@@ -2908,9 +3230,11 @@
     const textChannels = channels.filter((c) => c.kind === 'text');
     const activeCh = getActiveChannel(srv);
     const chAccess = getChannelAccess(activeCh, state.activeRoleId);
-    const canWrite = canComment(chAccess);
+    const canWrite = hasChannelPerm(activeCh, 'sendMessages');
     const connectedVoiceCh = voiceChannels.find((c) => c.id === state.activeVoiceChannelId) || null;
     const role = getRole(state.activeRoleId);
+    const modState = getVoiceModState(srv);
+    const isCompactChat = state.userProfile.chatSettings && state.userProfile.chatSettings.displayDensity === 'compact';
 
     // 1. Left Channel List (Voice at top + Text below)
     const voiceListHtml = voiceChannels
@@ -2926,7 +3250,9 @@
           <div>
             <div class="ch-item ${isConnected ? 'is-voice-connected' : isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
                  data-join-voice="${esc(vc.id)}"
-                 title="${esc(vc.topic || vc.name)} (${ACCESS_LABELS[vAccess]})">
+                 data-ctx="channel"
+                 data-ctx-id="${esc(vc.id)}"
+                 title="${esc(vc.topic || vc.name)} (${ACCESS_LABELS[vAccess]}) · ПКМ — меню">
               <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isConnected ? 'var(--cu-green)' : 'var(--text-muted)'}">
                 ${locked ? iconSvg('lock', 13) : iconSvg('volume', 13)}
               </span>
@@ -2941,15 +3267,19 @@
               participants.length && !locked
                 ? `<div class="ch-voice-users">
                     ${participants
-                      .map(
-                        (u) => `
-                        <div class="ch-voice-user-row">
-                          <span class="ch-speaking-dot"></span>
-                          <span class="avatar-circle sm" style="width:17px;height:17px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
-                          <span class="tree-label">${esc(u.name.split(' ')[0])}</span>
-                        </div>
-                      `
-                      )
+                      .map((u) => {
+                        const sMuted = modState.mutedUserIds.includes(u.id);
+                        const sDeaf = modState.deafenedUserIds.includes(u.id);
+                        return `
+                          <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" title="ПКМ — модерация и права ${esc(u.name)}">
+                            <span class="ch-speaking-dot" style="${sMuted || sDeaf ? 'background:var(--cu-red);box-shadow:none' : ''}"></span>
+                            <span class="avatar-circle sm" style="width:17px;height:17px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                            <span class="tree-label">${esc(u.name.split(' ')[0])}</span>
+                            ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">🎙️✕</span>` : ''}
+                            ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">🎧✕</span>` : ''}
+                          </div>
+                        `;
+                      })
                       .join('')}
                   </div>`
                 : ''
@@ -2969,7 +3299,9 @@
         return `
           <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
                data-select-channel="${esc(tc.id)}"
-               title="${esc(tc.topic || tc.name)} (${ACCESS_LABELS[tAccess]})">
+               data-ctx="channel"
+               data-ctx-id="${esc(tc.id)}"
+               title="${esc(tc.topic || tc.name)} (${ACCESS_LABELS[tAccess]}) · ПКМ — меню">
             <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isSelected ? 'var(--cu-purple)' : 'var(--text-muted)'}">
               ${locked ? iconSvg('lock', 13) : iconSvg('hash', 13)}
             </span>
@@ -2988,6 +3320,7 @@
     let voiceTopBarHtml = '';
     if (connectedVoiceCh) {
       const voiceUsers = (connectedVoiceCh.activeVoiceUserIds || []).map((uid) => getUser(uid));
+      const canStream = hasChannelPerm(connectedVoiceCh, 'streamScreen');
       voiceTopBarHtml = `
         <div class="ch-voice-stage">
           <div class="ch-voice-stage-top">
@@ -2998,14 +3331,30 @@
             </div>
             <div class="ch-voice-avatars">
               ${voiceUsers
-                .map(
-                  (u, idx) => `
-                  <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted ? 'is-speaking' : ''}">
-                    <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
-                    <span>${esc(u.name.split(' ')[0])}</span>
-                  </span>
-                `
-                )
+                .map((u, idx) => {
+                  const sMuted = modState.mutedUserIds.includes(u.id);
+                  const sDeaf = modState.deafenedUserIds.includes(u.id);
+                  const canMute = canModerateVoiceTarget(connectedVoiceCh, u.id, 'muteMembers');
+                  const canDeaf = canModerateVoiceTarget(connectedVoiceCh, u.id, 'deafenMembers');
+                  const canKick = canModerateVoiceTarget(connectedVoiceCh, u.id, 'kickMembers');
+                  const modBtns =
+                    canMute || canDeaf || canKick
+                      ? `<span class="ch-voice-pill-mod" data-stop-card-click="1">
+                          ${canMute ? `<button type="button" class="${sMuted ? 'is-active' : ''}" data-voice-mod="mute" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Server Mute">🎙️</button>` : ''}
+                          ${canDeaf ? `<button type="button" class="${sDeaf ? 'is-active' : ''}" data-voice-mod="deafen" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Server Deafen">🎧</button>` : ''}
+                          ${canKick ? `<button type="button" data-voice-mod="kick" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Выгнать из голоса">✕</button>` : ''}
+                        </span>`
+                      : '';
+                  return `
+                    <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted && !sMuted ? 'is-speaking' : ''}" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(connectedVoiceCh.id)}">
+                      <span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                      <span>${esc(u.name.split(' ')[0])}</span>
+                      ${sMuted ? `<span class="ch-mod-flag">Mute</span>` : ''}
+                      ${sDeaf ? `<span class="ch-mod-flag">Deaf</span>` : ''}
+                      ${modBtns}
+                    </span>
+                  `;
+                })
                 .join('')}
             </div>
           </div>
@@ -3016,11 +3365,14 @@
             <button type="button" class="ch-vbtn ${state.voiceDeafened ? 'is-off' : ''}" id="voice-deafen-btn">
               ${iconSvg('headphones', 12)} <span>${state.voiceDeafened ? 'Звук выкл.' : 'Звук'}</span>
             </button>
-            <button type="button" class="ch-vbtn ${state.voiceScreenShare ? 'is-on' : ''}" id="voice-screen-btn">
+            <button type="button" class="ch-vbtn ${state.voiceScreenShare ? 'is-on' : ''}" id="voice-screen-btn" ${canStream ? '' : 'disabled title="Нет права Демонстрация экрана"'}>
               ${iconSvg('monitor', 12)} <span>${state.voiceScreenShare ? 'Экран идёт' : 'Экран'}</span>
             </button>
             <button type="button" class="ch-vbtn" id="voice-ai-summary-btn">
               <span class="cu-sparkle-grad">✦</span> <span>ИИ-конспект</span>
+            </button>
+            <button type="button" class="ch-vbtn" id="voice-audio-settings-btn" title="Настройки микрофона, наушников и голоса">
+              ${iconSvg('cog', 12)} <span>Звук</span>
             </button>
             <button type="button" class="ch-vbtn is-hangup" id="voice-leave-btn">Отключиться</button>
           </div>
@@ -3086,11 +3438,7 @@
       const activeVoiceIds = new Set((connectedVoiceCh && connectedVoiceCh.activeVoiceUserIds) || []);
       const allowedHumans = state.users.filter((u) => {
         if (u.isAI) return false;
-        const r = getRole(u.roleId);
-        if (r && r.isOwner) return true;
-        const ov = (activeCh.userOverrides || []).find((o) => o.userId === u.id);
-        const lvl = ov ? ov.access : (activeCh.permissions && activeCh.permissions[u.roleId]) || 'none';
-        return lvl !== 'none';
+        return hasChannelPerm(activeCh, 'viewChannel', u.roleId, u.id);
       });
       const aiBots = state.users.filter((u) => u.isAI);
       const inVoice = allowedHumans.filter((u) => activeVoiceIds.has(u.id));
@@ -3098,13 +3446,17 @@
 
       const renderMember = (u) => {
         const displayU = u.id === 'u-alexey' ? getUser('u-alexey') : u;
+        const sMuted = modState.mutedUserIds.includes(u.id);
+        const sDeaf = modState.deafenedUserIds.includes(u.id);
         return `
-          <div class="ch-member-row">
+          <div class="ch-member-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(activeCh.id)}" title="ПКМ — права и модерация ${esc(displayU.name)}">
             <span class="avatar-circle sm ${displayU.isAI ? 'ai-avatar' : ''}" style="background:${esc(displayU.avatarColor)}">${esc(displayU.initials)}</span>
             <div style="min-width:0;flex:1">
               <div class="tree-label" style="font-weight:550;color:var(--text-primary)">${esc(displayU.name.split(' ')[0])}</div>
               <div style="font-size:10px;color:var(--text-muted)">${esc(getRole(displayU.roleId).name)}</div>
             </div>
+            ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">🎙️</span>` : ''}
+            ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">🎧</span>` : ''}
           </div>
         `;
       };
@@ -3121,7 +3473,7 @@
     const headerVoiceTarget = connectedVoiceCh || voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
 
     container.innerHTML = `
-      <div class="ch-workspace">
+      <div class="ch-workspace ${isCompactChat ? 'chat-density-compact' : ''}">
         <aside class="ch-sidebar">
           <div class="ch-sidebar-head">
             <span class="tree-label" style="font-size:12.5px;font-weight:650;color:var(--text-primary)">${esc(srv.shortName)}</span>
@@ -3129,14 +3481,14 @@
           </div>
           <div class="ch-sidebar-scroll">
             <div>
-              <div class="ch-cat-head">
+              <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="voice">
                 <span>🔊 Голосовые</span>
                 <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="voice" title="Новый голосовой канал">${iconSvg('plus', 11)}</button>
               </div>
               <div class="ch-list">${voiceListHtml}</div>
             </div>
             <div>
-              <div class="ch-cat-head">
+              <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="text">
                 <span># Текстовые</span>
                 <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="text" title="Новый текстовый канал">${iconSvg('plus', 11)}</button>
               </div>
@@ -3645,12 +3997,101 @@
     renderModal();
   }
 
-  function openPermissionsModal(targetSpec) { openModal({ type: 'permissions', target: targetSpec }); }
+  function openPermissionsModal(targetSpec, initialTab, focusUserId) {
+    openModal({
+      type: 'permissions',
+      target: targetSpec,
+      rbacTab: initialTab || (focusUserId ? 'users' : 'roles'),
+      selectedEntityId: focusUserId || (initialTab === 'users' ? null : 'coder')
+    });
+  }
   function openTaskDetailModal(taskId) { openModal({ type: 'task-detail', taskId }); }
   function openNewTaskModal(defaultStatus) { openModal({ type: 'new-task', defaultStatus: defaultStatus || 'backlog' }); }
-  function openProfileModal() { openModal({ type: 'profile', draftColor: state.userProfile.avatarColor }); }
+  function openProfileModal(initialTab) {
+    stopMicTest();
+    state.pttListening = false;
+    openModal({
+      type: 'profile',
+      activeTab: initialTab || 'profile',
+      draftColor: state.userProfile.avatarColor
+    });
+  }
   function openNewServerModal() { openModal({ type: 'new-server', draftColor: '#3b82f6' }); }
-  function openNewBranchModal(spaceId, folderId) { openModal({ type: 'new-branch', spaceId, folderId }); }
+  function openNewBranchModal(spaceId, folderId) { openModal({ type: 'new-branch', spaceId, folderId: folderId || null }); }
+  function openNewFolderModal(spaceId) { openModal({ type: 'new-folder', spaceId }); }
+
+  // Live Mic Test (attempts getUserMedia gracefully, falls back to clean visual waveform)
+  let micTestHandle = null;
+  let micTestStream = null;
+  let micTestCtx = null;
+
+  function stopMicTest() {
+    state.micTestActive = false;
+    if (micTestHandle) { cancelAnimationFrame(micTestHandle); clearInterval(micTestHandle); micTestHandle = null; }
+    if (micTestStream) {
+      try { micTestStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      micTestStream = null;
+    }
+    if (micTestCtx) {
+      try { micTestCtx.close(); } catch (_) {}
+      micTestCtx = null;
+    }
+  }
+
+  function startMicTest() {
+    stopMicTest();
+    state.micTestActive = true;
+    const runFallbackWave = () => {
+      let phase = 0;
+      micTestHandle = setInterval(() => {
+        if (!state.micTestActive) { clearInterval(micTestHandle); return; }
+        phase += 0.35;
+        const vol = (state.userProfile.voiceSettings.inputVolume || 100) / 100;
+        const level = Math.min(100, Math.max(8, Math.round((34 + Math.sin(phase) * 24 + Math.random() * 22) * vol)));
+        const bar = document.getElementById('mic-vu-fill');
+        const lbl = document.getElementById('mic-vu-db');
+        if (bar) bar.style.width = `${level}%`;
+        if (lbl) lbl.textContent = `${Math.round(-60 + level * 0.54)} dB`;
+      }, 95);
+    };
+
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((stream) => {
+          if (!state.micTestActive) { stream.getTracks().forEach((t) => t.stop()); return; }
+          micTestStream = stream;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) { runFallbackWave(); return; }
+          micTestCtx = new AudioCtx();
+          const src = micTestCtx.createMediaStreamSource(stream);
+          const analyser = micTestCtx.createAnalyser();
+          analyser.fftSize = 256;
+          src.connect(analyser);
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            if (!state.micTestActive) return;
+            analyser.getByteFrequencyData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) sum += data[i];
+            const avg = sum / data.length;
+            const vol = (state.userProfile.voiceSettings.inputVolume || 100) / 100;
+            const pct = Math.min(100, Math.round((avg / 140) * 100 * vol));
+            const bar = document.getElementById('mic-vu-fill');
+            const lbl = document.getElementById('mic-vu-db');
+            if (bar) bar.style.width = `${pct}%`;
+            if (lbl) lbl.textContent = `${Math.round(-60 + pct * 0.56)} dB`;
+            micTestHandle = requestAnimationFrame(tick);
+          };
+          tick();
+        })
+        .catch(() => {
+          runFallbackWave();
+        });
+    } else {
+      runFallbackWave();
+    }
+  }
 
   function openChannelModal(channelId, defaultKind) {
     const srv = getActiveServer();
@@ -3701,6 +4142,8 @@
   }
 
   function closeModal() {
+    stopMicTest();
+    state.pttListening = false;
     state.modal = null;
     const root = document.getElementById('modal-root');
     if (root) { root.classList.add('hidden'); root.innerHTML = ''; }
@@ -3744,7 +4187,29 @@
     else if (state.modal.type === 'space') renderSpaceModalHtml(root);
     else if (state.modal.type === 'new-server') renderNewServerModalHtml(root);
     else if (state.modal.type === 'new-branch') renderNewBranchModalHtml(root);
+    else if (state.modal.type === 'new-folder') renderNewFolderModalHtml(root);
     else if (state.modal.type === 'channel') renderChannelModalHtml(root);
+  }
+
+  function renderNewFolderModalHtml(root) {
+    root.innerHTML = `
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title">${iconSvg('folder', 16)} Новая папка в пространстве</h2>
+            <p class="modal-subtitle">Группирует несколько листов и их общие права доступа</p>
+          </div>
+          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
+        </div>
+        <form id="new-folder-form">
+          <div class="modal-body">
+            <div class="form-field"><label for="nf-name">Название папки</label><input id="nf-name" class="form-input" type="text" required placeholder="Например: Сезонные ивенты" /></div>
+            <div class="form-field"><label for="nf-first-list">Стартовый лист внутри папки</label><input id="nf-first-list" class="form-input" type="text" value="Задачи папки" /></div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать папку</button></div>
+        </form>
+      </div>
+    `;
   }
 
   function renderChannelModalHtml(root) {
@@ -4013,41 +4478,192 @@
 
   function renderProfileModalHtml(root) {
     const p = state.userProfile;
-    const draftColor = state.modal.draftColor || p.avatarColor;
+    const vs = p.voiceSettings;
+    const cs = p.chatSettings;
+    const activeTab = (state.modal && state.modal.activeTab) || 'profile';
+    const draftColor = (state.modal && state.modal.draftColor) || p.avatarColor;
+
+    let tabBody = '';
+    if (activeTab === 'profile') {
+      tabBody = `
+        <div style="display:flex;align-items:center;gap:14px">
+          <span class="avatar-circle" style="width:44px;height:44px;font-size:15px;background:${esc(draftColor)}">${esc(computeInitials(p.name))}</span>
+          <div style="flex:1">
+            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет аватара</div>
+            <div class="color-swatch-row">${SWATCH_COLORS_6.map((c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}</div>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field"><label for="prof-name">Имя</label><input id="prof-name" class="form-input" type="text" required value="${esc(p.name)}" /></div>
+          <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+        </div>
+        <div class="cu-private-toggle-bar">
+          <div style="display:flex;align-items:center;gap:9px">${iconSvg('google', 16)}<div><div style="font-weight:600;color:var(--text-primary)">Google-аккаунт (Antigravity Widget)</div><div style="font-size:11.5px;color:${p.googleVerified ? 'var(--cu-green-text)' : 'var(--text-muted)'}">${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}</div></div></div>
+          <button type="button" class="btn btn-xs ${p.googleVerified ? '' : 'btn-primary'}" id="profile-toggle-google-btn">${p.googleVerified ? 'Отключить' : 'Подтвердить'}</button>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field"><label for="prof-theme">Тема интерфейса</label><select id="prof-theme" class="form-select"><option value="light" ${state.theme === 'light' ? 'selected' : ''}>Светлая CRM-локонио</option><option value="dark" ${state.theme === 'dark' ? 'selected' : ''}>Тёмная CRM-локонио</option></select></div>
+          <div class="form-field"><label for="prof-default-model">ИИ-модель по умолчанию</label><select id="prof-default-model" class="form-select">${state.aiModelsFlat.map((m) => `<option value="${esc(m.id)}" ${p.defaultModelId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label class="pref-toggle-row"><span>Уведомления о задачах ИИ на проверке</span><input id="prof-pref-ai" type="checkbox" ${p.prefs.notifyAiApproval ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Звук сообщений в командном чате</span><input id="prof-pref-sound" type="checkbox" ${p.prefs.notifyChatSound ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Компактные карточки на доске</span><input id="prof-pref-compact" type="checkbox" ${p.prefs.compactCards ? 'checked' : ''} /></label>
+        </div>
+      `;
+    } else if (activeTab === 'voice') {
+      const inputs = state.audioDevices.inputs || [];
+      const outputs = state.audioDevices.outputs || [];
+      const pttLabel = String(vs.pttKey || 'KeyV').replace(/^Key/, '');
+      tabBody = `
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="vs-input-device">Устройство ввода (Микрофон)</label>
+            <select id="vs-input-device" class="form-select">${inputs.map((d) => `<option value="${esc(d.id)}" ${vs.inputDevice === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
+          </div>
+          <div class="form-field">
+            <label for="vs-output-device">Устройство вывода (Наушники)</label>
+            <select id="vs-output-device" class="form-select">${outputs.map((d) => `<option value="${esc(d.id)}" ${vs.outputDevice === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="vs-input-vol">Громкость ввода</label>
+            <div class="audio-slider-row">
+              <input id="vs-input-vol" type="range" min="0" max="200" value="${vs.inputVolume}" />
+              <span id="vs-input-vol-val" class="audio-slider-val">${vs.inputVolume}%</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="vs-output-vol">Громкость вывода</label>
+            <div class="audio-slider-row">
+              <input id="vs-output-vol" type="range" min="0" max="200" value="${vs.outputVolume}" />
+              <span id="vs-output-vol-val" class="audio-slider-val">${vs.outputVolume}%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mic-test-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div>
+              <div style="font-size:12.5px;font-weight:650;color:var(--text-primary)">Проверка микрофона (Mic Test)</div>
+              <div style="font-size:11px;color:var(--text-muted)">Проверьте уровень входного сигнала и шумоподавление</div>
+            </div>
+            <button type="button" class="btn btn-sm ${state.micTestActive ? 'btn-danger-soft' : 'btn-primary'}" id="toggle-mic-test-btn">${state.micTestActive ? '⏹ Остановить' : '🎙️ Проверить'}</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="mic-vu-track"><div id="mic-vu-fill" class="mic-vu-fill"></div></div>
+            <span id="mic-vu-db" class="audio-slider-val" style="min-width:48px">${state.micTestActive ? '-32 dB' : '— dB'}</span>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label>Режим ввода</label>
+          <div class="sp-picker-tabs" style="margin:0">
+            <button type="button" class="sp-picker-tab ${vs.inputMode === 'vad' ? 'active' : ''}" data-vs-input-mode="vad">Активация по голосу (VAD)</button>
+            <button type="button" class="sp-picker-tab ${vs.inputMode === 'ptt' ? 'active' : ''}" data-vs-input-mode="ptt">Режим рации (Push-to-Talk)</button>
+          </div>
+        </div>
+
+        ${
+          vs.inputMode === 'ptt'
+            ? `<div class="form-grid-2">
+                 <div class="form-field">
+                   <label>Клавиша рации (PTT)</label>
+                   <button type="button" class="btn btn-sm ${state.pttListening ? 'btn-primary' : ''}" id="bind-ptt-key-btn">${state.pttListening ? 'Нажмите любую клавишу...' : `Клавиша: ${esc(pttLabel)} (Изменить)`}</button>
+                 </div>
+                 <div class="form-field">
+                   <label for="vs-ptt-delay">Задержка отпускания</label>
+                   <div class="audio-slider-row">
+                     <input id="vs-ptt-delay" type="range" min="0" max="1000" step="50" value="${vs.pttDelayMs}" />
+                     <span id="vs-ptt-delay-val" class="audio-slider-val">${vs.pttDelayMs} мс</span>
+                   </div>
+                 </div>
+               </div>`
+            : `<div class="form-field">
+                 <label style="display:flex;justify-content:space-between"><span>Чувствительность ввода</span><label style="display:inline-flex;align-items:center;gap:5px;font-weight:500"><input id="vs-auto-sens" type="checkbox" ${vs.autoSensitivity ? 'checked' : ''} /> Автоопределение</label></label>
+                 <div class="audio-slider-row">
+                   <input id="vs-sens-db" type="range" min="-100" max="0" value="${vs.sensitivityDb}" ${vs.autoSensitivity ? 'disabled' : ''} />
+                   <span id="vs-sens-db-val" class="audio-slider-val">${vs.sensitivityDb} dB</span>
+                 </div>
+               </div>`
+        }
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="vs-noise">Шумоподавление</label>
+            <select id="vs-noise" class="form-select">
+              <option value="krisp" ${vs.noiseSuppression === 'krisp' ? 'selected' : ''}>Krisp (ИИ-фильтр)</option>
+              <option value="standard" ${vs.noiseSuppression === 'standard' ? 'selected' : ''}>Стандартное</option>
+              <option value="off" ${vs.noiseSuppression === 'off' ? 'selected' : ''}>Выключено</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="vs-bitrate">Битрейт голоса</label>
+            <select id="vs-bitrate" class="form-select">
+              <option value="64" ${Number(vs.bitrateKbps) === 64 ? 'selected' : ''}>64 kbps (Экономный)</option>
+              <option value="96" ${Number(vs.bitrateKbps) === 96 ? 'selected' : ''}>96 kbps (Стандарт)</option>
+              <option value="128" ${Number(vs.bitrateKbps) === 128 ? 'selected' : ''}>128 kbps (Студийный)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label class="pref-toggle-row"><span>Эхоподавление (Echo Cancellation)</span><input id="vs-echo" type="checkbox" ${vs.echoCancellation ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Автоматическая регулировка усиления (AGC)</span><input id="vs-agc" type="checkbox" ${vs.autoGainControl ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Подтверждать выход из голосового канала</span><input id="vs-confirm-dc" type="checkbox" ${vs.confirmDisconnect ? 'checked' : ''} /></label>
+        </div>
+      `;
+    } else {
+      tabBody = `
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="cs-density">Плотность сообщений чата</label>
+            <select id="cs-density" class="form-select">
+              <option value="cozy" ${cs.displayDensity === 'cozy' ? 'selected' : ''}>Уютный (Discord Cozy)</option>
+              <option value="compact" ${cs.displayDensity === 'compact' ? 'selected' : ''}>Компактный (Compact)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="cs-notify">Уровень уведомлений</label>
+            <select id="cs-notify" class="form-select">
+              <option value="all" ${cs.notifyLevel === 'all' ? 'selected' : ''}>Все сообщения</option>
+              <option value="mentions" ${cs.notifyLevel === 'mentions' ? 'selected' : ''}>Только @упоминания</option>
+              <option value="none" ${cs.notifyLevel === 'none' ? 'selected' : ''}>Тишина (Отключены)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label class="pref-toggle-row"><span>Показывать превью ссылок, задач и статей БЗ</span><input id="cs-embeds" type="checkbox" ${cs.showEmbeds ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Отправлять сообщения по клавише Enter</span><input id="cs-enter" type="checkbox" ${cs.enterToSend ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Звуки входа/выхода и мута в голосовых каналах</span><input id="cs-voice-sounds" type="checkbox" ${cs.voiceSounds ? 'checked' : ''} /></label>
+        </div>
+      `;
+    }
+
     root.innerHTML = `
-      <div class="modal-card">
+      <div class="modal-card wide">
         <div class="modal-header">
-          <div><h2 class="modal-title">${iconSvg('cog', 16)} Настройки профиля</h2><p class="modal-subtitle">Аккаунт, внешний вид и предпочтения CRM Laconio</p></div>
+          <div>
+            <h2 class="modal-title">${iconSvg('cog', 16)} Настройки пользователя и звука</h2>
+            <p class="modal-subtitle">Профиль CRM Laconio, микрофон, аудио-устройства и чат</p>
+          </div>
           <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
         </div>
         <form id="profile-settings-form">
           <div class="modal-body">
-            <div style="display:flex;align-items:center;gap:14px">
-              <span class="avatar-circle" style="width:44px;height:44px;font-size:15px;background:${esc(draftColor)}">${esc(computeInitials(p.name))}</span>
-              <div style="flex:1">
-                <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет аватара</div>
-                <div class="color-swatch-row">${SWATCH_COLORS_6.map((c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}</div>
-              </div>
+            <div class="settings-tabs">
+              <button type="button" class="settings-tab-btn ${activeTab === 'profile' ? 'active' : ''}" data-settings-tab="profile">Профиль</button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'voice' ? 'active' : ''}" data-settings-tab="voice">🎙️ Голос и видео</button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'chat' ? 'active' : ''}" data-settings-tab="chat">💬 Текст и чат</button>
             </div>
-            <div class="form-grid-2">
-              <div class="form-field"><label for="prof-name">Имя</label><input id="prof-name" class="form-input" type="text" required value="${esc(p.name)}" /></div>
-              <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
-            </div>
-            <div class="cu-private-toggle-bar">
-              <div style="display:flex;align-items:center;gap:9px">${iconSvg('google', 16)}<div><div style="font-weight:600;color:var(--text-primary)">Google-аккаунт (Antigravity Widget)</div><div style="font-size:11.5px;color:${p.googleVerified ? 'var(--cu-green-text)' : 'var(--text-muted)'}">${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}</div></div></div>
-              <button type="button" class="btn btn-xs ${p.googleVerified ? '' : 'btn-primary'}" id="profile-toggle-google-btn">${p.googleVerified ? 'Отключить' : 'Подтвердить'}</button>
-            </div>
-            <div class="form-grid-2">
-              <div class="form-field"><label for="prof-theme">Тема интерфейса</label><select id="prof-theme" class="form-select"><option value="light" ${state.theme === 'light' ? 'selected' : ''}>Светлая CRM-локонио</option><option value="dark" ${state.theme === 'dark' ? 'selected' : ''}>Тёмная CRM-локонио</option></select></div>
-              <div class="form-field"><label for="prof-default-model">ИИ-модель по умолчанию</label><select id="prof-default-model" class="form-select">${state.aiModelsFlat.map((m) => `<option value="${esc(m.id)}" ${p.defaultModelId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:6px">
-              <label class="pref-toggle-row"><span>Уведомления о задачах ИИ на проверке</span><input id="prof-pref-ai" type="checkbox" ${p.prefs.notifyAiApproval ? 'checked' : ''} /></label>
-              <label class="pref-toggle-row"><span>Звук сообщений в командном чате</span><input id="prof-pref-sound" type="checkbox" ${p.prefs.notifyChatSound ? 'checked' : ''} /></label>
-              <label class="pref-toggle-row"><span>Компактные карточки на доске</span><input id="prof-pref-compact" type="checkbox" ${p.prefs.compactCards ? 'checked' : ''} /></label>
-            </div>
+            ${tabBody}
           </div>
-          <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Сохранить</button></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-close-modal="1">Закрыть</button>
+            <button type="submit" class="btn btn-primary">Сохранить настройки</button>
+          </div>
         </form>
       </div>
     `;
@@ -4074,15 +4690,16 @@
   }
 
   function renderNewBranchModalHtml(root) {
+    const isDirect = !state.modal.folderId;
     root.innerHTML = `
       <div class="modal-card">
-        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} Новая ветка в папке</h2><p class="modal-subtitle">Добавит новую рабочую доску, страницу Docs или чат</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
+        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} ${isDirect ? 'Новый прямой лист в пространстве' : 'Новый лист в папке'}</h2><p class="modal-subtitle">Добавит рабочую доску задач, страницу Docs или канал чата</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <form id="new-branch-form">
           <div class="modal-body">
-            <div class="form-field"><label for="nb-name">Название ветки</label><input id="nb-name" class="form-input" type="text" required placeholder="Например: Баланс боссов" /></div>
-            <div class="form-field"><label for="nb-type">Тип ветки</label><select id="nb-type" class="form-select"><option value="dev-board">Борда задач (Доска + Список)</option><option value="kb">База знаний (CRM-локонио Docs)</option><option value="chat">Канал чата</option></select></div>
+            <div class="form-field"><label for="nb-name">Название листа</label><input id="nb-name" class="form-input" type="text" required placeholder="Например: Баланс боссов" /></div>
+            <div class="form-field"><label for="nb-type">Тип листа</label><select id="nb-type" class="form-select"><option value="dev-board">Борда задач (Доска + Список)</option><option value="kb">База знаний (CRM-локонио Docs)</option><option value="chat">Канал чата</option></select></div>
           </div>
-          <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать ветку</button></div>
+          <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать лист</button></div>
         </form>
       </div>
     `;
@@ -4094,6 +4711,128 @@
     const entity = resolved.entity;
     entity.permissions = entity.permissions || { owner: 'edit', partner: 'view', coder: 'edit', designer: 'view', moderator: 'view' };
     entity.userOverrides = entity.userOverrides || [];
+    const humanUsers = state.users.filter((u) => !u.isAI);
+    const rbacTab = state.modal.rbacTab || 'roles';
+
+    // Authentic Discord Granular 3-State Matrix for Text & Voice Channels
+    if (target.kind === 'channel') {
+      entity.discordPerms = entity.discordPerms || {};
+      entity.discordUserOverrides = entity.discordUserOverrides || [];
+      const defs = state.discordPermissionDefs || [];
+
+      let activeEntityId = state.modal.selectedEntityId;
+      if (rbacTab === 'roles') {
+        if (!state.roles.some((r) => r.id === activeEntityId)) activeEntityId = 'moderator';
+      } else {
+        if (!entity.discordUserOverrides.some((o) => o.userId === activeEntityId)) {
+          activeEntityId = entity.discordUserOverrides[0] ? entity.discordUserOverrides[0].userId : null;
+        }
+      }
+      state.modal.selectedEntityId = activeEntityId;
+
+      const availableUsers = humanUsers.filter((u) => !entity.discordUserOverrides.some((o) => o.userId === u.id));
+      const entitiesSidebarHtml =
+        rbacTab === 'roles'
+          ? state.roles
+              .map(
+                (r) => `
+                <button type="button" class="discord-rbac-entity-btn ${activeEntityId === r.id ? 'active' : ''}" data-rbac-pick-entity="${esc(r.id)}">
+                  <span class="role-dot" style="background:${esc(r.color)}"></span>
+                  <span class="tree-label">${esc(r.name)}</span>
+                  <span style="font-size:9.5px;opacity:0.65">${r.rank || 0}</span>
+                </button>
+              `
+              )
+              .join('')
+          : `
+            ${entity.discordUserOverrides
+              .map((ov) => {
+                const u = getUser(ov.userId);
+                return `
+                  <div style="display:flex;align-items:center;gap:3px">
+                    <button type="button" class="discord-rbac-entity-btn ${activeEntityId === u.id ? 'active' : ''}" data-rbac-pick-entity="${esc(u.id)}" style="flex:1">
+                      <span class="avatar-circle sm" style="width:18px;height:18px;font-size:8px;background:${esc(u.avatarColor)}">${esc(u.initials)}</span>
+                      <span class="tree-label">${esc(u.name.split(' ')[0])}</span>
+                    </button>
+                    <button type="button" class="cu-icon-btn" style="width:20px;height:20px" data-remove-discord-user-override="${esc(u.id)}" title="Удалить исключение">${iconSvg('close', 11)}</button>
+                  </div>
+                `;
+              })
+              .join('')}
+            ${
+              availableUsers.length
+                ? `<div style="margin-top:6px;display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--border-hairline);padding-top:6px">
+                     <select id="discord-add-user-select" class="form-select" style="padding:4px 6px;font-size:11.5px">
+                       ${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}
+                     </select>
+                     <button type="button" class="btn btn-xs btn-primary" id="add-discord-user-override-btn">+ Добавить участника</button>
+                   </div>`
+                : ''
+            }
+          `;
+
+      let permRowsHtml = '';
+      if (!activeEntityId) {
+        permRowsHtml = `<div style="padding:28px 14px;text-align:center;font-size:12.5px;color:var(--text-muted)">Добавьте конкретного участника слева, чтобы выдать или забрать индивидуальные Discord-права для этого канала.</div>`;
+      } else {
+        const isOwnerRole = rbacTab === 'roles' && getRole(activeEntityId).isOwner;
+        const userOvObj = rbacTab === 'users' ? entity.discordUserOverrides.find((o) => o.userId === activeEntityId) : null;
+        const rolePermObj = rbacTab === 'roles' ? entity.discordPerms[activeEntityId] || {} : null;
+
+        permRowsHtml = defs
+          .map((d) => {
+            let val = null; // null = inherit, true = allow, false = deny
+            if (isOwnerRole) val = true;
+            else if (rbacTab === 'roles') val = typeof rolePermObj[d.id] === 'boolean' ? rolePermObj[d.id] : false;
+            else val = userOvObj && userOvObj.perms && typeof userOvObj.perms[d.id] === 'boolean' ? userOvObj.perms[d.id] : null;
+
+            const catLabel = d.category === 'voice' ? 'Голос и модерация' : d.category === 'text' ? 'Текстовый чат' : 'Общее';
+            return `
+              <div class="discord-perm-row">
+                <div class="discord-perm-info">
+                  <div class="discord-perm-group">${catLabel}</div>
+                  <div class="discord-perm-name">${esc(d.label)}</div>
+                </div>
+                <div class="tri-switch">
+                  <button type="button" class="tri-btn ${val === false ? 'is-deny' : ''}" data-set-discord-perm="${esc(d.id)}" data-perm-val="false" title="Запретить" ${isOwnerRole ? 'disabled' : ''}>✕</button>
+                  ${rbacTab === 'users' ? `<button type="button" class="tri-btn ${val === null ? 'is-inherit' : ''}" data-set-discord-perm="${esc(d.id)}" data-perm-val="inherit" title="Наследовать от роли">/</button>` : ''}
+                  <button type="button" class="tri-btn ${val === true ? 'is-allow' : ''}" data-set-discord-perm="${esc(d.id)}" data-perm-val="true" title="Разрешить" ${isOwnerRole ? 'disabled' : ''}>✓</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      root.innerHTML = `
+        <div class="modal-card wide">
+          <div class="modal-header">
+            <div>
+              <h2 class="modal-title">${iconSvg('shield', 16)} Права канала (Discord RBAC)</h2>
+              <p class="modal-subtitle">${esc(resolved.label)}: <strong style="color:var(--text-primary)">${esc(resolved.name)}</strong> · Настройка по ролям и конкретным участникам</p>
+            </div>
+            <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
+          </div>
+          <div class="modal-body">
+            <div class="rbac-tabs-bar">
+              <button type="button" class="rbac-tab-btn ${rbacTab === 'roles' ? 'active' : ''}" data-rbac-tab="roles">Роли (${state.roles.length})</button>
+              <button type="button" class="rbac-tab-btn ${rbacTab === 'users' ? 'active' : ''}" data-rbac-tab="users">Участники / Люди (${entity.discordUserOverrides.length})</button>
+            </div>
+            <div class="discord-rbac-split">
+              <div class="discord-rbac-entities">${entitiesSidebarHtml}</div>
+              <div class="discord-perm-list">${permRowsHtml}</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <span style="font-size:11.5px;color:var(--text-muted);margin-right:auto">✕ Запретить · / Наследовать · ✓ Разрешить (применяется сразу)</span>
+            <button type="button" class="btn btn-primary" data-close-modal="1">Готово</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // Standard Space / Folder / List / Task RBAC with clear Roles + Specific Users tabs
     const isPrivate = Object.entries(entity.permissions).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
     const levels = [{ id: 'none', label: 'Нет' }, { id: 'view', label: 'Просмотр' }, { id: 'comment', label: 'Коммент.' }, { id: 'edit', label: 'Редакт.' }];
 
@@ -4102,13 +4841,12 @@
       return `<div class="rbac-row"><div class="rbac-entity"><span class="role-dot" style="background:${esc(role.color)};width:8px;height:8px"></span><div><div style="font-weight:600;font-size:13px">${esc(role.name)}</div><div style="font-size:10.5px;color:var(--text-muted)">${esc(role.badge)}</div></div></div><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${curLvl === lv.id ? `active-${lv.id}` : ''}" data-set-role-perm="${esc(role.id)}" data-perm-level="${lv.id}" ${role.isOwner ? 'disabled' : ''}>${lv.label}</button>`).join('')}</div></div>`;
     }).join('');
 
-    const humanUsers = state.users.filter((u) => !u.isAI);
     const overridesHtml = entity.userOverrides.length
       ? entity.userOverrides.map((ov) => {
           const u = getUser(ov.userId);
           return `<div class="rbac-row"><div class="rbac-entity"><span class="avatar-circle sm" style="background:${esc(u.avatarColor)}">${esc(u.initials)}</span><div><div style="font-weight:600;font-size:12.5px">${esc(u.name)}</div><div style="font-size:10.5px;color:var(--text-muted)">${esc(getRole(u.roleId).name)}</div></div></div><div style="display:flex;align-items:center;gap:6px"><div class="rbac-segment">${levels.map((lv) => `<button type="button" class="rbac-seg-btn ${ov.access === lv.id ? `active-${lv.id}` : ''}" data-set-user-perm="${esc(ov.userId)}" data-perm-level="${lv.id}">${lv.label}</button>`).join('')}</div><button type="button" class="cu-icon-btn" data-remove-user-perm="${esc(ov.userId)}">${iconSvg('close', 13)}</button></div></div>`;
         }).join('')
-      : `<div style="font-size:12px;color:var(--text-muted)">Индивидуальных исключений нет — действуют права ролей.</div>`;
+      : `<div style="font-size:12px;color:var(--text-muted)">Индивидуальных прав пользователей пока нет — действуют права ролей.</div>`;
 
     const availableUsers = humanUsers.filter((u) => !entity.userOverrides.some((ov) => ov.userId === u.id));
     root.innerHTML = `
@@ -4116,12 +4854,354 @@
         <div class="modal-header"><div><h2 class="modal-title">${iconSvg('shield', 16)} Поделиться и права доступа</h2><p class="modal-subtitle">${esc(resolved.label)}: <strong style="color:var(--text-primary)">${esc(resolved.name)}</strong></p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <div class="modal-body">
           <div class="cu-private-toggle-bar"><div style="display:flex;align-items:center;gap:8px">${iconSvg('lock', 14)}<span><strong>Приватность (Discord RBAC):</strong> ${isPrivate ? 'Ограничено для части ролей' : 'Открыто всем ролям'}</span></div><button type="button" class="btn btn-xs" id="toggle-private-lock-btn">${isPrivate ? 'Открыть всем' : 'Сделать приватным'}</button></div>
-          <div><div class="rbac-section-title">Права по ролям</div><div class="rbac-rows">${roleRowsHtml}</div></div>
-          <div><div class="rbac-section-title">Индивидуальные исключения</div><div class="rbac-rows">${overridesHtml}</div>${availableUsers.length ? `<div class="override-add-row"><select id="override-user-select" class="form-select" style="flex:1">${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(getRole(u.roleId).name)})</option>`).join('')}</select><select id="override-level-select" class="form-select"><option value="edit">Редактирование</option><option value="comment" selected>Комментарии</option><option value="view">Только просмотр</option><option value="none">Нет доступа</option></select><button type="button" class="btn btn-primary btn-sm" id="add-override-btn">+ Добавить</button></div>` : ''}</div>
+          <div class="rbac-tabs-bar">
+            <button type="button" class="rbac-tab-btn ${rbacTab === 'roles' ? 'active' : ''}" data-rbac-tab="roles">Роли (${state.roles.length})</button>
+            <button type="button" class="rbac-tab-btn ${rbacTab === 'users' ? 'active' : ''}" data-rbac-tab="users">Участники / Люди (${entity.userOverrides.length})</button>
+          </div>
+          ${
+            rbacTab === 'roles'
+              ? `<div><div class="rbac-section-title">Права по ролям</div><div class="rbac-rows">${roleRowsHtml}</div></div>`
+              : `<div><div class="rbac-section-title">Индивидуальные права конкретных пользователей</div><div class="rbac-rows">${overridesHtml}</div>${availableUsers.length ? `<div class="override-add-row"><select id="override-user-select" class="form-select" style="flex:1">${availableUsers.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(getRole(u.roleId).name)})</option>`).join('')}</select><select id="override-level-select" class="form-select"><option value="edit">Редактирование</option><option value="comment" selected>Комментарии</option><option value="view">Только просмотр</option><option value="none">Нет доступа</option></select><button type="button" class="btn btn-primary btn-sm" id="add-override-btn">+ Добавить пользователя</button></div>` : ''}</div>`
+          }
         </div>
-        <div class="modal-footer"><span style="font-size:11.5px;color:var(--text-muted);margin-right:auto">Изменения применяются в реальном времени.</span><button type="button" class="btn btn-primary" data-close-modal="1">Готово</button></div>
+        <div class="modal-footer"><span style="font-size:11.5px;color:var(--text-muted);margin-right:auto">Права ролей и пользователей применяются в реальном времени.</span><button type="button" class="btn btn-primary" data-close-modal="1">Готово</button></div>
       </div>
     `;
+  }
+
+  // =========================================================================
+  // Universal Right-Click Context Menu (#context-menu)
+  // =========================================================================
+
+  let currentCtxActions = {};
+
+  function closeContextMenu() {
+    state.contextMenu = null;
+    currentCtxActions = {};
+    const menu = document.getElementById('context-menu');
+    if (menu) { menu.classList.add('hidden'); menu.innerHTML = ''; }
+  }
+
+  function showContextMenu(clientX, clientY, title, entries) {
+    const menu = document.getElementById('context-menu');
+    if (!menu) return;
+    currentCtxActions = {};
+    let idx = 0;
+
+    const html = [
+      title ? `<div class="ctx-head">${esc(title)}</div>` : '',
+      ...entries.map((entry) => {
+        if (entry.sep) return `<div class="ctx-sep"></div>`;
+        if (entry.pills) {
+          return `
+            <div class="ctx-pills-group">
+              <div class="ctx-pills-title">${esc(entry.title)}</div>
+              <div class="ctx-pills-row">
+                ${entry.pills
+                  .map((p) => {
+                    const aid = `p-${idx++}`;
+                    currentCtxActions[aid] = p.onClick;
+                    return `<button type="button" class="ctx-pill ${p.active ? 'active' : ''}" data-ctx-run="${aid}">${esc(p.label)}</button>`;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+        }
+        const aid = `a-${idx++}`;
+        if (!entry.disabled && entry.onClick) currentCtxActions[aid] = entry.onClick;
+        return `
+          <button type="button" class="ctx-item ${entry.danger ? 'is-danger' : ''} ${entry.disabled ? 'is-disabled' : ''}" data-ctx-run="${aid}" ${entry.disabled ? 'disabled' : ''} role="menuitem">
+            <span class="ctx-item-icon">${entry.icon ? iconSvg(entry.icon, 13) : ''}</span>
+            <span class="ctx-item-label">${esc(entry.label)}</span>
+            ${entry.badge ? `<span class="ctx-sub-badge">${esc(entry.badge)}</span>` : ''}
+          </button>
+        `;
+      })
+    ].join('');
+
+    menu.innerHTML = html;
+    menu.classList.remove('hidden');
+    state.contextMenu = true;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rect = menu.getBoundingClientRect();
+    const left = Math.min(Math.max(8, clientX), Math.max(8, vw - rect.width - 10));
+    const top = Math.min(Math.max(8, clientY), Math.max(8, vh - rect.height - 10));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+  }
+
+  function buildContextMenuForElement(ctxEl, clientX, clientY) {
+    const srv = getActiveServer();
+    const kind = ctxEl.dataset.ctx;
+    const id = ctxEl.dataset.ctxId;
+
+    if (kind === 'space') {
+      const sp = (srv.spaces || []).find((s) => s.id === id);
+      if (!sp) return;
+      showContextMenu(clientX, clientY, `Пространство · ${sp.name}`, [
+        { icon: 'chevron', label: state.expandedSpaceId === sp.id ? 'Свернуть пространство' : 'Развернуть пространство', onClick: () => { state.expandedSpaceId = state.expandedSpaceId === sp.id ? null : sp.id; renderSidebar(); } },
+        { icon: 'plus', label: '+ Новый лист', onClick: () => openNewBranchModal(sp.id, null) },
+        { icon: 'folder', label: '+ Новая папка', onClick: () => openNewFolderModal(sp.id) },
+        { sep: true },
+        { icon: 'edit', label: 'Переименовать', onClick: () => { const n = window.prompt('Новое название пространства:', sp.name); if (n && n.trim()) { sp.name = n.trim(); renderAll(); showToast(`Переименовано в «${sp.name}»`, 'success'); } } },
+        { icon: 'palette', label: 'Иконка и цвет', onClick: () => openSpaceModal(sp.id) },
+        { icon: 'shield', label: 'Права доступа (Роли и люди)', onClick: () => openPermissionsModal({ kind: 'space', spaceId: sp.id }) },
+        { sep: true },
+        { icon: 'close', label: 'Удалить пространство', danger: true, disabled: (srv.spaces || []).length <= 1, onClick: () => { srv.spaces = srv.spaces.filter((s) => s.id !== sp.id); renderAll(); showToast(`Пространство «${sp.name}» удалено`, 'warning'); } }
+      ]);
+      return;
+    }
+
+    if (kind === 'folder') {
+      const sp = (srv.spaces || []).find((s) => s.id === ctxEl.dataset.ctxSpaceId);
+      const fl = sp && (sp.folders || []).find((f) => f.id === id);
+      if (!sp || !fl) return;
+      showContextMenu(clientX, clientY, `Папка · ${fl.name}`, [
+        { icon: 'plus', label: '+ Новый лист в папке', onClick: () => openNewBranchModal(sp.id, fl.id) },
+        { icon: 'edit', label: 'Переименовать папку', onClick: () => { const n = window.prompt('Новое название папки:', fl.name); if (n && n.trim()) { fl.name = n.trim(); renderAll(); showToast(`Папка переименована: «${fl.name}»`, 'success'); } } },
+        { icon: 'shield', label: 'Права доступа папки', onClick: () => openPermissionsModal({ kind: 'folder', spaceId: sp.id, folderId: fl.id }) },
+        { sep: true },
+        { icon: 'close', label: 'Удалить папку', danger: true, onClick: () => { sp.folders = (sp.folders || []).filter((f) => f.id !== fl.id); renderAll(); showToast(`Папка «${fl.name}» удалена`, 'warning'); } }
+      ]);
+      return;
+    }
+
+    if (kind === 'list') {
+      const loc = findBranchLocation(id);
+      if (!loc || !loc.branch) return;
+      const br = loc.branch;
+      showContextMenu(clientX, clientY, `Лист · ${br.name}`, [
+        { icon: 'kanban', label: 'Открыть лист', onClick: () => selectBranch(br.id) },
+        { icon: 'plus', label: '+ Новый таск в листе', onClick: () => { selectBranch(br.id); openNewTaskModal('backlog'); } },
+        { icon: 'edit', label: 'Переименовать лист', onClick: () => { const n = window.prompt('Новое название листа:', br.name); if (n && n.trim()) { br.name = n.trim(); renderAll(); showToast(`Лист переименован: «${br.name}»`, 'success'); } } },
+        { icon: 'shield', label: 'Права доступа листа', onClick: () => openPermissionsModal({ kind: 'branch', spaceId: loc.space.id, folderId: loc.folder ? loc.folder.id : null, branchId: br.id }) },
+        { icon: 'layers', label: 'Дублировать лист', onClick: () => { const copy = JSON.parse(JSON.stringify(br)); copy.id = `list-${Date.now()}`; copy.name = `${br.name} (копия)`; if (loc.folder) getFolderLists(loc.folder).push(copy); else { loc.space.lists = loc.space.lists || []; loc.space.lists.push(copy); } selectBranch(copy.id); showToast(`Создана копия «${copy.name}»`, 'success'); } },
+        { sep: true },
+        { icon: 'close', label: 'Удалить лист', danger: true, onClick: () => { if (loc.folder) loc.folder.lists = getFolderLists(loc.folder).filter((x) => x.id !== br.id); else loc.space.lists = (loc.space.lists || []).filter((x) => x.id !== br.id); renderAll(); showToast(`Лист «${br.name}» удалён`, 'warning'); } }
+      ]);
+      return;
+    }
+
+    if (kind === 'task') {
+      const task = (srv.devTasks || []).find((t) => t.id === id);
+      if (!task) return;
+      showContextMenu(clientX, clientY, `Таск · ${task.code}`, [
+        { icon: 'kanban', label: 'Открыть таск', onClick: () => openTaskDetailModal(task.id) },
+        {
+          title: 'Статус',
+          pills: STATUS_COLUMNS.map((c) => ({
+            label: c.id === 'ai_review' ? 'Проверка' : c.title,
+            active: task.status === c.id,
+            onClick: () => { task.status = c.id; renderAll(); showToast(`${task.code} → ${c.title}`, 'info'); }
+          }))
+        },
+        {
+          title: 'Приоритет',
+          pills: ['critical', 'high', 'medium', 'low'].map((p) => ({
+            label: PRIORITY_LABELS[p],
+            active: task.priority === p,
+            onClick: () => { task.priority = p; renderAll(); showToast(`${task.code}: приоритет «${PRIORITY_LABELS[p]}»`, 'info'); }
+          }))
+        },
+        { sep: true },
+        { icon: 'plus', label: '+ Добавить подзадачу', onClick: () => { const title = window.prompt(`Новая подзадача для ${task.code}:`); if (title && title.trim()) { task.subtasks = task.subtasks || []; task.subtasks.push({ id: `st-${Date.now()}`, code: `${task.code}.${task.subtasks.length + 1}`, title: title.trim(), done: false }); state.expandedListTaskIds.add(task.id); renderAll(); showToast(`Подзадача добавлена в ${task.code}`, 'success'); } } },
+        { icon: 'tag', label: `Скопировать код (${task.code})`, onClick: () => { try { navigator.clipboard.writeText(task.code); } catch (_) {} showToast(`Скопировано: ${task.code}`, 'info'); } },
+        { icon: 'shield', label: 'Права доступа таска', onClick: () => openPermissionsModal({ kind: 'task', taskId: task.id }) },
+        { sep: true },
+        { icon: 'close', label: 'Удалить таск', danger: true, onClick: () => { srv.devTasks = (srv.devTasks || []).filter((t) => t.id !== task.id); renderAll(); showToast(`Таск ${task.code} удалён`, 'warning'); } }
+      ]);
+      return;
+    }
+
+    if (kind === 'subtask') {
+      const task = (srv.devTasks || []).find((t) => t.id === ctxEl.dataset.ctxTaskId);
+      const st = task && (task.subtasks || []).find((s) => s.id === id);
+      if (!task || !st) return;
+      showContextMenu(clientX, clientY, `Подзадача · ${st.code}`, [
+        { icon: 'check', label: st.done ? 'Вернуть в работу' : 'Отметить выполненной', onClick: () => { st.done = !st.done; renderAll(); showToast(`${st.code}: ${st.done ? 'выполнена' : 'в работе'}`, 'info'); } },
+        { icon: 'kanban', label: `Открыть таск ${task.code}`, onClick: () => openTaskDetailModal(task.id) },
+        { sep: true },
+        { icon: 'close', label: 'Удалить подзадачу', danger: true, onClick: () => { task.subtasks = (task.subtasks || []).filter((s) => s.id !== st.id); renderAll(); showToast(`Подзадача ${st.code} удалена`, 'warning'); } }
+      ]);
+      return;
+    }
+
+    if (kind === 'kb') {
+      const art = ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === id);
+      if (!art) return;
+      showContextMenu(clientX, clientY, `Вики · ${art.title}`, [
+        { icon: 'book', label: 'Открыть статью', onClick: () => openKbArticle(art.id) },
+        { icon: 'network', label: 'Показать в Карте связей (Obsidian)', onClick: () => { state.obsSelectedNodeId = art.id; state.obsInspectorOpen = true; state.specialView = 'obsidian-graph'; renderAll(); } },
+        { icon: 'message', label: 'Поделиться в чат канала', onClick: () => { addTeamChatMessage(`📘 Делюсь статьёй БЗ: **${art.title}**`, true); showToast(`Ссылка на «${art.title}» отправлена в чат`, 'success'); } },
+        { sep: true },
+        { icon: 'close', label: 'Удалить статью', danger: true, onClick: () => { srv.knowledgeBase.articles = srv.knowledgeBase.articles.filter((a) => a.id !== art.id); renderAll(); showToast(`Статья «${art.title}» удалена`, 'warning'); } }
+      ]);
+      return;
+    }
+
+    if (kind === 'chat-category') {
+      const chKind = ctxEl.dataset.ctxKind === 'voice' ? 'voice' : 'text';
+      showContextMenu(clientX, clientY, chKind === 'voice' ? 'Категория · Голосовые' : 'Категория · Текстовые', [
+        { icon: 'plus', label: '+ Новый текстовый канал', onClick: () => openChannelModal(null, 'text') },
+        { icon: 'volume', label: '+ Новый голосовой канал', onClick: () => openChannelModal(null, 'voice') }
+      ]);
+      return;
+    }
+
+    if (kind === 'channel') {
+      const ch = getServerChannels(srv).find((c) => c.id === id);
+      if (!ch) return;
+      const isConnected = state.activeVoiceChannelId === ch.id;
+      const entries = [];
+      if (ch.kind === 'voice') {
+        entries.push({ icon: 'volume', label: isConnected ? 'Отключиться от голоса' : 'Подключиться к голосу', onClick: () => (isConnected ? leaveVoiceChannel() : joinVoiceChannel(ch.id)) });
+      } else {
+        entries.push({ icon: 'hash', label: 'Открыть канал', onClick: () => { state.activeChannelId = ch.id; renderAll(); } });
+      }
+      entries.push(
+        { icon: 'edit', label: 'Редактировать канал', onClick: () => openChannelModal(ch.id) },
+        { icon: 'shield', label: 'Права канала (Роли и люди)', onClick: () => openPermissionsModal({ kind: 'channel', channelId: ch.id }) },
+        { sep: true },
+        { icon: 'close', label: 'Удалить канал', danger: true, disabled: getServerChannels(srv).length <= 1, onClick: () => { srv.chatChannels = getServerChannels(srv).filter((c) => c.id !== ch.id); if (state.activeChannelId === ch.id) state.activeChannelId = null; if (state.activeVoiceChannelId === ch.id) leaveVoiceChannel(); renderAll(); showToast(`Канал «${ch.name}» удалён`, 'warning'); } }
+      );
+      showContextMenu(clientX, clientY, `${ch.kind === 'voice' ? '🔊' : '#'} ${ch.name}`, entries);
+      return;
+    }
+
+    if (kind === 'member') {
+      const user = getUser(id);
+      const ch = getServerChannels(srv).find((c) => c.id === ctxEl.dataset.ctxChannelId) || getActiveChannel(srv);
+      const modState = getVoiceModState(srv);
+      const sMuted = modState.mutedUserIds.includes(user.id);
+      const sDeaf = modState.deafenedUserIds.includes(user.id);
+      const canMute = canModerateVoiceTarget(ch, user.id, 'muteMembers');
+      const canDeaf = canModerateVoiceTarget(ch, user.id, 'deafenMembers');
+      const canKick = canModerateVoiceTarget(ch, user.id, 'kickMembers');
+      const voiceChannels = getServerChannels(srv).filter((c) => c.kind === 'voice');
+      const inVoiceCh = voiceChannels.find((vc) => (vc.activeVoiceUserIds || []).includes(user.id));
+
+      const entries = [
+        {
+          icon: 'shield',
+          label: 'Права этого пользователя',
+          disabled: user.isAI,
+          onClick: () => {
+            if (ch) {
+              ch.discordUserOverrides = ch.discordUserOverrides || [];
+              if (!ch.discordUserOverrides.some((o) => o.userId === user.id)) {
+                ch.discordUserOverrides.push({ userId: user.id, perms: {} });
+              }
+              openPermissionsModal({ kind: 'channel', channelId: ch.id }, 'users', user.id);
+            }
+          }
+        },
+        {
+          icon: 'message',
+          label: `Упомянуть @${user.name.split(' ')[0]}`,
+          onClick: () => {
+            const inp = document.getElementById('main-chat-input') || document.getElementById('panel-chat-input');
+            if (inp && !inp.disabled) {
+              inp.value = `${inp.value ? inp.value + ' ' : ''}@${user.name.split(' ')[0]} `;
+              inp.focus();
+            }
+          }
+        }
+      ];
+
+      if (!user.isAI) {
+        entries.push(
+          { sep: true },
+          { icon: 'mic', label: sMuted ? 'Снять Server Mute' : 'Замутить микрофон (Server Mute)', disabled: !canMute, badge: canMute ? '' : 'Нет прав', onClick: () => toggleServerMuteUser(user.id, ch) },
+          { icon: 'headphones', label: sDeaf ? 'Снять Server Deafen' : 'Заглушить звук (Server Deafen)', disabled: !canDeaf, badge: canDeaf ? '' : 'Нет прав', onClick: () => toggleServerDeafenUser(user.id, ch) }
+        );
+        const otherVoice = voiceChannels.filter((vc) => (!inVoiceCh || vc.id !== inVoiceCh.id) && getChannelAccess(vc, state.activeRoleId) !== 'none');
+        if (otherVoice.length) {
+          entries.push({
+            icon: 'volume',
+            label: `Переместить в «${otherVoice[0].name}»`,
+            disabled: !canKick,
+            onClick: () => moveUserToVoiceChannel(user.id, otherVoice[0].id)
+          });
+        }
+        entries.push({
+          icon: 'close',
+          label: 'Выгнать из голоса (Кик)',
+          danger: true,
+          disabled: !canKick || !inVoiceCh,
+          onClick: () => kickUserFromVoice(user.id, ch)
+        });
+      }
+
+      showContextMenu(clientX, clientY, `${user.name} · ${getRole(user.roleId).name}`, entries);
+      return;
+    }
+
+    if (kind === 'message') {
+      const ch = getActiveChannel(srv);
+      const msg = ch && (ch.messages || []).find((m) => m.id === id);
+      const authorName = ctxEl.dataset.ctxAuthor || (msg ? getUser(msg.authorId).name : 'Участник');
+      const canDel = hasChannelPerm(ch, 'manageMessages') || (msg && msg.authorId === getCurrentSimUser().id);
+      showContextMenu(clientX, clientY, `Сообщение · ${authorName}`, [
+        {
+          icon: 'message',
+          label: `Ответить ${authorName.split(' ')[0]}`,
+          onClick: () => {
+            const inp = document.getElementById('main-chat-input') || document.getElementById('panel-chat-input');
+            if (inp && !inp.disabled) {
+              inp.value = `@${authorName.split(' ')[0]} `;
+              inp.focus();
+            }
+          }
+        },
+        {
+          icon: 'kanban',
+          label: 'Создать таск из сообщения',
+          onClick: () => {
+            const devLoc = findFirstBranchByType('dev-board');
+            const nextNum = 110 + (srv.devTasks || []).length;
+            const titleText = msg ? msg.text.replace(/\*\*/g, '').slice(0, 68) : 'Задача из чата';
+            srv.devTasks.unshift({
+              id: `dev-${Date.now()}`,
+              code: `DEV-${nextNum}`,
+              title: titleText,
+              description: `Создано из сообщения ${authorName} в канале #${ch ? ch.name : 'чат'}.`,
+              status: 'backlog',
+              priority: 'medium',
+              branchId: devLoc ? devLoc.branch.id : state.activeBranchId,
+              listId: devLoc ? devLoc.branch.id : state.activeBranchId,
+              spaceId: devLoc ? devLoc.space.id : srv.spaces[0].id,
+              source: 'human',
+              assigneeId: getCurrentSimUser().id,
+              aiProposal: null,
+              permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' },
+              userOverrides: [],
+              tags: ['из-чата'],
+              comments: [],
+              linkedKbIds: [],
+              subtasks: [],
+              _fresh: true
+            });
+            showToast(`Создан таск DEV-${nextNum} из сообщения`, 'success');
+            renderAll();
+          }
+        },
+        { sep: true },
+        {
+          icon: 'close',
+          label: 'Удалить сообщение',
+          danger: true,
+          disabled: !canDel || !msg,
+          onClick: () => {
+            ch.messages = (ch.messages || []).filter((m) => m.id !== id);
+            renderAll();
+            showToast('Сообщение удалено', 'info');
+          }
+        }
+      ]);
+    }
   }
 
   function renderTaskDetailModalHtml(root, taskId) {
@@ -4233,8 +5313,11 @@
       state.expandedSpaceId = firstDev.space.id;
     } else if (srv.spaces[0]) {
       state.expandedSpaceId = srv.spaces[0].id;
+      const dl = srv.spaces[0].lists && srv.spaces[0].lists[0];
       const fl = srv.spaces[0].folders && srv.spaces[0].folders[0];
-      if (fl && fl.branches && fl.branches[0]) state.activeBranchId = fl.branches[0].id;
+      const flList = getFolderLists(fl)[0];
+      if (dl) state.activeBranchId = dl.id;
+      else if (flList) state.activeBranchId = flList.id;
     }
     const firstKbArt = srv.knowledgeBase && srv.knowledgeBase.articles && srv.knowledgeBase.articles[0];
     if (firstKbArt) {
@@ -4259,7 +5342,7 @@
     state.activeBranchId = loc.branch.id;
     state.expandedSpaceId = loc.space.id;
     state.openPopover = null;
-    state.collapsedFolders.delete(loc.folder.id);
+    if (loc.folder) state.collapsedFolders.delete(loc.folder.id);
     if (loc.branch.type === 'kb') {
       if (loc.branch.articleId) state.activeKbArticleId = loc.branch.articleId;
       state.kbCategoryFilter = 'all';
@@ -4286,8 +5369,11 @@
     state.kbCategoryFilter = 'all';
     let targetBranchId = null;
     for (const sp of srv.spaces || []) {
+      for (const dl of sp.lists || []) {
+        if (dl.type === 'kb' && dl.articleId === articleId) targetBranchId = dl.id;
+      }
       for (const fl of sp.folders || []) {
-        for (const br of fl.branches || []) {
+        for (const br of getFolderLists(fl)) {
           if (br.type === 'kb' && br.articleId === articleId) targetBranchId = br.id;
         }
       }
@@ -4450,8 +5536,34 @@
   // Global Click / Change / Input / Submit Delegation
   // =========================================================================
 
+  // Universal Right-Click Context Menu Listener
+  document.addEventListener('contextmenu', (e) => {
+    const ctxEl = e.target.closest('[data-ctx]');
+    if (!ctxEl) {
+      closeContextMenu();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    buildContextMenuForElement(ctxEl, e.clientX, e.clientY);
+  });
+
+  window.addEventListener('scroll', () => { if (state.contextMenu) closeContextMenu(); }, true);
+
   document.addEventListener('click', (e) => {
     const target = e.target;
+
+    // Context Menu Execution / Dismiss
+    const ctxRunBtn = target.closest('[data-ctx-run]');
+    if (ctxRunBtn) {
+      const fn = currentCtxActions[ctxRunBtn.dataset.ctxRun];
+      closeContextMenu();
+      if (typeof fn === 'function') fn();
+      return;
+    }
+    if (state.contextMenu && !target.closest('#context-menu')) {
+      closeContextMenu();
+    }
 
     // Laconio Logo Placeholder Upload
     if (target.closest('#laconio-logo-btn')) {
@@ -4622,10 +5734,14 @@
       return;
     }
 
-    // New Server & New Branch
+    // New Server, Direct List, Folder & New Branch
     if (target.closest('#open-new-server-btn')) { openNewServerModal(); return; }
+    const newDirectListBtn = target.closest('[data-new-direct-list]');
+    if (newDirectListBtn) { e.stopPropagation(); openNewBranchModal(newDirectListBtn.dataset.newDirectList, null); return; }
+    const newFolderSpaceBtn = target.closest('[data-new-folder-space]');
+    if (newFolderSpaceBtn) { e.stopPropagation(); openNewFolderModal(newFolderSpaceBtn.dataset.newFolderSpace); return; }
     const newBranchBtn = target.closest('[data-new-branch-folder]');
-    if (newBranchBtn) { openNewBranchModal(newBranchBtn.dataset.spaceId, newBranchBtn.dataset.newBranchFolder); return; }
+    if (newBranchBtn) { e.stopPropagation(); openNewBranchModal(newBranchBtn.dataset.spaceId, newBranchBtn.dataset.newBranchFolder); return; }
 
     // Popover Toggles
     if (target.closest('#server-status-btn')) { state.openPopover = state.openPopover === 'server' ? null : 'server'; renderAll(); return; }
@@ -4712,7 +5828,33 @@
       return;
     }
 
-    // Profile Google Verification toggle
+    // Profile & Audio Settings Modal Controls
+    const settingsTabBtn = target.closest('[data-settings-tab]');
+    if (settingsTabBtn && state.modal && state.modal.type === 'profile') {
+      stopMicTest();
+      state.pttListening = false;
+      state.modal.activeTab = settingsTabBtn.dataset.settingsTab;
+      renderModal();
+      return;
+    }
+    if (target.closest('#toggle-mic-test-btn') && state.modal && state.modal.type === 'profile') {
+      if (state.micTestActive) stopMicTest();
+      else startMicTest();
+      renderModal();
+      return;
+    }
+    const vsModeBtn = target.closest('[data-vs-input-mode]');
+    if (vsModeBtn && state.modal && state.modal.type === 'profile') {
+      state.userProfile.voiceSettings.inputMode = vsModeBtn.dataset.vsInputMode;
+      state.pttListening = false;
+      renderModal();
+      return;
+    }
+    if (target.closest('#bind-ptt-key-btn') && state.modal && state.modal.type === 'profile') {
+      state.pttListening = !state.pttListening;
+      renderModal();
+      return;
+    }
     if (target.closest('#profile-toggle-google-btn')) {
       state.userProfile.googleVerified = !state.userProfile.googleVerified;
       showToast(state.userProfile.googleVerified ? `Google-почта ${state.userProfile.email} подтверждена` : 'Google-аккаунт отключён', state.userProfile.googleVerified ? 'success' : 'info');
@@ -4793,7 +5935,26 @@
       postAiVoiceSummary();
       return;
     }
+    if (target.closest('#voice-audio-settings-btn')) {
+      openProfileModal('voice');
+      return;
+    }
+    const voiceModBtn = target.closest('[data-voice-mod]');
+    if (voiceModBtn) {
+      e.stopPropagation();
+      const srv = getActiveServer();
+      const ch = getServerChannels(srv).find((c) => c.id === voiceModBtn.dataset.channelId) || getActiveChannel(srv);
+      const action = voiceModBtn.dataset.voiceMod;
+      const uid = voiceModBtn.dataset.userId;
+      if (action === 'mute') toggleServerMuteUser(uid, ch);
+      else if (action === 'deafen') toggleServerDeafenUser(uid, ch);
+      else if (action === 'kick') kickUserFromVoice(uid, ch);
+      return;
+    }
     if (target.closest('#voice-leave-btn')) {
+      if (state.userProfile.voiceSettings && state.userProfile.voiceSettings.confirmDisconnect) {
+        if (!window.confirm('Отключиться от голосового канала?')) return;
+      }
       leaveVoiceChannel();
       return;
     }
@@ -4861,11 +6022,77 @@
     }
     if (target.closest('#branch-perms-btn')) {
       const loc = findBranchLocation(state.activeBranchId);
-      openPermissionsModal({ kind: 'branch', spaceId: loc.space.id, folderId: loc.folder.id, branchId: loc.branch.id });
+      openPermissionsModal({ kind: 'branch', spaceId: loc.space.id, folderId: loc.folder ? loc.folder.id : null, branchId: loc.branch.id });
       return;
     }
 
-    // RBAC Modal Controls
+    // RBAC Modal Controls (Roles / Users Tabs + Granular Discord Channel Matrix)
+    const rbacTabBtn = target.closest('[data-rbac-tab]');
+    if (rbacTabBtn && state.modal && state.modal.type === 'permissions') {
+      state.modal.rbacTab = rbacTabBtn.dataset.rbacTab;
+      if (state.modal.rbacTab === 'roles') state.modal.selectedEntityId = 'moderator';
+      else state.modal.selectedEntityId = null;
+      renderModal();
+      return;
+    }
+    const rbacPickBtn = target.closest('[data-rbac-pick-entity]');
+    if (rbacPickBtn && state.modal && state.modal.type === 'permissions') {
+      state.modal.selectedEntityId = rbacPickBtn.dataset.rbacPickEntity;
+      renderModal();
+      return;
+    }
+    if (target.closest('#add-discord-user-override-btn') && state.modal && state.modal.type === 'permissions') {
+      const sel = document.getElementById('discord-add-user-select');
+      const resolved = resolvePermissionTarget(state.modal.target);
+      if (resolved && resolved.entity && sel && sel.value) {
+        resolved.entity.discordUserOverrides = resolved.entity.discordUserOverrides || [];
+        if (!resolved.entity.discordUserOverrides.some((o) => o.userId === sel.value)) {
+          resolved.entity.discordUserOverrides.push({ userId: sel.value, perms: {} });
+        }
+        state.modal.selectedEntityId = sel.value;
+        renderModal();
+        renderAll();
+      }
+      return;
+    }
+    const remDiscordUserBtn = target.closest('[data-remove-discord-user-override]');
+    if (remDiscordUserBtn && state.modal && state.modal.type === 'permissions') {
+      const resolved = resolvePermissionTarget(state.modal.target);
+      if (resolved && resolved.entity) {
+        const uid = remDiscordUserBtn.dataset.removeDiscordUserOverride;
+        resolved.entity.discordUserOverrides = (resolved.entity.discordUserOverrides || []).filter((o) => o.userId !== uid);
+        if (state.modal.selectedEntityId === uid) state.modal.selectedEntityId = null;
+        renderModal();
+        renderAll();
+      }
+      return;
+    }
+    const setDiscordPermBtn = target.closest('[data-set-discord-perm]');
+    if (setDiscordPermBtn && state.modal && state.modal.type === 'permissions') {
+      const permId = setDiscordPermBtn.dataset.setDiscordPerm;
+      const rawVal = setDiscordPermBtn.dataset.permVal;
+      const resolved = resolvePermissionTarget(state.modal.target);
+      const entId = state.modal.selectedEntityId;
+      if (resolved && resolved.entity && entId) {
+        if (state.modal.rbacTab === 'roles') {
+          resolved.entity.discordPerms = resolved.entity.discordPerms || {};
+          resolved.entity.discordPerms[entId] = resolved.entity.discordPerms[entId] || {};
+          resolved.entity.discordPerms[entId][permId] = rawVal === 'true';
+          syncChannelAccessFromDiscordPerms(resolved.entity);
+        } else {
+          resolved.entity.discordUserOverrides = resolved.entity.discordUserOverrides || [];
+          let ov = resolved.entity.discordUserOverrides.find((o) => o.userId === entId);
+          if (!ov) { ov = { userId: entId, perms: {} }; resolved.entity.discordUserOverrides.push(ov); }
+          ov.perms = ov.perms || {};
+          if (rawVal === 'inherit') delete ov.perms[permId];
+          else ov.perms[permId] = rawVal === 'true';
+        }
+        renderModal();
+        renderAll();
+      }
+      return;
+    }
+
     if (target.closest('#toggle-private-lock-btn') && state.modal && state.modal.type === 'permissions') {
       const resolved = resolvePermissionTarget(state.modal.target);
       if (resolved && resolved.entity) {
@@ -4894,15 +6121,18 @@
           resolved.entity.isPrivate = Object.entries(resolved.entity.permissions).some(([rId, lvl]) => rId !== 'owner' && lvl === 'none');
         }
         if (state.modal.target.kind === 'space') {
+          for (const dl of resolved.entity.lists || []) {
+            if (level === 'none' || dl.permissions[roleId] === prevLevel || dl.permissions[roleId] === 'none') dl.permissions[roleId] = level;
+          }
           for (const fl of resolved.entity.folders || []) {
             if (level === 'none' || fl.permissions[roleId] === prevLevel || fl.permissions[roleId] === 'none') fl.permissions[roleId] = level;
-            for (const br of fl.branches || []) {
+            for (const br of getFolderLists(fl)) {
               if (level === 'none' || br.permissions[roleId] === prevLevel || br.permissions[roleId] === 'none') br.permissions[roleId] = level;
             }
           }
         }
         if (state.modal.target.kind === 'folder') {
-          for (const br of resolved.entity.branches || []) {
+          for (const br of getFolderLists(resolved.entity)) {
             if (level === 'none' || br.permissions[roleId] === prevLevel || br.permissions[roleId] === 'none') br.permissions[roleId] = level;
           }
         }
@@ -4955,7 +6185,7 @@
       return;
     }
     const folderToggle = target.closest('[data-toggle-folder]');
-    if (folderToggle && !target.closest('[data-open-perms]')) {
+    if (folderToggle && !target.closest('[data-open-perms]') && !target.closest('.space-row-actions')) {
       const flId = folderToggle.dataset.toggleFolder;
       if (state.collapsedFolders.has(flId)) state.collapsedFolders.delete(flId);
       else state.collapsedFolders.add(flId);
@@ -4968,8 +6198,11 @@
     if (target.closest('[data-jump-accessible]')) {
       const srv = getActiveServer();
       for (const sp of srv.spaces || []) {
+        for (const dl of sp.lists || []) {
+          if (getBranchEffectiveAccess({ space: sp, folder: null, branch: dl }, state.activeRoleId) !== 'none') { selectBranch(dl.id); return; }
+        }
         for (const fl of sp.folders || []) {
-          for (const br of fl.branches || []) {
+          for (const br of getFolderLists(fl)) {
             if (getBranchEffectiveAccess({ space: sp, folder: fl, branch: br }, state.activeRoleId) !== 'none') { selectBranch(br.id); return; }
           }
         }
@@ -4977,7 +6210,16 @@
       return;
     }
 
-    // View Modes, Filters, Approvals, Jump Links
+    // View Modes, Subtasks Expand in List View, Filters, Approvals, Jump Links
+    const subExpandBtn = target.closest('[data-toggle-list-subtasks]');
+    if (subExpandBtn) {
+      e.stopPropagation();
+      const tid = subExpandBtn.dataset.toggleListSubtasks;
+      if (state.expandedListTaskIds.has(tid)) state.expandedListTaskIds.delete(tid);
+      else state.expandedListTaskIds.add(tid);
+      renderMainCanvas();
+      return;
+    }
     const viewModeBtn = target.closest('[data-dev-view]');
     if (viewModeBtn) { state.devViewMode = viewModeBtn.dataset.devView; renderMainCanvas(); return; }
     const listGroupHdr = target.closest('[data-toggle-list-group]');
@@ -5011,7 +6253,7 @@
         let brId = null;
         if (sp) {
           for (const fl of sp.folders || []) {
-            for (const br of fl.branches || []) {
+            for (const br of getFolderLists(fl)) {
               if (br.type === 'dev-board' && !br.filterTag) { brId = br.id; break; }
             }
             if (brId) break;
@@ -5077,6 +6319,16 @@
       return;
     }
 
+    if (e.target.id === 'vs-auto-sens' && state.modal && state.modal.type === 'profile') {
+      state.userProfile.voiceSettings.autoSensitivity = e.target.checked;
+      renderModal();
+      return;
+    }
+    if (e.target.id === 'cs-density' && state.modal && state.modal.type === 'profile') {
+      state.userProfile.chatSettings.displayDensity = e.target.value;
+      renderMainCanvas();
+      return;
+    }
     if (e.target.id === 'show-locked-toggle') {
       state.showLockedItems = e.target.checked;
       if (!state.showLockedItems) {
@@ -5138,6 +6390,30 @@
       renderModal();
       return;
     }
+    if (e.target.id === 'vs-input-vol') {
+      state.userProfile.voiceSettings.inputVolume = Number(e.target.value);
+      const lbl = document.getElementById('vs-input-vol-val');
+      if (lbl) lbl.textContent = `${e.target.value}%`;
+      return;
+    }
+    if (e.target.id === 'vs-output-vol') {
+      state.userProfile.voiceSettings.outputVolume = Number(e.target.value);
+      const lbl = document.getElementById('vs-output-vol-val');
+      if (lbl) lbl.textContent = `${e.target.value}%`;
+      return;
+    }
+    if (e.target.id === 'vs-ptt-delay') {
+      state.userProfile.voiceSettings.pttDelayMs = Number(e.target.value);
+      const lbl = document.getElementById('vs-ptt-delay-val');
+      if (lbl) lbl.textContent = `${e.target.value} мс`;
+      return;
+    }
+    if (e.target.id === 'vs-sens-db') {
+      state.userProfile.voiceSettings.sensitivityDb = Number(e.target.value);
+      const lbl = document.getElementById('vs-sens-db-val');
+      if (lbl) lbl.textContent = `${e.target.value} dB`;
+      return;
+    }
     if (e.target.id === 'sp-letter-input' && state.modal && state.modal.type === 'space') {
       state.modal.draftLetter = e.target.value || 'S';
       const prevBar = document.querySelector('.sp-preview-bar .cu-space-avatar');
@@ -5164,22 +6440,71 @@
 
     if (e.target.id === 'profile-settings-form') {
       e.preventDefault();
-      const nameVal = document.getElementById('prof-name').value.trim();
-      if (nameVal) { state.userProfile.name = nameVal; state.userProfile.initials = computeInitials(nameVal); }
-      state.userProfile.status = document.getElementById('prof-status').value;
-      state.userProfile.avatarColor = state.modal.draftColor || state.userProfile.avatarColor;
-      state.theme = document.getElementById('prof-theme').value;
-      const defModelVal = document.getElementById('prof-default-model').value;
-      state.userProfile.defaultModelId = defModelVal;
-      state.activeModelId = defModelVal;
-      const mObj = state.aiModelsFlat.find((m) => m.id === defModelVal);
-      if (mObj) state.activeEffort = mObj.defaultEffort;
-      state.userProfile.prefs.notifyAiApproval = document.getElementById('prof-pref-ai').checked;
-      state.userProfile.prefs.notifyChatSound = document.getElementById('prof-pref-sound').checked;
-      state.userProfile.prefs.compactCards = document.getElementById('prof-pref-compact').checked;
+      const tab = (state.modal && state.modal.activeTab) || 'profile';
+      if (tab === 'profile') {
+        const nameInp = document.getElementById('prof-name');
+        const nameVal = nameInp ? nameInp.value.trim() : '';
+        if (nameVal) { state.userProfile.name = nameVal; state.userProfile.initials = computeInitials(nameVal); }
+        const stEl = document.getElementById('prof-status');
+        if (stEl) state.userProfile.status = stEl.value;
+        state.userProfile.avatarColor = (state.modal && state.modal.draftColor) || state.userProfile.avatarColor;
+        const thEl = document.getElementById('prof-theme');
+        if (thEl) state.theme = thEl.value;
+        const dmEl = document.getElementById('prof-default-model');
+        if (dmEl) {
+          state.userProfile.defaultModelId = dmEl.value;
+          state.activeModelId = dmEl.value;
+          const mObj = state.aiModelsFlat.find((m) => m.id === dmEl.value);
+          if (mObj) state.activeEffort = mObj.defaultEffort;
+        }
+        const pAi = document.getElementById('prof-pref-ai');
+        const pSnd = document.getElementById('prof-pref-sound');
+        const pCmp = document.getElementById('prof-pref-compact');
+        if (pAi) state.userProfile.prefs.notifyAiApproval = pAi.checked;
+        if (pSnd) state.userProfile.prefs.notifyChatSound = pSnd.checked;
+        if (pCmp) state.userProfile.prefs.compactCards = pCmp.checked;
+      } else if (tab === 'voice') {
+        const vs = state.userProfile.voiceSettings;
+        const inDev = document.getElementById('vs-input-device');
+        const outDev = document.getElementById('vs-output-device');
+        const inVol = document.getElementById('vs-input-vol');
+        const outVol = document.getElementById('vs-output-vol');
+        const sens = document.getElementById('vs-sens-db');
+        const autoS = document.getElementById('vs-auto-sens');
+        const pttD = document.getElementById('vs-ptt-delay');
+        const ns = document.getElementById('vs-noise');
+        const br = document.getElementById('vs-bitrate');
+        const ec = document.getElementById('vs-echo');
+        const agc = document.getElementById('vs-agc');
+        const dc = document.getElementById('vs-confirm-dc');
+        if (inDev) vs.inputDevice = inDev.value;
+        if (outDev) vs.outputDevice = outDev.value;
+        if (inVol) vs.inputVolume = Number(inVol.value);
+        if (outVol) vs.outputVolume = Number(outVol.value);
+        if (sens) vs.sensitivityDb = Number(sens.value);
+        if (autoS) vs.autoSensitivity = autoS.checked;
+        if (pttD) vs.pttDelayMs = Number(pttD.value);
+        if (ns) vs.noiseSuppression = ns.value;
+        if (br) vs.bitrateKbps = Number(br.value);
+        if (ec) vs.echoCancellation = ec.checked;
+        if (agc) vs.autoGainControl = agc.checked;
+        if (dc) vs.confirmDisconnect = dc.checked;
+      } else {
+        const cs = state.userProfile.chatSettings;
+        const dens = document.getElementById('cs-density');
+        const notf = document.getElementById('cs-notify');
+        const emb = document.getElementById('cs-embeds');
+        const ent = document.getElementById('cs-enter');
+        const vsnd = document.getElementById('cs-voice-sounds');
+        if (dens) cs.displayDensity = dens.value;
+        if (notf) cs.notifyLevel = notf.value;
+        if (emb) cs.showEmbeds = emb.checked;
+        if (ent) cs.enterToSend = ent.checked;
+        if (vsnd) cs.voiceSounds = vsnd.checked;
+      }
       closeModal();
       renderAll();
-      showToast('Настройки профиля сохранены', 'success');
+      showToast('Настройки сохранены', 'success');
       return;
     }
 
@@ -5220,11 +6545,16 @@
           sp.shortLetter = shortLetter;
           sp.imageDataUrl = imageDataUrl;
           sp.permissions = perms;
+          for (const dl of sp.lists || []) {
+            for (const r of state.roles) {
+              if (!r.isOwner && perms[r.id] === 'none') dl.permissions[r.id] = 'none';
+            }
+          }
           for (const fl of sp.folders || []) {
             for (const r of state.roles) {
               if (!r.isOwner && perms[r.id] === 'none') {
                 fl.permissions[r.id] = 'none';
-                for (const br of fl.branches || []) br.permissions[r.id] = 'none';
+                for (const br of getFolderLists(fl)) br.permissions[r.id] = 'none';
               }
             }
           }
@@ -5252,13 +6582,14 @@
           description: desc,
           permissions: perms,
           userOverrides: [],
+          lists: [],
           folders: [
             {
               id: flId,
               name: 'Основное',
               permissions: Object.assign({}, perms),
               userOverrides: [],
-              branches: [
+              lists: [
                 {
                   id: brId,
                   name: initBranchName,
@@ -5395,6 +6726,41 @@
       return;
     }
 
+    if (e.target.id === 'new-folder-form') {
+      e.preventDefault();
+      const srv = getActiveServer();
+      const name = document.getElementById('nf-name').value.trim();
+      const firstListName = (document.getElementById('nf-first-list').value || '').trim() || 'Задачи папки';
+      if (!name) return;
+      const sp = (srv.spaces || []).find((s) => s.id === state.modal.spaceId);
+      if (sp) {
+        sp.folders = sp.folders || [];
+        const flId = `fl-${Date.now()}`;
+        const brId = `list-${Date.now()}`;
+        sp.folders.push({
+          id: flId,
+          name,
+          permissions: Object.assign({}, sp.permissions),
+          userOverrides: [],
+          lists: [
+            {
+              id: brId,
+              name: firstListName,
+              type: 'dev-board',
+              icon: 'kanban',
+              spaceFilter: sp.id,
+              permissions: Object.assign({}, sp.permissions),
+              userOverrides: []
+            }
+          ]
+        });
+        closeModal();
+        selectBranch(brId);
+        showToast(`Папка «${name}» создана`, 'success');
+      }
+      return;
+    }
+
     if (e.target.id === 'new-branch-form') {
       e.preventDefault();
       const srv = getActiveServer();
@@ -5402,13 +6768,28 @@
       const type = document.getElementById('nb-type').value;
       if (!name) return;
       const sp = (srv.spaces || []).find((s) => s.id === state.modal.spaceId);
-      const fl = sp && (sp.folders || []).find((f) => f.id === state.modal.folderId);
-      if (sp && fl) {
-        const brId = `br-${Date.now()}`;
-        fl.branches.push({ id: brId, name, type, icon: type === 'kb' ? 'book' : type === 'chat' ? 'message' : 'kanban', spaceFilter: type === 'dev-board' ? sp.id : undefined, permissions: Object.assign({}, fl.permissions), userOverrides: [] });
+      const fl = sp && state.modal.folderId ? (sp.folders || []).find((f) => f.id === state.modal.folderId) : null;
+      if (sp) {
+        const brId = `list-${Date.now()}`;
+        const basePerms = Object.assign({}, fl ? fl.permissions : sp.permissions);
+        const newList = {
+          id: brId,
+          name,
+          type,
+          icon: type === 'kb' ? 'book' : type === 'chat' ? 'message' : 'list',
+          spaceFilter: fl && type === 'dev-board' ? sp.id : undefined,
+          permissions: basePerms,
+          userOverrides: []
+        };
+        if (fl) {
+          getFolderLists(fl).push(newList);
+        } else {
+          sp.lists = sp.lists || [];
+          sp.lists.push(newList);
+        }
         closeModal();
         selectBranch(brId);
-        showToast(`Ветка «${name}» добавлена`, 'success');
+        showToast(`Лист «${name}» добавлен`, 'success');
       }
       return;
     }
@@ -5523,6 +6904,7 @@
         status,
         priority,
         branchId: loc.branch.id,
+        listId: loc.branch.id,
         spaceId: loc.branch.spaceFilter || loc.space.id,
         source,
         assigneeId,
@@ -5543,6 +6925,17 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    // PTT Key Binding capture inside Voice Settings
+    if (state.pttListening && state.modal && state.modal.type === 'profile') {
+      e.preventDefault();
+      if (e.key !== 'Escape') {
+        state.userProfile.voiceSettings.pttKey = e.code || e.key;
+        showToast(`Клавиша рации (PTT): ${String(e.code || e.key).replace(/^Key/, '')}`, 'success');
+      }
+      state.pttListening = false;
+      renderModal();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       openQuickSearch(true);
@@ -5579,7 +6972,8 @@
       }
     }
     if (e.key === 'Escape') {
-      if (state.modal) closeModal();
+      if (state.contextMenu) closeContextMenu();
+      else if (state.modal) closeModal();
       else if (state.openPopover) { state.openPopover = null; renderAll(); }
     }
   });
