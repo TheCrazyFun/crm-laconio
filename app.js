@@ -58,6 +58,117 @@
     )
   );
 
+  const CUSTOM_LOGO_STORAGE_KEY = 'crm_laconio_custom_logo_v1';
+
+  function readCustomLogoFromLocalStorage() {
+    try {
+      const val = window.localStorage.getItem(CUSTOM_LOGO_STORAGE_KEY);
+      return val && val.startsWith('data:image/') ? val : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function openLogoAssetDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB unavailable')); return; }
+      const req = indexedDB.open('crm_laconio_assets', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveLogoToIndexedDb(dataUrl) {
+    try {
+      const db = await openLogoAssetDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('kv', 'readwrite');
+        const store = tx.objectStore('kv');
+        if (dataUrl) store.put(dataUrl, 'customLogoDataUrl');
+        else store.delete('customLogoDataUrl');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      });
+    } catch (_) {}
+  }
+
+  async function loadLogoFromIndexedDb() {
+    try {
+      const db = await openLogoAssetDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction('kv', 'readonly');
+        const req = tx.objectStore('kv').get('customLogoDataUrl');
+        req.onsuccess = () => {
+          const val = req.result;
+          db.close();
+          resolve(typeof val === 'string' && val.startsWith('data:image/') ? val : null);
+        };
+        req.onerror = () => { db.close(); resolve(null); };
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function buildCompactLogoThumbnail(dataUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 256;
+          const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || maxSide) * scale));
+          const h = Math.max(1, Math.round((img.height || maxSide) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/png'));
+        } catch (_) {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
+  }
+
+  async function persistCustomLogo(dataUrl) {
+    if (!dataUrl) {
+      try { window.localStorage.removeItem(CUSTOM_LOGO_STORAGE_KEY); } catch (_) {}
+      await saveLogoToIndexedDb(null);
+      return true;
+    }
+    await saveLogoToIndexedDb(dataUrl);
+    try {
+      window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, dataUrl);
+      return true;
+    } catch (_) {
+      // Fallback for large high-res uploads (>2-5MB): cache crisp 256px PNG in localStorage while IndexedDB holds the full original
+      const compact = await buildCompactLogoThumbnail(dataUrl);
+      if (compact) {
+        try {
+          window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, compact);
+          return true;
+        } catch (_) {}
+      }
+      return false;
+    }
+  }
+
+  async function hydrateCustomLogoFromDb() {
+    const dbLogo = await loadLogoFromIndexedDb();
+    if (dbLogo && dbLogo !== state.customLogoDataUrl) {
+      state.customLogoDataUrl = dbLogo;
+      renderTopbar();
+    }
+  }
+
   const state = {
     workspace: JSON.parse(JSON.stringify(RAW.workspace || { name: 'CRM Laconio' })),
     roles: JSON.parse(JSON.stringify(RAW.roles || [])),
@@ -102,7 +213,7 @@
         }
       )
     ),
-    customLogoDataUrl: null,
+    customLogoDataUrl: readCustomLogoFromLocalStorage(),
 
     // Theme & Navigation
     theme: 'light',
@@ -1671,6 +1782,9 @@
 
     if (logoBtn) {
       logoBtn.classList.toggle('has-image', Boolean(state.customLogoDataUrl));
+      logoBtn.title = state.customLogoDataUrl
+        ? 'Логотип сервера Локония (клик — заменить, ПКМ — меню)'
+        : 'Логотип сервера Локония (нажмите, чтобы загрузить)';
       logoBtn.innerHTML = state.customLogoDataUrl
         ? `<img src="${esc(state.customLogoDataUrl)}" alt="Laconio Logo" />`
         : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
@@ -6837,6 +6951,32 @@
     const kind = ctxEl.dataset.ctx;
     const id = ctxEl.dataset.ctxId;
 
+    if (kind === 'logo') {
+      showContextMenu(clientX, clientY, 'Логотип сервера Локония', [
+        {
+          icon: 'palette',
+          label: state.customLogoDataUrl ? 'Заменить логотип' : 'Загрузить логотип',
+          onClick: () => {
+            const fileInp = document.getElementById('laconio-logo-file');
+            if (fileInp) fileInp.click();
+          }
+        },
+        {
+          icon: 'close',
+          label: 'Сбросить по умолчанию',
+          danger: true,
+          disabled: !state.customLogoDataUrl,
+          onClick: () => {
+            state.customLogoDataUrl = null;
+            persistCustomLogo(null);
+            renderTopbar();
+            showToast('Логотип сброшен по умолчанию', 'info');
+          }
+        }
+      ]);
+      return;
+    }
+
     if (kind === 'space') {
       const sp = (srv.spaces || []).find((s) => s.id === id);
       if (!sp) return;
@@ -8797,9 +8937,18 @@
       const file = e.target.files && e.target.files[0];
       if (file) {
         const reader = new FileReader();
-        reader.onload = () => { state.customLogoDataUrl = reader.result; renderTopbar(); showToast('Логотип CRM Laconio обновлён', 'success'); };
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+            state.customLogoDataUrl = dataUrl;
+            persistCustomLogo(dataUrl);
+            renderTopbar();
+            showToast('Логотип CRM Laconio сохранён', 'success');
+          }
+        };
         reader.readAsDataURL(file);
       }
+      e.target.value = '';
       return;
     }
 
@@ -9996,4 +10145,5 @@
   });
 
   renderAll();
+  hydrateCustomLogoFromDb();
 })();
