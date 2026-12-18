@@ -9,7 +9,12 @@
   <style>
     :root {
       --bg: #080808;
+      --card-bg: rgba(18, 17, 16, 0.92);
+      --card-border: rgba(255, 255, 255, 0.09);
       --accent: #ff9900;
+      --accent-hover: #ffa81f;
+      --text: #f5f5f7;
+      --text-sec: #b5b8c2;
       --tile: 132px;
       --lcn-row: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1160 2320'%3E%3Cg transform='translate(69,70)' fill='%23191919'%3E%3Cpath d='M441.7,0H28.15C12.6,0,0,12.6,0,28.15v334.04c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15h-171.68c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15H79.3c-15.55,0-28.15,12.6-28.15,28.15v50.46c0,15.55,12.6,28.15,28.15,28.15h252.86c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h171.68c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15H28.15c-15.55,0-28.15,12.6-28.15,28.15v334.6c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15Z'/%3E%3Cpath d='M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15Z'/%3E%3C/g%3E%3C/svg%3E");
     }
@@ -25,8 +30,8 @@
       width: 100%;
       overflow: hidden;
       background: var(--bg);
-      color: #ffffff;
-      font-family: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text);
+      font-family: "Montserrat", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -81,6 +86,18 @@
       to   { transform: translate3d(0, 0, 0); }
     }
 
+    /* Warm ambient radial glow matching auth.css */
+    .radial-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(640px circle at 50% 24%, rgba(255, 153, 0, 0.13), transparent 64%),
+        radial-gradient(480px circle at 82% 82%, rgba(255, 126, 0, 0.07), transparent 62%),
+        radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.68) 100%);
+    }
+
     /* Center stage */
     .stage {
       position: relative;
@@ -95,24 +112,56 @@
 
     .card {
       width: 100%;
-      max-width: 360px;
-      padding: 36px 30px 32px;
-      border-radius: 16px;
-      background: rgba(18, 17, 16, 0.92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+      max-width: 392px;
+      padding: 34px 30px 28px;
+      border-radius: 18px;
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--card-border);
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(255, 153, 0, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 28px;
+      gap: 24px;
+      animation: cardRise 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes cardRise {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .brand-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
     }
 
     .brand-logo {
-      width: 68px;
-      height: 68px;
+      width: 60px;
+      height: 60px;
       display: block;
+      filter: drop-shadow(0 8px 22px rgba(255, 153, 0, 0.28));
+    }
+
+    .brand-title {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      font-size: 12.5px;
+      color: var(--text-sec);
+      line-height: 1.45;
     }
 
     .auth-form {
@@ -128,20 +177,20 @@
       padding: 13px 22px;
       border-radius: 10px;
       border: 0;
-      background: var(--accent);
+      background: linear-gradient(180deg, #ffa414 0%, #ff8c00 100%);
       color: #111111;
       font-family: inherit;
-      font-size: 15px;
-      font-weight: 700;
+      font-size: 14.5px;
+      font-weight: 800;
       letter-spacing: 0.01em;
       cursor: pointer;
-      transition: transform 0.15s ease, box-shadow 0.22s ease, background-color 0.2s ease;
+      transition: transform 0.15s ease, box-shadow 0.22s ease, filter 0.16s ease;
     }
 
     .google-btn:hover {
-      transform: translateY(-2px);
-      background: #ffa81f;
-      box-shadow: 0 10px 30px rgba(255, 153, 0, 0.4);
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+      box-shadow: 0 10px 30px rgba(255, 153, 0, 0.38);
     }
 
     .google-btn:active {
@@ -162,6 +211,7 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
     }
 
     .google-icon {
@@ -170,22 +220,34 @@
       display: block;
     }
 
+    .card-footer {
+      width: 100%;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.36);
+    }
+
     @media (max-width: 480px) {
       :root {
         --tile: 96px;
       }
       .card {
-        padding: 30px 22px 26px;
-        gap: 24px;
+        padding: 28px 22px 24px;
+        gap: 20px;
       }
       .brand-logo {
-        width: 58px;
-        height: 58px;
+        width: 54px;
+        height: 54px;
       }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .pattern-rows-a, .pattern-rows-b {
+      .pattern-rows-a, .pattern-rows-b, .card {
         animation: none;
       }
     }
@@ -198,23 +260,28 @@
       <div class="pattern-rows pattern-rows-b"></div>
     </div>
   </div>
+  <div class="radial-glow" aria-hidden="true"></div>
 
   <main class="stage">
     <section class="card">
-      <svg class="brand-logo" viewBox="0 0 1022 1020.33" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Laconio">
-        <defs>
-          <linearGradient id="lcnGrad1" x1="-96.01" y1="179.23" x2="847.38" y2="1122.62" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#ffa800"/>
-            <stop offset="1" stop-color="#ff7e00"/>
-          </linearGradient>
-          <linearGradient id="lcnGrad2" x1="180.06" y1="-96.84" x2="1123.45" y2="846.54" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#ffa800"/>
-            <stop offset="1" stop-color="#ff7e00"/>
-          </linearGradient>
-        </defs>
-        <path fill="url(#lcnGrad1)" d="M441.7,0H28.15C12.6,0,0,12.6,0,28.15v334.04c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15h-171.68c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15H79.3c-15.55,0-28.15,12.6-28.15,28.15v50.46c0,15.55,12.6,28.15,28.15,28.15h252.86c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h171.68c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15H28.15c-15.55,0-28.15,12.6-28.15,28.15v334.6c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15Z"/>
-        <path fill="url(#lcnGrad2)" d="M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15Z"/>
-      </svg>
+      <div class="brand-header">
+        <svg class="brand-logo" viewBox="0 0 1022 1020.33" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Laconio">
+          <defs>
+            <linearGradient id="lcnGrad1" x1="-96.01" y1="179.23" x2="847.38" y2="1122.62" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#ffa800"/>
+              <stop offset="1" stop-color="#ff7e00"/>
+            </linearGradient>
+            <linearGradient id="lcnGrad2" x1="180.06" y1="-96.84" x2="1123.45" y2="846.54" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#ffa800"/>
+              <stop offset="1" stop-color="#ff7e00"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#lcnGrad1)" d="M441.7,0H28.15C12.6,0,0,12.6,0,28.15v334.04c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15h-171.68c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15H79.3c-15.55,0-28.15,12.6-28.15,28.15v50.46c0,15.55,12.6,28.15,28.15,28.15h252.86c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h171.68c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15H28.15c-15.55,0-28.15,12.6-28.15,28.15v334.6c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15Z"/>
+          <path fill="url(#lcnGrad2)" d="M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15Z"/>
+        </svg>
+        <h1 class="brand-title">CRM Laconio</h1>
+        <p class="brand-subtitle">Защищённый корпоративный доступ к рабочему пространству</p>
+      </div>
 
       <form class="auth-form" method="GET" action="{{.ProxyPrefix}}/start">
         <input type="hidden" name="rd" value="{{.Redirect}}" />
@@ -230,6 +297,11 @@
           <span>Войти через Google</span>
         </button>
       </form>
+
+      <div class="card-footer">
+        <span>OAuth2 Proxy SSO</span>
+        <span>v0.15.0</span>
+      </div>
     </section>
   </main>
 </body>

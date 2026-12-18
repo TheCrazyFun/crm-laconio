@@ -138,28 +138,34 @@
   }
 
   function getUserPrefsStorageKey(userId) {
-    return `${USER_PREFS_STORAGE_PREFIX}${userId || 'u-alexey'}${USER_PREFS_STORAGE_SUFFIX}`;
+    const uid = userId || 'u-alexey';
+    if (uid === 'u-alexey') {
+      return getActiveStorageKeys().prefsLocalKey;
+    }
+    return `${USER_PREFS_STORAGE_PREFIX}${uid}${USER_PREFS_STORAGE_SUFFIX}`;
   }
 
   function saveUserRegionalPrefs(userId, prefs) {
     const uid = userId || 'u-alexey';
+    const key = getUserPrefsStorageKey(uid);
     const clean = sanitizeUserPrefs(prefs);
-    userPrefsCache[uid] = clean;
+    userPrefsCache[key] = clean;
     try {
-      window.localStorage.setItem(getUserPrefsStorageKey(uid), JSON.stringify(clean));
+      window.localStorage.setItem(key, JSON.stringify(clean));
     } catch (_) {}
     return clean;
   }
 
   function loadUserRegionalPrefs(userId) {
     const uid = userId || 'u-alexey';
-    if (userPrefsCache[uid]) return userPrefsCache[uid];
+    const key = getUserPrefsStorageKey(uid);
+    if (userPrefsCache[key]) return userPrefsCache[key];
     try {
-      const raw = window.localStorage.getItem(getUserPrefsStorageKey(uid));
+      const raw = window.localStorage.getItem(key);
       if (raw) {
         const parsed = JSON.parse(raw);
         const clean = sanitizeUserPrefs(parsed);
-        userPrefsCache[uid] = clean;
+        userPrefsCache[key] = clean;
         return clean;
       }
     } catch (_) {}
@@ -252,6 +258,42 @@
   const CUSTOM_LOGO_STORAGE_KEY = 'crm_laconio_custom_logo_v1';
   const USER_AVATAR_STORAGE_KEY = 'crm_laconio_user_avatar_v1';
   const PROFILE_STATE_STORAGE_KEY = 'crm_laconio_profile_state_v1';
+  let activeLoadedAccountId = null;
+
+  function getActiveStorageKeys(accIdOverride) {
+    const auth = typeof window !== 'undefined' ? window.LaconioAuth : null;
+    const accId =
+      accIdOverride ||
+      activeLoadedAccountId ||
+      (auth && typeof auth.getCurrentAccountId === 'function' ? auth.getCurrentAccountId() : null);
+    if (accId && auth && typeof auth.getAccountStorageKeys === 'function') {
+      const k = auth.getAccountStorageKeys(accId);
+      if (k && typeof k === 'object') {
+        return {
+          accountId: accId,
+          profileLocalKey: k.profileLocalKey || `crm_laconio_acc_${accId}_profile_v1`,
+          logoLocalKey: k.logoLocalKey || `crm_laconio_acc_${accId}_logo_v1`,
+          avatarLocalKey: `crm_laconio_acc_${accId}_avatar_v1`,
+          prefsLocalKey: k.prefsLocalKey || `${USER_PREFS_STORAGE_PREFIX}${accId}${USER_PREFS_STORAGE_SUFFIX}`,
+          idbProfileKey: k.idbProfileKey || `acc:${accId}:profileStateV1`,
+          idbAvatarKey: k.idbAvatarKey || `acc:${accId}:userProfileAvatar`,
+          idbLogoKey: k.idbLogoKey || `acc:${accId}:customLogoV2`,
+          idbWorkspaceKey: k.idbWorkspaceKey || `acc:${accId}:workspaceServersV1`
+        };
+      }
+    }
+    return {
+      accountId: null,
+      profileLocalKey: PROFILE_STATE_STORAGE_KEY,
+      logoLocalKey: CUSTOM_LOGO_STORAGE_KEY,
+      avatarLocalKey: USER_AVATAR_STORAGE_KEY,
+      prefsLocalKey: `${USER_PREFS_STORAGE_PREFIX}u-alexey${USER_PREFS_STORAGE_SUFFIX}`,
+      idbProfileKey: 'profileStateV1',
+      idbAvatarKey: 'userProfileAvatar',
+      idbLogoKey: 'customLogoV2',
+      idbWorkspaceKey: 'workspaceServersV1'
+    };
+  }
 
   const IMAGE_EXT_MIME_MAP = {
     svg: 'image/svg+xml',
@@ -269,9 +311,14 @@
     return typeof val === 'string' && val.startsWith('data:image/');
   }
 
-  function readCustomLogoEnvelopeFromLocalStorage() {
+  function isValidAvatarImageUrl(val) {
+    return typeof val === 'string' && (val.startsWith('data:image/') || /^https?:\/\//i.test(val));
+  }
+
+  function readCustomLogoEnvelopeFromLocalStorage(accIdOverride) {
     try {
-      const raw = window.localStorage.getItem(CUSTOM_LOGO_STORAGE_KEY);
+      const keys = getActiveStorageKeys(accIdOverride);
+      const raw = window.localStorage.getItem(keys.logoLocalKey);
       if (!raw) return { dataUrl: null, updatedAt: 0, explicit: false, inIdbOnly: false, compactInLocal: false };
       if (raw.startsWith('data:image/')) {
         return { dataUrl: raw, updatedAt: 1, explicit: true, inIdbOnly: false, compactInLocal: false };
@@ -443,9 +490,10 @@
     });
   }
 
-  function loadUserAvatarFromLocalStorage() {
+  function loadUserAvatarFromLocalStorage(accIdOverride) {
     try {
-      const raw = window.localStorage.getItem(USER_AVATAR_STORAGE_KEY);
+      const keys = getActiveStorageKeys(accIdOverride);
+      const raw = window.localStorage.getItem(keys.avatarLocalKey);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' ? parsed : null;
@@ -454,9 +502,10 @@
     }
   }
 
-  function readProfileStateFromLocalStorage() {
+  function readProfileStateFromLocalStorage(accIdOverride) {
     try {
-      const raw = window.localStorage.getItem(PROFILE_STATE_STORAGE_KEY);
+      const keys = getActiveStorageKeys(accIdOverride);
+      const raw = window.localStorage.getItem(keys.profileLocalKey);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' ? parsed : null;
@@ -471,7 +520,7 @@
       avatarColor: (obj && obj.avatarColor) || '#f59e0b',
       avatarEmojiChar: (obj && obj.avatarEmojiChar) || '',
       avatarEmojiImage: (obj && obj.avatarEmojiImage) || '',
-      avatarImageUrl: obj && isValidImageDataUrl(obj.avatarImageUrl) ? obj.avatarImageUrl : ''
+      avatarImageUrl: obj && isValidAvatarImageUrl(obj.avatarImageUrl) ? obj.avatarImageUrl : ''
     };
   }
 
@@ -501,7 +550,7 @@
     uRec.avatarType = state.userProfile.avatarType || 'initials';
     uRec.avatarEmojiChar = state.userProfile.avatarEmojiChar || '';
     uRec.avatarEmojiImage = state.userProfile.avatarEmojiImage || '';
-    uRec.avatarImageUrl = isValidImageDataUrl(state.userProfile.avatarImageUrl) ? state.userProfile.avatarImageUrl : '';
+    uRec.avatarImageUrl = isValidAvatarImageUrl(state.userProfile.avatarImageUrl) ? state.userProfile.avatarImageUrl : '';
   }
 
   function collectPersistedChannelNicknames() {
@@ -580,6 +629,7 @@
       registeredUsers,
       activeRoleId: state.activeRoleId || 'owner',
       activeUserId: state.activeUserId || null,
+      theme: state.theme || 'system',
       channelNicknames: collectPersistedChannelNicknames(),
       spaceAssets: collectPersistedSpaceAssets()
     };
@@ -686,6 +736,9 @@
     } else if (payload.activeUserId && state.users.some((u) => u.id === payload.activeUserId)) {
       state.activeUserId = payload.activeUserId;
     }
+    if (payload.theme === 'system' || payload.theme === 'light' || payload.theme === 'dark') {
+      state.theme = payload.theme;
+    }
 
     if (payload.channelNicknames && typeof payload.channelNicknames === 'object') {
       for (const srv of state.servers || []) {
@@ -731,18 +784,19 @@
     return true;
   }
 
-  async function persistUserAvatar(profile) {
+  async function persistUserAvatar(profile, opts) {
     if (!profile) return { ok: false, localSaved: false, dbSaved: false };
+    const keys = getActiveStorageKeys(opts && opts.accountId);
     const updatedAt = Date.now();
     const payload = Object.assign(extractPersistableAvatarFields(profile), { updatedAt });
-    const dbSaved = await saveAssetToIndexedDb('userProfileAvatar', payload);
+    const dbSaved = await saveAssetToIndexedDb(keys.idbAvatarKey, payload);
     let localSaved = false;
     try {
-      window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(payload));
+      window.localStorage.setItem(keys.avatarLocalKey, JSON.stringify(payload));
       localSaved = true;
     } catch (_) {
       try {
-        window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(Object.assign({}, payload, { avatarImageUrl: '', _heavyInIdb: true })));
+        window.localStorage.setItem(keys.avatarLocalKey, JSON.stringify(Object.assign({}, payload, { avatarImageUrl: '', _heavyInIdb: true })));
         localSaved = true;
       } catch (__) {}
     }
@@ -751,6 +805,7 @@
 
   async function persistProfileState(opts) {
     const cfg = opts || {};
+    const keys = getActiveStorageKeys(cfg.accountId);
     if (cfg.markCustomized) state._profileCustomized = true;
     if (cfg.oauthSeeded) state._oauthSeeded = true;
     syncPrimaryUserRecord();
@@ -758,22 +813,22 @@
     state._profileUpdatedAt = updatedAt;
     const payload = buildProfileStatePayload(updatedAt);
 
-    const dbSaved = await saveAssetToIndexedDb('profileStateV1', payload);
-    // Keep legacy avatar mirror synced with matching timestamp
+    const dbSaved = await saveAssetToIndexedDb(keys.idbProfileKey, payload);
+    // Keep avatar mirror synced with matching timestamp
     const avPayload = Object.assign(extractPersistableAvatarFields(state.userProfile), { updatedAt });
-    await saveAssetToIndexedDb('userProfileAvatar', avPayload);
+    await saveAssetToIndexedDb(keys.idbAvatarKey, avPayload);
     try {
-      window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(avPayload));
+      window.localStorage.setItem(keys.avatarLocalKey, JSON.stringify(avPayload));
     } catch (_) {
       try {
-        window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(Object.assign({}, avPayload, { avatarImageUrl: '', _heavyInIdb: true })));
+        window.localStorage.setItem(keys.avatarLocalKey, JSON.stringify(Object.assign({}, avPayload, { avatarImageUrl: '', _heavyInIdb: true })));
       } catch (__) {}
     }
 
     let localSaved = false;
     state._profileHeavyInIdb = false;
     try {
-      window.localStorage.setItem(PROFILE_STATE_STORAGE_KEY, JSON.stringify(payload));
+      window.localStorage.setItem(keys.profileLocalKey, JSON.stringify(payload));
       localSaved = true;
     } catch (_) {
       // Fallback: keep all text/settings/nicknames in localStorage while heavy image blobs live in IndexedDB
@@ -790,7 +845,7 @@
         spaceAssets: {}
       });
       try {
-        window.localStorage.setItem(PROFILE_STATE_STORAGE_KEY, JSON.stringify(lightPayload));
+        window.localStorage.setItem(keys.profileLocalKey, JSON.stringify(lightPayload));
         localSaved = true;
         state._profileHeavyInIdb = true;
       } catch (__) {}
@@ -799,7 +854,8 @@
     return { ok: Boolean(dbSaved || localSaved), localSaved, dbSaved, updatedAt };
   }
 
-  async function persistCustomLogo(dataUrl) {
+  async function persistCustomLogo(dataUrl, opts) {
+    const keys = getActiveStorageKeys(opts && opts.accountId);
     const cleanUrl = isValidImageDataUrl(dataUrl) ? dataUrl : null;
     const updatedAt = Date.now();
     const envelope = { dataUrl: cleanUrl, updatedAt };
@@ -809,26 +865,28 @@
     state._customLogoInIdbOnly = false;
     state._customLogoCompactInLocal = false;
 
-    const dbSaved = await saveAssetToIndexedDb('customLogoV2', envelope);
-    await saveAssetToIndexedDb('customLogoDataUrl', null);
+    const dbSaved = await saveAssetToIndexedDb(keys.idbLogoKey, envelope);
+    if (!keys.accountId) {
+      await saveAssetToIndexedDb('customLogoDataUrl', null);
+    }
 
     let localSaved = false;
     try {
-      window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, JSON.stringify(envelope));
+      window.localStorage.setItem(keys.logoLocalKey, JSON.stringify(envelope));
       localSaved = true;
     } catch (_) {
       if (cleanUrl) {
         const compact = await buildCompactLogoThumbnail(cleanUrl, 256, 0.85);
         if (compact) {
           try {
-            window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, JSON.stringify({ dataUrl: compact, updatedAt, compactInLocal: true }));
+            window.localStorage.setItem(keys.logoLocalKey, JSON.stringify({ dataUrl: compact, updatedAt, compactInLocal: true }));
             localSaved = true;
             state._customLogoCompactInLocal = true;
           } catch (__) {}
         }
         if (!localSaved && dbSaved) {
           try {
-            window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, JSON.stringify({ dataUrl: null, updatedAt, inIdbOnly: true }));
+            window.localStorage.setItem(keys.logoLocalKey, JSON.stringify({ dataUrl: null, updatedAt, inIdbOnly: true }));
             state._customLogoInIdbOnly = true;
           } catch (__) {}
         }
@@ -857,6 +915,8 @@
 
   async function hydrateOAuth2ProxyIdentity() {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+    // Defer /oauth2/userinfo probing to LaconioAuth.bootstrap() when auth layer is active
+    if (window.LaconioAuth) return false;
     if (window.location && window.location.protocol === 'file:') return false;
     let info = null;
     try {
@@ -921,11 +981,12 @@
     return changed;
   }
 
-  async function hydrateAsyncAssetsAndIdentity() {
+  async function hydrateAsyncAssetsAndIdentity(accIdOverride) {
     let updated = false;
+    const keys = getActiveStorageKeys(accIdOverride);
 
     // 1. Hydrate custom top-left logo with strict updatedAt comparison (respecting explicit resets!)
-    const dbLogoV2 = await loadAssetFromIndexedDb('customLogoV2');
+    const dbLogoV2 = await loadAssetFromIndexedDb(keys.idbLogoKey);
     if (dbLogoV2 && typeof dbLogoV2 === 'object') {
       const dbTs = Number(dbLogoV2.updatedAt) || 0;
       const localTs = Number(state._customLogoUpdatedAt) || 0;
@@ -941,7 +1002,7 @@
         state._customLogoCompactInLocal = false;
         updated = true;
       }
-    } else if (!state._customLogoExplicit) {
+    } else if (!keys.accountId && !state._customLogoExplicit) {
       const legacyLogo = await loadAssetFromIndexedDb('customLogoDataUrl');
       if (isValidImageDataUrl(legacyLogo) && legacyLogo !== state.customLogoDataUrl) {
         state.customLogoDataUrl = legacyLogo;
@@ -952,7 +1013,7 @@
     }
 
     // 2. Hydrate full profile state from IndexedDB using updatedAt comparison
-    const dbProfileState = await loadAssetFromIndexedDb('profileStateV1');
+    const dbProfileState = await loadAssetFromIndexedDb(keys.idbProfileKey);
     if (dbProfileState && typeof dbProfileState === 'object') {
       const dbTs = Number(dbProfileState.updatedAt) || 0;
       const localTs = Number(state._profileUpdatedAt) || 0;
@@ -962,8 +1023,8 @@
         if (applyProfileStatePayload(dbProfileState, { heavyOnly: true })) updated = true;
       }
     } else if (!state._profileUpdatedAt) {
-      const dbAv = await loadAssetFromIndexedDb('userProfileAvatar');
-      const localAv = loadUserAvatarFromLocalStorage();
+      const dbAv = await loadAssetFromIndexedDb(keys.idbAvatarKey);
+      const localAv = loadUserAvatarFromLocalStorage(keys.accountId);
       const dbAvTs = (dbAv && Number(dbAv.updatedAt)) || 0;
       const localAvTs = (localAv && Number(localAv.updatedAt)) || 0;
       if (
@@ -977,7 +1038,7 @@
       }
     }
 
-    // 3. Optional Google / oauth2-proxy identity auto-hydration (never overrides user-saved nickname/profile)
+    // 3. Optional Google / oauth2-proxy identity auto-hydration (skipped when LaconioAuth manages auth)
     const oauthChanged = await hydrateOAuth2ProxyIdentity();
     if (oauthChanged) updated = true;
 
@@ -985,6 +1046,311 @@
       applyUserAppearanceAndLocale();
       renderAll();
     }
+  }
+
+  function serializeServersForSnapshot(servers) {
+    return (servers || []).map((srv) => {
+      const cloned = JSON.parse(
+        JSON.stringify(srv, (key, value) => {
+          if (key === '_executedScenarios' && value instanceof Set) {
+            return Array.from(value);
+          }
+          return value;
+        })
+      );
+      if (srv && srv._executedScenarios instanceof Set) {
+        cloned._executedScenarios = Array.from(srv._executedScenarios);
+      }
+      return cloned;
+    });
+  }
+
+  function restoreServersFromSnapshot(rawServers) {
+    if (!Array.isArray(rawServers) || !rawServers.length) {
+      const fresh = JSON.parse(JSON.stringify(RAW.servers || []));
+      fresh.forEach(initServerRuntime);
+      return fresh;
+    }
+    return rawServers.map((rawSrv) => {
+      const srv = JSON.parse(JSON.stringify(rawSrv));
+      const savedExec = Array.isArray(srv._executedScenarios) ? srv._executedScenarios : [];
+      const savedMessages = Array.isArray(srv._agentMessages) && srv._agentMessages.length ? srv._agentMessages : null;
+      const savedPositions = srv._obsPositions && typeof srv._obsPositions === 'object' ? srv._obsPositions : null;
+      const savedActivity = Array.isArray(srv._activityLog) && srv._activityLog.length ? srv._activityLog : null;
+      initServerRuntime(srv);
+      srv._executedScenarios = new Set(savedExec);
+      if (savedMessages) srv._agentMessages = savedMessages;
+      if (savedPositions) srv._obsPositions = savedPositions;
+      if (savedActivity) srv._activityLog = savedActivity;
+      return srv;
+    });
+  }
+
+  async function saveAccountWorkspaceSnapshot(accId) {
+    const auth = typeof window !== 'undefined' ? window.LaconioAuth : null;
+    const targetAccId =
+      accId ||
+      activeLoadedAccountId ||
+      (auth && typeof auth.getCurrentAccountId === 'function' ? auth.getCurrentAccountId() : null);
+    if (!targetAccId) return false;
+    const keys = getActiveStorageKeys(targetAccId);
+    try {
+      const snapshot = {
+        version: 1,
+        accountId: targetAccId,
+        updatedAt: Date.now(),
+        theme: state.theme || 'system',
+        activeServerId: state.activeServerId,
+        activeRoleId: state.activeRoleId || 'owner',
+        activeUserId: state.activeUserId || null,
+        specialView: state.specialView,
+        activeBranchId: state.activeBranchId,
+        expandedSpaceId: state.expandedSpaceId,
+        devViewMode: state.devViewMode || 'board',
+        servers: serializeServersForSnapshot(state.servers)
+      };
+      await saveAssetToIndexedDb(keys.idbWorkspaceKey, snapshot);
+      await persistProfileState({ accountId: targetAccId });
+      if (state._customLogoExplicit) {
+        await persistCustomLogo(state.customLogoDataUrl, { accountId: targetAccId });
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function resetStateToCleanAccountBaseline() {
+    const freshServers = JSON.parse(JSON.stringify(RAW.servers || []));
+    freshServers.forEach(initServerRuntime);
+
+    state.workspace = JSON.parse(JSON.stringify(RAW.workspace || { name: 'CRM Laconio' }));
+    state.roles = JSON.parse(JSON.stringify(RAW.roles || []));
+    state.users = JSON.parse(JSON.stringify(RAW.users || []));
+    state.servers = freshServers;
+    state.activeServerId = RAW.defaultServerId || (freshServers[0] && freshServers[0].id) || 'srv-paxmain';
+    state.aiFeatureToggles = JSON.parse(JSON.stringify(RAW.aiFeatureToggles || []));
+
+    const baseProfile = JSON.parse(
+      JSON.stringify(
+        RAW.userProfile || {
+          name: 'Алексей Волков',
+          username: 'username1',
+          initials: 'АВ',
+          title: 'Основатель и геймдиректор',
+          status: 'online',
+          avatarColor: '#f59e0b',
+          email: '',
+          googleVerified: false,
+          defaultModelId: 'gemini-4-neon',
+          defaultEffort: 'Medium',
+          prefs: { notifyAiApproval: true, notifyChatSound: true, compactCards: false }
+        }
+      )
+    );
+    baseProfile.username = baseProfile.username || 'username1';
+    baseProfile.avatarType = 'initials';
+    baseProfile.avatarEmojiChar = '';
+    baseProfile.avatarEmojiImage = '';
+    baseProfile.avatarImageUrl = '';
+    baseProfile.voiceSettings = Object.assign(
+      {
+        inputDevice: 'default-quadcast',
+        outputDevice: 'default-dt770',
+        inputVolume: 100,
+        outputVolume: 100,
+        inputMode: 'vad',
+        pttKey: 'KeyV',
+        pttDelayMs: 200,
+        sensitivityDb: -54,
+        autoSensitivity: true,
+        noiseSuppression: 'krisp',
+        echoCancellation: true,
+        autoGainControl: true,
+        bitrateKbps: 96,
+        confirmDisconnect: false
+      },
+      baseProfile.voiceSettings || {}
+    );
+    baseProfile.chatSettings = Object.assign(
+      {
+        displayDensity: 'cozy',
+        showEmbeds: true,
+        enterToSend: true,
+        notifyLevel: 'mentions',
+        voiceSounds: true
+      },
+      baseProfile.chatSettings || {}
+    );
+    state.userProfile = baseProfile;
+
+    state.customLogoDataUrl = null;
+    state._customLogoUpdatedAt = 0;
+    state._customLogoExplicit = false;
+    state._customLogoInIdbOnly = false;
+    state._customLogoCompactInLocal = false;
+    state._profileUpdatedAt = 0;
+    state._profileCustomized = false;
+    state._oauthSeeded = false;
+    state._profileHeavyInIdb = false;
+    state._editedUserIds = new Set();
+
+    state.activeRoleId = 'owner';
+    state.activeUserId = null;
+    state.specialView = 'home';
+    state.activeBranchId = 'b-dev-board';
+    state.expandedSpaceId = 'dev';
+    state.collapsedFolders = new Set();
+    state.collapsedListGroups = new Set();
+    state.expandedListTaskIds = new Set();
+    state.openPopover = null;
+    state.openMenuBarId = null;
+    state.navHistory = [];
+    state.navHistoryIdx = -1;
+    state.devViewMode = 'board';
+    state.devFilter = 'all';
+    state.globalSearch = '';
+    state.activeChatSpaceId = null;
+    state.activeChannelId = null;
+    state.activeVoiceChannelId = null;
+    state.activeModelId = baseProfile.defaultModelId || 'gemini-4-neon';
+    state.activeEffort = baseProfile.defaultEffort || 'Medium';
+    state.contextMenu = null;
+  }
+
+  async function loadAccountIntoAppState(account) {
+    if (!account || !account.id) return false;
+    resetStateToCleanAccountBaseline();
+    activeLoadedAccountId = account.id;
+    const keys = getActiveStorageKeys(account.id);
+
+    // Clear cached prefs entry so we read fresh account-scoped prefs
+    if (userPrefsCache[keys.prefsLocalKey]) {
+      delete userPrefsCache[keys.prefsLocalKey];
+    }
+
+    // 1. Load account-scoped workspace snapshot (servers, active view, theme)
+    let savedTheme = null;
+    const wsSnapshot = await loadAssetFromIndexedDb(keys.idbWorkspaceKey);
+    if (wsSnapshot && typeof wsSnapshot === 'object') {
+      if (Array.isArray(wsSnapshot.servers) && wsSnapshot.servers.length) {
+        state.servers = restoreServersFromSnapshot(wsSnapshot.servers);
+      }
+      if (wsSnapshot.activeServerId && state.servers.some((s) => s.id === wsSnapshot.activeServerId)) {
+        state.activeServerId = wsSnapshot.activeServerId;
+      } else if (state.servers[0]) {
+        state.activeServerId = state.servers[0].id;
+      }
+      if (wsSnapshot.activeRoleId && state.roles.some((r) => r.id === wsSnapshot.activeRoleId)) {
+        state.activeRoleId = wsSnapshot.activeRoleId;
+      }
+      if (wsSnapshot.specialView === null || typeof wsSnapshot.specialView === 'string') {
+        state.specialView = wsSnapshot.specialView;
+      }
+      if (wsSnapshot.activeBranchId) state.activeBranchId = wsSnapshot.activeBranchId;
+      if (wsSnapshot.expandedSpaceId) state.expandedSpaceId = wsSnapshot.expandedSpaceId;
+      if (wsSnapshot.devViewMode === 'board' || wsSnapshot.devViewMode === 'list') {
+        state.devViewMode = wsSnapshot.devViewMode;
+      }
+      if (wsSnapshot.theme === 'system' || wsSnapshot.theme === 'light' || wsSnapshot.theme === 'dark') {
+        savedTheme = wsSnapshot.theme;
+      }
+    }
+
+    // 2. Load account-scoped custom logo (localStorage + IndexedDB updatedAt reconciliation)
+    const localLogoEnv = readCustomLogoEnvelopeFromLocalStorage(account.id);
+    state.customLogoDataUrl = localLogoEnv.dataUrl;
+    state._customLogoUpdatedAt = localLogoEnv.updatedAt;
+    state._customLogoExplicit = localLogoEnv.explicit;
+    state._customLogoInIdbOnly = localLogoEnv.inIdbOnly;
+    state._customLogoCompactInLocal = localLogoEnv.compactInLocal;
+
+    const dbLogoV2 = await loadAssetFromIndexedDb(keys.idbLogoKey);
+    if (dbLogoV2 && typeof dbLogoV2 === 'object') {
+      const dbTs = Number(dbLogoV2.updatedAt) || 0;
+      const localTs = Number(state._customLogoUpdatedAt) || 0;
+      const dbUrl = isValidImageDataUrl(dbLogoV2.dataUrl) ? dbLogoV2.dataUrl : null;
+      if (
+        dbTs > localTs ||
+        (dbTs === localTs && (state._customLogoInIdbOnly || state._customLogoCompactInLocal) && dbUrl && dbUrl !== state.customLogoDataUrl)
+      ) {
+        state.customLogoDataUrl = dbUrl;
+        state._customLogoUpdatedAt = dbTs;
+        state._customLogoExplicit = true;
+        state._customLogoInIdbOnly = false;
+        state._customLogoCompactInLocal = false;
+      }
+    }
+
+    // 3. Load account-scoped profile state (localStorage + IndexedDB updatedAt reconciliation)
+    let hasSavedProfile = false;
+    const localProfileState = readProfileStateFromLocalStorage(account.id);
+    if (localProfileState) {
+      applyProfileStatePayload(localProfileState);
+      hasSavedProfile = true;
+      if (localProfileState.theme === 'system' || localProfileState.theme === 'light' || localProfileState.theme === 'dark') {
+        savedTheme = localProfileState.theme;
+      }
+    }
+    const dbProfileState = await loadAssetFromIndexedDb(keys.idbProfileKey);
+    if (dbProfileState && typeof dbProfileState === 'object') {
+      const dbTs = Number(dbProfileState.updatedAt) || 0;
+      const localTs = Number(state._profileUpdatedAt) || 0;
+      if (dbTs > localTs || !hasSavedProfile) {
+        applyProfileStatePayload(dbProfileState);
+        hasSavedProfile = true;
+        if (dbProfileState.theme === 'system' || dbProfileState.theme === 'light' || dbProfileState.theme === 'dark') {
+          savedTheme = dbProfileState.theme;
+        }
+      } else if (dbTs === localTs && state._profileHeavyInIdb) {
+        applyProfileStatePayload(dbProfileState, { heavyOnly: true });
+      }
+    }
+
+    // 4. Overlay authoritative identity fields from the signed-in AccountRecord
+    const preservedIdbImage = isValidImageDataUrl(state.userProfile.avatarImageUrl) ? state.userProfile.avatarImageUrl : '';
+    if (account.name) {
+      state.userProfile.name = account.name;
+      state.userProfile.initials = account.initials || computeInitials(account.name);
+    }
+    if (account.username) state.userProfile.username = account.username;
+    if (typeof account.email === 'string') state.userProfile.email = account.email;
+    if (account.title) {
+      state.userProfile.title = account.title;
+    } else if (!hasSavedProfile) {
+      state.userProfile.title = 'Участник команды';
+    }
+    if (account.status) state.userProfile.status = account.status;
+    state.userProfile.googleVerified = Boolean(account.googleVerified || account.provider === 'google');
+
+    if (account.avatarColor) state.userProfile.avatarColor = account.avatarColor;
+    if (account.avatarType) state.userProfile.avatarType = account.avatarType;
+    if (account.avatarEmojiChar !== undefined) state.userProfile.avatarEmojiChar = account.avatarEmojiChar || '';
+    if (account.avatarEmojiImage !== undefined) state.userProfile.avatarEmojiImage = account.avatarEmojiImage || '';
+    if (account.avatarType === 'image') {
+      if (isValidImageDataUrl(account.avatarImageUrl) || (typeof account.avatarImageUrl === 'string' && /^https?:\/\//i.test(account.avatarImageUrl))) {
+        state.userProfile.avatarImageUrl = account.avatarImageUrl;
+      } else if (preservedIdbImage) {
+        state.userProfile.avatarImageUrl = preservedIdbImage;
+      }
+    } else if (!hasSavedProfile) {
+      state.userProfile.avatarImageUrl = '';
+    }
+
+    state._profileCustomized = true;
+
+    // 5. Sync theme and regional prefs for this account
+    if (savedTheme) {
+      state.theme = savedTheme;
+      saveThemePreference(savedTheme);
+    } else {
+      state.theme = loadThemePreference();
+    }
+
+    syncPrimaryUserRecord();
+    applyUserAppearanceAndLocale();
+    renderAll();
+    return true;
   }
 
   function collectAllRegionalPrefs() {
@@ -1081,6 +1447,22 @@
       }
 
       const profRes = await persistProfileState({ markCustomized: true });
+      if (window.LaconioAuth && typeof window.LaconioAuth.updateActiveAccountProfile === 'function') {
+        window.LaconioAuth.updateActiveAccountProfile({
+          name: state.userProfile.name,
+          username: state.userProfile.username,
+          email: state.userProfile.email,
+          title: state.userProfile.title,
+          status: state.userProfile.status,
+          initials: state.userProfile.initials,
+          avatarType: state.userProfile.avatarType,
+          avatarColor: state.userProfile.avatarColor,
+          avatarEmojiChar: state.userProfile.avatarEmojiChar,
+          avatarEmojiImage: state.userProfile.avatarEmojiImage,
+          avatarImageUrl: state.userProfile.avatarImageUrl,
+          googleVerified: Boolean(state.userProfile.googleVerified)
+        });
+      }
       applyUserAppearanceAndLocale();
       if (state.modal && state.modal.type === 'profile') {
         const keepTab = state.modal.activeTab || 'profile';
@@ -1099,9 +1481,12 @@
     }
   }
 
-  const initialCustomLogoEnv = readCustomLogoEnvelopeFromLocalStorage();
-  const initialSavedProfileState = readProfileStateFromLocalStorage();
-  const initialLegacyAvatar = initialSavedProfileState ? null : loadUserAvatarFromLocalStorage();
+  const hasAuthSubsystem = Boolean(typeof window !== 'undefined' && window.LaconioAuth);
+  const initialCustomLogoEnv = hasAuthSubsystem
+    ? { dataUrl: null, updatedAt: 0, explicit: false, inIdbOnly: false, compactInLocal: false }
+    : readCustomLogoEnvelopeFromLocalStorage();
+  const initialSavedProfileState = hasAuthSubsystem ? null : readProfileStateFromLocalStorage();
+  const initialLegacyAvatar = hasAuthSubsystem || initialSavedProfileState ? null : loadUserAvatarFromLocalStorage();
 
   const state = {
     workspace: JSON.parse(JSON.stringify(RAW.workspace || { name: 'CRM Laconio' })),
@@ -1702,6 +2087,7 @@
       stop: `<svg ${base}><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
       minus: `<svg ${base}><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
       'arrow-right': `<svg ${base}><polyline points="9 18 15 12 9 6"/></svg>`,
+      'log-out': `<svg ${base}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
       languages: `<svg ${base}><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
@@ -2921,7 +3307,7 @@
     const onStandardBranch = !state.specialView && loc && loc.branch && loc.branch.type !== 'kb-view' && loc.branch.type !== 'chat';
 
     if (menuId === 'file') {
-      return [
+      const fileItems = [
         { type: 'section', label: L('Создание', 'Створення', 'Create') },
         { action: 'new-task', icon: 'plus', tone: 'purple', label: L('Создать задачу', 'Створити завдання', 'New Task'), kbd: 'Alt+N' },
         { action: 'new-space', icon: 'layers', tone: 'indigo', label: L('Создать пространство', 'Створити простір', 'New Space') },
@@ -2935,6 +3321,24 @@
         { action: 'import-snapshot', icon: 'folder', tone: 'emerald', label: L('Импорт профиля и данных (.json)', 'Імпорт профілю та даних (.json)', 'Import Profile & Snapshot (.json)') },
         { action: 'reload-app', icon: 'refresh', tone: 'slate', label: L('Перезагрузить приложение', 'Перезавантажити застосунок', 'Reload Workspace'), kbd: 'Ctrl+R' }
       ];
+      if (window.LaconioAuth) {
+        fileItems.push({ type: 'sep' });
+        if (window.LaconioAuthUI && typeof window.LaconioAuthUI.openGate === 'function') {
+          fileItems.push({
+            action: 'auth-add-account',
+            icon: 'users',
+            tone: 'amber',
+            label: t('auth.addAccount')
+          });
+        }
+        fileItems.push({
+          action: 'auth-sign-out',
+          icon: 'log-out',
+          tone: 'rose',
+          label: t('auth.menuSignOut')
+        });
+      }
+      return fileItems;
     }
 
     if (menuId === 'edit') {
@@ -3038,6 +3442,20 @@
     if (action === 'quick-search') { openQuickSearch(true); return; }
     if (action === 'open-settings') { openProfileModal('profile'); return; }
     if (action === 'reload-app') { window.location.reload(); return; }
+    if (action === 'auth-add-account') {
+      if (window.LaconioAuthUI && typeof window.LaconioAuthUI.openGate === 'function') {
+        window.LaconioAuthUI.openGate({ mode: 'add-account' });
+      }
+      renderDesktopMenubar();
+      return;
+    }
+    if (action === 'auth-sign-out') {
+      renderDesktopMenubar();
+      if (window.LaconioAuth && typeof window.LaconioAuth.signOut === 'function') {
+        window.LaconioAuth.signOut({ reason: 'user-click' });
+      }
+      return;
+    }
 
     if (action === 'export-snapshot') {
       exportWorkspaceProfileSnapshot();
@@ -4132,8 +4550,16 @@
       const isPrimaryProfile = displayUser.id === 'u-alexey';
       const statusMeta = USER_STATUS_META[state.userProfile.status] || USER_STATUS_META.online;
       const avatarBg = isPrimaryProfile ? state.userProfile.avatarColor : displayUser.avatarColor || role.color;
+      const authAccountsCount =
+        window.LaconioAuth && typeof window.LaconioAuth.getAccounts === 'function'
+          ? window.LaconioAuth.getAccounts().length
+          : 0;
 
       footerEl.dataset.userHover = displayUser.id;
+      footerEl.title =
+        authAccountsCount > 1
+          ? `Профиль, аккаунты (${authAccountsCount}) и выход`
+          : 'Настройки профиля, аккаунты и выход';
       footerEl.innerHTML = `
         <span class="cu-footer-avatar-wrap">
           ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
@@ -4143,7 +4569,10 @@
           <div style="font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(displayUser.name)}</div>
           <div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(isPrimaryProfile ? statusMeta.label : 'Онлайн')}</div>
         </div>
-        <span style="color:var(--text-muted);display:inline-flex">${iconSvg('cog', 14)}</span>
+        <span style="color:var(--text-muted);display:inline-flex;align-items:center;gap:4px">
+          ${authAccountsCount > 1 ? `<span class="cu-tab-badge" style="font-size:10px;padding:0 5px">${authAccountsCount}</span>` : ''}
+          ${iconSvg('cog', 14)}
+        </span>
       `;
     }
   }
@@ -8794,6 +9223,7 @@
             <button type="button" class="btn btn-xs btn-primary" id="prof-import-snapshot-btn">Импорт</button>
           </div>
         </div>
+        ${window.LaconioAuthUI && typeof window.LaconioAuthUI.renderProfileAccountSectionHtml === 'function' ? window.LaconioAuthUI.renderProfileAccountSectionHtml() : ''}
       `;
     } else if (activeTab === 'voice') {
       const inputs = state.audioDevices.inputs || [];
@@ -9166,6 +9596,27 @@
         </form>
       </div>
     `;
+    if (window.LaconioAuthUI && typeof window.LaconioAuthUI.bindProfileSectionEvents === 'function') {
+      window.LaconioAuthUI.bindProfileSectionEvents(root);
+    }
+  }
+
+  function refreshProfileAuthSectionInPlace() {
+    if (!state.modal || state.modal.type !== 'profile') return;
+    if ((state.modal.activeTab || 'profile') !== 'profile') return;
+    if (!window.LaconioAuthUI || typeof window.LaconioAuthUI.renderProfileAccountSectionHtml !== 'function') return;
+    const modalRoot = document.getElementById('modal-root');
+    if (!modalRoot) return;
+    const existing = modalRoot.querySelector('#prof-auth-account-section');
+    if (existing) {
+      const nextHtml = window.LaconioAuthUI.renderProfileAccountSectionHtml();
+      if (nextHtml) {
+        existing.outerHTML = nextHtml;
+        if (typeof window.LaconioAuthUI.bindProfileSectionEvents === 'function') {
+          window.LaconioAuthUI.bindProfileSectionEvents(modalRoot);
+        }
+      }
+    }
   }
 
   function renderNewServerModalHtml(root) {
@@ -10353,6 +10804,7 @@
       return;
     }
     const target = e.target;
+    if (target && target.closest && target.closest('#laconio-auth-gate')) return;
 
     // ClickUp-Style Desktop Menu Bar (File | Edit | View | History | Window)
     const menubarTrigger = target.closest('[data-menubar-trigger]');
@@ -11098,6 +11550,9 @@
       captureActiveProfileModalTabDrafts();
       state.userProfile.googleVerified = !state.userProfile.googleVerified;
       persistProfileState({ markCustomized: true });
+      if (window.LaconioAuth && typeof window.LaconioAuth.updateActiveAccountProfile === 'function') {
+        window.LaconioAuth.updateActiveAccountProfile({ googleVerified: Boolean(state.userProfile.googleVerified) });
+      }
       showToast(state.userProfile.googleVerified ? `Google-почта ${state.userProfile.email} подтверждена` : 'Google-аккаунт отключён', state.userProfile.googleVerified ? 'success' : 'info');
       renderModal();
       renderRightPanel();
@@ -11921,6 +12376,7 @@
 
   // Change listeners
   document.addEventListener('change', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#laconio-auth-gate')) return;
     // Subtask Checkbox Toggle (works live in Obsidian Tree, Inspector, AND Task Detail Modal!)
     if (e.target.matches('[data-toggle-subtask]')) {
       const srv = getActiveServer();
@@ -12134,6 +12590,7 @@
   });
 
   document.addEventListener('input', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#laconio-auth-gate')) return;
     if (e.target.id === 'global-search-input') {
       state.globalSearch = e.target.value;
       state.searchOpen = true;
@@ -12314,6 +12771,7 @@
 
   // Form Submissions
   document.addEventListener('submit', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#laconio-auth-gate')) return;
     if (e.target.id === 'ag-google-auth-form') {
       e.preventDefault();
       const emailInp = document.getElementById('ag-google-email-input');
@@ -12416,7 +12874,7 @@
       const finalAvColor = m.draftColor || curUser.avatarColor || state.userProfile.avatarColor;
       const finalAvEmojiChar = m.draftEmojiChar || '';
       const finalAvEmojiImage = m.draftEmojiImage || '';
-      const finalAvImgUrl = finalAvType === 'image' && isValidImageDataUrl(m.draftImageUrl) ? m.draftImageUrl : '';
+      const finalAvImgUrl = finalAvType === 'image' && isValidAvatarImageUrl(m.draftImageUrl) ? m.draftImageUrl : '';
 
       if (curUser.id === 'u-alexey') {
         if (nameVal) {
@@ -12480,6 +12938,22 @@
 
       (async () => {
         const saveRes = await persistProfileState({ markCustomized: true });
+        if (curUser.id === 'u-alexey' && window.LaconioAuth && typeof window.LaconioAuth.updateActiveAccountProfile === 'function') {
+          window.LaconioAuth.updateActiveAccountProfile({
+            name: state.userProfile.name,
+            username: state.userProfile.username,
+            email: state.userProfile.email,
+            title: state.userProfile.title,
+            status: state.userProfile.status,
+            initials: state.userProfile.initials,
+            avatarType: state.userProfile.avatarType,
+            avatarColor: state.userProfile.avatarColor,
+            avatarEmojiChar: state.userProfile.avatarEmojiChar,
+            avatarEmojiImage: state.userProfile.avatarEmojiImage,
+            avatarImageUrl: state.userProfile.avatarImageUrl,
+            googleVerified: Boolean(state.userProfile.googleVerified)
+          });
+        }
         closeModal();
         renderAll();
         if (saveRes.ok) {
@@ -13187,6 +13661,7 @@
   }
 
   document.addEventListener('keydown', (e) => {
+    if (window.LaconioAuthUI && typeof window.LaconioAuthUI.isGateOpen === 'function' && window.LaconioAuthUI.isGateOpen()) return;
     // Mention autocomplete keyboard selection (Tab / Enter / Arrows / Esc)
     if (mentionState.open && document.activeElement && document.activeElement.id === mentionState.inputId) {
       if (e.key === 'ArrowDown') {
@@ -13417,6 +13892,134 @@
     window.visualViewport.addEventListener('scroll', syncVisualViewportHeight);
   }
 
-  renderAll();
-  hydrateAsyncAssetsAndIdentity();
+  // =========================================================================
+  // Auth-Gated Boot & Multi-Account Lifecycle Integration (v0.15.0)
+  // =========================================================================
+
+  function closeAllTransientUiForAuthTransition() {
+    closeUserHoverCard();
+    closeContextMenu();
+    closeModal();
+    state.openPopover = null;
+    state.openMenuBarId = null;
+    state.searchOpen = false;
+    state.mobileNavOpen = false;
+    state.mobileSearchOpen = false;
+  }
+
+  async function bootLaconioApp() {
+    if (window.LaconioAuth && window.LaconioAuthUI) {
+      try {
+        window.LaconioAuthUI.init();
+
+        window.LaconioAuth.on('login', async (payload) => {
+          const account = payload && payload.account ? payload.account : window.LaconioAuth.getCurrentAccount();
+          if (!account) return;
+          if (activeLoadedAccountId && activeLoadedAccountId !== account.id) {
+            await saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+          }
+          closeAllTransientUiForAuthTransition();
+          await loadAccountIntoAppState(account);
+          window.LaconioAuthUI.closeGate();
+        });
+
+        window.LaconioAuth.on('switch', async (payload) => {
+          const fromId = payload && payload.fromAccountId;
+          const toAccount = payload && payload.toAccount ? payload.toAccount : window.LaconioAuth.getCurrentAccount();
+          if (fromId && activeLoadedAccountId === fromId) {
+            await saveAccountWorkspaceSnapshot(fromId);
+          }
+          const wasProfileModalOpen = Boolean(state.modal && state.modal.type === 'profile');
+          const prevProfileTab = wasProfileModalOpen ? state.modal.activeTab || 'profile' : 'profile';
+          closeAllTransientUiForAuthTransition();
+          if (toAccount) {
+            await loadAccountIntoAppState(toAccount);
+            window.LaconioAuthUI.closeGate();
+            if (wasProfileModalOpen) {
+              openProfileModal(prevProfileTab);
+            }
+          }
+        });
+
+        const handleAuthSignOutOrExpire = async (payload, isExpired) => {
+          const prevId = payload && payload.previousAccountId;
+          if (prevId && activeLoadedAccountId === prevId) {
+            await saveAccountWorkspaceSnapshot(prevId);
+          }
+          activeLoadedAccountId = null;
+          closeAllTransientUiForAuthTransition();
+          renderAll();
+          window.LaconioAuthUI.openGate({
+            mode: 'login',
+            reason: isExpired ? 'expired' : (payload && payload.reason) || 'signed-out'
+          });
+          if (isExpired) {
+            showToast(t('auth.sessionExpired'), 'warning');
+          }
+        };
+
+        window.LaconioAuth.on('logout', (payload) => {
+          handleAuthSignOutOrExpire(payload, false);
+        });
+
+        window.LaconioAuth.on('session-expired', (payload) => {
+          handleAuthSignOutOrExpire(payload, true);
+        });
+
+        window.LaconioAuth.on('account-updated', (payload) => {
+          const acc = payload && payload.account;
+          if (acc && acc.id === activeLoadedAccountId) {
+            renderSidebar();
+          }
+          refreshProfileAuthSectionInPlace();
+        });
+
+        window.LaconioAuth.on('accounts-changed', () => {
+          renderSidebar();
+          refreshProfileAuthSectionInPlace();
+        });
+
+        window.LaconioAuth.on('policy-changed', () => {
+          refreshProfileAuthSectionInPlace();
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden' && activeLoadedAccountId) {
+            saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+          }
+        });
+        window.addEventListener('pagehide', () => {
+          if (activeLoadedAccountId) {
+            saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+          }
+        });
+
+        const boot = await window.LaconioAuth.bootstrap();
+        if (boot && boot.authenticated && boot.account) {
+          await loadAccountIntoAppState(boot.account);
+          window.LaconioAuthUI.closeGate();
+        } else {
+          renderAll();
+          window.LaconioAuthUI.openGate({
+            reason: (boot && boot.reason) || 'none'
+          });
+        }
+      } catch (err) {
+        console.error('[CRM Laconio] Auth boot error:', err);
+        renderAll();
+        try {
+          window.LaconioAuthUI.openGate({ reason: 'none' });
+        } catch (_) {}
+      } finally {
+        document.documentElement.classList.remove('auth-boot-pending');
+      }
+      return;
+    }
+
+    document.documentElement.classList.remove('auth-boot-pending');
+    renderAll();
+    hydrateAsyncAssetsAndIdentity();
+  }
+
+  bootLaconioApp();
 })();
