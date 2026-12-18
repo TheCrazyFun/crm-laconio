@@ -1235,6 +1235,7 @@
     state.activeDmUserId = null;
     state.activeModelId = baseProfile.defaultModelId || 'gemini-4-neon';
     state.activeEffort = baseProfile.defaultEffort || 'Medium';
+    state.rightPanelOpen = false;
     state.contextMenu = null;
   }
 
@@ -1641,7 +1642,7 @@
     obsCollapsedSections: new Set(),
 
     // Right Drawer & Antigravity Model state + Responsive Shell state
-    rightPanelOpen: typeof window !== 'undefined' ? window.innerWidth >= 1120 : true,
+    rightPanelOpen: false,
     mobileNavOpen: false,
     mobileSearchOpen: false,
     mobileChatChannelsOpen: false,
@@ -3986,7 +3987,7 @@
     const effTheme = getEffectiveTheme(state.theme);
     document.documentElement.setAttribute('data-theme', effTheme);
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) metaThemeColor.setAttribute('content', effTheme === 'dark' ? '#16171b' : '#2b2e3b');
+    if (metaThemeColor) metaThemeColor.setAttribute('content', effTheme === 'dark' ? '#121316' : '#ffffff');
     document.body.classList.toggle('compact-cards', Boolean(state.userProfile.prefs && state.userProfile.prefs.compactCards));
 
     const srv = getActiveServer();
@@ -4912,9 +4913,9 @@
             ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
             <span class="cu-user-status-dot ${statusMeta.cls}"></span>
           </span>
-          <span class="cu-footer-user-meta" style="flex:1;min-width:0;text-align:left">
-            <span class="cu-footer-user-name" style="display:block;font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(displayUser.name)}</span>
-            <span class="cu-footer-user-sub" style="display:block;font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(statusMeta.label)}</span>
+          <span class="cu-footer-profile-meta">
+            <span class="cu-footer-profile-name">${esc(displayUser.name)}</span>
+            <span class="cu-footer-profile-sub"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(statusMeta.label)}</span>
           </span>
           ${authAccountsCount > 1 ? `<span class="cu-tab-badge cu-footer-acc-count" style="font-size:10px;padding:0 5px;flex-shrink:0" title="Аккаунтов на устройстве: ${authAccountsCount}">${authAccountsCount}</span>` : ''}
         </button>
@@ -5003,8 +5004,8 @@
                   ? `<button type="button" class="btn btn-xs btn-ghost" data-select-channel="${esc(ch.id)}" title="Вернуться к каналам сервера">${iconSvg('hash', 12)} <span>К каналам</span></button>`
                   : ''
                 : `
-                  ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">${colorIconSvg('clipboard', 12, 'slate')} <span>Журнал</span></button>` : ''}
-                  ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
+                  ${cs ? `<button type="button" class="btn btn-ghost btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">${colorIconSvg('clipboard', 12, 'slate')} <span>Журнал</span></button>` : ''}
+                  ${cs ? `<button type="button" class="btn btn-ghost btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
                   <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top">${iconSvg('plus', 12)} <span>Канал</span></button>
                 `
             }
@@ -5179,7 +5180,7 @@
           </div>
           ${access !== 'edit' ? `<span class="access-pill access-${access}" style="flex-shrink:0;margin-left:4px">${ACCESS_LABELS[access]}</span>` : ''}
         </div>
-        <button type="button" class="btn btn-xs" id="branch-perms-btn" style="flex-shrink:0" title="${esc(t('common.permissions'))}">
+        <button type="button" class="btn btn-ghost btn-xs" id="branch-perms-btn" style="flex-shrink:0" title="${esc(t('common.permissions'))}">
           ${iconSvg('shield', 12)} <span>${esc(t('view.shareAndPerms'))}</span>
         </button>
       </div>
@@ -6568,8 +6569,12 @@
         <section class="cu-column" style="--col-color:${col.color}">
           <div class="cu-col-header">
             <div class="cu-col-top">
-              <span class="cu-status-badge" style="background:${col.color}">${esc(t(`status.${col.id}`))}</span>
-              <span class="cu-col-count">${colTasks.length}</span>
+              <div class="cu-col-title-wrap">
+                <span class="cu-col-dot" style="background:${col.color}"></span>
+                <span class="cu-col-title">${esc(t(`status.${col.id}`))}</span>
+                <span class="cu-col-count">${colTasks.length}</span>
+              </div>
+              ${editable ? `<button type="button" class="cu-icon-btn" data-inline-new-task="${esc(col.id)}" title="${esc(t('view.addTask'))}" aria-label="${esc(t('view.addTask'))}">${iconSvg('plus', 13)}</button>` : ''}
             </div>
             ${col.subtitle ? `<div class="cu-col-sub">${esc(t('status.aiReviewSub'))}</div>` : ''}
           </div>
@@ -6614,7 +6619,7 @@
     return `
       <div class="task-tags-row">
         ${visible.map((tg) => `<span class="task-tag-pill">#${esc(tg)}</span>`).join('')}
-        ${extra > 0 ? `<span class="task-tag-pill">+${extra}</span>` : ''}
+        ${extra > 0 ? `<span class="task-tag-pill task-tag-pill-more" title="${esc(rawTags.slice(visible.length).map((tg) => `#${tg}`).join(', '))}">+${extra}</span>` : ''}
       </div>
     `;
   }
@@ -6633,7 +6638,7 @@
     const subTotal = (task.subtasks || []).length;
     const subDone = (task.subtasks || []).filter((s) => s.done).length;
     const dueHtml = formatTaskDueBadgeHtml(task);
-    const tagsHtml = renderTaskTagsHtml(task, 3);
+    const tagsHtml = renderTaskTagsHtml(task, 2);
 
     if (isAiReview) {
       const mClass = getModelClass(task.aiProposal.agentModel);
@@ -7361,7 +7366,6 @@
               <span class="tree-label">${esc(activeCs ? activeCs.name : srv.shortName)}</span>
               ${iconSvg('chevron', 12)}
             </button>
-            ${activeCs ? `<button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройка сервера «${esc(activeCs.name)}»">${iconSvg('cog', 13)}</button>` : ''}
             <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
             <button type="button" class="cu-icon-btn ch-mobile-only-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-mobile-channels-close-btn" title="Закрыть список каналов">${iconSvg('close', 13)}</button>
             ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
@@ -7422,7 +7426,7 @@
                       </div>
                       <div class="ch-header-actions">
                         <button type="button" class="btn btn-xs btn-primary" data-open-invite-user="${esc(activeDmPeer.id)}" title="Пригласить в канал или пространство">${iconSvg('user-plus', 12)} <span>Пригласить</span></button>
-                        <button type="button" class="btn btn-xs" data-open-user-profile="${esc(activeDmPeer.id)}" title="Полный профиль">${iconSvg('users', 12)} <span>Профиль</span></button>
+                        <button type="button" class="btn btn-ghost btn-xs" data-open-user-profile="${esc(activeDmPeer.id)}" title="Полный профиль">${iconSvg('users', 12)} <span>Профиль</span></button>
                       </div>
                     `;
                   })()
@@ -7439,11 +7443,11 @@
                       connectedVoiceCh
                         ? `<button type="button" class="btn btn-xs btn-success-soft" data-select-channel="${esc(connectedVoiceCh.id)}">${colorIconSvg('mic', 12, 'emerald')} <span>В голосе</span></button>`
                         : headerVoiceTarget
-                        ? `<button type="button" class="btn btn-xs" data-join-voice="${esc(headerVoiceTarget.id)}">${colorIconSvg('volume', 12, 'emerald')} <span>Голос</span></button>`
+                        ? `<button type="button" class="btn btn-ghost btn-xs" data-join-voice="${esc(headerVoiceTarget.id)}">${colorIconSvg('volume', 12, 'emerald')} <span>Голос</span></button>`
                         : ''
                     }
-                    ${activeCh ? `<button type="button" class="btn btn-xs" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}" title="Права доступа к каналу">${iconSvg('shield', 12)} Права</button>` : ''}
-                    <button type="button" class="btn btn-xs ${state.chatMembersOpen ? 'btn-primary' : ''}" id="toggle-chat-members-btn" title="Участники канала">${iconSvg('users', 12)}</button>
+                    ${activeCh ? `<button type="button" class="btn btn-ghost btn-xs" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}" title="Права доступа к каналу">${iconSvg('shield', 12)} Права</button>` : ''}
+                    <button type="button" class="btn btn-ghost btn-xs" id="toggle-chat-members-btn" aria-pressed="${state.chatMembersOpen ? 'true' : 'false'}" style="${state.chatMembersOpen ? 'background:var(--bg-active);color:var(--cu-purple-text)' : ''}" title="Участники канала">${iconSvg('users', 12)}</button>
                   </div>
                 `
             }
