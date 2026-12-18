@@ -411,6 +411,7 @@
       'nav.knowledgeBase': 'База знаний',
       'nav.spaces': 'Пространства',
       'nav.locks': 'Замки',
+      'nav.locksTooltip': 'Показать скрытые и заблокированные чаты и пространства',
       'nav.createSpace': 'Создать пространство',
       'nav.boards': 'Доски',
       'nav.chatShort': 'Чат',
@@ -579,7 +580,45 @@
       'auth.vaultCleared': 'Хранилище паролей очищено',
       'auth.errorInvalidCredentials': 'Неверный логин или пароль',
       'auth.errorPasswordMismatch': 'Пароли не совпадают',
-      'auth.errorRequiredFields': 'Заполните все обязательные поля'
+      'auth.errorRequiredFields': 'Заполните все обязательные поля',
+
+      // Social: Direct Messages & Invites
+      'social.dm': 'Личные сообщения',
+      'social.dms': 'Личные сообщения',
+      'social.openDm': 'Открыть ЛС',
+      'social.invite': 'Пригласить',
+      'social.inviteTitle': 'Пригласить в канал или пространство',
+      'social.inviteSearchPlaceholder': 'Поиск серверов, пространств, досок, каналов...',
+      'social.inviteSent': 'Приглашение отправлено @{username} в ЛС',
+      'social.inviteEmpty': 'Подходящие каналы или пространства не найдены',
+      'social.inviteKicker': 'Приглашение в канал / пространство',
+      'social.joinChannel': 'Присоединиться',
+      'social.goToTarget': 'Перейти',
+      'social.mention': 'Упомянуть',
+      'social.fullProfile': 'Полный профиль',
+      'social.editProfile': 'Редактировать профиль',
+
+      // Quick Task Creator
+      'quickTask.title': 'Быстрая задача',
+      'quickTask.create': 'Создать задачу',
+      'quickTask.taskTitle': 'Название задачи',
+      'quickTask.taskTitlePlaceholder': 'Например: Настроить права канала или исправить баг...',
+      'quickTask.description': 'Описание',
+      'quickTask.descriptionPlaceholder': 'Добавьте детали, критерии готовности или ссылки...',
+      'quickTask.destination': 'Куда добавить',
+      'quickTask.server': 'Сервер',
+      'quickTask.space': 'Пространство',
+      'quickTask.list': 'Список / Доска',
+      'quickTask.status': 'Статус',
+      'quickTask.priority': 'Приоритет',
+      'quickTask.assignee': 'Исполнитель',
+      'quickTask.dueDate': 'Срок',
+      'quickTask.tags': 'Теги',
+      'quickTask.tagsPlaceholder': 'Добавить тег и нажать Enter...',
+      'quickTask.source': 'Источник',
+      'quickTask.linkedKb': 'Статья базы знаний',
+      'quickTask.createdToast': 'Задача создана',
+      'quickTask.openTask': 'Открыть →'
     },
 
     uk: {
@@ -615,6 +654,7 @@
       'nav.knowledgeBase': 'База знань',
       'nav.spaces': 'Простори',
       'nav.locks': 'Замки',
+      'nav.locksTooltip': 'Показати приховані та заблоковані чати й простори',
       'nav.createSpace': 'Створити простір',
       'nav.boards': 'Дошки',
       'nav.chatShort': 'Чат',
@@ -783,7 +823,45 @@
       'auth.vaultCleared': 'Сховище паролів очищено',
       'auth.errorInvalidCredentials': 'Невірний логін або пароль',
       'auth.errorPasswordMismatch': 'Паролі не співпадають',
-      'auth.errorRequiredFields': 'Заповніть усі обов’язкові поля'
+      'auth.errorRequiredFields': 'Заповніть усі обов’язкові поля',
+
+      // Social: Direct Messages & Invites
+      'social.dm': 'Особисті повідомлення',
+      'social.dms': 'Особисті повідомлення',
+      'social.openDm': 'Відкрити ОП',
+      'social.invite': 'Запросити',
+      'social.inviteTitle': 'Запросити до каналу або простору',
+      'social.inviteSearchPlaceholder': 'Пошук серверів, просторів, дощок, каналів...',
+      'social.inviteSent': 'Запрошення надіслано @{username} в ОП',
+      'social.inviteEmpty': 'Відповідних каналів або просторів не знайдено',
+      'social.inviteKicker': 'Запрошення до каналу / простору',
+      'social.joinChannel': 'Приєднатися',
+      'social.goToTarget': 'Перейти',
+      'social.mention': 'Згадати',
+      'social.fullProfile': 'Повний профіль',
+      'social.editProfile': 'Редагувати профіль',
+
+      // Quick Task Creator
+      'quickTask.title': 'Швидке завдання',
+      'quickTask.create': 'Створити завдання',
+      'quickTask.taskTitle': 'Назва завдання',
+      'quickTask.taskTitlePlaceholder': 'Наприклад: Налаштувати права каналу або виправити баг...',
+      'quickTask.description': 'Опис',
+      'quickTask.descriptionPlaceholder': 'Додайте деталі, критерії готовності або посилання...',
+      'quickTask.destination': 'Куди додати',
+      'quickTask.server': 'Сервер',
+      'quickTask.space': 'Простір',
+      'quickTask.list': 'Список / Дошка',
+      'quickTask.status': 'Статус',
+      'quickTask.priority': 'Пріоритет',
+      'quickTask.assignee': 'Виконавець',
+      'quickTask.dueDate': 'Термін',
+      'quickTask.tags': 'Теги',
+      'quickTask.tagsPlaceholder': 'Додати тег і натиснути Enter...',
+      'quickTask.source': 'Джерело',
+      'quickTask.linkedKb': 'Стаття бази знань',
+      'quickTask.createdToast': 'Завдання створено',
+      'quickTask.openTask': 'Відкрити →'
     },
 
     en: {
@@ -819,6 +897,7 @@
       'nav.knowledgeBase': 'Knowledge Base',
       'nav.spaces': 'Spaces',
       'nav.locks': 'Locks',
+      'nav.locksTooltip': 'Show hidden and locked chats & spaces',
       'nav.createSpace': 'Create space',
       'nav.boards': 'Boards',
       'nav.chatShort': 'Chat',
@@ -987,7 +1066,45 @@
       'auth.vaultCleared': 'Saved passwords vault cleared',
       'auth.errorInvalidCredentials': 'Invalid email/username or password',
       'auth.errorPasswordMismatch': 'Passwords do not match',
-      'auth.errorRequiredFields': 'Please fill in all required fields'
+      'auth.errorRequiredFields': 'Please fill in all required fields',
+
+      // Social: Direct Messages & Invites
+      'social.dm': 'Direct Messages',
+      'social.dms': 'Direct Messages',
+      'social.openDm': 'Open DM',
+      'social.invite': 'Invite',
+      'social.inviteTitle': 'Invite to Channel or Space',
+      'social.inviteSearchPlaceholder': 'Search servers, spaces, boards, channels...',
+      'social.inviteSent': 'Invite sent to @{username} via DM',
+      'social.inviteEmpty': 'No matching channels or spaces found',
+      'social.inviteKicker': 'Invitation to Channel / Space',
+      'social.joinChannel': 'Join',
+      'social.goToTarget': 'Open',
+      'social.mention': 'Mention',
+      'social.fullProfile': 'Full Profile',
+      'social.editProfile': 'Edit Profile',
+
+      // Quick Task Creator
+      'quickTask.title': 'Quick Task',
+      'quickTask.create': 'Create Task',
+      'quickTask.taskTitle': 'Task title',
+      'quickTask.taskTitlePlaceholder': 'e.g. Configure channel permissions or fix a bug...',
+      'quickTask.description': 'Description',
+      'quickTask.descriptionPlaceholder': 'Add details, acceptance criteria, or references...',
+      'quickTask.destination': 'Destination',
+      'quickTask.server': 'Server',
+      'quickTask.space': 'Space',
+      'quickTask.list': 'List / Board',
+      'quickTask.status': 'Status',
+      'quickTask.priority': 'Priority',
+      'quickTask.assignee': 'Assignee',
+      'quickTask.dueDate': 'Due date',
+      'quickTask.tags': 'Tags',
+      'quickTask.tagsPlaceholder': 'Add a tag and press Enter...',
+      'quickTask.source': 'Source',
+      'quickTask.linkedKb': 'Knowledge Base doc',
+      'quickTask.createdToast': 'Task created',
+      'quickTask.openTask': 'Open →'
     }
   };
 
@@ -1077,7 +1194,17 @@
       'Микрофон': 'Мікрофон',
       'Звук': 'Звук',
       'Экран': 'Екран',
-      'ИИ-конспект': 'ШІ-конспект'
+      'ИИ-конспект': 'ШІ-конспект',
+      'Личные сообщения': 'Особисті повідомлення',
+      'Пригласить': 'Запросити',
+      'Перейти': 'Перейти',
+      'Присоединиться': 'Приєднатися',
+      'Полный профиль': 'Повний профіль',
+      'Редактировать профиль': 'Редагувати профіль',
+      'Сменить аккаунт': 'Змінити акаунт',
+      'Управление аккаунтами': 'Керування акаунтами',
+      'Быстрая задача': 'Швидке завдання',
+      'Создать задачу': 'Створити завдання'
     },
     en: {
       'Главная': 'Home',
@@ -1163,7 +1290,17 @@
       'Микрофон': 'Microphone',
       'Звук': 'Audio',
       'Экран': 'Screen',
-      'ИИ-конспект': 'AI Summary'
+      'ИИ-конспект': 'AI Summary',
+      'Личные сообщения': 'Direct Messages',
+      'Пригласить': 'Invite',
+      'Перейти': 'Open',
+      'Присоединиться': 'Join',
+      'Полный профиль': 'Full Profile',
+      'Редактировать профиль': 'Edit Profile',
+      'Сменить аккаунт': 'Switch Account',
+      'Управление аккаунтами': 'Manage Accounts',
+      'Быстрая задача': 'Quick Task',
+      'Создать задачу': 'Create Task'
     }
   };
 

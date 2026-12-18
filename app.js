@@ -220,6 +220,13 @@
       const k = el.getAttribute('data-i18n-placeholder');
       if (k) el.setAttribute('placeholder', t(k));
     });
+    document.querySelectorAll('[data-i18n-tooltip]').forEach((el) => {
+      const k = el.getAttribute('data-i18n-tooltip');
+      if (!k) return;
+      const val = t(k);
+      el.setAttribute('data-tooltip', val);
+      el.setAttribute('aria-label', val);
+    });
   }
 
   function formatDisplayTime(rawTime, isoTimestamp) {
@@ -1086,6 +1093,15 @@
     });
   }
 
+  function serializeDmThreadsForSnapshot(threads) {
+    if (!threads || typeof threads !== 'object') return {};
+    try {
+      return JSON.parse(JSON.stringify(threads));
+    } catch (_) {
+      return {};
+    }
+  }
+
   async function saveAccountWorkspaceSnapshot(accId) {
     const auth = typeof window !== 'undefined' ? window.LaconioAuth : null;
     const targetAccId =
@@ -1096,7 +1112,7 @@
     const keys = getActiveStorageKeys(targetAccId);
     try {
       const snapshot = {
-        version: 1,
+        version: 2,
         accountId: targetAccId,
         updatedAt: Date.now(),
         theme: state.theme || 'system',
@@ -1107,6 +1123,8 @@
         activeBranchId: state.activeBranchId,
         expandedSpaceId: state.expandedSpaceId,
         devViewMode: state.devViewMode || 'board',
+        dmThreads: serializeDmThreadsForSnapshot(state.dmThreads),
+        activeDmUserId: state.activeDmUserId || null,
         servers: serializeServersForSnapshot(state.servers)
       };
       await saveAssetToIndexedDb(keys.idbWorkspaceKey, snapshot);
@@ -1213,6 +1231,8 @@
     state.activeChatSpaceId = null;
     state.activeChannelId = null;
     state.activeVoiceChannelId = null;
+    state.dmThreads = {};
+    state.activeDmUserId = null;
     state.activeModelId = baseProfile.defaultModelId || 'gemini-4-neon';
     state.activeEffort = baseProfile.defaultEffort || 'Medium';
     state.contextMenu = null;
@@ -1254,6 +1274,12 @@
       }
       if (wsSnapshot.theme === 'system' || wsSnapshot.theme === 'light' || wsSnapshot.theme === 'dark') {
         savedTheme = wsSnapshot.theme;
+      }
+      if (wsSnapshot.dmThreads && typeof wsSnapshot.dmThreads === 'object') {
+        state.dmThreads = serializeDmThreadsForSnapshot(wsSnapshot.dmThreads);
+      }
+      if (typeof wsSnapshot.activeDmUserId === 'string' && wsSnapshot.activeDmUserId && state.dmThreads[wsSnapshot.activeDmUserId]) {
+        state.activeDmUserId = wsSnapshot.activeDmUserId;
       }
     }
 
@@ -1587,6 +1613,8 @@
     activeChatSpaceId: null,
     activeChannelId: null,
     activeVoiceChannelId: null,
+    dmThreads: {},
+    activeDmUserId: null,
     voiceSeconds: 0,
     voiceMuted: false,
     voiceDeafened: false,
@@ -2089,6 +2117,8 @@
       'arrow-right': `<svg ${base}><polyline points="9 18 15 12 9 6"/></svg>`,
       'log-out': `<svg ${base}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
       languages: `<svg ${base}><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`,
+      'user-plus': `<svg ${base}><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>`,
+      send: `<svg ${base}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
     return map[name] || map.folder;
@@ -2268,12 +2298,29 @@
     const chNick = ch && ch.memberNicknames && ch.memberNicknames[user.id] ? ch.memberNicknames[user.id] : '';
     const statusMeta = USER_STATUS_META[user.status] || USER_STATUS_META.online;
     const voiceCh = getAllServerChannels(srv).find((c) => c.kind === 'voice' && (c.activeVoiceUserIds || []).includes(user.id));
+    const isSelf = user.id === getCurrentSimUser().id;
 
     userHoverState.open = true;
     userHoverState.userId = user.id;
     userHoverState.channelId = ch ? ch.id : null;
     userHoverState.pinned = Boolean(o.pinned);
     userHoverState.rolesOpen = Boolean(o.rolesOpen);
+
+    const actionsHtml = isSelf
+      ? `
+        <div class="uhc-footer-actions is-self">
+          <button type="button" class="btn btn-xs btn-primary" data-open-user-profile="${esc(user.id)}" data-open-user-card="${esc(user.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}">Полный профиль</button>
+          <button type="button" class="btn btn-xs" data-open-user-settings="1">${iconSvg('edit', 11)} Редактировать</button>
+        </div>
+      `
+      : `
+        <div class="uhc-footer-actions">
+          <button type="button" class="btn btn-xs uhc-btn-dm" data-open-dm="${esc(user.id)}">${iconSvg('message', 11)} Личные сообщения</button>
+          <button type="button" class="btn btn-xs uhc-btn-invite" data-open-invite-user="${esc(user.id)}">${iconSvg('user-plus', 11)} Пригласить</button>
+          <button type="button" class="btn btn-xs" data-open-user-profile="${esc(user.id)}" data-open-user-card="${esc(user.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}">Полный профиль</button>
+          <button type="button" class="btn btn-xs" data-insert-mention="${esc(user.username || 'user')}">@ Упомянуть</button>
+        </div>
+      `;
 
     const card = getOrCreateUserHoverCard();
     card.innerHTML = `
@@ -2300,10 +2347,7 @@
           ${chNick && chNick !== user.name ? `<div style="margin-top:4px"><span class="ch-nick-tag">В канале: ${esc(chNick)}</span></div>` : ''}
         </div>
         ${user.title ? `<div class="uhc-bio">${esc(user.title)}</div>` : ''}
-        <div class="uhc-footer-actions">
-          <button type="button" class="btn btn-xs btn-primary" style="flex:1" data-open-user-profile="${esc(user.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}">Полный профиль</button>
-          <button type="button" class="btn btn-xs" data-insert-mention="${esc(user.username || 'user')}">@ Упомянуть</button>
-        </div>
+        ${actionsHtml}
       </div>
     `;
 
@@ -2449,6 +2493,18 @@
   }
 
   function getUser(userId) {
+    if (!userId) {
+      return {
+        id: '',
+        name: 'Не назначен',
+        username: 'unassigned',
+        initials: '—',
+        roleId: 'coder',
+        avatarColor: '#64748b',
+        status: 'offline',
+        isAI: false
+      };
+    }
     if (userId === 'u-alexey') {
       return {
         id: 'u-alexey',
@@ -2500,8 +2556,38 @@
     return folder.lists;
   }
 
-  function findBranchLocation(branchId) {
-    const srv = getActiveServer();
+  function setUserStatus(statusKey) {
+    if (!statusKey || !USER_STATUS_META[statusKey]) return false;
+    const curUser = getCurrentSimUser();
+    state.userProfile.status = statusKey;
+    if (curUser.id === 'u-alexey') {
+      syncPrimaryUserRecord();
+    } else {
+      const uRec = state.users.find((u) => u.id === curUser.id);
+      if (uRec) {
+        uRec.status = statusKey;
+        state._editedUserIds = state._editedUserIds || new Set();
+        state._editedUserIds.add(curUser.id);
+      }
+      syncPrimaryUserRecord();
+    }
+    if (state.modal && state.modal.type === 'profile') {
+      state.modal.draftStatus = statusKey;
+    }
+    try {
+      persistProfileState({ markCustomized: true });
+    } catch (_) {}
+    if (window.LaconioAuth && typeof window.LaconioAuth.updateActiveAccountProfile === 'function') {
+      try {
+        window.LaconioAuth.updateActiveAccountProfile({ status: statusKey });
+      } catch (_) {}
+    }
+    renderAll();
+    return true;
+  }
+
+  function findBranchLocationOnServer(srv, branchId) {
+    if (!srv) return null;
     for (const space of srv.spaces || []) {
       for (const directList of space.lists || []) {
         if (directList.id === branchId) return { space, folder: null, branch: directList };
@@ -2512,6 +2598,13 @@
         }
       }
     }
+    return null;
+  }
+
+  function findBranchLocation(branchId) {
+    const srv = getActiveServer();
+    const exact = findBranchLocationOnServer(srv, branchId);
+    if (exact) return exact;
     const sp = srv.spaces && srv.spaces[0];
     if (sp && sp.lists && sp.lists[0]) return { space: sp, folder: null, branch: sp.lists[0] };
     const fl = (sp && sp.folders && sp.folders[0]) || { id: 'f-empty', name: 'Основное', lists: [] };
@@ -2930,18 +3023,262 @@
     return cnt;
   }
 
+  function getUnreadDmCount() {
+    let cnt = 0;
+    const threads = state.dmThreads || {};
+    for (const k of Object.keys(threads)) {
+      if (threads[k] && threads[k].hasUnread) cnt += 1;
+    }
+    return cnt;
+  }
+
   function getUnreadChatsCount(srv) {
-    let total = 0;
+    let total = getUnreadDmCount();
     for (const cs of getChatSpaces(srv)) {
       total += getChatSpaceUnreadCount(cs);
     }
     return total;
   }
 
+  function ensureDmThread(peerUserId) {
+    if (!peerUserId) return null;
+    state.dmThreads = state.dmThreads || {};
+    if (!state.dmThreads[peerUserId]) {
+      state.dmThreads[peerUserId] = {
+        id: `dm-${peerUserId}`,
+        peerUserId,
+        hasUnread: false,
+        updatedAt: Date.now(),
+        messages: []
+      };
+    }
+    const th = state.dmThreads[peerUserId];
+    if (!Array.isArray(th.messages)) th.messages = [];
+    return th;
+  }
+
+  function openDirectMessage(peerUserId, opts) {
+    if (!peerUserId) return;
+    const curUser = getCurrentSimUser();
+    if (peerUserId === curUser.id) return;
+    const thread = ensureDmThread(peerUserId);
+    if (thread) thread.hasUnread = false;
+    state.specialView = 'chat-hub';
+    state.activeDmUserId = peerUserId;
+    state.openPopover = null;
+    if (window.innerWidth <= 960) {
+      state.mobileChatChannelsOpen = false;
+    }
+    closeUserHoverCard();
+    if (state.modal) closeModal();
+    renderAll();
+    const shouldFocus = !opts || opts.focusInput !== false;
+    if (shouldFocus) {
+      requestAnimationFrame(() => {
+        const inp = document.getElementById('main-chat-input');
+        if (inp && !inp.disabled) inp.focus();
+      });
+    }
+  }
+
+  function addDirectMessage(peerUserId, text) {
+    const trimmed = String(text || '').trim();
+    if (!trimmed || !peerUserId) return;
+    const thread = ensureDmThread(peerUserId);
+    if (!thread) return;
+    const simUser = getCurrentSimUser();
+    const nowIso = new Date().toISOString();
+    thread.messages.push({
+      id: `dm-msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      authorId: simUser.id,
+      isoTimestamp: nowIso,
+      time: formatDisplayTime('', nowIso),
+      text: trimmed,
+      isAI: false
+    });
+    thread.updatedAt = Date.now();
+    thread.hasUnread = false;
+    saveAccountWorkspaceSnapshot();
+    renderAll();
+    requestAnimationFrame(() => {
+      const inp = document.getElementById('main-chat-input');
+      if (inp && !inp.disabled) inp.focus();
+    });
+  }
+
+  function collectInviteDestinations() {
+    const items = [];
+    for (const srv of state.servers || []) {
+      const chatSpaces = getChatSpaces(srv);
+      for (const cs of chatSpaces) {
+        items.push({
+          kind: 'chatSpace',
+          serverId: srv.id,
+          serverName: srv.name || srv.shortName,
+          spaceId: cs.id,
+          spaceName: '',
+          targetId: cs.id,
+          targetName: cs.name,
+          targetType: 'chat-space',
+          color: cs.color || srv.color || '#7b68ee'
+        });
+        for (const ch of cs.channels || []) {
+          items.push({
+            kind: 'channel',
+            serverId: srv.id,
+            serverName: srv.name || srv.shortName,
+            spaceId: cs.id,
+            spaceName: cs.name,
+            targetId: ch.id,
+            targetName: ch.name,
+            targetType: ch.kind || 'text',
+            color: cs.color || srv.color || '#7b68ee'
+          });
+        }
+      }
+      for (const sp of srv.spaces || []) {
+        for (const dl of sp.lists || []) {
+          if (dl.type === 'chat') continue;
+          items.push({
+            kind: 'branch',
+            serverId: srv.id,
+            serverName: srv.name || srv.shortName,
+            spaceId: sp.id,
+            spaceName: sp.name,
+            targetId: dl.id,
+            targetName: dl.name,
+            targetType: dl.type || 'dev-board',
+            color: sp.color || srv.color || '#7b68ee'
+          });
+        }
+        for (const fl of sp.folders || []) {
+          for (const br of getFolderLists(fl)) {
+            if (br.type === 'chat') continue;
+            items.push({
+              kind: 'branch',
+              serverId: srv.id,
+              serverName: srv.name || srv.shortName,
+              spaceId: sp.id,
+              spaceName: `${sp.name} / ${fl.name}`,
+              targetId: br.id,
+              targetName: br.name,
+              targetType: br.type || 'dev-board',
+              color: sp.color || srv.color || '#7b68ee'
+            });
+          }
+        }
+      }
+    }
+    return items;
+  }
+
+  function sendInviteToDm(peerUserId, invitePayload) {
+    if (!peerUserId || !invitePayload) return;
+    const peer = getUser(peerUserId);
+    const thread = ensureDmThread(peerUserId);
+    if (!thread) return;
+    const simUser = getCurrentSimUser();
+    const nowIso = new Date().toISOString();
+    thread.messages.push({
+      id: `dm-inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      authorId: simUser.id,
+      isoTimestamp: nowIso,
+      time: formatDisplayTime('', nowIso),
+      text: `Приглашение в **${invitePayload.targetName}** (${invitePayload.serverName}${invitePayload.spaceName ? ` · ${invitePayload.spaceName}` : ''})`,
+      isAI: false,
+      invite: {
+        kind: invitePayload.kind,
+        serverId: invitePayload.serverId,
+        serverName: invitePayload.serverName,
+        spaceId: invitePayload.spaceId || '',
+        spaceName: invitePayload.spaceName || '',
+        targetId: invitePayload.targetId,
+        targetName: invitePayload.targetName,
+        targetType: invitePayload.targetType || 'text',
+        color: invitePayload.color || '#7b68ee'
+      }
+    });
+    thread.updatedAt = Date.now();
+    saveAccountWorkspaceSnapshot();
+    if (state.modal && state.modal.type === 'invite-user') {
+      closeModal();
+    }
+    if (state.specialView === 'chat-hub') {
+      renderAll();
+    }
+    showToast(
+      `Приглашение отправлено @${peer.username || 'user'} в ЛС`,
+      'success',
+      'Открыть ЛС →',
+      () => openDirectMessage(peerUserId, { focusInput: true })
+    );
+  }
+
+  function acceptChatInvite(msgId, dmPeerId) {
+    if (!msgId) return;
+    let foundMsg = null;
+    if (dmPeerId && state.dmThreads && state.dmThreads[dmPeerId]) {
+      foundMsg = (state.dmThreads[dmPeerId].messages || []).find((m) => m.id === msgId);
+    }
+    if (!foundMsg && state.dmThreads) {
+      for (const k of Object.keys(state.dmThreads)) {
+        const th = state.dmThreads[k];
+        const hit = th && (th.messages || []).find((m) => m.id === msgId);
+        if (hit) { foundMsg = hit; break; }
+      }
+    }
+    if (!foundMsg) {
+      for (const srv of state.servers || []) {
+        for (const ch of getAllServerChannels(srv)) {
+          const hit = (ch.messages || []).find((m) => m.id === msgId);
+          if (hit) { foundMsg = hit; break; }
+        }
+        if (foundMsg) break;
+      }
+    }
+    const inv = foundMsg && foundMsg.invite;
+    if (!inv) return;
+
+    if (inv.serverId && inv.serverId !== state.activeServerId) {
+      const targetSrv = state.servers.find((s) => s.id === inv.serverId);
+      if (targetSrv) {
+        switchServer(targetSrv.id);
+      }
+    }
+    state.activeDmUserId = null;
+
+    if (inv.kind === 'channel') {
+      state.specialView = 'chat-hub';
+      const srv = getActiveServer();
+      const foundCh = findAnyChannel(srv, inv.targetId);
+      if (foundCh) {
+        state.activeChatSpaceId = foundCh.chatSpace.id;
+        if (inv.targetType === 'voice' || foundCh.channel.kind === 'voice') {
+          joinVoiceChannel(foundCh.channel.id);
+        } else {
+          selectChatChannel(foundCh.channel.id);
+        }
+      } else {
+        renderAll();
+      }
+    } else if (inv.kind === 'branch') {
+      state.specialView = null;
+      selectBranch(inv.targetId);
+    } else if (inv.kind === 'chatSpace') {
+      state.specialView = 'chat-hub';
+      switchChatSpace(inv.targetId);
+    } else {
+      renderAll();
+    }
+
+    showToast(`Вы перешли в «${inv.targetName}» (${inv.serverName})`, 'success');
+  }
+
   function switchChatSpace(chatSpaceId) {
     const srv = getActiveServer();
     const cs = getChatSpaces(srv).find((s) => s.id === chatSpaceId);
     if (!cs) return;
+    state.activeDmUserId = null;
     state.activeChatSpaceId = cs.id;
     state.openPopover = null;
     const csAccess = getChatSpaceAccess(cs, state.activeRoleId);
@@ -2964,6 +3301,7 @@
     const srv = getActiveServer();
     const found = findAnyChannel(srv, channelId);
     if (!found) return;
+    state.activeDmUserId = null;
     state.activeChatSpaceId = found.chatSpace.id;
     state.activeChannelId = found.channel.id;
     if (
@@ -3084,6 +3422,7 @@
     const channels = getServerChannels(srv);
     const targetCh = channels.find((c) => c.id === channelId && c.kind === 'voice');
     if (!targetCh) return;
+    state.activeDmUserId = null;
     const access = getChannelAccess(targetCh, state.activeRoleId);
     if (access === 'none') {
       state.activeChannelId = targetCh.id;
@@ -4548,31 +4887,40 @@
       const role = getRole(state.activeRoleId);
       const displayUser = getCurrentSimUser();
       const isPrimaryProfile = displayUser.id === 'u-alexey';
-      const statusMeta = USER_STATUS_META[state.userProfile.status] || USER_STATUS_META.online;
+      const activeStatusKey = isPrimaryProfile
+        ? state.userProfile.status || 'online'
+        : displayUser.status || state.userProfile.status || 'online';
+      const statusMeta = USER_STATUS_META[activeStatusKey] || USER_STATUS_META.online;
       const avatarBg = isPrimaryProfile ? state.userProfile.avatarColor : displayUser.avatarColor || role.color;
       const authAccountsCount =
         window.LaconioAuth && typeof window.LaconioAuth.getAccounts === 'function'
           ? window.LaconioAuth.getAccounts().length
           : 0;
 
-      footerEl.dataset.userHover = displayUser.id;
-      footerEl.title =
+      delete footerEl.dataset.userHover;
+      footerEl.removeAttribute('data-user-hover');
+      footerEl.removeAttribute('title');
+
+      const profileBtnTitle =
         authAccountsCount > 1
-          ? `Профиль, аккаунты (${authAccountsCount}) и выход`
-          : 'Настройки профиля, аккаунты и выход';
+          ? `Статус, аккаунты (${authAccountsCount}) и выход`
+          : 'Статус, профиль и смена аккаунта';
+
       footerEl.innerHTML = `
-        <span class="cu-footer-avatar-wrap">
-          ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
-          <span class="cu-user-status-dot ${isPrimaryProfile ? statusMeta.cls : 'st-online'}"></span>
-        </span>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(displayUser.name)}</div>
-          <div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(isPrimaryProfile ? statusMeta.label : 'Онлайн')}</div>
-        </div>
-        <span style="color:var(--text-muted);display:inline-flex;align-items:center;gap:4px">
-          ${authAccountsCount > 1 ? `<span class="cu-tab-badge" style="font-size:10px;padding:0 5px">${authAccountsCount}</span>` : ''}
-          ${iconSvg('cog', 14)}
-        </span>
+        <button type="button" class="cu-footer-profile-btn" data-footer-popout-toggle="1" title="${esc(profileBtnTitle)}">
+          <span class="cu-footer-avatar-wrap">
+            ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
+            <span class="cu-user-status-dot ${statusMeta.cls}"></span>
+          </span>
+          <span class="cu-footer-user-meta" style="flex:1;min-width:0;text-align:left">
+            <span class="cu-footer-user-name" style="display:block;font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(displayUser.name)}</span>
+            <span class="cu-footer-user-sub" style="display:block;font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(statusMeta.label)}</span>
+          </span>
+          ${authAccountsCount > 1 ? `<span class="cu-tab-badge cu-footer-acc-count" style="font-size:10px;padding:0 5px;flex-shrink:0" title="Аккаунтов на устройстве: ${authAccountsCount}">${authAccountsCount}</span>` : ''}
+        </button>
+        <button type="button" class="cu-footer-settings-btn" data-open-user-settings="1" title="Настройки пользователя" aria-label="Настройки пользователя">
+          ${iconSvg('cog', 15)}
+        </button>
       `;
     }
   }
@@ -4619,26 +4967,47 @@
       const cs = getActiveChatSpace(srv);
       const ch = getActiveChannel(srv);
       const topCsOpen = state.openPopover === 'chat-space-top';
+      const isDmView = Boolean(state.activeDmUserId);
+      const dmPeer = isDmView ? getUser(state.activeDmUserId) : null;
       headerEl.innerHTML = `
         <div class="cu-breadcrumb-bar cu-chat-crumb-bar">
           <div class="cu-breadcrumbs">
-            <span class="cu-space-avatar" style="background:${esc(srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('message', 11)}</span>
-            <span class="cu-chat-srv-short">${esc(srv.shortName)}</span>
-            <span class="cu-crumb-sep cu-chat-srv-short">/</span>
-            <div class="popover-anchor">
-              <button type="button" class="cu-crumb-btn is-current ${topCsOpen ? 'open' : ''}" data-toggle-crumb="chat-space-top" data-ctx="chat-space" data-ctx-id="${esc(cs ? cs.id : '')}" title="Переключить сервер">
-                ${renderChatSpaceAvatarHtml(cs, 16)}
-                <span class="crumb-text">${esc(cs ? cs.name : 'Чат и связь')}</span>
-                ${iconSvg('chevron', 11)}
-              </button>
-              ${topCsOpen ? renderChatSpaceDropdownMenuHtml(srv, cs, state.activeRoleId) : ''}
-            </div>
-            ${ch ? `<span class="cu-crumb-sep cu-chat-crumb-ch">·</span><span class="cu-chat-crumb-ch" style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.kind === 'voice' ? colorIconSvg('volume', 11, 'emerald') : '#'}${esc(ch.name)}</span>` : ''}
+            <span class="cu-space-avatar" style="background:${esc(isDmView ? (dmPeer && dmPeer.avatarColor) || '#7b68ee' : srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('message', 11)}</span>
+            ${
+              isDmView && dmPeer
+                ? `
+                  <span class="cu-chat-srv-short">Личные сообщения</span>
+                  <span class="cu-crumb-sep">/</span>
+                  <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(dmPeer.name)}</strong>
+                  <span class="mono cu-chat-crumb-ch" style="font-size:11.5px;color:var(--text-muted)">@${esc(dmPeer.username || 'user')}</span>
+                `
+                : `
+                  <span class="cu-chat-srv-short">${esc(srv.shortName)}</span>
+                  <span class="cu-crumb-sep cu-chat-srv-short">/</span>
+                  <div class="popover-anchor">
+                    <button type="button" class="cu-crumb-btn is-current ${topCsOpen ? 'open' : ''}" data-toggle-crumb="chat-space-top" data-ctx="chat-space" data-ctx-id="${esc(cs ? cs.id : '')}" title="Переключить сервер">
+                      ${renderChatSpaceAvatarHtml(cs, 16)}
+                      <span class="crumb-text">${esc(cs ? cs.name : 'Чат и связь')}</span>
+                      ${iconSvg('chevron', 11)}
+                    </button>
+                    ${topCsOpen ? renderChatSpaceDropdownMenuHtml(srv, cs, state.activeRoleId) : ''}
+                  </div>
+                  ${ch ? `<span class="cu-crumb-sep cu-chat-crumb-ch">·</span><span class="cu-chat-crumb-ch" style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.kind === 'voice' ? colorIconSvg('volume', 11, 'emerald') : '#'}${esc(ch.name)}</span>` : ''}
+                `
+            }
           </div>
           <div class="cu-chat-top-actions">
-            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">${colorIconSvg('clipboard', 12, 'slate')} <span>Журнал</span></button>` : ''}
-            ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
-            <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top">${iconSvg('plus', 12)} <span>Канал</span></button>
+            ${
+              isDmView && dmPeer
+                ? ch
+                  ? `<button type="button" class="btn btn-xs btn-ghost" data-select-channel="${esc(ch.id)}" title="Вернуться к каналам сервера">${iconSvg('hash', 12)} <span>К каналам</span></button>`
+                  : ''
+                : `
+                  ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">${colorIconSvg('clipboard', 12, 'slate')} <span>Журнал</span></button>` : ''}
+                  ${cs ? `<button type="button" class="btn btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
+                  <button type="button" class="btn btn-xs btn-primary" id="create-channel-btn-top">${iconSvg('plus', 12)} <span>Канал</span></button>
+                `
+            }
           </div>
         </div>
       `;
@@ -6212,6 +6581,44 @@
     container.innerHTML = `${readonlyStrip}<div class="cu-board">${colsHtml}</div>`;
   }
 
+  function getTodayIsoLocal() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function formatTaskDueBadgeHtml(task) {
+    if (!task || !task.dueDate) return '';
+    const raw = String(task.dueDate).trim();
+    if (!raw) return '';
+    const todayIso = getTodayIsoLocal();
+    const isOverdue = task.status !== 'done' && raw < todayIso;
+    const isDueToday = task.status !== 'done' && raw === todayIso;
+    let label = raw;
+    if (raw === todayIso) {
+      label = 'Сегодня';
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const parts = raw.split('-');
+      label = `${parts[2]}.${parts[1]}`;
+    }
+    return `<span class="task-due-badge ${isOverdue ? 'overdue' : isDueToday ? 'due-soon' : ''}" title="Срок: ${esc(raw)}">${iconSvg('calendar', 10)} ${esc(label)}</span>`;
+  }
+
+  function renderTaskTagsHtml(task, maxCount) {
+    const rawTags = Array.isArray(task && task.tags) ? task.tags.map((x) => String(x || '').trim()).filter(Boolean) : [];
+    if (!rawTags.length) return '';
+    const visible = typeof maxCount === 'number' && maxCount > 0 ? rawTags.slice(0, maxCount) : rawTags;
+    const extra = rawTags.length - visible.length;
+    return `
+      <div class="task-tags-row">
+        ${visible.map((tg) => `<span class="task-tag-pill">#${esc(tg)}</span>`).join('')}
+        ${extra > 0 ? `<span class="task-tag-pill">+${extra}</span>` : ''}
+      </div>
+    `;
+  }
+
   function renderBoardCardHtml(task, branchAccess) {
     const srv = getActiveServer();
     const taskAccess = getEffectiveAccess(task, state.activeRoleId);
@@ -6225,6 +6632,8 @@
     const kbShort = firstKb ? firstKb.title.split('—')[0].trim() : '';
     const subTotal = (task.subtasks || []).length;
     const subDone = (task.subtasks || []).filter((s) => s.done).length;
+    const dueHtml = formatTaskDueBadgeHtml(task);
+    const tagsHtml = renderTaskTagsHtml(task, 3);
 
     if (isAiReview) {
       const mClass = getModelClass(task.aiProposal.agentModel);
@@ -6238,6 +6647,7 @@
             <span class="model-badge ${mClass}" title="${esc(task.aiProposal.agentModel)}">${esc(shortModelLabel(task.aiProposal.agentModel))}</span>
           </div>
           <h3 class="cu-card-title">${esc(task.title)}</h3>
+          ${dueHtml || tagsHtml ? `<div class="cu-card-badges-row">${dueHtml}${tagsHtml}</div>` : ''}
           <p class="cu-ai-summary">${esc(task.aiProposal.summary)}</p>
           <div class="cu-diff-line" title="${esc(task.aiProposal.repoDiffSummary)}">${esc(task.aiProposal.repoDiffSummary)}</div>
           <div class="cu-approval-row" data-stop-card-click="1">
@@ -6258,12 +6668,13 @@
           ${priorityFlagHtml(task.priority, false)}
         </div>
         <h3 class="cu-card-title">${esc(task.title)}</h3>
+        ${dueHtml || tagsHtml ? `<div class="cu-card-badges-row">${dueHtml}${tagsHtml}</div>` : ''}
         <div class="cu-card-footer">
           ${firstKb ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(firstKb.id)}" data-stop-card-click="1" title="${esc(firstKb.title)}">${iconSvg('book', 11)} ${esc(kbShort)}</button>` : `<span></span>`}
           <div class="cu-card-meta">
             ${subTotal ? `<span title="Подзадачи" style="display:inline-flex;align-items:center;gap:3px">${colorIconSvg('check-square', 11, 'emerald')} ${subDone}/${subTotal}</span>` : ''}
             ${(task.comments || []).length ? `<span>${iconSvg('message', 11)} ${task.comments.length}</span>` : ''}
-            ${renderAvatarCircleHtml(assignee, { sm: true, styleExtra: 'cursor:pointer', attrs: `data-user-hover="${esc(assignee.id)}" data-stop-card-click="1" title="${esc(assignee.name)}"` })}
+            ${renderAvatarCircleHtml(assignee, { sm: true, styleExtra: 'cursor:pointer', attrs: assignee.id ? `data-user-hover="${esc(assignee.id)}" data-stop-card-click="1" title="${esc(assignee.name)}"` : `title="${esc(assignee.name)}"` })}
           </div>
         </div>
       </article>
@@ -6313,7 +6724,7 @@
 
               return `
                 <tr class="cu-list-row" data-open-task="${esc(t.id)}" data-ctx="task" data-ctx-id="${esc(t.id)}">
-                  <td><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="cu-task-code">${esc(t.code)}</span><span style="font-weight:600;color:var(--text-primary)">${esc(t.title)}</span>${subToggleBtn}</div></td>
+                  <td><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="cu-task-code">${esc(t.code)}</span><span style="font-weight:600;color:var(--text-primary)">${esc(t.title)}</span>${formatTaskDueBadgeHtml(t)}${renderTaskTagsHtml(t, 2)}${subToggleBtn}</div></td>
                   <td>${t.source === 'mcp' ? `<span class="mcp-chip">MCP</span>` : `<span style="font-size:11.5px;color:var(--text-muted)">Человек</span>`}</td>
                   <td><div style="display:inline-flex;align-items:center;gap:6px;cursor:pointer" data-user-hover="${esc(assignee.id)}" data-stop-card-click="1">${renderAvatarCircleHtml(assignee, { sm: true })}<span style="font-size:12px;color:var(--text-secondary)">${esc(assignee.name.split(' ')[0])}</span></div></td>
                   <td>${priorityFlagHtml(t.priority, true)}</td>
@@ -6522,11 +6933,47 @@
     `;
   }
 
-  function renderChatMessageHtml(msg, ch) {
+  function getInviteDestinationIconName(inv) {
+    if (!inv) return 'hash';
+    if (inv.kind === 'chatSpace') return 'server';
+    if (inv.kind === 'channel') return inv.targetType === 'voice' ? 'volume' : 'hash';
+    if (inv.targetType === 'kb') return 'book';
+    if (inv.targetType === 'ai-board') return 'sparkles';
+    return 'kanban';
+  }
+
+  function getInviteDestinationLabel(inv) {
+    if (!inv) return 'Приглашение';
+    if (inv.kind === 'chatSpace') return 'ПРИГЛАШЕНИЕ НА СЕРВЕР ЧАТА';
+    if (inv.kind === 'channel') {
+      return inv.targetType === 'voice' ? 'ПРИГЛАШЕНИЕ В ГОЛОСОВОЙ КАНАЛ' : 'ПРИГЛАШЕНИЕ В КАНАЛ';
+    }
+    if (inv.targetType === 'kb') return 'ПРИГЛАШЕНИЕ В БАЗУ ЗНАНИЙ';
+    if (inv.targetType === 'ai-board') return 'ПРИГЛАШЕНИЕ В УГОЛОК ИИ';
+    return 'ПРИГЛАШЕНИЕ В ПРОСТРАНСТВО / ДОСКУ';
+  }
+
+  function renderChatMessageHtml(msg, ch, dmPeerId) {
     const author = getUser(msg.authorId);
     const displayName = getChannelDisplayName(author, ch);
     const hasChNick = Boolean(ch && ch.memberNicknames && ch.memberNicknames[author.id] && ch.memberNicknames[author.id] !== author.name);
     const showEmbeds = !state.userProfile.chatSettings || state.userProfile.chatSettings.showEmbeds !== false;
+    const inv = msg && msg.invite ? msg.invite : null;
+    const inviteCardHtml = inv
+      ? `
+        <div class="chat-invite-card" style="--invite-accent:${esc(inv.color || '#7b68ee')}">
+          <div class="chat-invite-kicker">${esc(getInviteDestinationLabel(inv))}</div>
+          <div class="chat-invite-body">
+            <span class="chat-invite-icon" style="background:${esc(inv.color || '#7b68ee')};color:#fff;border-color:transparent">${iconSvg(getInviteDestinationIconName(inv), 17)}</span>
+            <div class="chat-invite-meta">
+              <div class="chat-invite-title">${inv.kind === 'channel' && inv.targetType !== 'voice' ? '#' : ''}${esc(inv.targetName)}</div>
+              <div class="chat-invite-sub">${esc(inv.serverName)}${inv.spaceName ? ` · ${esc(inv.spaceName)}` : ''}</div>
+            </div>
+            <button type="button" data-accept-invite="${esc(msg.id || '')}" data-dm-peer="${esc(dmPeerId || '')}">Перейти</button>
+          </div>
+        </div>
+      `
+      : '';
     return `
       <div class="chat-msg chat-msg-card" data-ctx="message" data-ctx-id="${esc(msg.id || '')}" data-ctx-author="${esc(displayName)}" data-ctx-author-id="${esc(author.id)}" data-ctx-channel-id="${esc(ch ? ch.id : '')}">
         ${renderAvatarCircleHtml(author, { sm: true, styleExtra: 'margin-top:2px;cursor:pointer', attrs: `data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${esc(author.name)} (@${esc(author.username)})"` })}
@@ -6537,7 +6984,8 @@
             ${author.isAI ? `<span class="model-badge ${getModelClass(msg.modelTag || author.name)}">${esc(msg.modelTag || 'AI')}</span>` : ''}
             <span class="chat-time">${esc(formatDisplayTime(msg.time, msg.isoTimestamp))}</span>
           </div>
-          <div class="chat-text">${formatInlineMd(msg.text)}</div>
+          ${msg.text ? `<div class="chat-text">${formatInlineMd(msg.text)}</div>` : ''}
+          ${inviteCardHtml}
           ${showEmbeds && (msg.linkedTaskCode || msg.linkedKbId) ? `<div style="display:flex;gap:10px;margin-top:4px">${msg.linkedTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>` : ''}${msg.linkedKbId ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>` : ''}</div>` : ''}
         </div>
       </div>
@@ -6561,6 +7009,64 @@
     const isCompactChat = state.userProfile.chatSettings && state.userProfile.chatSettings.displayDensity === 'compact';
     const sideCsOpen = state.openPopover === 'chat-space-side';
 
+    const curUser = getCurrentSimUser();
+    const isDmActive = Boolean(state.activeDmUserId && state.activeDmUserId !== curUser.id);
+    const activeDmPeer = isDmActive ? getUser(state.activeDmUserId) : null;
+    const activeDmThread = isDmActive ? ensureDmThread(state.activeDmUserId) : null;
+
+    // 0. Direct Messages Sidebar Section
+    const dmThreadMap = state.dmThreads || {};
+    const activeDmThreads = Object.values(dmThreadMap)
+      .filter((th) => th && th.peerUserId && th.peerUserId !== curUser.id)
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    const existingPeerIds = new Set(activeDmThreads.map((th) => th.peerUserId));
+    const quickPeers = state.users
+      .filter((u) => !u.isAI && u.id !== curUser.id && !existingPeerIds.has(u.id))
+      .slice(0, 4);
+
+    const renderDmRowHtml = (peerId, thread) => {
+      const peer = getUser(peerId);
+      const st = USER_STATUS_META[peer.status] || USER_STATUS_META.online;
+      const isActiveRow = isDmActive && state.activeDmUserId === peer.id;
+      const hasUnread = Boolean(thread && thread.hasUnread && !isActiveRow);
+      const lastMsg = thread && thread.messages && thread.messages.length ? thread.messages[thread.messages.length - 1] : null;
+      const previewText = lastMsg
+        ? lastMsg.invite
+          ? `Приглашение: ${lastMsg.invite.targetName}`
+          : String(lastMsg.text || '').replace(/\*\*/g, '')
+        : `@${peer.username || 'user'}`;
+      return `
+        <button type="button" class="ch-dm-row ${isActiveRow ? 'active' : ''} ${hasUnread ? 'is-unread' : ''}" data-open-dm="${esc(peer.id)}" title="${esc(peer.name)} (@${esc(peer.username || 'user')})">
+          <span class="ch-dm-avatar">
+            ${renderAvatarCircleHtml(peer, { sm: true, sizePx: 24, fontSizePx: 10 })}
+            <span class="cu-user-status-dot ${st.cls}"></span>
+          </span>
+          <span class="ch-dm-info">
+            <span class="ch-dm-name">${esc(peer.name)}</span>
+            <span class="ch-dm-sub">${esc(previewText)}</span>
+          </span>
+          ${hasUnread ? `<span class="ch-dm-unread-dot" title="Непрочитанное сообщение"></span>` : ''}
+        </button>
+      `;
+    };
+
+    const dmRowsHtml = [
+      ...activeDmThreads.map((th) => renderDmRowHtml(th.peerUserId, th)),
+      ...quickPeers.map((u) => renderDmRowHtml(u.id, null))
+    ].join('');
+
+    const dmSectionHtml = `
+      <div class="ch-dm-section">
+        <div class="ch-cat-head ch-dm-header">
+          <span style="display:inline-flex;align-items:center;gap:4px">${iconSvg('message', 11)} Личные сообщения</span>
+          ${activeDmThreads.length ? `<span class="cu-nav-count">${activeDmThreads.length}</span>` : ''}
+        </div>
+        <div class="ch-list ch-dm-list">
+          ${dmRowsHtml || `<div style="padding:6px 8px;font-size:11px;color:var(--text-muted)">Нет переписок</div>`}
+        </div>
+      </div>
+    `;
+
     // 1. Left Channel List (Voice at top + Text below)
     const voiceListHtml = voiceChannels
       .map((vc) => {
@@ -6568,7 +7074,7 @@
         const locked = vAccess === 'none';
         if (locked && !state.showLockedItems) return '';
         const isConnected = state.activeVoiceChannelId === vc.id;
-        const isSelected = activeCh && activeCh.id === vc.id;
+        const isSelected = !isDmActive && activeCh && activeCh.id === vc.id;
         const participants = (vc.activeVoiceUserIds || []).map((uid) => getUser(uid));
 
         return `
@@ -6618,7 +7124,7 @@
       const tAccess = csAccess === 'none' ? 'none' : getChannelAccess(tc, state.activeRoleId);
       const locked = tAccess === 'none';
       if (locked && !state.showLockedItems) return '';
-      const isSelected = activeCh && activeCh.id === tc.id;
+      const isSelected = !isDmActive && activeCh && activeCh.id === tc.id;
       const isUnread = Boolean(tc.hasUnread && !locked);
       const isSys = Boolean(tc.isSystemDefault || tc.category === 'СИСТЕМНЫЕ');
 
@@ -6644,9 +7150,11 @@
     const systemListHtml = systemChannels.map(renderTextChannelRow).join('');
     const textListHtml = textChannels.map(renderTextChannelRow).join('');
 
-    // 2. Top Voice Stage Bar (Connected Stage vs Quick-Join Strip)
+    // 2. Top Voice Stage Bar (Connected Stage vs Quick-Join Strip) — hidden in DM view
     let voiceTopBarHtml = '';
-    if (connectedVoiceCh) {
+    if (isDmActive) {
+      voiceTopBarHtml = '';
+    } else if (connectedVoiceCh) {
       const voiceUsers = (connectedVoiceCh.activeVoiceUserIds || []).map((uid) => getUser(uid));
       const canStream = hasChannelPerm(connectedVoiceCh, 'streamScreen');
       voiceTopBarHtml = `
@@ -6725,9 +7233,36 @@
       }
     }
 
-    // 3. Center Messages or Access Denied (Chat Space lock OR Channel lock)
+    // 3. Center Messages: Direct Message Thread OR Server Channel (with RBAC)
     let bodyHtml = '';
-    if (csAccess === 'none') {
+    if (isDmActive && activeDmPeer && activeDmThread) {
+      const dmMsgs = activeDmThread.messages || [];
+      bodyHtml = `
+        <div class="chat-messages-scroll" id="hub-messages-scroll">
+          ${
+            dmMsgs.length
+              ? dmMsgs.map((m) => renderChatMessageHtml(m, null, activeDmPeer.id)).join('')
+              : `
+                <div class="ch-dm-empty" style="padding:36px 18px;text-align:center;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:10px">
+                  ${renderAvatarCircleHtml(activeDmPeer, { sizePx: 54, fontSizePx: 18 })}
+                  <div style="font-size:15px;font-weight:700;color:var(--text-primary)">${esc(activeDmPeer.name)}</div>
+                  <div style="font-size:12.5px;max-width:340px">Это начало вашей личной переписки с <span class="mono">@${esc(activeDmPeer.username || 'user')}</span>. Вы можете написать сообщение или отправить приглашение в любой канал или пространство.</div>
+                  <button type="button" class="btn btn-xs btn-primary" data-open-invite-user="${esc(activeDmPeer.id)}">${iconSvg('user-plus', 12)} Пригласить в канал / пространство</button>
+                </div>
+              `
+          }
+        </div>
+        <div class="cu-brain-dock">
+          <div id="main-mention-popup" class="mention-popup hidden" role="listbox"></div>
+          <form class="cu-composer-form" id="main-chat-form">
+            <div class="cu-composer-wrap">
+              <input id="main-chat-input" type="text" autocomplete="off" placeholder="Написать ${esc(activeDmPeer.name)} (@${esc(activeDmPeer.username || 'user')})..." />
+              <button type="submit" class="btn btn-primary btn-sm">Отправить</button>
+            </div>
+          </form>
+        </div>
+      `;
+    } else if (csAccess === 'none') {
       const openCs = getChatSpaces(srv).find((s) => getChatSpaceAccess(s, state.activeRoleId) !== 'none');
       bodyHtml = `
         <div class="access-denied-card" style="margin:auto">
@@ -6775,9 +7310,9 @@
       `;
     }
 
-    // 4. Collapsible Right Member List (Filtered to users with access to this channel)
+    // 4. Collapsible Right Member List (Filtered to users with access to this channel; hidden in DM view)
     let membersHtml = '';
-    if (state.chatMembersOpen && activeCh) {
+    if (!isDmActive && state.chatMembersOpen && activeCh) {
       const activeVoiceIds = new Set((connectedVoiceCh && connectedVoiceCh.activeVoiceUserIds) || []);
       const allowedHumans = state.users.filter((u) => {
         if (u.isAI) return false;
@@ -6832,6 +7367,7 @@
             ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
           </div>
           <div class="ch-sidebar-scroll">
+            ${dmSectionHtml}
             ${
               systemListHtml
                 ? `<div>
@@ -6870,24 +7406,47 @@
 
         <section class="ch-main">
           <div class="ch-header">
-            <div class="ch-header-left">
-              <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="Каналы и серверы">${iconSvg('list', 13)} <span>Каналы</span></button>
-              <span style="color:var(--text-muted);display:inline-flex">${activeCh && activeCh.kind === 'voice' ? iconSvg('volume', 15) : iconSvg('hash', 15)}</span>
-              <span class="ch-header-title">${esc(activeCh ? activeCh.name : 'Чат')}</span>
-              ${activeCh && activeCh.topic ? `<span class="ch-header-topic" title="${esc(activeCh.topic)}">${esc(activeCh.topic)}</span>` : ''}
-              ${chAccess !== 'edit' ? `<span class="access-pill access-${chAccess}" style="flex-shrink:0">${ACCESS_LABELS[chAccess]}</span>` : ''}
-            </div>
-            <div class="ch-header-actions">
-              ${
-                connectedVoiceCh
-                  ? `<button type="button" class="btn btn-xs btn-success-soft" data-select-channel="${esc(connectedVoiceCh.id)}">${colorIconSvg('mic', 12, 'emerald')} <span>В голосе</span></button>`
-                  : headerVoiceTarget
-                  ? `<button type="button" class="btn btn-xs" data-join-voice="${esc(headerVoiceTarget.id)}">${colorIconSvg('volume', 12, 'emerald')} <span>Голос</span></button>`
-                  : ''
-              }
-              ${activeCh ? `<button type="button" class="btn btn-xs" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}" title="Права доступа к каналу">${iconSvg('shield', 12)} Права</button>` : ''}
-              <button type="button" class="btn btn-xs ${state.chatMembersOpen ? 'btn-primary' : ''}" id="toggle-chat-members-btn" title="Участники канала">${iconSvg('users', 12)}</button>
-            </div>
+            ${
+              isDmActive && activeDmPeer
+                ? (() => {
+                    const peerStatus = USER_STATUS_META[activeDmPeer.status] || USER_STATUS_META.online;
+                    return `
+                      <div class="ch-header-left">
+                        <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="Каналы и ЛС">${iconSvg('list', 13)} <span>Чаты</span></button>
+                        <span class="ch-dm-avatar" style="flex-shrink:0">
+                          ${renderAvatarCircleHtml(activeDmPeer, { sm: true, sizePx: 24, fontSizePx: 10 })}
+                          <span class="cu-user-status-dot ${peerStatus.cls}"></span>
+                        </span>
+                        <span class="ch-header-title">${esc(activeDmPeer.name)}</span>
+                        <span class="ch-header-topic mono">@${esc(activeDmPeer.username || 'user')} · ${esc(peerStatus.label)}</span>
+                      </div>
+                      <div class="ch-header-actions">
+                        <button type="button" class="btn btn-xs btn-primary" data-open-invite-user="${esc(activeDmPeer.id)}" title="Пригласить в канал или пространство">${iconSvg('user-plus', 12)} <span>Пригласить</span></button>
+                        <button type="button" class="btn btn-xs" data-open-user-profile="${esc(activeDmPeer.id)}" title="Полный профиль">${iconSvg('users', 12)} <span>Профиль</span></button>
+                      </div>
+                    `;
+                  })()
+                : `
+                  <div class="ch-header-left">
+                    <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="Каналы и серверы">${iconSvg('list', 13)} <span>Каналы</span></button>
+                    <span style="color:var(--text-muted);display:inline-flex">${activeCh && activeCh.kind === 'voice' ? iconSvg('volume', 15) : iconSvg('hash', 15)}</span>
+                    <span class="ch-header-title">${esc(activeCh ? activeCh.name : 'Чат')}</span>
+                    ${activeCh && activeCh.topic ? `<span class="ch-header-topic" title="${esc(activeCh.topic)}">${esc(activeCh.topic)}</span>` : ''}
+                    ${chAccess !== 'edit' ? `<span class="access-pill access-${chAccess}" style="flex-shrink:0">${ACCESS_LABELS[chAccess]}</span>` : ''}
+                  </div>
+                  <div class="ch-header-actions">
+                    ${
+                      connectedVoiceCh
+                        ? `<button type="button" class="btn btn-xs btn-success-soft" data-select-channel="${esc(connectedVoiceCh.id)}">${colorIconSvg('mic', 12, 'emerald')} <span>В голосе</span></button>`
+                        : headerVoiceTarget
+                        ? `<button type="button" class="btn btn-xs" data-join-voice="${esc(headerVoiceTarget.id)}">${colorIconSvg('volume', 12, 'emerald')} <span>Голос</span></button>`
+                        : ''
+                    }
+                    ${activeCh ? `<button type="button" class="btn btn-xs" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}" title="Права доступа к каналу">${iconSvg('shield', 12)} Права</button>` : ''}
+                    <button type="button" class="btn btn-xs ${state.chatMembersOpen ? 'btn-primary' : ''}" id="toggle-chat-members-btn" title="Участники канала">${iconSvg('users', 12)}</button>
+                  </div>
+                `
+            }
           </div>
 
           ${voiceTopBarHtml}
@@ -7383,11 +7942,32 @@
     });
   }
   function openTaskDetailModal(taskId) { openModal({ type: 'task-detail', taskId }); }
-  function openNewTaskModal(defaultStatus) { openModal({ type: 'new-task', defaultStatus: defaultStatus || 'backlog' }); }
-  function openProfileModal(initialTab) {
+  function openNewTaskModal(defaultStatus, opts) {
+    if (window.LaconioQuickTask && typeof window.LaconioQuickTask.open === 'function') {
+      window.LaconioQuickTask.open(Object.assign({ defaultStatus: defaultStatus || 'backlog' }, opts || {}));
+      return;
+    }
+    openModal({ type: 'new-task', defaultStatus: defaultStatus || 'backlog' });
+  }
+  function openInviteUserModal(peerUserId) {
+    if (!peerUserId || peerUserId === getCurrentSimUser().id) return;
+    closeUserHoverCard();
+    openModal({
+      type: 'invite-user',
+      peerUserId,
+      search: '',
+      destinations: collectInviteDestinations()
+    });
+    requestAnimationFrame(() => {
+      const inp = document.getElementById('invite-picker-search');
+      if (inp) inp.focus();
+    });
+  }
+  function openProfileModal(initialTab, opts) {
     stopMicTest();
     stopAvatarCameraStream();
     state.pttListening = false;
+    const o = opts || {};
     const curUser = getCurrentSimUser();
     const p = state.userProfile;
     const curType = curUser.avatarType || (curUser.avatarImageUrl ? 'image' : curUser.avatarEmojiChar || curUser.avatarEmojiImage ? 'emoji' : 'initials');
@@ -7424,6 +8004,25 @@
       draftTheme: state.theme,
       themeDropdownOpen: false
     });
+    if (o.scrollToAccounts) {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          const sec = document.getElementById('prof-auth-account-section');
+          if (!sec) return;
+          try {
+            sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } catch (_) {
+            sec.scrollIntoView();
+          }
+          sec.classList.remove('auth-section-highlight');
+          void sec.offsetWidth;
+          sec.classList.add('auth-section-highlight');
+          setTimeout(() => {
+            if (sec && sec.classList) sec.classList.remove('auth-section-highlight');
+          }, 1800);
+        }, 40);
+      });
+    }
   }
 
   function captureActiveProfileModalTabDrafts(opts) {
@@ -7957,6 +8556,7 @@
     else if (state.modal.type === 'channel') renderChannelModalHtml(root);
     else if (state.modal.type === 'chat-space') renderChatSpaceModalHtml(root);
     else if (state.modal.type === 'user-profile-card') renderUserProfileCardModalHtml(root);
+    else if (state.modal.type === 'invite-user') renderInviteUserModalHtml(root);
     else if (state.modal.type === 'register-user') renderRegisterUserModalHtml(root);
     else if (state.modal.type === 'roles-studio') renderRolesStudioModalHtml(root);
   }
@@ -8248,9 +8848,17 @@
 
           ${user.title ? `<div style="font-size:12.5px;color:var(--text-secondary)">${esc(user.title)}</div>` : ''}
 
-          <!-- Quick Mention & Voice Mod Actions -->
+          <!-- Quick Social, Mention & Voice Mod Actions -->
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn btn-xs btn-primary" data-insert-mention="${esc(user.username || 'user')}">@ Упомянуть @${esc(user.username || 'user')}</button>
+            ${
+              !isSelf
+                ? `
+                  <button type="button" class="btn btn-xs btn-primary" data-open-dm="${esc(user.id)}">${iconSvg('message', 11)} Личные сообщения</button>
+                  <button type="button" class="btn btn-xs" data-open-invite-user="${esc(user.id)}">${iconSvg('user-plus', 11)} Пригласить</button>
+                  <button type="button" class="btn btn-xs" data-insert-mention="${esc(user.username || 'user')}">@ Упомянуть @${esc(user.username || 'user')}</button>
+                `
+                : `<button type="button" class="btn btn-xs btn-primary" data-open-user-settings="1">${iconSvg('edit', 11)} Редактировать профиль</button>`
+            }
             ${
               voiceCh && !user.isAI && canModerateVoiceTarget(voiceCh, user.id, 'muteMembers')
                 ? `<button type="button" class="btn btn-xs" data-voice-mod="mute" data-user-id="${esc(user.id)}" data-channel-id="${esc(voiceCh.id)}">${colorIconSvg(sMuted ? 'mic-off' : 'mic', 11, sMuted ? 'rose' : 'emerald')} ${sMuted ? 'Снять Mute' : 'Server Mute'}</button>`
@@ -8297,6 +8905,88 @@
               `
               : ''
           }
+        </div>
+      </div>
+    `;
+  }
+
+  function renderInvitePickerListHtml(destinations, query) {
+    const q = String(query || '').trim().toLowerCase();
+    const filtered = (destinations || [])
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => {
+        if (!q) return true;
+        const hay = `${item.targetName} ${item.spaceName} ${item.serverName} ${item.targetType} ${item.kind}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+    if (!filtered.length) {
+      return `<div class="invite-picker-empty" style="padding:26px 12px;text-align:center;color:var(--text-muted);font-size:12.5px">Ничего не найдено по запросу «${esc(query)}»</div>`;
+    }
+
+    const byServer = new Map();
+    for (const entry of filtered) {
+      const key = entry.item.serverId || 'default';
+      if (!byServer.has(key)) byServer.set(key, { name: entry.item.serverName, entries: [] });
+      byServer.get(key).entries.push(entry);
+    }
+
+    const kindBadge = (item) => {
+      if (item.kind === 'chatSpace') return 'Сервер чата';
+      if (item.kind === 'channel') return item.targetType === 'voice' ? 'Голосовой' : 'Канал';
+      if (item.targetType === 'kb') return 'База знаний';
+      if (item.targetType === 'ai-board') return 'Уголок ИИ';
+      return 'Доска / Список';
+    };
+
+    let html = '';
+    for (const group of byServer.values()) {
+      html += `
+        <div class="invite-picker-group">
+          <div class="invite-picker-group-title">${esc(group.name)}</div>
+          ${group.entries
+            .map(({ item, idx }) => `
+              <div class="invite-picker-row">
+                <span class="invite-picker-icon" style="background:${esc(item.color || '#7b68ee')};color:#fff">${iconSvg(getInviteDestinationIconName(item), 14)}</span>
+                <div class="invite-picker-info">
+                  <div class="invite-picker-title">${item.kind === 'channel' && item.targetType !== 'voice' ? '#' : ''}${esc(item.targetName)}</div>
+                  <div class="invite-picker-sub">${esc(kindBadge(item))}${item.spaceName ? ` · ${esc(item.spaceName)}` : ''}</div>
+                </div>
+                <button type="button" class="invite-picker-btn" data-send-invite-idx="${idx}">Пригласить</button>
+              </div>
+            `)
+            .join('')}
+        </div>
+      `;
+    }
+    return html;
+  }
+
+  function renderInviteUserModalHtml(root) {
+    const m = state.modal;
+    const peer = getUser(m.peerUserId);
+    const destinations = Array.isArray(m.destinations) ? m.destinations : collectInviteDestinations();
+    m.destinations = destinations;
+    root.innerHTML = `
+      <div class="modal-card invite-picker-modal" style="max-width:520px">
+        <div class="modal-header">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0">
+            ${renderAvatarCircleHtml(peer, { sizePx: 34, fontSizePx: 12 })}
+            <div style="min-width:0">
+              <h2 class="modal-title" style="font-size:15px">Пригласить ${esc(peer.name)}</h2>
+              <p class="modal-subtitle">Отправить карточку-приглашение в личные сообщения (<span class="mono">@${esc(peer.username || 'user')}</span>)</p>
+            </div>
+          </div>
+          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
+        </div>
+        <div class="modal-body" style="gap:4px">
+          <input id="invite-picker-search" class="invite-picker-search" type="text" autocomplete="off" value="${esc(m.search || '')}" placeholder="Поиск канала, пространства, доски или статьи..." />
+          <div id="invite-picker-list" class="invite-picker-list">
+            ${renderInvitePickerListHtml(destinations, m.search || '')}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="1">Закрыть</button>
         </div>
       </div>
     `;
@@ -10160,19 +10850,34 @@
               openPermissionsModal({ kind: 'channel', channelId: ch.id }, 'users', user.id);
             }
           }
-        },
-        {
-          icon: 'message',
-          label: `Упомянуть @${user.username || 'user'}`,
-          onClick: () => {
-            const inp = document.getElementById('main-chat-input') || document.getElementById('panel-chat-input');
-            if (inp && !inp.disabled) {
-              inp.value = `${inp.value ? inp.value + ' ' : ''}@${user.username || 'user'} `;
-              inp.focus();
-            }
-          }
         }
       ];
+
+      if (user.id !== getCurrentSimUser().id) {
+        entries.push(
+          {
+            icon: 'message',
+            label: 'Личные сообщения',
+            onClick: () => openDirectMessage(user.id, { focusInput: true })
+          },
+          {
+            icon: 'user-plus',
+            label: 'Пригласить в канал / пространство',
+            onClick: () => openInviteUserModal(user.id)
+          },
+          {
+            icon: 'message',
+            label: `Упомянуть @${user.username || 'user'}`,
+            onClick: () => {
+              const inp = document.getElementById('main-chat-input') || document.getElementById('panel-chat-input');
+              if (inp && !inp.disabled) {
+                inp.value = `${inp.value ? inp.value + ' ' : ''}@${user.username || 'user'} `;
+                inp.focus();
+              }
+            }
+          }
+        );
+      }
 
       if (!user.isAI) {
         entries.push(
@@ -10308,8 +11013,9 @@
       <div class="modal-card wide">
         <div class="modal-header">
           <div>
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span class="cu-task-code">${esc(task.code)}</span>${task.source === 'mcp' ? `<span class="mcp-chip">Создано через MCP</span>` : `<span style="font-size:11px;color:var(--text-muted)">Создано человеком</span>`}${priorityFlagHtml(task.priority, true)}</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap"><span class="cu-task-code">${esc(task.code)}</span>${task.source === 'mcp' ? `<span class="mcp-chip">Создано через MCP</span>` : `<span style="font-size:11px;color:var(--text-muted)">Создано человеком</span>`}${priorityFlagHtml(task.priority, true)}${formatTaskDueBadgeHtml(task)}</div>
             <h2 class="modal-title">${esc(task.title)}</h2>
+            ${renderTaskTagsHtml(task)}
           </div>
           <div style="display:flex;gap:6px"><button type="button" class="btn btn-xs" data-open-perms="task" data-task-id="${esc(task.id)}">${iconSvg('shield', 12)} Права</button><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         </div>
@@ -10455,6 +11161,179 @@
       targetBranchId = anyKb ? anyKb.branch.id : state.activeBranchId;
     }
     selectBranch(targetBranchId);
+  }
+
+  function findFirstDevBoardOnServer(srv, preferredSpaceId) {
+    if (!srv) return null;
+    const spaces = srv.spaces || [];
+    const orderedSpaces = preferredSpaceId
+      ? [
+          ...spaces.filter((s) => s.id === preferredSpaceId),
+          ...spaces.filter((s) => s.id !== preferredSpaceId)
+        ]
+      : spaces;
+    for (const space of orderedSpaces) {
+      for (const directList of space.lists || []) {
+        if (directList.type === 'dev-board' && !directList.filterTag) {
+          return { space, folder: null, branch: directList };
+        }
+      }
+      for (const folder of space.folders || []) {
+        for (const branch of getFolderLists(folder)) {
+          if (branch.type === 'dev-board' && !branch.filterTag) {
+            return { space, folder, branch };
+          }
+        }
+      }
+    }
+    for (const space of orderedSpaces) {
+      for (const directList of space.lists || []) {
+        if (directList.type === 'dev-board') return { space, folder: null, branch: directList };
+      }
+      for (const folder of space.folders || []) {
+        for (const branch of getFolderLists(folder)) {
+          if (branch.type === 'dev-board') return { space, folder, branch };
+        }
+      }
+    }
+    return null;
+  }
+
+  function createQuickTask(payload) {
+    const p = payload || {};
+    const title = String(p.title || '').trim();
+    if (!title) return { ok: false, error: 'Название задачи обязательно' };
+
+    const targetSrv =
+      (p.serverId && state.servers.find((s) => s.id === p.serverId)) ||
+      getActiveServer();
+    if (!targetSrv) return { ok: false, error: 'Сервер не найден' };
+
+    targetSrv.devTasks = targetSrv.devTasks || [];
+
+    const reqBranchId = p.branchId || p.listId || null;
+    let loc = reqBranchId ? findBranchLocationOnServer(targetSrv, reqBranchId) : null;
+    if (!loc) {
+      loc = findFirstDevBoardOnServer(targetSrv, p.spaceId || null);
+    }
+    if (!loc && targetSrv.id === state.activeServerId) {
+      loc = findBranchLocation(state.activeBranchId);
+    }
+
+    const fallbackSpace = (targetSrv.spaces && targetSrv.spaces[0]) || { id: 'dev' };
+    const resolvedBranch = loc && loc.branch ? loc.branch : null;
+    const resolvedSpace = loc && loc.space ? loc.space : fallbackSpace;
+    const resolvedBranchId = (resolvedBranch && resolvedBranch.id) || reqBranchId || 'b-dev-board';
+    const resolvedListId = p.listId || resolvedBranchId;
+    const resolvedSpaceId =
+      (resolvedBranch && resolvedBranch.spaceFilter) ||
+      (loc && loc.folder !== null && resolvedSpace && resolvedSpace.id) ||
+      p.spaceId ||
+      (resolvedSpace && resolvedSpace.id) ||
+      'dev';
+
+    const validStatuses = new Set(STATUS_COLUMNS.map((c) => c.id));
+    const status = validStatuses.has(p.status) ? p.status : 'backlog';
+    const priority = PRIORITY_LABELS[p.priority] ? p.priority : 'medium';
+    const source = p.source === 'mcp' ? 'mcp' : 'human';
+    const assigneeId = p.assigneeId !== undefined ? String(p.assigneeId || '') : getCurrentSimUser().id;
+    const dueDate = String(p.dueDate || '').trim() || null;
+
+    let tags = [];
+    if (Array.isArray(p.tags)) {
+      tags = p.tags.map((x) => String(x || '').trim()).filter(Boolean);
+    } else if (typeof p.tags === 'string' && p.tags.trim()) {
+      tags = p.tags.split(',').map((x) => x.trim()).filter(Boolean);
+    }
+    if (!tags.length) {
+      tags = [source === 'mcp' ? 'mcp' : 'ручная'];
+    }
+
+    let linkedKbIds = [];
+    if (Array.isArray(p.linkedKbIds)) {
+      linkedKbIds = p.linkedKbIds.filter(Boolean);
+    } else if (p.linkedKbId) {
+      linkedKbIds = [String(p.linkedKbId)];
+    }
+
+    const existingCodes = new Set(targetSrv.devTasks.map((t) => t.code));
+    let nextNum = 110 + targetSrv.devTasks.length;
+    while (existingCodes.has(`DEV-${nextNum}`)) nextNum += 1;
+
+    const newTask = {
+      id: `dev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      code: `DEV-${nextNum}`,
+      title,
+      description: String(p.description || '').trim() || `Создано в CRM Laconio (${targetSrv.shortName}).`,
+      status,
+      priority,
+      branchId: resolvedBranchId,
+      listId: resolvedListId,
+      spaceId: resolvedSpaceId,
+      source,
+      assigneeId,
+      dueDate,
+      aiProposal:
+        status === 'ai_review'
+          ? {
+              agentModel: getActiveModel().name,
+              summary: 'Подготовлен патч через Antigravity. Требуется одобрение разработчика.',
+              repoDiffSummary: 'plugins/Core/config.yml (+12 / -4)',
+              kbArticleId: linkedKbIds[0] || null,
+              kbUpdatePreview: 'Обновление Базы знаний готово к публикации.',
+              awaitingHumanApproval: true
+            }
+          : null,
+      permissions: Object.assign(
+        { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' },
+        (resolvedBranch && resolvedBranch.permissions) || {}
+      ),
+      userOverrides: [],
+      tags,
+      comments: [],
+      linkedKbIds,
+      subtasks: [],
+      _fresh: true
+    };
+
+    targetSrv.devTasks.unshift(newTask);
+    saveAccountWorkspaceSnapshot();
+    renderAll();
+    return { ok: true, serverId: targetSrv.id, task: newTask };
+  }
+
+  function navigateToTask(serverId, taskId) {
+    if (!taskId) return false;
+    let targetSrv =
+      (serverId && state.servers.find((s) => s.id === serverId)) ||
+      state.servers.find((s) => (s.devTasks || []).some((t) => t.id === taskId)) ||
+      getActiveServer();
+    if (!targetSrv) return false;
+
+    if (targetSrv.id !== state.activeServerId) {
+      switchServer(targetSrv.id);
+      targetSrv = getActiveServer();
+    }
+
+    const task = (targetSrv.devTasks || []).find((t) => t.id === taskId);
+    if (!task) return false;
+
+    state.activeDmUserId = null;
+    state.specialView = null;
+
+    let targetLoc =
+      (task.listId && findBranchLocationOnServer(targetSrv, task.listId)) ||
+      (task.branchId && findBranchLocationOnServer(targetSrv, task.branchId)) ||
+      findFirstDevBoardOnServer(targetSrv, task.spaceId || null);
+
+    if (targetLoc && targetLoc.branch) {
+      selectBranch(targetLoc.branch.id);
+    } else {
+      renderAll();
+    }
+
+    openTaskDetailModal(task.id);
+    return true;
   }
 
   function approveTask(taskId) {
@@ -10804,7 +11683,15 @@
       return;
     }
     const target = e.target;
-    if (target && target.closest && target.closest('#laconio-auth-gate')) return;
+    if (
+      target &&
+      target.closest &&
+      (target.closest('#laconio-auth-gate') ||
+        target.closest('#laconio-footer-popout') ||
+        target.closest('#laconio-quick-task-root'))
+    ) {
+      return;
+    }
 
     // ClickUp-Style Desktop Menu Bar (File | Edit | View | History | Window)
     const menubarTrigger = target.closest('[data-menubar-trigger]');
@@ -11140,8 +12027,24 @@
       return;
     }
 
-    // Profile Settings Modal
-    if (target.closest('#sidebar-user-footer')) { openProfileModal(); return; }
+    // Discord-style Split Sidebar User Footer (Left Popout + Right Settings Gear)
+    if (target.closest('[data-open-user-settings]')) {
+      if (window.LaconioAuthUI && typeof window.LaconioAuthUI.closeFooterPopout === 'function') {
+        window.LaconioAuthUI.closeFooterPopout();
+      }
+      closeUserHoverCard();
+      openProfileModal('profile');
+      return;
+    }
+    if (target.closest('[data-footer-popout-toggle]')) {
+      closeUserHoverCard();
+      if (window.LaconioAuthUI && typeof window.LaconioAuthUI.toggleFooterPopout === 'function') {
+        window.LaconioAuthUI.toggleFooterPopout(document.getElementById('sidebar-user-footer'));
+      } else {
+        openProfileModal('profile');
+      }
+      return;
+    }
 
     // Create / Edit Space
     if (target.closest('#create-space-btn')) { openSpaceModal(null); return; }
@@ -11786,11 +12689,39 @@
       renderModal();
       return;
     }
-    const openUserProfEl = target.closest('[data-open-user-profile]');
+    const openUserProfEl = target.closest('[data-open-user-profile], [data-open-user-card]');
     if (openUserProfEl && !target.closest('[data-voice-mod]') && !target.closest('[data-uhc-roles-toggle]')) {
       e.stopPropagation();
       closeUserHoverCard();
-      openUserProfileCardModal(openUserProfEl.dataset.openUserProfile, openUserProfEl.dataset.profileChannelId || null);
+      const targetUid = openUserProfEl.dataset.openUserProfile || openUserProfEl.dataset.openUserCard;
+      openUserProfileCardModal(targetUid, openUserProfEl.dataset.profileChannelId || null);
+      return;
+    }
+    const openDmBtn = target.closest('[data-open-dm]');
+    if (openDmBtn) {
+      e.stopPropagation();
+      openDirectMessage(openDmBtn.dataset.openDm, { focusInput: true });
+      return;
+    }
+    const openInviteUserBtn = target.closest('[data-open-invite-user]');
+    if (openInviteUserBtn) {
+      e.stopPropagation();
+      openInviteUserModal(openInviteUserBtn.dataset.openInviteUser);
+      return;
+    }
+    const sendInviteBtn = target.closest('[data-send-invite-idx]');
+    if (sendInviteBtn && state.modal && state.modal.type === 'invite-user') {
+      const idx = Number(sendInviteBtn.dataset.sendInviteIdx);
+      const dest = Array.isArray(state.modal.destinations) ? state.modal.destinations[idx] : null;
+      if (dest && state.modal.peerUserId) {
+        sendInviteToDm(state.modal.peerUserId, dest);
+      }
+      return;
+    }
+    const acceptInviteBtn = target.closest('[data-accept-invite]');
+    if (acceptInviteBtn) {
+      e.stopPropagation();
+      acceptChatInvite(acceptInviteBtn.dataset.acceptInvite, acceptInviteBtn.dataset.dmPeer || '');
       return;
     }
     const insertMentBtn = target.closest('[data-insert-mention]');
@@ -12325,7 +13256,7 @@
     if (inlineAddBtn) { openNewTaskModal(inlineAddBtn.dataset.inlineNewTask); return; }
     const devFilterBtn = target.closest('[data-dev-filter]');
     if (devFilterBtn) { state.devFilter = devFilterBtn.dataset.devFilter; renderMainCanvas(); return; }
-    if (target.closest('#new-task-btn')) { openNewTaskModal('backlog'); return; }
+    if (target.closest('#new-task-btn') || target.closest('#new-task-top-btn')) { openNewTaskModal('backlog'); return; }
 
     const approveBtn = target.closest('[data-approve-task]');
     if (approveBtn) { e.stopPropagation(); approveTask(approveBtn.dataset.approveTask); return; }
@@ -12590,7 +13521,23 @@
   });
 
   document.addEventListener('input', (e) => {
-    if (e.target && e.target.closest && e.target.closest('#laconio-auth-gate')) return;
+    if (
+      e.target &&
+      e.target.closest &&
+      (e.target.closest('#laconio-auth-gate') ||
+        e.target.closest('#laconio-footer-popout') ||
+        e.target.closest('#laconio-quick-task-root'))
+    ) {
+      return;
+    }
+    if (e.target.id === 'invite-picker-search' && state.modal && state.modal.type === 'invite-user') {
+      state.modal.search = e.target.value;
+      const listEl = document.getElementById('invite-picker-list');
+      if (listEl) {
+        listEl.innerHTML = renderInvitePickerListHtml(state.modal.destinations || [], state.modal.search);
+      }
+      return;
+    }
     if (e.target.id === 'global-search-input') {
       state.globalSearch = e.target.value;
       state.searchOpen = true;
@@ -12771,7 +13718,15 @@
 
   // Form Submissions
   document.addEventListener('submit', (e) => {
-    if (e.target && e.target.closest && e.target.closest('#laconio-auth-gate')) return;
+    if (
+      e.target &&
+      e.target.closest &&
+      (e.target.closest('#laconio-auth-gate') ||
+        e.target.closest('#laconio-footer-popout') ||
+        e.target.closest('#laconio-quick-task-root'))
+    ) {
+      return;
+    }
     if (e.target.id === 'ag-google-auth-form') {
       e.preventDefault();
       const emailInp = document.getElementById('ag-google-email-input');
@@ -13502,7 +14457,11 @@
       e.preventDefault();
       const inp = e.target.querySelector('input');
       if (inp && inp.value.trim()) {
-        addTeamChatMessage(inp.value, e.target.id === 'panel-chat-form');
+        if (e.target.id === 'main-chat-form' && state.specialView === 'chat-hub' && state.activeDmUserId) {
+          addDirectMessage(state.activeDmUserId, inp.value);
+        } else {
+          addTeamChatMessage(inp.value, e.target.id === 'panel-chat-form');
+        }
         inp.value = '';
       }
       return;
@@ -13558,6 +14517,7 @@
         _fresh: true
       };
       srv.devTasks.unshift(newTask);
+      saveAccountWorkspaceSnapshot();
       closeModal();
       renderAll();
       showToast(`Задача ${newTask.code} создана`, 'success');
@@ -13662,6 +14622,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (window.LaconioAuthUI && typeof window.LaconioAuthUI.isGateOpen === 'function' && window.LaconioAuthUI.isGateOpen()) return;
+    if (window.LaconioQuickTask && typeof window.LaconioQuickTask.isOpen === 'function' && window.LaconioQuickTask.isOpen()) return;
     // Mention autocomplete keyboard selection (Tab / Enter / Arrows / Esc)
     if (mentionState.open && document.activeElement && document.activeElement.id === mentionState.inputId) {
       if (e.key === 'ArrowDown') {
@@ -13900,6 +14861,12 @@
     closeUserHoverCard();
     closeContextMenu();
     closeModal();
+    if (window.LaconioAuthUI && typeof window.LaconioAuthUI.closeFooterPopout === 'function') {
+      try { window.LaconioAuthUI.closeFooterPopout(); } catch (_) {}
+    }
+    if (window.LaconioQuickTask && typeof window.LaconioQuickTask.close === 'function') {
+      try { window.LaconioQuickTask.close(); } catch (_) {}
+    }
     state.openPopover = null;
     state.openMenuBarId = null;
     state.searchOpen = false;
@@ -14020,6 +14987,37 @@
     renderAll();
     hydrateAsyncAssetsAndIdentity();
   }
+
+  // Public Contract Bridge for Auth Popout & ClickUp Quick Task Creator (v0.16.0)
+  window.LaconioApp = {
+    getContext() {
+      return {
+        servers: state.servers,
+        activeServerId: state.activeServerId,
+        activeBranchId: state.activeBranchId,
+        expandedSpaceId: state.expandedSpaceId,
+        users: state.users,
+        currentUser: getCurrentSimUser(),
+        userProfile: state.userProfile,
+        activeRoleId: state.activeRoleId,
+        statusMeta: USER_STATUS_META,
+        statusColumns: STATUS_COLUMNS,
+        priorityLabels: PRIORITY_LABELS
+      };
+    },
+    setUserStatus,
+    openProfileModal,
+    createQuickTask,
+    navigateToTask,
+    openDirectMessage,
+    openInviteUserModal,
+    saveWorkspaceSnapshot: () => saveAccountWorkspaceSnapshot(),
+    renderAll,
+    showToast,
+    USER_STATUS_META,
+    STATUS_COLUMNS,
+    PRIORITY_LABELS
+  };
 
   bootLaconioApp();
 })();

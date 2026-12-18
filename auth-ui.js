@@ -8,6 +8,7 @@
   const GATE_ID = 'laconio-auth-gate';
   const CONFIG_MODAL_ID = 'laconio-oauth-config-modal';
   const TOAST_HOST_ID = 'laconio-auth-toast-host';
+  const FOOTER_POPOUT_ID = 'laconio-footer-popout';
 
   const AVATAR_PALETTE = [
     '#ff9900', '#7b68ee', '#3b82f6', '#10b981', '#ec4899', '#f59e0b', '#06b6d4', '#8b5cf6'
@@ -79,12 +80,14 @@
       'auth.oauthSave': 'Сохранить ключи',
       'auth.oauthCancel': 'Отмена',
       'auth.oauthSavedToast': 'Настройки OAuth сохранены',
-      'auth.profAccountsTitle': 'Аккаунты и переключение',
+      'auth.profAccountsTitle': 'Сменить аккаунт и управление аккаунтами',
+      'auth.profAccountsDesc': 'Переключайтесь между профилями на этом устройстве в 1 клик или добавьте новый.',
       'auth.profAddAccount': '+ Добавить аккаунт',
       'auth.profActiveBadge': 'Активен',
       'auth.profSwitchBtn': 'Переключиться',
       'auth.profRemoveTitle': 'Удалить аккаунт с устройства',
-      'auth.profSessionTitle': 'Автовход и безопасность сессии',
+      'auth.profSessionTitle': 'Автоматический вход и сессия',
+      'auth.profSessionDesc': 'Настройки автовхода, срока действия сессии и OAuth-провайдеров.',
       'auth.profAutoLoginTitle': 'Автоматический вход',
       'auth.profAutoLoginDesc': 'Не выкидывать из аккаунта при перезагрузке и повторном открытии CRM',
       'auth.profSessionModeTitle': 'Хранение сессии',
@@ -99,10 +102,22 @@
       'auth.profTimeout1440': 'Через 24 часа',
       'auth.profConfigureOAuth': 'Настроить Google / Apple / Telegram OAuth',
       'auth.profClearVault': 'Очистить сохранённые пароли ({count})',
-      'auth.profSignOutTitle': 'Управление выходом',
+      'auth.profSignOutTitle': 'Выход из аккаунта',
       'auth.profSignOutDesc': 'Текущая сессия будет завершена, локальные данные аккаунта сохранятся.',
       'auth.profSignOutBtn': 'Выйти из аккаунта',
-      'auth.profSignOutAllBtn': 'Выйти со всех аккаунтов',
+      'auth.profSignOutAllBtn': 'Выйти из всех аккаунтов',
+      'auth.popoutStatusLabel': 'Статус',
+      'auth.statusOnline': 'Онлайн',
+      'auth.statusDev': 'В разработке',
+      'auth.statusDnd': 'Не беспокоить',
+      'auth.statusInvisible': 'Невидимый',
+      'auth.popoutEditProfile': 'Редактировать профиль',
+      'auth.popoutSwitchAccount': 'Сменить аккаунт',
+      'auth.popoutManageAccounts': 'Управление аккаунтами',
+      'auth.popoutAddAccount': '+ Добавить аккаунт',
+      'auth.popoutSignOut': 'Выйти из аккаунта',
+      'auth.popoutActiveHint': 'Текущий',
+      'auth.popoutNoAccounts': 'На устройстве пока только текущий профиль',
       'auth.toastLoggedIn': 'Вы вошли как {name}',
       'auth.toastRegistered': 'Аккаунт создан: {name}',
       'auth.toastSwitched': 'Переключено на аккаунт {name}',
@@ -177,12 +192,14 @@
       'auth.oauthSave': 'Зберегти ключі',
       'auth.oauthCancel': 'Скасувати',
       'auth.oauthSavedToast': 'Налаштування OAuth збережено',
-      'auth.profAccountsTitle': 'Акаунти та перемикання',
+      'auth.profAccountsTitle': 'Змінити акаунт і керування акаунтами',
+      'auth.profAccountsDesc': 'Перемикайтеся між профілями на цьому пристрої в 1 клік або додайте новий.',
       'auth.profAddAccount': '+ Додати акаунт',
       'auth.profActiveBadge': 'Активний',
       'auth.profSwitchBtn': 'Перемкнутися',
       'auth.profRemoveTitle': 'Видалити акаунт із пристрою',
-      'auth.profSessionTitle': 'Автовхід і безпека сесії',
+      'auth.profSessionTitle': 'Автоматичний вхід і сесія',
+      'auth.profSessionDesc': 'Налаштування автовходу, тривалості сесії та OAuth-провайдерів.',
       'auth.profAutoLoginTitle': 'Автоматичний вхід',
       'auth.profAutoLoginDesc': 'Не виходити з акаунта при перезавантаженні та повторному відкритті CRM',
       'auth.profSessionModeTitle': 'Зберігання сесії',
@@ -197,10 +214,22 @@
       'auth.profTimeout1440': 'Через 24 години',
       'auth.profConfigureOAuth': 'Налаштувати Google / Apple / Telegram OAuth',
       'auth.profClearVault': 'Очистити збережені паролі ({count})',
-      'auth.profSignOutTitle': 'Керування виходом',
+      'auth.profSignOutTitle': 'Вихід з акаунта',
       'auth.profSignOutDesc': 'Поточну сесію буде завершено, локальні дані акаунта збережуться.',
       'auth.profSignOutBtn': 'Вийти з акаунта',
       'auth.profSignOutAllBtn': 'Вийти з усіх акаунтів',
+      'auth.popoutStatusLabel': 'Статус',
+      'auth.statusOnline': 'Онлайн',
+      'auth.statusDev': 'У розробці',
+      'auth.statusDnd': 'Не турбувати',
+      'auth.statusInvisible': 'Невидимий',
+      'auth.popoutEditProfile': 'Редагувати профіль',
+      'auth.popoutSwitchAccount': 'Змінити акаунт',
+      'auth.popoutManageAccounts': 'Керування акаунтами',
+      'auth.popoutAddAccount': '+ Додати акаунт',
+      'auth.popoutSignOut': 'Вийти з акаунта',
+      'auth.popoutActiveHint': 'Поточний',
+      'auth.popoutNoAccounts': 'На пристрої поки лише поточний профіль',
       'auth.toastLoggedIn': 'Ви увійшли як {name}',
       'auth.toastRegistered': 'Акаунт створено: {name}',
       'auth.toastSwitched': 'Перемкнуто на акаунт {name}',
@@ -275,12 +304,14 @@
       'auth.oauthSave': 'Save keys',
       'auth.oauthCancel': 'Cancel',
       'auth.oauthSavedToast': 'OAuth settings saved',
-      'auth.profAccountsTitle': 'Accounts & Switching',
+      'auth.profAccountsTitle': 'Switch Account & Account Management',
+      'auth.profAccountsDesc': 'Switch between profiles on this device in 1 click or add a new account.',
       'auth.profAddAccount': '+ Add account',
       'auth.profActiveBadge': 'Active',
       'auth.profSwitchBtn': 'Switch',
       'auth.profRemoveTitle': 'Remove account from this device',
-      'auth.profSessionTitle': 'Auto-Login & Session Security',
+      'auth.profSessionTitle': 'Auto-Login & Session',
+      'auth.profSessionDesc': 'Configure auto sign-in, session persistence, and OAuth providers.',
       'auth.profAutoLoginTitle': 'Automatic sign-in',
       'auth.profAutoLoginDesc': 'Stay signed in when reopening or reloading CRM Laconio',
       'auth.profSessionModeTitle': 'Session persistence',
@@ -299,6 +330,18 @@
       'auth.profSignOutDesc': 'Ends the active session while keeping local account data safe.',
       'auth.profSignOutBtn': 'Sign out',
       'auth.profSignOutAllBtn': 'Sign out of all accounts',
+      'auth.popoutStatusLabel': 'Status',
+      'auth.statusOnline': 'Online',
+      'auth.statusDev': 'In Dev',
+      'auth.statusDnd': 'Do Not Disturb',
+      'auth.statusInvisible': 'Invisible',
+      'auth.popoutEditProfile': 'Edit Profile',
+      'auth.popoutSwitchAccount': 'Switch Accounts',
+      'auth.popoutManageAccounts': 'Manage Accounts',
+      'auth.popoutAddAccount': '+ Add account',
+      'auth.popoutSignOut': 'Sign Out',
+      'auth.popoutActiveHint': 'Active',
+      'auth.popoutNoAccounts': 'Only the active profile is on this device',
       'auth.toastLoggedIn': 'Signed in as {name}',
       'auth.toastRegistered': 'Account created: {name}',
       'auth.toastSwitched': 'Switched to {name}',
@@ -325,6 +368,10 @@
   let activeSheet = null; // { provider, privateRelay, relayEmail }
   let configModalOpen = false;
   let passwordAutofilledFromVault = false;
+  let footerPopoutOpen = false;
+  let footerPopoutAnchor = null;
+  let footerPopoutSwitcherOpen = false;
+  let footerPopoutGlobalBound = false;
 
   // --------------------------------------------------------------------------
   // Helpers
@@ -436,12 +483,15 @@
     return at('auth.providerPassword', 'Пароль');
   }
 
-  function renderAvatarInner(acc) {
-    if (acc && acc.avatarType === 'image' && acc.avatarImageUrl) {
-      return '<img src="' + esc(acc.avatarImageUrl) + '" alt="" />';
+  function renderAvatarInner(acc, emojiSizePx) {
+    const imgUrl = acc && (acc.avatarImageUrl || acc.avatarImageDataUrl || acc.avatarDataUrl || acc.avatarUrl);
+    if (acc && (acc.avatarType === 'image' || (!acc.avatarType && imgUrl)) && imgUrl) {
+      return '<img src="' + esc(imgUrl) + '" alt="" />';
     }
-    if (acc && acc.avatarType === 'emoji' && acc.avatarEmojiChar) {
-      return '<span style="font-size:17px;line-height:1">' + esc(acc.avatarEmojiChar) + '</span>';
+    const emojiChar = acc && (acc.avatarEmojiChar || acc.avatarEmoji);
+    if (acc && acc.avatarType === 'emoji' && emojiChar) {
+      const sz = Number(emojiSizePx) > 0 ? Number(emojiSizePx) : 17;
+      return '<span style="font-size:' + sz + 'px;line-height:1">' + esc(emojiChar) + '</span>';
     }
     return esc((acc && acc.initials) || getInitials(acc && acc.name, acc && acc.username));
   }
@@ -515,6 +565,38 @@
 
   function settingsSvg() {
     return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+  }
+
+  function editProfileSvg() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+  }
+
+  function switchUsersSvg() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>';
+  }
+
+  function manageAccountsSvg() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+  }
+
+  function plusSvg() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+  }
+
+  function signOutSvg() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+  }
+
+  function checkSvg() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+  }
+
+  function chevronRightSvg() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+  }
+
+  function shieldLockSvg() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
   }
 
   // --------------------------------------------------------------------------
@@ -1732,10 +1814,18 @@
     const signedInCount = accounts.filter(function (a) { return a && a.signedInOnDevice; }).length;
     const vaultCount = vaultEntries.length;
 
+    const appCtx = (window.LaconioApp && typeof window.LaconioApp.getContext === 'function')
+      ? window.LaconioApp.getContext()
+      : null;
+    const liveStatus = (appCtx && appCtx.userProfile && appCtx.userProfile.status)
+      || (currentAcc && currentAcc.status)
+      || 'online';
+
     const accRowsHtml = accounts.length
       ? accounts.map(function (acc) {
         const isActive = acc.id === currentId;
         const prov = acc.provider || 'password';
+        const accStatus = isActive ? liveStatus : (acc.status || 'online');
         const subParts = [
           acc.username ? '@' + acc.username : '',
           acc.email || ''
@@ -1744,11 +1834,14 @@
         return (
           '<div class="auth-acc-row ' + (isActive ? 'is-active' : '') + '">' +
             '<div class="auth-acc-left">' +
-              '<span class="auth-acc-avatar" style="background:' + esc(acc.avatarColor || pickColor(acc.id)) + '">' + renderAvatarInner(acc) + '</span>' +
+              '<span class="auth-acc-avatar-wrap">' +
+                '<span class="auth-acc-avatar" style="background:' + esc(acc.avatarColor || pickColor(acc.id)) + '">' + renderAvatarInner(acc, 16) + '</span>' +
+                '<span class="auth-acc-status-dot st-' + esc(accStatus) + '"></span>' +
+              '</span>' +
               '<div class="auth-acc-meta">' +
                 '<div class="auth-acc-name-row">' +
                   '<span class="auth-acc-name">' + esc(acc.name || acc.username || 'User') + '</span>' +
-                  (isActive ? '<span class="auth-active-pill">' + esc(at('auth.activeBadge', 'Активен')) + '</span>' : '') +
+                  (isActive ? '<span class="auth-active-pill">' + checkSvg() + '<span>' + esc(at('auth.profActiveBadge', 'Активен')) + '</span></span>' : '') +
                   '<span class="auth-provider-badge auth-provider-badge--' + esc(prov) + '">' + esc(providerLabel(prov)) + '</span>' +
                 '</div>' +
                 '<div class="auth-acc-sub">' +
@@ -1759,47 +1852,59 @@
             '</div>' +
             '<div class="auth-acc-actions">' +
               (!isActive
-                ? '<button type="button" class="btn btn-xs" data-auth-switch-id="' + esc(acc.id) + '">' + esc(at('auth.switchAccount', 'Переключиться')) + '</button>'
+                ? '<button type="button" class="btn btn-xs auth-switch-acc-btn" data-auth-switch-id="' + esc(acc.id) + '">' + esc(at('auth.profSwitchBtn', 'Переключиться')) + '</button>'
                 : '') +
-              '<button type="button" class="auth-btn-icon-danger" data-auth-remove-id="' + esc(acc.id) + '" title="' + esc(at('auth.removeAccount', 'Удалить аккаунт с устройства')) + '" aria-label="' + esc(at('auth.removeAccount', 'Удалить аккаунт с устройства')) + '">' + trashSvg() + '</button>' +
+              '<button type="button" class="auth-btn-icon-danger" data-auth-remove-id="' + esc(acc.id) + '" title="' + esc(at('auth.profRemoveTitle', 'Удалить аккаунт с устройства')) + '" aria-label="' + esc(at('auth.profRemoveTitle', 'Удалить аккаунт с устройства')) + '">' + trashSvg() + '</button>' +
             '</div>' +
           '</div>'
         );
       }).join('')
-      : '<div style="padding:12px 14px;font-size:12px;color:var(--text-muted)">Нет сохранённых аккаунтов на этом устройстве.</div>';
+      : '<div class="auth-acc-empty">' + esc(at('auth.popoutNoAccounts', 'Нет сохранённых аккаунтов на этом устройстве.')) + '</div>';
 
     const curSummary = currentAcc
-      ? ('Текущий аккаунт: ' + esc(currentAcc.name) + ' (' + esc(providerLabel(currentAcc.provider || 'password')) + ')')
+      ? ('Текущий аккаунт: ' + esc(currentAcc.name) + (currentAcc.username ? ' (@' + esc(currentAcc.username) + ')' : '') + ' · ' + esc(providerLabel(currentAcc.provider || 'password')))
       : esc(at('auth.profSignOutDesc', 'Текущая сессия будет завершена, локальные данные аккаунта сохранятся.'));
 
-    const addAccountText = at('auth.addAccount', 'Добавить аккаунт');
+    const addAccountText = at('auth.profAddAccount', '+ Добавить аккаунт');
     const clearVaultText = at('auth.clearVault', 'Очистить сохранённые пароли') + ' (' + vaultCount + ')';
 
     return (
       '<div id="prof-auth-account-section" class="auth-profile-section">' +
-        // Block 1: Accounts & Multi-Account Switcher
-        '<div class="auth-profile-group">' +
+        // Block 1: Switch Account & Account Management
+        '<div class="auth-profile-group auth-profile-group--accounts">' +
           '<div class="auth-profile-group-head">' +
-            '<div class="auth-profile-group-title-wrap">' +
-              '<span class="auth-profile-group-title">' + esc(at('auth.accountsTitle', 'Аккаунты и переключение')) + '</span>' +
-              '<span class="auth-profile-count-pill">' + accounts.length + '</span>' +
+            '<div class="auth-profile-group-head-left">' +
+              '<span class="auth-profile-group-icon auth-profile-group-icon--purple">' + manageAccountsSvg() + '</span>' +
+              '<div class="auth-profile-group-heading">' +
+                '<div class="auth-profile-group-title-wrap">' +
+                  '<span class="auth-profile-group-title">' + esc(at('auth.profAccountsTitle', 'Сменить аккаунт и управление аккаунтами')) + '</span>' +
+                  '<span class="auth-profile-count-pill">' + accounts.length + '</span>' +
+                '</div>' +
+                '<div class="auth-profile-group-sub">' + esc(at('auth.profAccountsDesc', 'Переключайтесь между профилями на этом устройстве в 1 клик или добавьте новый.')) + '</div>' +
+              '</div>' +
             '</div>' +
-            '<button type="button" id="prof-add-account-btn" class="btn btn-xs btn-primary">' + esc(addAccountText.indexOf('+') === 0 ? addAccountText : ('+ ' + addAccountText)) + '</button>' +
+            '<button type="button" id="prof-add-account-btn" class="btn btn-xs btn-primary auth-add-acc-btn">' + esc(addAccountText.indexOf('+') === 0 ? addAccountText : ('+ ' + addAccountText)) + '</button>' +
           '</div>' +
           '<div class="auth-acc-list">' + accRowsHtml + '</div>' +
         '</div>' +
 
         // Block 2: Auto-Login & Session Security Policy
-        '<div class="auth-profile-group">' +
+        '<div class="auth-profile-group auth-profile-group--session">' +
           '<div class="auth-profile-group-head">' +
-            '<div class="auth-profile-group-title-wrap">' +
-              '<span class="auth-profile-group-title">' + esc(at('auth.sessionTitle', 'Автовход и безопасность сессии')) + '</span>' +
+            '<div class="auth-profile-group-head-left">' +
+              '<span class="auth-profile-group-icon auth-profile-group-icon--green">' + shieldLockSvg() + '</span>' +
+              '<div class="auth-profile-group-heading">' +
+                '<div class="auth-profile-group-title-wrap">' +
+                  '<span class="auth-profile-group-title">' + esc(at('auth.profSessionTitle', 'Автоматический вход и сессия')) + '</span>' +
+                '</div>' +
+                '<div class="auth-profile-group-sub">' + esc(at('auth.profSessionDesc', 'Настройки автовхода, срока действия сессии и OAuth-провайдеров.')) + '</div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
           '<div class="auth-policy-row">' +
             '<div class="auth-policy-info">' +
-              '<div class="auth-policy-title">' + esc(at('auth.autoLoginSetting', 'Автоматический вход')) + '</div>' +
-              '<div class="auth-policy-desc">' + esc(at('auth.autoLoginSettingDesc', 'Не выкидывать из аккаунта при перезагрузке и повторном открытии CRM')) + '</div>' +
+              '<div class="auth-policy-title">' + esc(at('auth.profAutoLoginTitle', 'Автоматический вход')) + '</div>' +
+              '<div class="auth-policy-desc">' + esc(at('auth.profAutoLoginDesc', 'Не выкидывать из аккаунта при перезагрузке и повторном открытии CRM')) + '</div>' +
             '</div>' +
             '<label class="cu-switch">' +
               '<input type="checkbox" id="prof-autologin-toggle" ' + (policy.autoLogin ? 'checked' : '') + ' />' +
@@ -1808,24 +1913,24 @@
           '</div>' +
           '<div class="auth-policy-row">' +
             '<div class="auth-policy-info">' +
-              '<div class="auth-policy-title">' + esc(at('auth.sessionModeLabel', 'Хранение сессии')) + '</div>' +
+              '<div class="auth-policy-title">' + esc(at('auth.profSessionModeTitle', 'Хранение сессии')) + '</div>' +
               '<div class="auth-policy-desc">' + esc(at('auth.profSessionModeDesc', 'Определяет, сохраняется ли вход после закрытия браузера')) + '</div>' +
             '</div>' +
             '<select id="prof-session-mode-select" class="auth-policy-select">' +
-              '<option value="persistent" ' + (policy.persistenceMode === 'persistent' ? 'selected' : '') + '>' + esc(at('auth.sessionPersistent', 'Оставаться в системе всегда')) + '</option>' +
-              '<option value="session" ' + (policy.persistenceMode === 'session' ? 'selected' : '') + '>' + esc(at('auth.sessionTabOnly', 'Выходить при закрытии браузера')) + '</option>' +
+              '<option value="persistent" ' + (policy.persistenceMode === 'persistent' ? 'selected' : '') + '>' + esc(at('auth.profModePersistent', 'Оставаться в системе всегда')) + '</option>' +
+              '<option value="session" ' + (policy.persistenceMode === 'session' ? 'selected' : '') + '>' + esc(at('auth.profModeSession', 'Выходить при закрытии браузера')) + '</option>' +
             '</select>' +
           '</div>' +
           '<div class="auth-policy-row">' +
             '<div class="auth-policy-info">' +
-              '<div class="auth-policy-title">' + esc(at('auth.inactivityLabel', 'Таймаут неактивности')) + '</div>' +
+              '<div class="auth-policy-title">' + esc(at('auth.profTimeoutTitle', 'Таймаут неактивности')) + '</div>' +
               '<div class="auth-policy-desc">' + esc(at('auth.profTimeoutDesc', 'Автоматическая блокировка при отсутствии действий')) + '</div>' +
             '</div>' +
             '<select id="prof-inactivity-timeout-select" class="auth-policy-select">' +
-              '<option value="0" ' + (Number(policy.inactivityTimeoutMin) === 0 ? 'selected' : '') + '>' + esc(at('auth.inactivityNever', 'Никогда (не выходить)')) + '</option>' +
-              '<option value="30" ' + (Number(policy.inactivityTimeoutMin) === 30 ? 'selected' : '') + '>' + esc(at('auth.inactivity30m', 'Через 30 минут')) + '</option>' +
-              '<option value="120" ' + (Number(policy.inactivityTimeoutMin) === 120 ? 'selected' : '') + '>' + esc(at('auth.inactivity2h', 'Через 2 часа')) + '</option>' +
-              '<option value="1440" ' + (Number(policy.inactivityTimeoutMin) === 1440 ? 'selected' : '') + '>' + esc(at('auth.inactivity24h', 'Через 24 часа')) + '</option>' +
+              '<option value="0" ' + (Number(policy.inactivityTimeoutMin) === 0 ? 'selected' : '') + '>' + esc(at('auth.profTimeoutNever', 'Никогда (не выходить)')) + '</option>' +
+              '<option value="30" ' + (Number(policy.inactivityTimeoutMin) === 30 ? 'selected' : '') + '>' + esc(at('auth.profTimeout30', 'Через 30 минут')) + '</option>' +
+              '<option value="120" ' + (Number(policy.inactivityTimeoutMin) === 120 ? 'selected' : '') + '>' + esc(at('auth.profTimeout120', 'Через 2 часа')) + '</option>' +
+              '<option value="1440" ' + (Number(policy.inactivityTimeoutMin) === 1440 ? 'selected' : '') + '>' + esc(at('auth.profTimeout1440', 'Через 24 часа')) + '</option>' +
             '</select>' +
           '</div>' +
           '<div id="prof-policy-status-hint" class="auth-policy-hint ' + (statusInfo.isSessionOnly ? 'is-session' : '') + '">' +
@@ -1833,22 +1938,25 @@
             '<span id="prof-policy-status-text">' + esc(statusInfo.text) + '</span>' +
           '</div>' +
           '<div class="auth-policy-utils">' +
-            '<button type="button" id="prof-oauth-config-btn" class="btn btn-xs">' + esc(at('auth.configureProviders', 'Настроить Google / Apple / Telegram OAuth')) + '</button>' +
+            '<button type="button" id="prof-oauth-config-btn" class="btn btn-xs">' + settingsSvg() + '<span>' + esc(at('auth.profConfigureOAuth', 'Настроить Google / Apple / Telegram OAuth')) + '</span></button>' +
             '<button type="button" id="prof-clear-vault-btn" class="btn btn-xs">' + esc(clearVaultText) + '</button>' +
           '</div>' +
         '</div>' +
 
-        // Block 3: Sign Out
+        // Block 3: Prominent Sign Out Action Block
         '<div class="auth-signout-bar">' +
-          '<div class="auth-signout-info">' +
-            '<div class="auth-signout-title">' + esc(at('auth.profSignOutTitle', 'Управление выходом')) + '</div>' +
-            '<div class="auth-signout-desc">' + curSummary + '</div>' +
+          '<div class="auth-signout-left">' +
+            '<span class="auth-signout-icon">' + signOutSvg() + '</span>' +
+            '<div class="auth-signout-info">' +
+              '<div class="auth-signout-title">' + esc(at('auth.profSignOutTitle', 'Выход из аккаунта')) + '</div>' +
+              '<div class="auth-signout-desc">' + curSummary + '</div>' +
+            '</div>' +
           '</div>' +
           '<div class="auth-signout-actions">' +
             (signedInCount > 1
-              ? '<button type="button" id="prof-signout-all-btn" class="btn btn-xs auth-btn-danger-outline">' + esc(at('auth.signOutAll', 'Выйти со всех аккаунтов')) + '</button>'
+              ? '<button type="button" id="prof-signout-all-btn" class="btn btn-xs auth-btn-danger-outline">' + esc(at('auth.profSignOutAllBtn', 'Выйти из всех аккаунтов')) + '</button>'
               : '') +
-            '<button type="button" id="prof-signout-btn" class="btn btn-xs auth-btn-danger">' + esc(at('auth.signOut', 'Выйти из аккаунта')) + '</button>' +
+            '<button type="button" id="prof-signout-btn" class="btn btn-xs auth-btn-danger">' + signOutSvg() + '<span>' + esc(at('auth.profSignOutBtn', 'Выйти из аккаунта')) + '</span></button>' +
           '</div>' +
         '</div>' +
       '</div>'
@@ -2019,6 +2127,423 @@
     const hintText = section.querySelector('#prof-policy-status-text');
     if (hintBox) hintBox.classList.toggle('is-session', info.isSessionOnly);
     if (hintText) hintText.textContent = info.text;
+  }
+
+  // --------------------------------------------------------------------------
+  // Discord-style Floating Footer Popout (#laconio-footer-popout)
+  // --------------------------------------------------------------------------
+  function getPopoutStatusItems() {
+    return [
+      { key: 'online', label: at('auth.statusOnline', 'Онлайн'), dotClass: 'st-online' },
+      { key: 'dev', label: at('auth.statusDev', 'В разработке'), dotClass: 'st-dev' },
+      { key: 'dnd', label: at('auth.statusDnd', 'Не беспокоить'), dotClass: 'st-dnd' },
+      { key: 'offline', label: at('auth.statusInvisible', 'Невидимый'), dotClass: 'st-offline' }
+    ];
+  }
+
+  function getPopoutProfileSnapshot() {
+    const core = authCore();
+    const currentAcc = core && typeof core.getCurrentAccount === 'function' ? core.getCurrentAccount() : null;
+    const currentId = core && typeof core.getCurrentAccountId === 'function' ? core.getCurrentAccountId() : null;
+    const appCtx = (window.LaconioApp && typeof window.LaconioApp.getContext === 'function')
+      ? window.LaconioApp.getContext()
+      : null;
+    const curUser = appCtx && appCtx.currentUser ? appCtx.currentUser : null;
+    const userProf = appCtx && appCtx.userProfile ? appCtx.userProfile : null;
+    const isPrimary = !curUser || curUser.id === 'u-alexey';
+
+    const name = (curUser && curUser.name) || (userProf && userProf.name) || (currentAcc && currentAcc.name) || 'Пользователь';
+    const username = (curUser && curUser.username) || (userProf && userProf.username) || (currentAcc && currentAcc.username) || '';
+    const email = (currentAcc && currentAcc.email) || (userProf && userProf.email) || '';
+    const title = (curUser && curUser.title) || (userProf && userProf.title) || (currentAcc && currentAcc.title) || '';
+    const bio = (curUser && curUser.bio) || (userProf && userProf.bio) || (currentAcc && currentAcc.bio) || '';
+    const status = (isPrimary && userProf && userProf.status)
+      || (curUser && curUser.status)
+      || (currentAcc && currentAcc.status)
+      || 'online';
+    const provider = (currentAcc && currentAcc.provider) || 'password';
+    const avatarColor = (isPrimary && userProf && userProf.avatarColor)
+      || (curUser && curUser.avatarColor)
+      || (currentAcc && currentAcc.avatarColor)
+      || pickColor(currentId || name);
+    const avatarSource = Object.assign(
+      {},
+      currentAcc || {},
+      curUser || {},
+      isPrimary && userProf ? userProf : {}
+    );
+    avatarSource.avatarColor = avatarColor;
+    avatarSource.initials = avatarSource.initials || getInitials(name, username);
+
+    return {
+      accountId: currentId,
+      name: name,
+      username: username,
+      email: email,
+      title: title,
+      bio: bio,
+      status: status,
+      provider: provider,
+      avatarColor: avatarColor,
+      avatarSource: avatarSource
+    };
+  }
+
+  function renderFooterPopoutHtml() {
+    const snap = getPopoutProfileSnapshot();
+    const accounts = getAccountsSafe();
+    const statuses = getPopoutStatusItems();
+    const snippet = snap.title || snap.bio || '';
+    const accCount = accounts.length;
+
+    const statusBtnsHtml = statuses.map(function (st) {
+      const isCurrent = snap.status === st.key;
+      return (
+        '<button type="button" class="auth-popout-status-pill ' + (isCurrent ? 'is-active' : '') + '" data-popout-status="' + esc(st.key) + '" aria-pressed="' + (isCurrent ? 'true' : 'false') + '">' +
+          '<span class="auth-popout-status-dot ' + esc(st.dotClass) + '"></span>' +
+          '<span class="auth-popout-status-text">' + esc(st.label) + '</span>' +
+        '</button>'
+      );
+    }).join('');
+
+    const switcherRowsHtml = accounts.length
+      ? accounts.map(function (acc) {
+        const isActive = acc.id === snap.accountId;
+        const prov = acc.provider || 'password';
+        const subLine = [
+          acc.username ? '@' + acc.username : '',
+          acc.email || ''
+        ].filter(Boolean).join(' · ');
+        const avatarBg = acc.avatarColor || pickColor(acc.id);
+        return (
+          '<button type="button" class="auth-popout-acc-item ' + (isActive ? 'is-active' : '') + '" ' +
+            (isActive ? 'data-popout-active-id="' + esc(acc.id) + '" aria-current="true"' : 'data-popout-switch-id="' + esc(acc.id) + '"') +
+          '>' +
+            '<span class="auth-popout-acc-avatar" style="background:' + esc(avatarBg) + '">' + renderAvatarInner(acc, 14) + '</span>' +
+            '<span class="auth-popout-acc-info">' +
+              '<span class="auth-popout-acc-top">' +
+                '<span class="auth-popout-acc-name">' + esc(acc.name || acc.username || 'User') + '</span>' +
+                '<span class="auth-provider-badge auth-provider-badge--' + esc(prov) + '">' + esc(providerLabel(prov)) + '</span>' +
+              '</span>' +
+              '<span class="auth-popout-acc-sub">' + esc(subLine || acc.id) + '</span>' +
+            '</span>' +
+            (isActive
+              ? '<span class="auth-popout-acc-check" title="' + esc(at('auth.popoutActiveHint', 'Текущий')) + '">' + checkSvg() + '</span>'
+              : '<span class="auth-popout-acc-switch-arrow">' + chevronRightSvg() + '</span>') +
+          '</button>'
+        );
+      }).join('')
+      : '<div class="auth-popout-acc-empty">' + esc(at('auth.popoutNoAccounts', 'На устройстве пока только текущий профиль')) + '</div>';
+
+    return (
+      '<div class="auth-popout-banner" style="background:linear-gradient(135deg, ' + esc(snap.avatarColor) + ' 0%, var(--cu-purple, #7b68ee) 100%)">' +
+        '<span class="auth-popout-banner-sheen"></span>' +
+      '</div>' +
+      '<div class="auth-popout-body">' +
+        '<div class="auth-popout-avatar-row">' +
+          '<div class="auth-popout-avatar-wrap">' +
+            '<span class="auth-popout-avatar" style="background:' + esc(snap.avatarColor) + '">' + renderAvatarInner(snap.avatarSource, 24) + '</span>' +
+            '<span class="auth-popout-avatar-status st-' + esc(snap.status) + '"></span>' +
+          '</div>' +
+          '<span class="auth-provider-badge auth-provider-badge--' + esc(snap.provider) + ' auth-popout-provider-pill">' + esc(providerLabel(snap.provider)) + '</span>' +
+        '</div>' +
+
+        '<div class="auth-popout-identity">' +
+          '<div class="auth-popout-name">' + esc(snap.name) + '</div>' +
+          '<div class="auth-popout-handle-row">' +
+            (snap.username ? '<span class="auth-popout-username mono">@' + esc(snap.username) + '</span>' : '') +
+            (snap.username && snap.email ? '<span class="auth-popout-dot-sep">·</span>' : '') +
+            (snap.email ? '<span class="auth-popout-email">' + esc(snap.email) + '</span>' : '') +
+          '</div>' +
+          (snippet ? '<div class="auth-popout-bio">' + esc(snippet) + '</div>' : '') +
+        '</div>' +
+
+        '<div class="auth-popout-section auth-popout-status-section">' +
+          '<div class="auth-popout-section-label">' + esc(at('auth.popoutStatusLabel', 'Статус')) + '</div>' +
+          '<div class="auth-popout-status-grid">' + statusBtnsHtml + '</div>' +
+        '</div>' +
+
+        '<div class="auth-popout-menu">' +
+          '<button type="button" class="auth-popout-menu-item" data-popout-edit-profile="1">' +
+            '<span class="auth-popout-menu-icon">' + editProfileSvg() + '</span>' +
+            '<span class="auth-popout-menu-label">' + esc(at('auth.popoutEditProfile', 'Редактировать профиль')) + '</span>' +
+          '</button>' +
+
+          '<div class="auth-popout-switcher-block ' + (footerPopoutSwitcherOpen ? 'is-open' : '') + '">' +
+            '<button type="button" class="auth-popout-menu-item auth-popout-switcher-trigger" data-popout-toggle-switcher="1" aria-expanded="' + (footerPopoutSwitcherOpen ? 'true' : 'false') + '">' +
+              '<span class="auth-popout-menu-icon">' + switchUsersSvg() + '</span>' +
+              '<span class="auth-popout-menu-label">' + esc(at('auth.popoutSwitchAccount', 'Сменить аккаунт')) + '</span>' +
+              '<span class="auth-popout-menu-right">' +
+                (accCount > 0 ? '<span class="auth-popout-count-badge">' + accCount + '</span>' : '') +
+                '<span class="auth-popout-chevron">' + chevronRightSvg() + '</span>' +
+              '</span>' +
+            '</button>' +
+            (footerPopoutSwitcherOpen
+              ? '<div class="auth-popout-switcher-panel">' +
+                  '<div class="auth-popout-acc-list">' + switcherRowsHtml + '</div>' +
+                  '<button type="button" class="auth-popout-add-btn" data-popout-add-account="1">' +
+                    plusSvg() +
+                    '<span>' + esc(at('auth.popoutAddAccount', '+ Добавить аккаунт').replace(/^\+\s*/, '')) + '</span>' +
+                  '</button>' +
+                '</div>'
+              : '') +
+          '</div>' +
+
+          '<button type="button" class="auth-popout-menu-item" data-popout-manage-accounts="1">' +
+            '<span class="auth-popout-menu-icon">' + manageAccountsSvg() + '</span>' +
+            '<span class="auth-popout-menu-label">' + esc(at('auth.popoutManageAccounts', 'Управление аккаунтами')) + '</span>' +
+          '</button>' +
+
+          '<div class="auth-popout-divider" role="separator"></div>' +
+
+          '<button type="button" class="auth-popout-menu-item auth-popout-menu-item--danger" data-popout-signout="1">' +
+            '<span class="auth-popout-menu-icon">' + signOutSvg() + '</span>' +
+            '<span class="auth-popout-menu-label">' + esc(at('auth.popoutSignOut', 'Выйти из аккаунта')) + '</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function positionFooterPopout(popoutEl, anchorEl) {
+    const el = popoutEl || document.getElementById(FOOTER_POPOUT_ID);
+    if (!el || el.classList.contains('hidden')) return;
+    const anchor = anchorEl || footerPopoutAnchor || document.getElementById('sidebar-user-footer');
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    const margin = 10;
+    const gap = 8;
+
+    // Reset max-height before measuring so content height is accurate
+    el.style.maxHeight = Math.max(220, vh - margin * 2) + 'px';
+
+    const popRect = el.getBoundingClientRect();
+    const popW = popRect.width || Math.min(312, vw - margin * 2);
+    const popH = popRect.height || 360;
+
+    let left = margin;
+    let top = vh - popH - margin;
+
+    if (anchor && typeof anchor.getBoundingClientRect === 'function') {
+      const aRect = anchor.getBoundingClientRect();
+      if (aRect.width > 0 || aRect.height > 0) {
+        left = aRect.left;
+        top = aRect.top - popH - gap;
+        // If not enough space above, clamp inside viewport cleanly
+        if (top < margin) {
+          top = margin;
+        }
+        // On narrow mobile screens center/align nicely within viewport
+        if (left + popW > vw - margin) {
+          left = vw - popW - margin;
+        }
+        if (left < margin) {
+          left = margin;
+        }
+      }
+    }
+
+    if (top + popH > vh - margin) {
+      top = Math.max(margin, vh - popH - margin);
+    }
+
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+  }
+
+  function renderFooterPopoutInPlace() {
+    if (!footerPopoutOpen) return;
+    const el = document.getElementById(FOOTER_POPOUT_ID);
+    if (!el) return;
+    el.innerHTML = renderFooterPopoutHtml();
+    positionFooterPopout(el, footerPopoutAnchor);
+  }
+
+  function ensureFooterPopoutElement() {
+    let el = document.getElementById(FOOTER_POPOUT_ID);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = FOOTER_POPOUT_ID;
+      el.className = 'auth-footer-popout hidden';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-label', 'Профиль и переключение аккаунтов');
+      document.body.appendChild(el);
+    }
+
+    if (el.dataset.popoutBound !== '1') {
+      el.dataset.popoutBound = '1';
+      el.addEventListener('click', async function (ev) {
+        const target = ev.target;
+        if (!target || !target.closest) return;
+        const core = authCore();
+
+        // 1. Quick Status Selection
+        const statusBtn = target.closest('[data-popout-status]');
+        if (statusBtn) {
+          ev.preventDefault();
+          const statusKey = statusBtn.getAttribute('data-popout-status');
+          if (statusKey) {
+            if (window.LaconioApp && typeof window.LaconioApp.setUserStatus === 'function') {
+              window.LaconioApp.setUserStatus(statusKey);
+            } else if (core && typeof core.updateActiveAccountProfile === 'function') {
+              core.updateActiveAccountProfile({ status: statusKey });
+            }
+            // Instant visual feedback inside popout
+            el.querySelectorAll('[data-popout-status]').forEach(function (btn) {
+              const active = btn.getAttribute('data-popout-status') === statusKey;
+              btn.classList.toggle('is-active', active);
+              btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            const avatarDot = el.querySelector('.auth-popout-avatar-status');
+            if (avatarDot) {
+              avatarDot.className = 'auth-popout-avatar-status st-' + statusKey;
+            }
+          }
+          return;
+        }
+
+        // 2. Edit Profile -> closes popout & opens Profile Settings
+        if (target.closest('[data-popout-edit-profile]')) {
+          ev.preventDefault();
+          closeFooterPopout();
+          if (window.LaconioApp && typeof window.LaconioApp.openProfileModal === 'function') {
+            window.LaconioApp.openProfileModal('profile');
+          }
+          return;
+        }
+
+        // 3. Toggle inline Account Switcher
+        if (target.closest('[data-popout-toggle-switcher]')) {
+          ev.preventDefault();
+          footerPopoutSwitcherOpen = !footerPopoutSwitcherOpen;
+          renderFooterPopoutInPlace();
+          return;
+        }
+
+        // 4. 1-click Switch Account
+        const switchBtn = target.closest('[data-popout-switch-id]');
+        if (switchBtn && core && typeof core.switchAccount === 'function') {
+          ev.preventDefault();
+          const accId = switchBtn.getAttribute('data-popout-switch-id');
+          const res = await core.switchAccount(accId);
+          if (res && res.ok) {
+            closeFooterPopout();
+            showToast(at('auth.toastSwitched', 'Переключено на аккаунт {name}', { name: (res.account && res.account.name) || 'Account' }), 'success');
+            refreshProfileSectionInDom();
+          } else if (res && res.requiresPassword) {
+            const acc = core.getAccountById ? core.getAccountById(accId) : null;
+            closeFooterPopout();
+            openGate({
+              mode: 'login',
+              prefillIdentifier: (acc && (acc.email || acc.username)) || '',
+              reason: res.error || 'Введите пароль для переключения на этот аккаунт'
+            });
+          } else {
+            showToast((res && res.error) || 'Не удалось переключить аккаунт', 'error');
+          }
+          return;
+        }
+
+        // 5. Add Account -> closes popout & opens Auth Gate in add-account mode
+        if (target.closest('[data-popout-add-account]')) {
+          ev.preventDefault();
+          closeFooterPopout();
+          openGate({ mode: 'add-account' });
+          return;
+        }
+
+        // 6. Manage Accounts -> closes popout & scrolls directly to #prof-auth-account-section
+        if (target.closest('[data-popout-manage-accounts]')) {
+          ev.preventDefault();
+          closeFooterPopout();
+          if (window.LaconioApp && typeof window.LaconioApp.openProfileModal === 'function') {
+            window.LaconioApp.openProfileModal('profile', { scrollToAccounts: true });
+          }
+          return;
+        }
+
+        // 7. Sign Out -> closes popout & calls LaconioAuth.signOut()
+        if (target.closest('[data-popout-signout]')) {
+          ev.preventDefault();
+          closeFooterPopout();
+          if (core && typeof core.signOut === 'function') {
+            await core.signOut({ reason: 'user' });
+            showToast(at('auth.toastSignedOut', 'Вы вышли из аккаунта'), 'info');
+          }
+        }
+      });
+    }
+
+    return el;
+  }
+
+  function bindFooterPopoutGlobalListeners() {
+    if (footerPopoutGlobalBound) return;
+    footerPopoutGlobalBound = true;
+
+    document.addEventListener('mousedown', function (ev) {
+      if (!footerPopoutOpen) return;
+      const target = ev.target;
+      if (!target || !target.closest) return;
+      if (target.closest('#' + FOOTER_POPOUT_ID)) return;
+      // Let toggleFooterPopout() handle clicks on the profile toggle trigger cleanly
+      if (target.closest('[data-footer-popout-toggle]')) return;
+      closeFooterPopout();
+    });
+
+    window.addEventListener('resize', function () {
+      if (footerPopoutOpen) {
+        positionFooterPopout(null, footerPopoutAnchor);
+      }
+    });
+  }
+
+  function openFooterPopout(anchorEl) {
+    if (!inited) init();
+    bindFooterPopoutGlobalListeners();
+
+    footerPopoutAnchor = anchorEl || document.getElementById('sidebar-user-footer') || null;
+    footerPopoutOpen = true;
+    footerPopoutSwitcherOpen = false;
+
+    const el = ensureFooterPopoutElement();
+    el.innerHTML = renderFooterPopoutHtml();
+    el.classList.remove('hidden');
+    el.classList.remove('is-open');
+
+    positionFooterPopout(el, footerPopoutAnchor);
+
+    // Trigger pop-in transition cleanly
+    requestAnimationFrame(function () {
+      if (footerPopoutOpen && el) {
+        el.classList.add('is-open');
+        positionFooterPopout(el, footerPopoutAnchor);
+      }
+    });
+
+    const toggleBtn = document.querySelector('[data-footer-popout-toggle]');
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeFooterPopout() {
+    footerPopoutOpen = false;
+    footerPopoutSwitcherOpen = false;
+    const el = document.getElementById(FOOTER_POPOUT_ID);
+    if (el) {
+      el.classList.remove('is-open');
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }
+    const toggleBtn = document.querySelector('[data-footer-popout-toggle]');
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleFooterPopout(anchorEl) {
+    if (footerPopoutOpen) {
+      closeFooterPopout();
+    } else {
+      openFooterPopout(anchorEl);
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -2217,6 +2742,11 @@
         renderSheetInPlace();
         return;
       }
+      if (footerPopoutOpen) {
+        ev.preventDefault();
+        closeFooterPopout();
+        return;
+      }
       if (gateOpen && gateMode === 'add-account') {
         ev.preventDefault();
         closeGate();
@@ -2226,14 +2756,19 @@
     const core = authCore();
     if (core && typeof core.on === 'function') {
       core.on('login', function () {
+        closeFooterPopout();
         refreshVaultCache().then(function () {
           if (gateOpen) closeGate();
           refreshProfileSectionInDom();
         });
       });
       core.on('switch', function () {
+        closeFooterPopout();
         if (gateOpen) closeGate();
         refreshProfileSectionInDom();
+      });
+      core.on('logout', function () {
+        closeFooterPopout();
       });
       core.on('vault-changed', function () {
         refreshVaultCache().then(function () {
@@ -2245,10 +2780,12 @@
         refreshVaultCache().then(function () {
           updateSavedAccountsSectionInPlace();
           refreshProfileSectionInDom();
+          renderFooterPopoutInPlace();
         });
       });
       core.on('account-updated', function () {
         refreshProfileSectionInDom();
+        renderFooterPopoutInPlace();
       });
       core.on('policy-changed', function () {
         refreshProfileSectionInDom();
@@ -2260,6 +2797,7 @@
 
   function openGate(opts) {
     if (!inited) init();
+    closeFooterPopout();
     const o = opts || {};
     const accounts = getAccountsSafe();
 
@@ -2334,6 +2872,9 @@
     isGateOpen: isGateOpen,
     renderProfileAccountSectionHtml: renderProfileAccountSectionHtml,
     bindProfileSectionEvents: bindProfileSectionEvents,
-    openProviderConfigModal: openProviderConfigModal
+    openProviderConfigModal: openProviderConfigModal,
+    toggleFooterPopout: toggleFooterPopout,
+    openFooterPopout: openFooterPopout,
+    closeFooterPopout: closeFooterPopout
   };
 })();
