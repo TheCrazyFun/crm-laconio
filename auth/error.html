@@ -3,65 +3,101 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#080808" />
+  <meta name="theme-color" content="#060606" />
   <title>CRM Laconio — Доступ ограничен</title>
   <style>
+    :root {
+      --gold: #ffc808;
+      --bg: #060606;
+      --lcn-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 1200'%3E%3Cg transform='translate(89,90)' fill='%23ffffff'%3E%3Cpath d='M441.7,0H28.15C12.6,0,0,12.6,0,28.15v334.04c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15h-171.68c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15H79.3c-15.55,0-28.15,12.6-28.15,28.15v50.46c0,15.55,12.6,28.15,28.15,28.15h252.86c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h171.68c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15H28.15c-15.55,0-28.15,12.6-28.15,28.15v334.6c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15Z'/%3E%3Cpath d='M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15Z'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       height: 100%; width: 100%; overflow: hidden;
-      background: #050505; color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg); color: #ffffff;
+      font-family: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-    .bg {
+
+    .pattern-wrap { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+    .pattern-layer {
+      position: absolute; top: 50%; left: 50%;
+      width: 190vmax; height: 190vmax;
+      transform: translate(-50%, -50%) rotate(-28deg);
+      -webkit-mask-image: var(--lcn-tile); mask-image: var(--lcn-tile);
+      -webkit-mask-size: 132px 132px; mask-size: 132px 132px;
+      -webkit-mask-repeat: repeat; mask-repeat: repeat;
+    }
+    .pattern-base { background: #171717; }
+    .pattern-shimmer {
+      background-image: linear-gradient(115deg, transparent 25%, rgba(255, 200, 8, 0.72) 50%, transparent 75%);
+      background-size: 260% 260%;
+      animation: logoWave 12s ease-in-out infinite alternate;
+      opacity: 0.65;
+    }
+    @keyframes logoWave {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 100% 50%; }
+    }
+    .vignette {
       position: fixed; inset: 0;
-      background:
-        radial-gradient(60vmax 60vmax at 20% 25%, rgba(255, 200, 8, 0.22), transparent 60%),
-        radial-gradient(55vmax 55vmax at 82% 78%, rgba(255, 200, 8, 0.16), transparent 60%),
-        linear-gradient(125deg, #000000 0%, #0d0a02 40%, #201702 55%, #000000 100%);
-      background-size: 180% 180%;
-      animation: bgShift 14s ease-in-out infinite alternate;
+      background: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(255, 200, 8, 0.05) 0%, rgba(6, 6, 6, 0.4) 50%, rgba(3, 3, 3, 0.88) 100%);
+      pointer-events: none; z-index: 1;
     }
-    @keyframes bgShift {
-      0% { background-position: 0% 20%; }
-      100% { background-position: 100% 80%; }
-    }
+
     .stage {
       position: relative; z-index: 2; height: 100%; width: 100%;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 20px; padding: 24px; text-align: center;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .card {
+      position: relative; width: 100%; max-width: 400px;
+      padding: 38px 32px 34px; border-radius: 22px;
+      background: rgba(10, 10, 10, 0.86);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 200, 8, 0.22);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.82);
+      display: flex; flex-direction: column; align-items: center; text-align: center;
     }
     .code {
-      font-size: 14px; font-weight: 700; letter-spacing: 0.14em;
-      color: #ffc808; text-transform: uppercase;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.18em;
+      color: var(--gold); text-transform: uppercase; margin-bottom: 10px;
+    }
+    .title {
+      font-size: 22px; font-weight: 800; color: #ffffff; margin-bottom: 10px;
     }
     .msg {
-      max-width: 420px; font-size: 15px; line-height: 1.5;
-      color: rgba(255, 255, 255, 0.78);
+      font-size: 14px; line-height: 1.55; color: rgba(255, 255, 255, 0.65); margin-bottom: 26px;
     }
     .btn {
-      display: inline-flex; align-items: center; gap: 10px;
-      padding: 13px 26px; border-radius: 14px;
-      border: 1px solid rgba(255, 200, 8, 0.45);
-      background: rgba(10, 10, 10, 0.75);
-      backdrop-filter: blur(16px);
-      color: #ffffff; text-decoration: none;
-      font-size: 15px; font-weight: 600;
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      width: 100%; display: inline-flex; align-items: center; justify-content: center;
+      padding: 13px 22px; border-radius: 14px;
+      border: 1px solid rgba(255, 224, 102, 0.65);
+      background: linear-gradient(135deg, #ffc808 0%, #ffb100 100%);
+      color: #0b0b0b; text-decoration: none;
+      font-size: 15px; font-weight: 700;
+      box-shadow: 0 10px 30px rgba(255, 200, 8, 0.24);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .btn:hover {
       transform: translateY(-2px);
-      border-color: #ffc808;
-      box-shadow: 0 0 36px rgba(255, 200, 8, 0.28);
+      box-shadow: 0 16px 40px rgba(255, 200, 8, 0.38);
     }
   </style>
 </head>
 <body>
-  <div class="bg" aria-hidden="true"></div>
+  <div class="pattern-wrap" aria-hidden="true">
+    <div class="pattern-layer pattern-base"></div>
+    <div class="pattern-layer pattern-shimmer"></div>
+  </div>
+  <div class="vignette" aria-hidden="true"></div>
   <main class="stage">
-    <div class="code">Ошибка {{.StatusCode}}</div>
-    <p class="msg">{{if eq .StatusCode 403}}У этого Google-аккаунта нет доступа к CRM Laconio.{{else}}{{.Message}}{{end}}</p>
-    <a class="btn" href="{{.ProxyPrefix}}/sign_in{{if .Redirect}}?rd={{.Redirect}}{{end}}">Выбрать другой аккаунт</a>
+    <section class="card">
+      <div class="code">Ошибка {{.StatusCode}}</div>
+      <h1 class="title">{{if eq .StatusCode 403}}Доступ запрещён{{else}}Ошибка входа{{end}}</h1>
+      <p class="msg">{{if eq .StatusCode 403}}Этот Google-аккаунт не входит в список разрешённых для CRM Laconio.{{else}}{{.Message}}{{end}}</p>
+      <a class="btn" href="{{.ProxyPrefix}}/sign_in{{if .Redirect}}?rd={{.Redirect}}{{end}}">Войти с другим аккаунтом</a>
+    </section>
   </main>
 </body>
 </html>
