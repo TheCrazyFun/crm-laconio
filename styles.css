@@ -12,22 +12,22 @@
   --cu-topbar-pill-bg: rgba(255, 255, 255, 0.1);
   --cu-topbar-pill-hover: rgba(255, 255, 255, 0.16);
 
-  --bg-sidebar: #f7f8fa;
-  --bg-canvas: #ffffff;
-  --bg-track: #f2f4f7;
+  --bg-sidebar: #e6e9ef;
+  --bg-canvas: #f3f5f8;
+  --bg-track: #e8ecf1;
   --bg-card: #ffffff;
-  --bg-card-hover: #fcfcfd;
-  --bg-brain: #fafbfc;
-  --bg-subtle: #f4f5f7;
+  --bg-card-hover: #fbfcfe;
+  --bg-brain: #eef1f6;
+  --bg-subtle: #e9edf3;
   --bg-input: #ffffff;
   --bg-popover: #ffffff;
-  --bg-hover: #f0f0f0;
-  --bg-active: #eaeaea;
+  --bg-hover: rgba(15, 23, 42, 0.06);
+  --bg-active: rgba(15, 23, 42, 0.105);
 
-  --border-sidebar: #e6e8ec;
-  --border-hairline: #eceef2;
-  --border-card: #e4e7ec;
-  --border-strong: #d0d5dd;
+  --border-sidebar: #cfd5e0;
+  --border-hairline: #dce1ea;
+  --border-card: #d9dfe8;
+  --border-strong: #c2c9d6;
 
   --text-primary: #292d34;
   --text-secondary: #535b68;
@@ -953,7 +953,7 @@ button:disabled {
 
 .cu-sidebar-divider {
   height: 1px;
-  background: var(--border-hairline);
+  background: var(--border-sidebar);
   margin: 4px 12px 8px;
   flex-shrink: 0;
 }
@@ -1028,7 +1028,7 @@ button:disabled {
   width: 15px;
   height: 15px;
   border-radius: 4px;
-  background: var(--bg-subtle);
+  background: rgba(128, 138, 158, 0.08);
   border: 1.5px solid var(--border-strong);
   display: inline-flex;
   align-items: center;
@@ -1521,7 +1521,7 @@ button:disabled {
 .cu-sidebar-footer {
   width: 100%;
   border: none;
-  border-top: 1px solid var(--border-hairline);
+  border-top: 1px solid var(--border-sidebar);
   background: transparent;
   padding: 6px 8px;
   display: flex;
