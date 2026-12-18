@@ -402,6 +402,7 @@
       'topbar.newServer': 'Новый сервер',
 
       // Sidebar
+      'nav.home': 'Главная',
       'nav.serverStatus': 'Состояние сервера',
       'nav.obsidianGraph': 'Карта связей',
       'nav.backToBoards': 'К доскам',
@@ -534,6 +535,7 @@
       'topbar.newServer': 'Новий сервер',
 
       // Sidebar
+      'nav.home': 'Головна',
       'nav.serverStatus': 'Стан сервера',
       'nav.obsidianGraph': 'Карта зв’язків',
       'nav.backToBoards': 'До дощок',
@@ -666,6 +668,7 @@
       'topbar.newServer': 'New server',
 
       // Sidebar
+      'nav.home': 'Home',
       'nav.serverStatus': 'Server Status',
       'nav.obsidianGraph': 'Link Graph',
       'nav.backToBoards': 'To boards',
@@ -778,6 +781,7 @@
   // Direct phrase lookup map for dynamic Russian strings rendered inside app.js
   const PHRASE_MAP = {
     uk: {
+      'Главная': 'Головна',
       'Состояние сервера': 'Стан сервера',
       'Состояние сервера и диагностика': 'Стан сервера та діагностика',
       'Карта связей': 'Карта зв’язків',
@@ -863,6 +867,7 @@
       'ИИ-конспект': 'ШІ-конспект'
     },
     en: {
+      'Главная': 'Home',
       'Состояние сервера': 'Server Status',
       'Состояние сервера и диагностика': 'Server Status & Diagnostics',
       'Карта связей': 'Link Graph',

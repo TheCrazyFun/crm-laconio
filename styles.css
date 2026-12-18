@@ -3872,6 +3872,234 @@ body.compact-cards .ai-task-card {
   }
 }
 
+/* ==========================================================================
+   Home Hub Navigation Dashboard (Главная)
+   ========================================================================== */
+
+.cu-home-wrap {
+  max-width: 1180px;
+  width: 100%;
+  padding: 34px 36px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.cu-home-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cu-home-title {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cu-home-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  max-width: 680px;
+}
+
+.cu-home-subtitle strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.cu-home-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cu-home-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.cu-home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cu-home-card {
+  appearance: none;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 13px;
+  padding: 18px 18px 20px;
+  min-height: 126px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cu-home-card:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--cu-purple);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.cu-home-card.is-locked {
+  opacity: 0.6;
+}
+
+.cu-home-card-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cu-home-card-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cu-home-card-pill {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.cu-home-card-pill.is-unread {
+  background: var(--cu-purple);
+  color: #ffffff;
+}
+
+.cu-home-card-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.cu-home-spaces-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cu-home-space-card {
+  appearance: none;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 11px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+
+.cu-home-space-card:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.cu-home-space-card.is-locked {
+  opacity: 0.58;
+}
+
+.cu-home-space-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cu-home-space-name {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cu-home-space-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 1280px) {
+  .cu-home-grid,
+  .cu-home-spaces-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .cu-home-wrap {
+    padding: 24px 20px 36px;
+  }
+
+  .cu-home-grid,
+  .cu-home-spaces-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .cu-home-wrap {
+    padding: 18px 14px 28px;
+    gap: 20px;
+  }
+
+  .cu-home-title {
+    font-size: 22px;
+  }
+
+  .cu-home-grid,
+  .cu-home-spaces-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .cu-home-card {
+    min-height: 0;
+    padding: 15px 15px 16px;
+  }
+}
+
 .obs-workspace.obs-light .obs-ctrl-btn { color: #535b68; }
 .obs-workspace.obs-light .obs-ctrl-btn:hover { color: #292d34; background: #f2f4f7; }
 .obs-workspace.obs-light .obs-ctrl-btn.active { background: #7b68ee; color: #ffffff; }

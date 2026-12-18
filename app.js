@@ -451,7 +451,7 @@
     theme: loadThemePreference(),
     activeRoleId: 'owner',
     activeUserId: null, // Optional specific simulated user override (e.g. newly registered user)
-    specialView: null, // null | 'server-analytics' | 'obsidian-graph'
+    specialView: 'home', // 'home' | null | 'server-analytics' | 'obsidian-graph' | 'chat-hub'
     activeBranchId: 'b-dev-board',
     expandedSpaceId: 'dev',
     collapsedFolders: new Set(),
@@ -2092,7 +2092,11 @@
     let label = srv.shortName;
     let sub = srv.name;
 
-    if (state.specialView === 'chat-hub') {
+    if (state.specialView === 'home') {
+      key += 'home';
+      label = t('nav.home');
+      sub = srv.shortName;
+    } else if (state.specialView === 'chat-hub') {
       key += `chat|${cs ? cs.id : ''}|${ch ? ch.id : ''}`;
       label = ch ? `${ch.kind === 'voice' ? '' : '#'}${ch.name}` : tr('Чат и связь');
       sub = `${srv.shortName} · ${cs ? cs.name : tr('Чат и связь')}`;
@@ -2104,7 +2108,7 @@
       key += `analytics`;
       label = t('nav.serverStatus');
       sub = srv.shortName;
-    } else if (loc && loc.branch && loc.branch.type === 'kb-view') {
+    } else if (loc && loc.branch && (loc.branch.type === 'kb' || loc.branch.type === 'kb-view')) {
       key += `kb|${loc.branch.id}|${curArt ? curArt.id : ''}`;
       label = curArt ? curArt.title.split('—')[0].trim() : tr(loc.branch.name);
       sub = `${srv.shortName} · ${t('nav.knowledgeBase')}`;
@@ -2233,6 +2237,7 @@
         { action: 'toggle-sidebar', checked: sidebarVisible, label: L('Боковая панель', 'Бічна панель', 'Sidebar') },
         { action: 'toggle-ai-panel', checked: Boolean(state.rightPanelOpen), label: L('Панель ИИ-Агента', 'Панель ШІ-Агента', 'AI Agent Drawer'), kbd: 'Ctrl+\\' },
         { type: 'sep' },
+        { action: 'open-special', val: 'home', checked: state.specialView === 'home', label: t('nav.home') },
         { action: 'view-board', checked: onStandardBranch && state.devViewMode === 'board', label: t('view.board') },
         { action: 'view-list', checked: onStandardBranch && state.devViewMode === 'list', label: t('view.list') },
         { action: 'open-special', val: 'obsidian-graph', checked: state.specialView === 'obsidian-graph', label: t('nav.obsidianGraph') },
@@ -2779,6 +2784,7 @@
     // 1. UI Views, Actions, Roles & Servers
     if (effectiveCat === 'all' || effectiveCat === 'ui') {
       const uiEntries = [
+        { group: 'Интерфейс', icon: 'home', title: 'Главная', sub: `Общая навигация по разделам и пространствам · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'home', keywords: 'home main главная головна навигация старт обзор' },
         { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
         { group: 'Интерфейс', icon: 'message', title: 'Чат и связь', sub: 'Текстовые каналы и голосовые комнаты', badge: 'Раздел', kind: 'special', value: 'chat-hub', keywords: 'chat voice чат голос каналы связь' },
@@ -3241,6 +3247,10 @@
 
       const unreadChats = getUnreadChatsCount(srv);
       quickEl.innerHTML = `
+        <button type="button" class="cu-nav-item ${state.specialView === 'home' ? 'active' : ''}" data-open-special="home">
+          ${iconSvg('home', 14)}
+          <span class="tree-label">${esc(t('nav.home'))}</span>
+        </button>
         <button type="button" class="cu-nav-item ${state.specialView === 'server-analytics' ? 'active' : ''}" data-open-special="server-analytics">
           ${iconSvg('activity', 14)}
           <span class="tree-label">${esc(t('nav.serverStatus'))}</span>
@@ -3437,6 +3447,25 @@
       state.specialView === 'chat-hub' ||
       (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
     contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
+
+    // Special View -1: Home Navigation Hub (Главная)
+    if (state.specialView === 'home') {
+      headerEl.innerHTML = `
+        <div class="cu-breadcrumb-bar">
+          <div class="cu-breadcrumbs">
+            <span class="cu-space-avatar" style="background:${esc(srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('home', 11)}</span>
+            <span style="white-space:nowrap">${esc(srv.shortName)}</span>
+            <span class="cu-crumb-sep">/</span>
+            <strong style="white-space:nowrap">${esc(t('nav.home'))}</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <button type="button" class="btn btn-xs btn-primary" id="new-task-top-btn">${iconSvg('plus', 12)} <span>${esc(t('view.addTask'))}</span></button>
+          </div>
+        </div>
+      `;
+      renderHomeHubView(contentEl);
+      return;
+    }
 
     // Special View 0: Full Multi-Server Text & Voice Hub
     if (state.specialView === 'chat-hub') {
@@ -3671,6 +3700,168 @@
     else if (loc.branch.type === 'ai-board') renderAiBoardView(contentEl);
     else if (loc.branch.type === 'kb') renderKbView(contentEl);
     else if (loc.branch.type === 'chat') renderChatHubView(contentEl);
+  }
+
+  // =========================================================================
+  // Dedicated View: Home Navigation Hub (Главная)
+  // =========================================================================
+
+  function renderHomeHubView(container) {
+    const srv = getActiveServer();
+    const curUser = getCurrentSimUser();
+    const role = getRole(state.activeRoleId);
+    const lang = typeof getEffectiveLanguage === 'function' ? getEffectiveLanguage() : 'ru';
+    const isEn = lang === 'en';
+    const isUk = lang === 'uk';
+    const L = (ru, uk, en) => (isEn ? en : isUk ? uk : ru);
+
+    const firstName = String((curUser && curUser.name) || 'Пользователь').trim().split(/\s+/)[0];
+    const devLoc = findFirstBranchByType('dev-board');
+    const aiLoc = findFirstBranchByType('ai-board');
+    const kbLoc = findFirstBranchByType('kb');
+    const devLocked = devLoc && getBranchEffectiveAccess(devLoc, state.activeRoleId) === 'none';
+    const aiLocked = aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none';
+    const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
+
+    const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || (srv.serverStatus && srv.serverStatus.tps) || 20.0;
+    const tpsColor = tpsVal >= 19.5 ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
+    const unreadChats = getUnreadChatsCount(srv);
+
+    const cards = [
+      {
+        title: t('nav.obsidianGraph'),
+        desc: L(
+          'Интерактивный граф зависимостей между задачами, подзадачами, механиками и статьями Базы знаний.',
+          'Інтерактивний граф зв’язків між завданнями, підзавданнями, механіками та статтями Бази знань.',
+          'Interactive dependency graph connecting tasks, subtasks, mechanics, and Knowledge Base articles.'
+        ),
+        icon: 'network',
+        tone: 'indigo',
+        attrs: 'data-open-special="obsidian-graph"'
+      },
+      {
+        title: t('nav.chatHub'),
+        desc: L(
+          'Серверы общения, текстовые и голосовые каналы команды, права по ролям и журнал действий.',
+          'Сервери спілкування, текстові й голосові канали команди, права за ролями та журнал дій.',
+          'Team communication servers, text and voice channels, role permissions, and audit log.'
+        ),
+        icon: 'message',
+        tone: 'sky',
+        pill: unreadChats > 0 ? `<span class="cu-home-card-pill is-unread">${unreadChats}</span>` : '',
+        attrs: 'data-open-special="chat-hub"'
+      },
+      {
+        title: L('Борда разработчиков', 'Дошка розробників', 'Developer Board'),
+        desc: L(
+          'Задачи команды и MCP-входящие, спринты, колонка проверки задач от ИИ и переключение Доска / Список.',
+          'Завдання команди та MCP-вхідні, спринти, колонка перевірки задач від ШІ та Дошка / Список.',
+          'Team & MCP tasks, sprints, AI review approval column, and Board / List views.'
+        ),
+        icon: 'kanban',
+        tone: 'purple',
+        locked: Boolean(devLocked),
+        attrs: devLoc ? `data-branch-id="${esc(devLoc.branch.id)}"` : ''
+      },
+      {
+        title: t('nav.serverStatus'),
+        desc: L(
+          'Телеметрия TPS и MSPT, онлайн игроков, нагрузка по плагинам, синхронизация с БЗ и консоль.',
+          'Телеметрія TPS і MSPT, онлайн гравців, навантаження плагінів, синхронізація з БЗ і консоль.',
+          'Live TPS & MSPT telemetry, player online count, plugin profiler, KB sync, and server console.'
+        ),
+        icon: 'activity',
+        tone: 'emerald',
+        pill: `<span class="cu-home-card-pill mono" style="color:${tpsColor}">${Number(tpsVal).toFixed(1)} TPS</span>`,
+        attrs: 'data-open-special="server-analytics"'
+      },
+      {
+        title: t('nav.aiCorner'),
+        desc: L(
+          'Изолированная доска автономных задач нейросетей (Gemini, Claude, GPT), разбитая по темам.',
+          'Ізольована дошка автономних завдань нейромереж (Gemini, Claude, GPT) за темами.',
+          'Isolated workspace board for autonomous AI agent tasks (Gemini, Claude, GPT) grouped by topic.'
+        ),
+        icon: 'sparkles',
+        tone: 'purple',
+        locked: Boolean(aiLocked),
+        attrs: aiLoc ? `data-branch-id="${esc(aiLoc.branch.id)}"` : ''
+      },
+      {
+        title: t('nav.knowledgeBase'),
+        desc: L(
+          'Механики сервера, заводы крафта, рецепты, история ивентов и живой контекст из репозитория.',
+          'Механіки сервера, заводи крафту, рецепти, історія івентів і живий контекст із репозиторію.',
+          'Server mechanics, crafting factories, recipes, event chronicle, and live repository context.'
+        ),
+        icon: 'book',
+        tone: 'amber',
+        locked: Boolean(kbLocked),
+        attrs: kbLoc ? `data-branch-id="${esc(kbLoc.branch.id)}"` : ''
+      }
+    ];
+
+    const spacesHtml = (srv.spaces || [])
+      .map((sp) => {
+        const acc = getEffectiveAccess(sp, state.activeRoleId);
+        const locked = acc === 'none';
+        if (locked && !state.showLockedItems) return '';
+        return `
+          <button type="button" class="cu-home-space-card ${locked ? 'is-locked' : ''}" data-open-home-space="${esc(sp.id)}" ${locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
+            <div class="cu-home-space-head">
+              ${renderSpaceAvatarHtml(sp, 22)}
+              <span class="cu-home-space-name">${esc(tr(sp.name))}</span>
+              ${locked ? `<span style="margin-left:auto;color:var(--cu-red)">${iconSvg('lock', 12)}</span>` : ''}
+            </div>
+            ${sp.description ? `<p class="cu-home-space-desc">${esc(sp.description)}</p>` : ''}
+          </button>
+        `;
+      })
+      .join('');
+
+    container.innerHTML = `
+      <div class="cu-home-wrap">
+        <header class="cu-home-hero">
+          <h1 class="cu-home-title">
+            <span>${esc(L('Добро пожаловать', 'Вітаємо', 'Welcome'))}, ${esc(firstName)}</span>
+            ${colorIconSvg('sparkles', 22, 'purple')}
+          </h1>
+          <p class="cu-home-subtitle">
+            ${esc(L('Рабочая область', 'Робоча область', 'Workspace'))} <strong>${esc(state.workspace.name || 'CRM Laconio')} · ${esc(srv.shortName)}</strong>.
+            ${esc(L('Ваша роль —', 'Ваша роль —', 'Your role is'))} <strong>${esc(tr(role.name).toLowerCase())}</strong>.<br/>
+            ${esc(role.description || L('Выберите нужный раздел или пространство ниже для быстрого перехода.', 'Оберіть потрібний розділ або простір нижче для швидкого переходу.', 'Choose a section or space below to jump right in.'))}
+          </p>
+        </header>
+
+        <section class="cu-home-section">
+          <div class="cu-home-grid">
+            ${cards
+              .map(
+                (c) => `
+                <button type="button" class="cu-home-card ${c.locked ? 'is-locked' : ''}" ${c.attrs} ${c.locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
+                  <div class="cu-home-card-head">
+                    ${c.locked ? colorIconSvg('lock', 15, 'rose') : colorIconSvg(c.icon, 15, c.tone)}
+                    <span class="cu-home-card-title">${esc(c.title)}</span>
+                    ${c.pill || ''}
+                  </div>
+                  <p class="cu-home-card-desc">${esc(c.desc)}</p>
+                </button>
+              `
+              )
+              .join('')}
+          </div>
+        </section>
+
+        ${
+          spacesHtml
+            ? `<section class="cu-home-section">
+                 <div class="cu-home-section-label">${esc(t('nav.spaces'))} · ${esc(srv.shortName)}</div>
+                 <div class="cu-home-spaces-grid">${spacesHtml}</div>
+               </section>`
+            : ''
+        }
+      </div>
+    `;
   }
 
   // =========================================================================
@@ -9481,7 +9672,27 @@
       return;
     }
 
-    // Special Views (Server Analytics / Obsidian Graph)
+    const homeSpaceBtn = target.closest('[data-open-home-space]');
+    if (homeSpaceBtn) {
+      const spId = homeSpaceBtn.dataset.openHomeSpace;
+      const srv = getActiveServer();
+      const sp = (srv.spaces || []).find((s) => s.id === spId);
+      if (sp) {
+        state.expandedSpaceId = sp.id;
+        let firstBr = (sp.lists || []).find((dl) => getBranchEffectiveAccess({ space: sp, folder: null, branch: dl }, state.activeRoleId) !== 'none') || null;
+        if (!firstBr) {
+          for (const fl of sp.folders || []) {
+            const match = getFolderLists(fl).find((br) => getBranchEffectiveAccess({ space: sp, folder: fl, branch: br }, state.activeRoleId) !== 'none');
+            if (match) { firstBr = match; break; }
+          }
+        }
+        if (firstBr) selectBranch(firstBr.id);
+        else renderAll();
+      }
+      return;
+    }
+
+    // Special Views (Home / Server Analytics / Obsidian Graph / Chat Hub)
     const specBtn = target.closest('[data-open-special]');
     if (specBtn) {
       state.specialView = specBtn.dataset.openSpecial;
