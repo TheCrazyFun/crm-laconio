@@ -247,15 +247,47 @@
     return `${entry.date || ''} ${entry.time || ''}`.trim();
   }
 
-  const CUSTOM_LOGO_STORAGE_KEY = 'crm_laconio_custom_logo_v1';
+  const DEFAULT_LACONIO_LOGO_SVG = `<svg width="16" height="16" viewBox="0 0 1022 1021" fill="none" aria-hidden="true"><path fill="#ff9900" d="M441.7,0H28.15C12.6,0,0,12.6,0,28.15v334.04c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15h-171.68c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15H79.3c-15.55,0-28.15,12.6-28.15,28.15v50.46c0,15.55,12.6,28.15,28.15,28.15h252.86c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h171.68c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15H28.15c-15.55,0-28.15,12.6-28.15,28.15v334.6c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15Z"/><path fill="#ff9900" d="M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55,12.6,28.15,28.15,28.15Z"/></svg>`;
 
-  function readCustomLogoFromLocalStorage() {
+  const CUSTOM_LOGO_STORAGE_KEY = 'crm_laconio_custom_logo_v1';
+  const USER_AVATAR_STORAGE_KEY = 'crm_laconio_user_avatar_v1';
+  const PROFILE_STATE_STORAGE_KEY = 'crm_laconio_profile_state_v1';
+
+  const IMAGE_EXT_MIME_MAP = {
+    svg: 'image/svg+xml',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    ico: 'image/x-icon',
+    bmp: 'image/bmp',
+    avif: 'image/avif'
+  };
+
+  function isValidImageDataUrl(val) {
+    return typeof val === 'string' && val.startsWith('data:image/');
+  }
+
+  function readCustomLogoEnvelopeFromLocalStorage() {
     try {
-      const val = window.localStorage.getItem(CUSTOM_LOGO_STORAGE_KEY);
-      return val && val.startsWith('data:image/') ? val : null;
-    } catch (_) {
-      return null;
-    }
+      const raw = window.localStorage.getItem(CUSTOM_LOGO_STORAGE_KEY);
+      if (!raw) return { dataUrl: null, updatedAt: 0, explicit: false, inIdbOnly: false, compactInLocal: false };
+      if (raw.startsWith('data:image/')) {
+        return { dataUrl: raw, updatedAt: 1, explicit: true, inIdbOnly: false, compactInLocal: false };
+      }
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          dataUrl: isValidImageDataUrl(parsed.dataUrl) ? parsed.dataUrl : null,
+          updatedAt: Number(parsed.updatedAt) || 0,
+          explicit: true,
+          inIdbOnly: Boolean(parsed.inIdbOnly),
+          compactInLocal: Boolean(parsed.compactInLocal)
+        };
+      }
+    } catch (_) {}
+    return { dataUrl: null, updatedAt: 0, explicit: false, inIdbOnly: false, compactInLocal: false };
   }
 
   function openLogoAssetDb() {
@@ -274,15 +306,18 @@
   async function saveAssetToIndexedDb(key, val) {
     try {
       const db = await openLogoAssetDb();
-      await new Promise((resolve, reject) => {
+      return await new Promise((resolve) => {
         const tx = db.transaction('kv', 'readwrite');
         const store = tx.objectStore('kv');
-        if (val) store.put(val, key);
+        if (val !== null && val !== undefined) store.put(val, key);
         else store.delete(key);
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onerror = () => { db.close(); reject(tx.error); };
+        tx.oncomplete = () => { db.close(); resolve(true); };
+        tx.onerror = () => { db.close(); resolve(false); };
+        tx.onabort = () => { db.close(); resolve(false); };
       });
-    } catch (_) {}
+    } catch (_) {
+      return false;
+    }
   }
 
   async function loadAssetFromIndexedDb(key) {
@@ -303,21 +338,29 @@
     }
   }
 
-  function buildCompactLogoThumbnail(dataUrl) {
+  function buildCompactLogoThumbnail(dataUrl, maxSideOverride, quality) {
     return new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
         try {
-          const maxSide = 256;
-          const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
-          const w = Math.max(1, Math.round((img.width || maxSide) * scale));
-          const h = Math.max(1, Math.round((img.height || maxSide) * scale));
+          const maxSide = maxSideOverride || 256;
+          const natW = img.naturalWidth || img.width || maxSide;
+          const natH = img.naturalHeight || img.height || maxSide;
+          const scale = Math.min(1, maxSide / Math.max(natW, natH, 1));
+          const w = Math.max(1, Math.round(natW * scale));
+          const h = Math.max(1, Math.round(natH * scale));
           const canvas = document.createElement('canvas');
           canvas.width = w;
           canvas.height = h;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/png'));
+          let out = canvas.toDataURL('image/png');
+          if (out.length > 480000) {
+            const webp = canvas.toDataURL('image/webp', quality || 0.88);
+            if (webp && webp.startsWith('data:image/webp') && webp.length < out.length) out = webp;
+            else out = canvas.toDataURL('image/jpeg', quality || 0.86);
+          }
+          resolve(out);
         } catch (_) {
           resolve(null);
         }
@@ -327,7 +370,78 @@
     });
   }
 
-  const USER_AVATAR_STORAGE_KEY = 'crm_laconio_user_avatar_v1';
+  function normalizeUploadedImageFile(file, opts) {
+    const cfg = Object.assign({ maxSide: 512, compress: false, maxChars: 350000 }, opts || {});
+    return new Promise((resolve) => {
+      if (!file) { resolve({ ok: false, reason: 'Файл не выбран' }); return; }
+      const nameStr = String(file.name || '').toLowerCase();
+      const extMatch = nameStr.match(/\.([a-z0-9]+)$/);
+      const ext = extMatch ? extMatch[1] : '';
+      const mappedMime = IMAGE_EXT_MIME_MAP[ext] || '';
+      const reader = new FileReader();
+      reader.onerror = () => resolve({ ok: false, reason: 'Не удалось прочитать файл' });
+      reader.onload = async () => {
+        let dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!dataUrl || !dataUrl.startsWith('data:')) {
+          resolve({ ok: false, reason: 'Неподдерживаемый формат файла' });
+          return;
+        }
+        // Fix fallback MIME types (e.g., Windows/browser reading .svg/.ico/.webp as application/octet-stream or text/xml)
+        if (!dataUrl.startsWith('data:image/')) {
+          const commaIdx = dataUrl.indexOf(',');
+          const header = commaIdx >= 0 ? dataUrl.slice(0, commaIdx) : '';
+          const body = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+          let inferredMime = mappedMime;
+          if (!inferredMime && /text\/xml|application\/xml/i.test(header)) {
+            inferredMime = 'image/svg+xml';
+          }
+          if (!inferredMime && /;base64$/i.test(header)) {
+            try {
+              const sample = atob(body.slice(0, 256));
+              if (/<svg[\s>]/i.test(sample)) inferredMime = 'image/svg+xml';
+            } catch (_) {}
+          }
+          if (inferredMime && commaIdx >= 0) {
+            const isBase64 = /;base64$/i.test(header);
+            dataUrl = `data:${inferredMime}${isBase64 ? ';base64' : ''},${body}`;
+          }
+        }
+        if (!isValidImageDataUrl(dataUrl)) {
+          resolve({ ok: false, reason: 'Выберите изображение (PNG, JPG, WebP, SVG, GIF или ICO)' });
+          return;
+        }
+        const isSvg = dataUrl.startsWith('data:image/svg+xml');
+        if (isSvg) {
+          if (dataUrl.length > 2 * 1024 * 1024) {
+            resolve({ ok: false, reason: 'SVG-файл слишком большой (макс. 2 МБ)' });
+            return;
+          }
+          resolve({ ok: true, dataUrl, isSvg: true });
+          return;
+        }
+        if (cfg.compress) {
+          const imgCheck = await new Promise((resImg) => {
+            const img = new Image();
+            img.onload = () => resImg({ ok: true, w: img.naturalWidth || img.width || 0, h: img.naturalHeight || img.height || 0 });
+            img.onerror = () => resImg({ ok: false, w: 0, h: 0 });
+            img.src = dataUrl;
+          });
+          if (!imgCheck.ok) {
+            resolve({ ok: false, reason: 'Не удалось декодировать изображение' });
+            return;
+          }
+          if (Math.max(imgCheck.w, imgCheck.h) > cfg.maxSide || dataUrl.length > cfg.maxChars) {
+            const compact = await buildCompactLogoThumbnail(dataUrl, cfg.maxSide, 0.88);
+            if (compact && isValidImageDataUrl(compact)) {
+              dataUrl = compact;
+            }
+          }
+        }
+        resolve({ ok: true, dataUrl, isSvg: false });
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
   function loadUserAvatarFromLocalStorage() {
     try {
@@ -340,63 +454,654 @@
     }
   }
 
-  function persistUserAvatar(profile) {
-    if (!profile) return;
-    const payload = {
-      avatarType: profile.avatarType || 'initials',
-      avatarColor: profile.avatarColor || '#f59e0b',
-      avatarEmojiChar: profile.avatarEmojiChar || '',
-      avatarEmojiImage: profile.avatarEmojiImage || '',
-      avatarImageUrl: typeof profile.avatarImageUrl === 'string' && profile.avatarImageUrl.startsWith('data:image/') ? profile.avatarImageUrl : ''
-    };
-    saveAssetToIndexedDb('userProfileAvatar', payload);
+  function readProfileStateFromLocalStorage() {
     try {
-      window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(payload));
+      const raw = window.localStorage.getItem(PROFILE_STATE_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
     } catch (_) {
-      // Fallback: keep non-image or compact avatar metadata
-      try {
-        window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify({ ...payload, avatarImageUrl: '' }));
-      } catch (__) {}
+      return null;
     }
   }
 
-  async function persistCustomLogo(dataUrl) {
-    if (!dataUrl) {
-      try { window.localStorage.removeItem(CUSTOM_LOGO_STORAGE_KEY); } catch (_) {}
-      await saveAssetToIndexedDb('customLogoDataUrl', null);
-      return true;
+  function extractPersistableAvatarFields(obj) {
+    return {
+      avatarType: (obj && obj.avatarType) || 'initials',
+      avatarColor: (obj && obj.avatarColor) || '#f59e0b',
+      avatarEmojiChar: (obj && obj.avatarEmojiChar) || '',
+      avatarEmojiImage: (obj && obj.avatarEmojiImage) || '',
+      avatarImageUrl: obj && isValidImageDataUrl(obj.avatarImageUrl) ? obj.avatarImageUrl : ''
+    };
+  }
+
+  function extractPersistableUserOverride(u) {
+    return Object.assign(
+      {
+        name: u.name || '',
+        username: u.username || '',
+        initials: u.initials || computeInitials(u.name || 'U'),
+        title: u.title || '',
+        status: u.status || 'online'
+      },
+      extractPersistableAvatarFields(u)
+    );
+  }
+
+  function syncPrimaryUserRecord() {
+    if (typeof state === 'undefined' || !state.users || !state.userProfile) return;
+    const uRec = state.users.find((u) => u.id === 'u-alexey');
+    if (!uRec) return;
+    uRec.name = state.userProfile.name;
+    uRec.username = state.userProfile.username || 'username1';
+    uRec.initials = state.userProfile.initials || computeInitials(state.userProfile.name);
+    uRec.title = state.userProfile.title || 'Основатель и геймдиректор';
+    uRec.status = state.userProfile.status || 'online';
+    uRec.avatarColor = state.userProfile.avatarColor || '#f59e0b';
+    uRec.avatarType = state.userProfile.avatarType || 'initials';
+    uRec.avatarEmojiChar = state.userProfile.avatarEmojiChar || '';
+    uRec.avatarEmojiImage = state.userProfile.avatarEmojiImage || '';
+    uRec.avatarImageUrl = isValidImageDataUrl(state.userProfile.avatarImageUrl) ? state.userProfile.avatarImageUrl : '';
+  }
+
+  function collectPersistedChannelNicknames() {
+    const out = {};
+    for (const srv of state.servers || []) {
+      const chatSpaces = Array.isArray(srv.chatSpaces) ? srv.chatSpaces : [];
+      for (const cs of chatSpaces) {
+        for (const ch of cs.channels || []) {
+          if (ch && ch.id && ch.memberNicknames && Object.keys(ch.memberNicknames).length) {
+            out[ch.id] = Object.assign({}, ch.memberNicknames);
+          }
+        }
+      }
+      for (const ch of srv.channels || []) {
+        if (ch && ch.id && ch.memberNicknames && Object.keys(ch.memberNicknames).length) {
+          out[ch.id] = Object.assign({}, ch.memberNicknames);
+        }
+      }
     }
-    await saveAssetToIndexedDb('customLogoDataUrl', dataUrl);
+    return out;
+  }
+
+  function collectPersistedSpaceAssets() {
+    const out = {};
+    for (const srv of state.servers || []) {
+      for (const sp of srv.spaces || []) {
+        if (sp && sp.id && isValidImageDataUrl(sp.imageDataUrl)) {
+          out[`space:${sp.id}`] = { iconType: sp.iconType || 'image', imageDataUrl: sp.imageDataUrl };
+        }
+      }
+      for (const cs of srv.chatSpaces || []) {
+        if (cs && cs.id && isValidImageDataUrl(cs.imageDataUrl)) {
+          out[`chatSpace:${cs.id}`] = { iconType: cs.iconType || 'image', imageDataUrl: cs.imageDataUrl };
+        }
+      }
+    }
+    return out;
+  }
+
+  function buildProfileStatePayload(updatedAt) {
+    const rawUserIds = new Set((RAW.users || []).map((u) => u.id));
+    const userOverrides = {};
+    const registeredUsers = [];
+    for (const u of state.users || []) {
+      if (!u || !u.id || u.id === 'u-alexey') continue;
+      if (u._registered || !rawUserIds.has(u.id)) {
+        registeredUsers.push(Object.assign({}, u, extractPersistableAvatarFields(u), { _registered: true }));
+      } else if (state._editedUserIds && state._editedUserIds.has(u.id)) {
+        userOverrides[u.id] = extractPersistableUserOverride(u);
+      }
+    }
+    const p = state.userProfile;
+    return {
+      version: 1,
+      updatedAt: updatedAt || Date.now(),
+      customized: Boolean(state._profileCustomized),
+      oauthSeeded: Boolean(state._oauthSeeded),
+      userProfile: Object.assign(
+        {
+          name: p.name,
+          username: p.username || 'username1',
+          initials: p.initials || computeInitials(p.name),
+          title: p.title || 'Основатель и геймдиректор',
+          status: p.status || 'online',
+          email: p.email || '',
+          googleVerified: Boolean(p.googleVerified),
+          defaultModelId: p.defaultModelId || 'gemini-4-neon',
+          defaultEffort: p.defaultEffort || 'Medium',
+          prefs: Object.assign({ notifyAiApproval: true, notifyChatSound: true, compactCards: false }, p.prefs || {}),
+          voiceSettings: Object.assign({}, p.voiceSettings || {}),
+          chatSettings: Object.assign({}, p.chatSettings || {})
+        },
+        extractPersistableAvatarFields(p)
+      ),
+      userOverrides,
+      registeredUsers,
+      activeRoleId: state.activeRoleId || 'owner',
+      activeUserId: state.activeUserId || null,
+      channelNicknames: collectPersistedChannelNicknames(),
+      spaceAssets: collectPersistedSpaceAssets()
+    };
+  }
+
+  function applyProfileStatePayload(payload, opts) {
+    if (!payload || typeof payload !== 'object') return false;
+    const heavyOnly = Boolean(opts && opts.heavyOnly);
+    const pData = payload.userProfile && typeof payload.userProfile === 'object' ? payload.userProfile : null;
+    if (heavyOnly) {
+      let changed = false;
+      if (pData && isValidImageDataUrl(pData.avatarImageUrl) && state.userProfile.avatarType === 'image' && state.userProfile.avatarImageUrl !== pData.avatarImageUrl) {
+        state.userProfile.avatarImageUrl = pData.avatarImageUrl;
+        changed = true;
+      }
+      if (payload.userOverrides && typeof payload.userOverrides === 'object') {
+        for (const [uid, ov] of Object.entries(payload.userOverrides)) {
+          const uRec = state.users.find((u) => u.id === uid);
+          if (uRec && ov && isValidImageDataUrl(ov.avatarImageUrl) && uRec.avatarType === 'image' && uRec.avatarImageUrl !== ov.avatarImageUrl) {
+            uRec.avatarImageUrl = ov.avatarImageUrl;
+            changed = true;
+          }
+        }
+      }
+      if (Array.isArray(payload.registeredUsers)) {
+        for (const ru of payload.registeredUsers) {
+          const uRec = ru && state.users.find((u) => u.id === ru.id);
+          if (uRec && isValidImageDataUrl(ru.avatarImageUrl) && uRec.avatarType === 'image' && uRec.avatarImageUrl !== ru.avatarImageUrl) {
+            uRec.avatarImageUrl = ru.avatarImageUrl;
+            changed = true;
+          }
+        }
+      }
+      if (payload.spaceAssets && typeof payload.spaceAssets === 'object') {
+        for (const srv of state.servers || []) {
+          for (const sp of srv.spaces || []) {
+            const sa = payload.spaceAssets[`space:${sp.id}`];
+            if (sa && isValidImageDataUrl(sa.imageDataUrl) && sp.imageDataUrl !== sa.imageDataUrl) {
+              sp.imageDataUrl = sa.imageDataUrl;
+              sp.iconType = sa.iconType || 'image';
+              changed = true;
+            }
+          }
+          for (const cs of srv.chatSpaces || []) {
+            const sa = payload.spaceAssets[`chatSpace:${cs.id}`];
+            if (sa && isValidImageDataUrl(sa.imageDataUrl) && cs.imageDataUrl !== sa.imageDataUrl) {
+              cs.imageDataUrl = sa.imageDataUrl;
+              cs.iconType = sa.iconType || 'image';
+              changed = true;
+            }
+          }
+        }
+      }
+      if (changed) syncPrimaryUserRecord();
+      return changed;
+    }
+
+    if (pData) {
+      const prevPrefs = Object.assign({}, state.userProfile.prefs || {});
+      const prevVoice = Object.assign({}, state.userProfile.voiceSettings || {});
+      const prevChat = Object.assign({}, state.userProfile.chatSettings || {});
+      Object.assign(state.userProfile, pData);
+      state.userProfile.prefs = Object.assign(prevPrefs, pData.prefs || {});
+      state.userProfile.voiceSettings = Object.assign(prevVoice, pData.voiceSettings || {});
+      state.userProfile.chatSettings = Object.assign(prevChat, pData.chatSettings || {});
+      if (!state.userProfile.initials && state.userProfile.name) {
+        state.userProfile.initials = computeInitials(state.userProfile.name);
+      }
+      if (state.userProfile.defaultModelId && state.aiModelsFlat.some((m) => m.id === state.userProfile.defaultModelId)) {
+        state.activeModelId = state.userProfile.defaultModelId;
+      }
+      if (state.userProfile.defaultEffort) {
+        state.activeEffort = state.userProfile.defaultEffort;
+      }
+    }
+
+    if (payload.userOverrides && typeof payload.userOverrides === 'object') {
+      state._editedUserIds = state._editedUserIds || new Set();
+      for (const [uid, ov] of Object.entries(payload.userOverrides)) {
+        if (!ov || typeof ov !== 'object' || uid === 'u-alexey') continue;
+        const uRec = state.users.find((u) => u.id === uid);
+        if (uRec) {
+          Object.assign(uRec, ov);
+          state._editedUserIds.add(uid);
+        }
+      }
+    }
+
+    if (Array.isArray(payload.registeredUsers)) {
+      for (const ru of payload.registeredUsers) {
+        if (!ru || !ru.id) continue;
+        const existingIdx = state.users.findIndex((u) => u.id === ru.id);
+        const normalized = Object.assign({ status: 'online', isAI: false, _registered: true }, ru, { _registered: true });
+        if (existingIdx >= 0) Object.assign(state.users[existingIdx], normalized);
+        else state.users.push(normalized);
+      }
+    }
+
+    if (payload.activeRoleId && state.roles.some((r) => r.id === payload.activeRoleId)) {
+      state.activeRoleId = payload.activeRoleId;
+    }
+    if (payload.activeUserId === null) {
+      state.activeUserId = null;
+    } else if (payload.activeUserId && state.users.some((u) => u.id === payload.activeUserId)) {
+      state.activeUserId = payload.activeUserId;
+    }
+
+    if (payload.channelNicknames && typeof payload.channelNicknames === 'object') {
+      for (const srv of state.servers || []) {
+        for (const cs of srv.chatSpaces || []) {
+          for (const ch of cs.channels || []) {
+            if (ch && ch.id && payload.channelNicknames[ch.id]) {
+              ch.memberNicknames = Object.assign({}, payload.channelNicknames[ch.id]);
+            }
+          }
+        }
+        for (const ch of srv.channels || []) {
+          if (ch && ch.id && payload.channelNicknames[ch.id]) {
+            ch.memberNicknames = Object.assign({}, payload.channelNicknames[ch.id]);
+          }
+        }
+      }
+    }
+
+    if (payload.spaceAssets && typeof payload.spaceAssets === 'object') {
+      for (const srv of state.servers || []) {
+        for (const sp of srv.spaces || []) {
+          const sa = payload.spaceAssets[`space:${sp.id}`];
+          if (sa && isValidImageDataUrl(sa.imageDataUrl)) {
+            sp.imageDataUrl = sa.imageDataUrl;
+            sp.iconType = sa.iconType || 'image';
+          }
+        }
+        for (const cs of srv.chatSpaces || []) {
+          const sa = payload.spaceAssets[`chatSpace:${cs.id}`];
+          if (sa && isValidImageDataUrl(sa.imageDataUrl)) {
+            cs.imageDataUrl = sa.imageDataUrl;
+            cs.iconType = sa.iconType || 'image';
+          }
+        }
+      }
+    }
+
+    state._profileUpdatedAt = Number(payload.updatedAt) || Date.now();
+    state._profileCustomized = Boolean(payload.customized);
+    state._oauthSeeded = Boolean(payload.oauthSeeded);
+    state._profileHeavyInIdb = Boolean(payload._heavyAssetsInIdb);
+    syncPrimaryUserRecord();
+    return true;
+  }
+
+  async function persistUserAvatar(profile) {
+    if (!profile) return { ok: false, localSaved: false, dbSaved: false };
+    const updatedAt = Date.now();
+    const payload = Object.assign(extractPersistableAvatarFields(profile), { updatedAt });
+    const dbSaved = await saveAssetToIndexedDb('userProfileAvatar', payload);
+    let localSaved = false;
     try {
-      window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, dataUrl);
+      window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(payload));
+      localSaved = true;
+    } catch (_) {
+      try {
+        window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(Object.assign({}, payload, { avatarImageUrl: '', _heavyInIdb: true })));
+        localSaved = true;
+      } catch (__) {}
+    }
+    return { ok: Boolean(dbSaved || localSaved), localSaved, dbSaved };
+  }
+
+  async function persistProfileState(opts) {
+    const cfg = opts || {};
+    if (cfg.markCustomized) state._profileCustomized = true;
+    if (cfg.oauthSeeded) state._oauthSeeded = true;
+    syncPrimaryUserRecord();
+    const updatedAt = Date.now();
+    state._profileUpdatedAt = updatedAt;
+    const payload = buildProfileStatePayload(updatedAt);
+
+    const dbSaved = await saveAssetToIndexedDb('profileStateV1', payload);
+    // Keep legacy avatar mirror synced with matching timestamp
+    const avPayload = Object.assign(extractPersistableAvatarFields(state.userProfile), { updatedAt });
+    await saveAssetToIndexedDb('userProfileAvatar', avPayload);
+    try {
+      window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(avPayload));
+    } catch (_) {
+      try {
+        window.localStorage.setItem(USER_AVATAR_STORAGE_KEY, JSON.stringify(Object.assign({}, avPayload, { avatarImageUrl: '', _heavyInIdb: true })));
+      } catch (__) {}
+    }
+
+    let localSaved = false;
+    state._profileHeavyInIdb = false;
+    try {
+      window.localStorage.setItem(PROFILE_STATE_STORAGE_KEY, JSON.stringify(payload));
+      localSaved = true;
+    } catch (_) {
+      // Fallback: keep all text/settings/nicknames in localStorage while heavy image blobs live in IndexedDB
+      const lightOverrides = {};
+      for (const [uid, ov] of Object.entries(payload.userOverrides || {})) {
+        lightOverrides[uid] = Object.assign({}, ov, { avatarImageUrl: '' });
+      }
+      const lightRegistered = (payload.registeredUsers || []).map((u) => Object.assign({}, u, { avatarImageUrl: '' }));
+      const lightPayload = Object.assign({}, payload, {
+        _heavyAssetsInIdb: true,
+        userProfile: Object.assign({}, payload.userProfile, { avatarImageUrl: '' }),
+        userOverrides: lightOverrides,
+        registeredUsers: lightRegistered,
+        spaceAssets: {}
+      });
+      try {
+        window.localStorage.setItem(PROFILE_STATE_STORAGE_KEY, JSON.stringify(lightPayload));
+        localSaved = true;
+        state._profileHeavyInIdb = true;
+      } catch (__) {}
+    }
+
+    return { ok: Boolean(dbSaved || localSaved), localSaved, dbSaved, updatedAt };
+  }
+
+  async function persistCustomLogo(dataUrl) {
+    const cleanUrl = isValidImageDataUrl(dataUrl) ? dataUrl : null;
+    const updatedAt = Date.now();
+    const envelope = { dataUrl: cleanUrl, updatedAt };
+    state.customLogoDataUrl = cleanUrl;
+    state._customLogoUpdatedAt = updatedAt;
+    state._customLogoExplicit = true;
+    state._customLogoInIdbOnly = false;
+    state._customLogoCompactInLocal = false;
+
+    const dbSaved = await saveAssetToIndexedDb('customLogoV2', envelope);
+    await saveAssetToIndexedDb('customLogoDataUrl', null);
+
+    let localSaved = false;
+    try {
+      window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, JSON.stringify(envelope));
+      localSaved = true;
+    } catch (_) {
+      if (cleanUrl) {
+        const compact = await buildCompactLogoThumbnail(cleanUrl, 256, 0.85);
+        if (compact) {
+          try {
+            window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, JSON.stringify({ dataUrl: compact, updatedAt, compactInLocal: true }));
+            localSaved = true;
+            state._customLogoCompactInLocal = true;
+          } catch (__) {}
+        }
+        if (!localSaved && dbSaved) {
+          try {
+            window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, JSON.stringify({ dataUrl: null, updatedAt, inIdbOnly: true }));
+            state._customLogoInIdbOnly = true;
+          } catch (__) {}
+        }
+      }
+    }
+    return { ok: Boolean(dbSaved || localSaved), localSaved, dbSaved, updatedAt };
+  }
+
+  function deriveHandleFromIdentity(raw, fallback) {
+    const base = String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/@.*$/, '')
+      .replace(/[^a-z0-9._-]+/g, '_')
+      .replace(/^[._-]+|[._-]+$/g, '')
+      .slice(0, 24);
+    if (isUsernameValidFormat(base) && !isUsernameTaken(base, 'u-alexey')) return base;
+    if (base.length >= 2) {
+      for (let i = 1; i <= 99; i++) {
+        const cand = `${base.slice(0, 20)}${i}`;
+        if (isUsernameValidFormat(cand) && !isUsernameTaken(cand, 'u-alexey')) return cand;
+      }
+    }
+    return fallback || 'username1';
+  }
+
+  async function hydrateOAuth2ProxyIdentity() {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+    if (window.location && window.location.protocol === 'file:') return false;
+    let info = null;
+    try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
+      const resp = await fetch('/oauth2/userinfo', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+        signal: controller ? controller.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (!resp || !resp.ok) return false;
+      const ct = (resp.headers && resp.headers.get('content-type')) || '';
+      if (!ct.includes('json')) return false;
+      info = await resp.json();
+    } catch (_) {
+      return false;
+    }
+    if (!info || typeof info !== 'object') return false;
+    const email = typeof info.email === 'string' ? info.email.trim() : '';
+    const prefUser = typeof info.preferredUsername === 'string' ? info.preferredUsername.trim() : '';
+    const rawUser = typeof info.user === 'string' ? info.user.trim() : '';
+    const rawName = typeof info.name === 'string' ? info.name.trim() : '';
+    if (!email && !prefUser && !rawName && !rawUser) return false;
+
+    let changed = false;
+    if (!state._profileCustomized) {
+      const emailLocal = email ? email.split('@')[0] : '';
+      const displayName = rawName || prefUser || emailLocal || rawUser;
+      const handleSeed = prefUser || emailLocal || rawUser;
+      if (displayName && state.userProfile.name !== displayName) {
+        state.userProfile.name = displayName;
+        state.userProfile.initials = computeInitials(displayName);
+        changed = true;
+      }
+      if (handleSeed) {
+        const nextHandle = deriveHandleFromIdentity(handleSeed, state.userProfile.username);
+        if (nextHandle && state.userProfile.username !== nextHandle) {
+          state.userProfile.username = nextHandle;
+          changed = true;
+        }
+      }
+      if (email && state.userProfile.email !== email) {
+        state.userProfile.email = email;
+        changed = true;
+      }
+      if (!state.userProfile.googleVerified) {
+        state.userProfile.googleVerified = true;
+        changed = true;
+      }
+      if (changed) {
+        await persistProfileState({ markCustomized: false, oauthSeeded: true });
+      }
+    } else if (email && (!state.userProfile.email || state.userProfile.email === 'alexey.volkov@laconio.gg')) {
+      state.userProfile.email = email;
+      state.userProfile.googleVerified = true;
+      changed = true;
+      await persistProfileState({ markCustomized: true });
+    }
+    return changed;
+  }
+
+  async function hydrateAsyncAssetsAndIdentity() {
+    let updated = false;
+
+    // 1. Hydrate custom top-left logo with strict updatedAt comparison (respecting explicit resets!)
+    const dbLogoV2 = await loadAssetFromIndexedDb('customLogoV2');
+    if (dbLogoV2 && typeof dbLogoV2 === 'object') {
+      const dbTs = Number(dbLogoV2.updatedAt) || 0;
+      const localTs = Number(state._customLogoUpdatedAt) || 0;
+      const dbUrl = isValidImageDataUrl(dbLogoV2.dataUrl) ? dbLogoV2.dataUrl : null;
+      if (
+        dbTs > localTs ||
+        (dbTs === localTs && (state._customLogoInIdbOnly || state._customLogoCompactInLocal) && dbUrl && dbUrl !== state.customLogoDataUrl)
+      ) {
+        state.customLogoDataUrl = dbUrl;
+        state._customLogoUpdatedAt = dbTs;
+        state._customLogoExplicit = true;
+        state._customLogoInIdbOnly = false;
+        state._customLogoCompactInLocal = false;
+        updated = true;
+      }
+    } else if (!state._customLogoExplicit) {
+      const legacyLogo = await loadAssetFromIndexedDb('customLogoDataUrl');
+      if (isValidImageDataUrl(legacyLogo) && legacyLogo !== state.customLogoDataUrl) {
+        state.customLogoDataUrl = legacyLogo;
+        state._customLogoUpdatedAt = 1;
+        state._customLogoExplicit = true;
+        updated = true;
+      }
+    }
+
+    // 2. Hydrate full profile state from IndexedDB using updatedAt comparison
+    const dbProfileState = await loadAssetFromIndexedDb('profileStateV1');
+    if (dbProfileState && typeof dbProfileState === 'object') {
+      const dbTs = Number(dbProfileState.updatedAt) || 0;
+      const localTs = Number(state._profileUpdatedAt) || 0;
+      if (dbTs > localTs) {
+        if (applyProfileStatePayload(dbProfileState)) updated = true;
+      } else if (dbTs === localTs && state._profileHeavyInIdb) {
+        if (applyProfileStatePayload(dbProfileState, { heavyOnly: true })) updated = true;
+      }
+    } else if (!state._profileUpdatedAt) {
+      const dbAv = await loadAssetFromIndexedDb('userProfileAvatar');
+      const localAv = loadUserAvatarFromLocalStorage();
+      const dbAvTs = (dbAv && Number(dbAv.updatedAt)) || 0;
+      const localAvTs = (localAv && Number(localAv.updatedAt)) || 0;
+      if (
+        dbAv &&
+        typeof dbAv === 'object' &&
+        (dbAvTs > localAvTs || (!localAv && isValidImageDataUrl(dbAv.avatarImageUrl)) || (localAv && localAv._heavyInIdb && isValidImageDataUrl(dbAv.avatarImageUrl)))
+      ) {
+        Object.assign(state.userProfile, extractPersistableAvatarFields(dbAv));
+        syncPrimaryUserRecord();
+        updated = true;
+      }
+    }
+
+    // 3. Optional Google / oauth2-proxy identity auto-hydration (never overrides user-saved nickname/profile)
+    const oauthChanged = await hydrateOAuth2ProxyIdentity();
+    if (oauthChanged) updated = true;
+
+    if (updated) {
+      applyUserAppearanceAndLocale();
+      renderAll();
+    }
+  }
+
+  function collectAllRegionalPrefs() {
+    const out = {};
+    try {
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith(USER_PREFS_STORAGE_PREFIX) && k.endsWith(USER_PREFS_STORAGE_SUFFIX)) {
+          const uid = k.slice(USER_PREFS_STORAGE_PREFIX.length, k.length - USER_PREFS_STORAGE_SUFFIX.length);
+          const raw = window.localStorage.getItem(k);
+          if (uid && raw) {
+            try { out[uid] = sanitizeUserPrefs(JSON.parse(raw)); } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    const curUid = typeof getCurrentSimUser === 'function' ? getCurrentSimUser().id : 'u-alexey';
+    if (!out[curUid]) out[curUid] = getActiveUserPrefs();
+    return out;
+  }
+
+  function exportWorkspaceProfileSnapshot() {
+    const srv = getActiveServer();
+    const snapshot = {
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      app: 'CRM Laconio',
+      theme: state.theme,
+      customLogoDataUrl: state.customLogoDataUrl || null,
+      profileState: buildProfileStatePayload(Date.now()),
+      regionalPrefs: collectAllRegionalPrefs(),
+      server: srv
+    };
+    const payload = JSON.stringify(snapshot, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const slug = (state.userProfile.username || srv.shortName || 'laconio').toLowerCase().replace(/[^a-z0-9._-]+/gi, '-');
+    a.download = `crm-laconio-${slug}-snapshot.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Профиль, логотип и настройки экспортированы (.json)', 'success');
+  }
+
+  async function importWorkspaceProfileSnapshot(file) {
+    if (!file) return false;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object') {
+        showToast('Некорректный JSON-файл снимка', 'warning');
+        return false;
+      }
+      const hasKnownData = Boolean(
+        parsed.profileState ||
+        parsed.userProfile ||
+        Object.prototype.hasOwnProperty.call(parsed, 'customLogoDataUrl') ||
+        parsed.theme ||
+        parsed.regionalPrefs
+      );
+      if (!hasKnownData) {
+        showToast('В файле не найдены данные профиля или логотипа CRM Laconio', 'warning');
+        return false;
+      }
+
+      if (parsed.profileState && typeof parsed.profileState === 'object') {
+        const ps = Object.assign({}, parsed.profileState, { updatedAt: Date.now(), customized: true });
+        applyProfileStatePayload(ps);
+      } else if (parsed.userProfile && typeof parsed.userProfile === 'object') {
+        applyProfileStatePayload({ version: 1, updatedAt: Date.now(), customized: true, userProfile: parsed.userProfile });
+      }
+
+      if (parsed.theme === 'system' || parsed.theme === 'light' || parsed.theme === 'dark') {
+        state.theme = parsed.theme;
+        saveThemePreference(state.theme);
+      }
+
+      if (parsed.regionalPrefs && typeof parsed.regionalPrefs === 'object') {
+        for (const [uid, prefs] of Object.entries(parsed.regionalPrefs)) {
+          if (uid && prefs && typeof prefs === 'object') {
+            saveUserRegionalPrefs(uid, prefs);
+          }
+        }
+      }
+
+      let logoOk = true;
+      if (Object.prototype.hasOwnProperty.call(parsed, 'customLogoDataUrl')) {
+        const logoUrl = isValidImageDataUrl(parsed.customLogoDataUrl) ? parsed.customLogoDataUrl : null;
+        const logoRes = await persistCustomLogo(logoUrl);
+        logoOk = logoRes.ok;
+      }
+
+      const profRes = await persistProfileState({ markCustomized: true });
+      applyUserAppearanceAndLocale();
+      if (state.modal && state.modal.type === 'profile') {
+        const keepTab = state.modal.activeTab || 'profile';
+        openProfileModal(keepTab);
+      }
+      renderAll();
+      if (profRes.ok && logoOk) {
+        showToast('Профиль, логотип и настройки импортированы и сохранены', 'success');
+      } else {
+        showToast('Снимок применён, но браузер ограничил сохранение части данных', 'warning');
+      }
       return true;
     } catch (_) {
-      const compact = await buildCompactLogoThumbnail(dataUrl);
-      if (compact) {
-        try {
-          window.localStorage.setItem(CUSTOM_LOGO_STORAGE_KEY, compact);
-          return true;
-        } catch (_) {}
-      }
+      showToast('Не удалось прочитать файл снимка (.json)', 'warning');
       return false;
     }
   }
 
-  async function hydrateCustomLogoFromDb() {
-    let updated = false;
-    const dbLogo = await loadAssetFromIndexedDb('customLogoDataUrl');
-    if (typeof dbLogo === 'string' && dbLogo.startsWith('data:image/') && dbLogo !== state.customLogoDataUrl) {
-      state.customLogoDataUrl = dbLogo;
-      updated = true;
-    }
-    const dbAv = await loadAssetFromIndexedDb('userProfileAvatar');
-    const localAv = loadUserAvatarFromLocalStorage();
-    if (dbAv && typeof dbAv === 'object' && (!localAv || (dbAv.avatarImageUrl && dbAv.avatarImageUrl !== localAv.avatarImageUrl))) {
-      Object.assign(state.userProfile, dbAv);
-      updated = true;
-    }
-    if (updated) renderAll();
-  }
+  const initialCustomLogoEnv = readCustomLogoEnvelopeFromLocalStorage();
+  const initialSavedProfileState = readProfileStateFromLocalStorage();
+  const initialLegacyAvatar = initialSavedProfileState ? null : loadUserAvatarFromLocalStorage();
 
   const state = {
     workspace: JSON.parse(JSON.stringify(RAW.workspace || { name: 'CRM Laconio' })),
@@ -443,9 +1148,18 @@
           }
         )
       ),
-      loadUserAvatarFromLocalStorage() || {}
+      initialLegacyAvatar ? extractPersistableAvatarFields(initialLegacyAvatar) : {}
     ),
-    customLogoDataUrl: readCustomLogoFromLocalStorage(),
+    customLogoDataUrl: initialCustomLogoEnv.dataUrl,
+    _customLogoUpdatedAt: initialCustomLogoEnv.updatedAt,
+    _customLogoExplicit: initialCustomLogoEnv.explicit,
+    _customLogoInIdbOnly: initialCustomLogoEnv.inIdbOnly,
+    _customLogoCompactInLocal: initialCustomLogoEnv.compactInLocal,
+    _profileUpdatedAt: 0,
+    _profileCustomized: false,
+    _oauthSeeded: false,
+    _profileHeavyInIdb: false,
+    _editedUserIds: new Set(),
 
     // Theme & Navigation
     theme: loadThemePreference(),
@@ -562,6 +1276,13 @@
     },
     state.userProfile.chatSettings || {}
   );
+
+  // Synchronously hydrate saved full profile, users, nicknames & space logos before first render
+  if (initialSavedProfileState) {
+    applyProfileStatePayload(initialSavedProfileState);
+  } else {
+    syncPrimaryUserRecord();
+  }
 
   // =========================================================================
   // Constants, Icons & Provider SVG Logos
@@ -2210,7 +2931,8 @@
         { action: 'quick-search', icon: 'search', tone: 'slate', label: L('Быстрый поиск...', 'Швидкий пошук...', 'Quick Search...'), kbd: 'Ctrl+K' },
         { action: 'open-settings', icon: 'cog', tone: 'slate', label: L('Настройки профиля...', 'Налаштування профілю...', 'Settings...'), kbd: 'Ctrl+,' },
         { type: 'sep' },
-        { action: 'export-snapshot', icon: 'database', tone: 'amber', label: L('Экспорт данных сервера (.json)', 'Експорт даних сервера (.json)', 'Export Snapshot (.json)') },
+        { action: 'export-snapshot', icon: 'database', tone: 'amber', label: L('Экспорт профиля и данных (.json)', 'Експорт профілю та даних (.json)', 'Export Profile & Snapshot (.json)') },
+        { action: 'import-snapshot', icon: 'folder', tone: 'emerald', label: L('Импорт профиля и данных (.json)', 'Імпорт профілю та даних (.json)', 'Import Profile & Snapshot (.json)') },
         { action: 'reload-app', icon: 'refresh', tone: 'slate', label: L('Перезагрузить приложение', 'Перезавантажити застосунок', 'Reload Workspace'), kbd: 'Ctrl+R' }
       ];
     }
@@ -2318,18 +3040,14 @@
     if (action === 'reload-app') { window.location.reload(); return; }
 
     if (action === 'export-snapshot') {
-      const srv = getActiveServer();
-      const payload = JSON.stringify({ exportedAt: new Date().toISOString(), app: 'CRM Laconio', server: srv }, null, 2);
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${(srv.shortName || 'laconio').toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-snapshot.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast(`Снимок «${srv.shortName}» сохранён (.json)`, 'success');
+      exportWorkspaceProfileSnapshot();
+      renderDesktopMenubar();
+      return;
+    }
+
+    if (action === 'import-snapshot') {
+      const impInp = document.getElementById('workspace-snapshot-import-file');
+      if (impInp) impInp.click();
       renderDesktopMenubar();
       return;
     }
@@ -2535,10 +3253,10 @@
       logoBtn.classList.toggle('has-image', Boolean(state.customLogoDataUrl));
       logoBtn.title = state.customLogoDataUrl
         ? 'Логотип сервера Локония (клик — заменить, ПКМ — меню)'
-        : 'Логотип сервера Локония (нажмите, чтобы загрузить)';
+        : 'Логотип сервера Локония (клик — загрузить свой, ПКМ — меню)';
       logoBtn.innerHTML = state.customLogoDataUrl
         ? `<img src="${esc(state.customLogoDataUrl)}" alt="Laconio Logo" />`
-        : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
+        : DEFAULT_LACONIO_LOGO_SVG;
     }
 
     if (srvDot) srvDot.style.background = srv.color || '#22c55e';
@@ -6242,11 +6960,21 @@
     stopAvatarCameraStream();
     state.pttListening = false;
     const curUser = getCurrentSimUser();
+    const p = state.userProfile;
     const curType = curUser.avatarType || (curUser.avatarImageUrl ? 'image' : curUser.avatarEmojiChar || curUser.avatarEmojiImage ? 'emoji' : 'initials');
     openModal({
       type: 'profile',
       activeTab: initialTab || 'profile',
-      draftColor: curUser.avatarColor || state.userProfile.avatarColor,
+      draftDisplayName: curUser.name || p.name,
+      draftUsername: curUser.username || p.username || 'username1',
+      draftStatus: curUser.id === 'u-alexey' ? (p.status || 'online') : (curUser.status || 'online'),
+      draftDefaultModelId: p.defaultModelId || 'gemini-4-neon',
+      draftPrefAi: Boolean(p.prefs && p.prefs.notifyAiApproval),
+      draftPrefSound: Boolean(p.prefs && p.prefs.notifyChatSound),
+      draftPrefCompact: Boolean(p.prefs && p.prefs.compactCards),
+      draftVoice: Object.assign({}, p.voiceSettings || {}),
+      draftChat: Object.assign({}, p.chatSettings || {}),
+      draftColor: curUser.avatarColor || p.avatarColor,
       draftAvatarTab: curType,
       draftAvatarType: curType,
       draftEmojiChar: curUser.avatarEmojiChar || '🔥',
@@ -6267,6 +6995,101 @@
       draftTheme: state.theme,
       themeDropdownOpen: false
     });
+  }
+
+  function captureActiveProfileModalTabDrafts(opts) {
+    if (!state.modal || state.modal.type !== 'profile') return;
+    const m = state.modal;
+    const bakePendingCrop = Boolean(opts && opts.bakeCrop);
+    const nInp = document.getElementById('prof-name');
+    const uInp = document.getElementById('prof-username');
+    const stEl = document.getElementById('prof-status');
+    const thEl = document.getElementById('prof-theme');
+    const dmEl = document.getElementById('prof-default-model');
+    const pAi = document.getElementById('prof-pref-ai');
+    const pSnd = document.getElementById('prof-pref-sound');
+    const pCmp = document.getElementById('prof-pref-compact');
+    if (nInp) m.draftDisplayName = nInp.value;
+    if (uInp) m.draftUsername = uInp.value;
+    if (stEl) m.draftStatus = stEl.value;
+    if (thEl) m.draftTheme = thEl.value;
+    if (dmEl) m.draftDefaultModelId = dmEl.value;
+    if (pAi) m.draftPrefAi = pAi.checked;
+    if (pSnd) m.draftPrefSound = pSnd.checked;
+    if (pCmp) m.draftPrefCompact = pCmp.checked;
+
+    if (bakePendingCrop && m.draftCropSrc) {
+      const baked = bakeCroppedAvatarToDataUrl();
+      if (baked && isValidImageDataUrl(baked)) {
+        m.draftImageUrl = baked;
+        m.draftCropSrc = null;
+        m.draftAvatarType = 'image';
+      }
+    }
+
+    // Voice tab inputs
+    const inDev = document.getElementById('vs-input-device');
+    const outDev = document.getElementById('vs-output-device');
+    const inVol = document.getElementById('vs-input-vol');
+    const outVol = document.getElementById('vs-output-vol');
+    const sens = document.getElementById('vs-sens-db');
+    const autoS = document.getElementById('vs-auto-sens');
+    const pttD = document.getElementById('vs-ptt-delay');
+    const ns = document.getElementById('vs-noise');
+    const br = document.getElementById('vs-bitrate');
+    const ec = document.getElementById('vs-echo');
+    const agc = document.getElementById('vs-agc');
+    const dc = document.getElementById('vs-confirm-dc');
+    if (inDev || outDev || inVol || ns || ec) {
+      m.draftVoice = Object.assign({}, state.userProfile.voiceSettings || {}, m.draftVoice || {});
+      if (inDev) m.draftVoice.inputDevice = inDev.value;
+      if (outDev) m.draftVoice.outputDevice = outDev.value;
+      if (inVol) m.draftVoice.inputVolume = Number(inVol.value);
+      if (outVol) m.draftVoice.outputVolume = Number(outVol.value);
+      if (sens) m.draftVoice.sensitivityDb = Number(sens.value);
+      if (autoS) m.draftVoice.autoSensitivity = autoS.checked;
+      if (pttD) m.draftVoice.pttDelayMs = Number(pttD.value);
+      if (ns) m.draftVoice.noiseSuppression = ns.value;
+      if (br) m.draftVoice.bitrateKbps = Number(br.value);
+      if (ec) m.draftVoice.echoCancellation = ec.checked;
+      if (agc) m.draftVoice.autoGainControl = agc.checked;
+      if (dc) m.draftVoice.confirmDisconnect = dc.checked;
+    }
+
+    // Chat tab inputs
+    const dens = document.getElementById('cs-density');
+    const notf = document.getElementById('cs-notify');
+    const emb = document.getElementById('cs-embeds');
+    const ent = document.getElementById('cs-enter');
+    const vsnd = document.getElementById('cs-voice-sounds');
+    if (dens || notf || emb || ent || vsnd) {
+      m.draftChat = Object.assign({}, state.userProfile.chatSettings || {}, m.draftChat || {});
+      if (dens) m.draftChat.displayDensity = dens.value;
+      if (notf) m.draftChat.notifyLevel = notf.value;
+      if (emb) m.draftChat.showEmbeds = emb.checked;
+      if (ent) m.draftChat.enterToSend = ent.checked;
+      if (vsnd) m.draftChat.voiceSounds = vsnd.checked;
+    }
+
+    // Appearance tab inputs
+    const fRange = document.getElementById('pref-font-size-range');
+    const langSel = document.getElementById('pref-lang-select');
+    const tzSel = document.getElementById('pref-tz-select');
+    const notifyTz = document.getElementById('pref-notify-tz');
+    const dateFmtSel = document.getElementById('pref-date-format-select');
+    const weekRadio = document.querySelector('input[name="pref-week-start"]:checked');
+    const timeRadio = document.querySelector('input[name="pref-time-format"]:checked');
+    if (fRange || langSel || tzSel || dateFmtSel) {
+      const cur = Object.assign({}, m.draftAppearance || {}, getActiveUserPrefs());
+      if (fRange) cur.fontSizePx = Number(fRange.value);
+      if (langSel) cur.languageChoice = langSel.value;
+      if (tzSel) cur.timezone = tzSel.value;
+      if (notifyTz) cur.notifyTimezoneChange = notifyTz.checked;
+      if (dateFmtSel) cur.dateFormat = dateFmtSel.value;
+      if (weekRadio) cur.weekStart = weekRadio.value;
+      if (timeRadio) cur.timeFormat = timeRadio.value;
+      m.draftAppearance = cur;
+    }
   }
   function openNewServerModal() { openModal({ type: 'new-server', draftColor: '#3b82f6' }); }
   function openNewBranchModal(spaceId, folderId) { openModal({ type: 'new-branch', spaceId, folderId: folderId || null }); }
@@ -6483,6 +7306,7 @@
 
   async function startAvatarCamera() {
     if (!state.modal || state.modal.type !== 'profile') return;
+    captureActiveProfileModalTabDrafts();
     stopAvatarCameraStream();
     state.modal.cameraError = '';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -6519,6 +7343,7 @@
 
   function captureAvatarFromCamera() {
     if (!state.modal || state.modal.type !== 'profile') return;
+    captureActiveProfileModalTabDrafts();
     const vid = document.getElementById('prof-camera-video');
     if (!vid || !vid.videoWidth || !vid.videoHeight) {
       showToast('Камера ещё инициализируется', 'warning');
@@ -6635,7 +7460,13 @@
     ctx.fillRect(0, 0, outSize, outSize);
     ctx.drawImage(imgEl, drawX, drawY, outW, outH);
     ctx.restore();
-    return canvas.toDataURL('image/png');
+    let out = canvas.toDataURL('image/png');
+    if (out.length > 420000) {
+      const webp = canvas.toDataURL('image/webp', 0.9);
+      if (webp && webp.startsWith('data:image/webp') && webp.length < out.length) out = webp;
+      else out = canvas.toDataURL('image/jpeg', 0.88);
+    }
+    return out;
   }
 
   function closeModal() {
@@ -7764,8 +8595,8 @@
 
   function renderProfileModalHtml(root) {
     const p = state.userProfile;
-    const vs = p.voiceSettings;
-    const cs = p.chatSettings;
+    const vs = (state.modal && state.modal.draftVoice) || p.voiceSettings;
+    const cs = (state.modal && state.modal.draftChat) || p.chatSettings;
     const curUser = getCurrentSimUser();
     const activeTab = (state.modal && state.modal.activeTab) || 'profile';
     const draftColor = (state.modal && state.modal.draftColor) || p.avatarColor;
@@ -7774,6 +8605,11 @@
     if (activeTab === 'profile') {
       const draftUname = state.modal.draftUsername !== undefined ? state.modal.draftUsername : curUser.username || p.username || 'username1';
       const draftDispName = state.modal.draftDisplayName !== undefined ? state.modal.draftDisplayName : curUser.name || p.name;
+      const draftStatus = state.modal.draftStatus !== undefined ? state.modal.draftStatus : (curUser.id === 'u-alexey' ? p.status : curUser.status) || 'online';
+      const draftDefModel = state.modal.draftDefaultModelId !== undefined ? state.modal.draftDefaultModelId : p.defaultModelId;
+      const draftPrefAi = state.modal.draftPrefAi !== undefined ? state.modal.draftPrefAi : Boolean(p.prefs && p.prefs.notifyAiApproval);
+      const draftPrefSound = state.modal.draftPrefSound !== undefined ? state.modal.draftPrefSound : Boolean(p.prefs && p.prefs.notifyChatSound);
+      const draftPrefCompact = state.modal.draftPrefCompact !== undefined ? state.modal.draftPrefCompact : Boolean(p.prefs && p.prefs.compactCards);
       const validFmt = isUsernameValidFormat(draftUname);
       const taken = validFmt && isUsernameTaken(draftUname, curUser.id);
       const unameStatusHtml = !validFmt
@@ -7833,7 +8669,7 @@
           <div style="display:flex;flex-direction:column;gap:9px">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-sm btn-primary" id="prof-avatar-upload-btn">${colorIconSvg('folder', 13, 'amber')} <span>Выбрать файл / логотип</span></button>
-              <input id="prof-avatar-file" type="file" accept="image/*" class="hidden" />
+              <input id="prof-avatar-file" type="file" accept="image/*,.svg,.ico,.webp" class="hidden" />
               ${m.draftCropSrc ? `<button type="button" class="btn btn-sm btn-success-soft" id="prof-apply-crop-btn">✓ Применить кадр</button>` : ''}
               ${m.draftCropSrc ? `<button type="button" class="btn btn-xs btn-ghost" id="prof-reset-crop-btn">↺ Сбросить масштаб</button>` : ''}
               ${m.draftImageUrl || m.draftCropSrc ? `<button type="button" class="btn btn-xs" style="color:var(--cu-red-text)" id="prof-clear-avatar-img-btn">Удалить фото</button>` : ''}
@@ -7914,7 +8750,7 @@
           </div>
         </div>
         <div class="form-grid-2">
-          <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+          <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${draftStatus === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
           <div class="form-field">
             <label for="prof-theme-btn">Тема интерфейса</label>
             ${(() => {
@@ -7945,11 +8781,18 @@
           <div style="display:flex;align-items:center;gap:9px">${iconSvg('google', 16)}<div><div style="font-weight:600;color:var(--text-primary)">Google-аккаунт (Antigravity Widget)</div><div style="font-size:11.5px;color:${p.googleVerified ? 'var(--cu-green-text)' : 'var(--text-muted)'}">${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}</div></div></div>
           <button type="button" class="btn btn-xs ${p.googleVerified ? '' : 'btn-primary'}" id="profile-toggle-google-btn">${p.googleVerified ? 'Отключить' : 'Подтвердить'}</button>
         </div>
-        <div class="form-field"><label for="prof-default-model">ИИ-модель по умолчанию</label><select id="prof-default-model" class="form-select">${state.aiModelsFlat.map((m) => `<option value="${esc(m.id)}" ${p.defaultModelId === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+        <div class="form-field"><label for="prof-default-model">ИИ-модель по умолчанию</label><select id="prof-default-model" class="form-select">${state.aiModelsFlat.map((m) => `<option value="${esc(m.id)}" ${draftDefModel === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
         <div style="display:flex;flex-direction:column;gap:6px">
-          <label class="pref-toggle-row"><span>Уведомления о задачах ИИ на проверке</span><input id="prof-pref-ai" type="checkbox" ${p.prefs.notifyAiApproval ? 'checked' : ''} /></label>
-          <label class="pref-toggle-row"><span>Звук сообщений в командном чате</span><input id="prof-pref-sound" type="checkbox" ${p.prefs.notifyChatSound ? 'checked' : ''} /></label>
-          <label class="pref-toggle-row"><span>Компактные карточки на доске</span><input id="prof-pref-compact" type="checkbox" ${p.prefs.compactCards ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Уведомления о задачах ИИ на проверке</span><input id="prof-pref-ai" type="checkbox" ${draftPrefAi ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Звук сообщений в командном чате</span><input id="prof-pref-sound" type="checkbox" ${draftPrefSound ? 'checked' : ''} /></label>
+          <label class="pref-toggle-row"><span>Компактные карточки на доске</span><input id="prof-pref-compact" type="checkbox" ${draftPrefCompact ? 'checked' : ''} /></label>
+        </div>
+        <div class="cu-private-toggle-bar" style="margin-top:4px">
+          <div style="display:flex;align-items:center;gap:9px">${colorIconSvg('database', 15, 'amber')}<div><div style="font-weight:600;color:var(--text-primary)">Резервная копия профиля и логотипа</div><div style="font-size:11.5px;color:var(--text-muted)">Перенос никнейма, аватара, логотипа и настроек между браузерами (.json)</div></div></div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <button type="button" class="btn btn-xs" id="prof-export-snapshot-btn">Экспорт</button>
+            <button type="button" class="btn btn-xs btn-primary" id="prof-import-snapshot-btn">Импорт</button>
+          </div>
         </div>
       `;
     } else if (activeTab === 'voice') {
@@ -8644,11 +9487,10 @@
           label: 'Сбросить по умолчанию',
           danger: true,
           disabled: !state.customLogoDataUrl,
-          onClick: () => {
-            state.customLogoDataUrl = null;
-            persistCustomLogo(null);
+          onClick: async () => {
+            const res = await persistCustomLogo(null);
             renderTopbar();
-            showToast('Логотип сброшен по умолчанию', 'info');
+            showToast(res.ok ? 'Логотип сброшен на фирменный Laconio' : 'Логотип сброшен (хранилище браузера недоступно)', res.ok ? 'info' : 'warning');
           }
         }
       ]);
@@ -9901,10 +10743,7 @@
         if (afkCh) state.modal.draftAfkCh = afkCh.value;
         if (sysCh) state.modal.draftSystemCh = sysCh.value;
       } else if (state.modal.type === 'profile') {
-        const nInp = document.getElementById('prof-name');
-        const uInp = document.getElementById('prof-username');
-        if (nInp) state.modal.draftDisplayName = nInp.value;
-        if (uInp) state.modal.draftUsername = uInp.value;
+        captureActiveProfileModalTabDrafts();
       }
     };
     const spTabBtn = target.closest('[data-sp-icon-tab]');
@@ -10029,6 +10868,7 @@
     // Embedded Antigravity Widget Logout / Quick Cmds
     if (target.closest('#ag-google-logout-btn')) {
       state.userProfile.googleVerified = false;
+      persistProfileState({ markCustomized: true });
       showToast('Вы вышли из Google-сессии встроенного Antigravity', 'info');
       renderRightPanel();
       return;
@@ -10061,10 +10901,7 @@
         if (lInp) state.modal.draftLetter = lInp.value;
         if (dInp) state.modal.draftDesc = dInp.value;
       } else if (state.modal.type === 'profile') {
-        const nInp = document.getElementById('prof-name');
-        const uInp = document.getElementById('prof-username');
-        if (nInp) state.modal.draftDisplayName = nInp.value;
-        if (uInp) state.modal.draftUsername = uInp.value;
+        captureActiveProfileModalTabDrafts();
       }
       state.modal.draftColor = swatchBtn.dataset.pickSwatch;
       renderModal();
@@ -10086,6 +10923,7 @@
     // Profile & Audio Settings Modal Controls
     const settingsTabBtn = target.closest('[data-settings-tab]');
     if (settingsTabBtn && state.modal && state.modal.type === 'profile') {
+      captureActiveProfileModalTabDrafts({ bakeCrop: true });
       stopMicTest();
       stopAvatarCameraStream();
       state.modal.cameraActive = false;
@@ -10098,8 +10936,9 @@
     if (fontPresetBtn && state.modal && state.modal.type === 'profile') {
       const uid = getCurrentSimUser().id;
       const next = Object.assign({}, getActiveUserPrefs(), { fontSizePx: Number(fontPresetBtn.dataset.setFontSize) });
-      saveUserRegionalPrefs(uid, next);
-      applyUserAppearanceAndLocale(next);
+      const saved = saveUserRegionalPrefs(uid, next);
+      state.modal.draftAppearance = Object.assign({}, saved);
+      applyUserAppearanceAndLocale(saved);
       renderModal();
       return;
     }
@@ -10107,16 +10946,18 @@
     if (scalePresetBtn && state.modal && state.modal.type === 'profile') {
       const uid = getCurrentSimUser().id;
       const next = Object.assign({}, getActiveUserPrefs(), { uiScale: Number(scalePresetBtn.dataset.setUiScale) });
-      saveUserRegionalPrefs(uid, next);
-      applyUserAppearanceAndLocale(next);
+      const saved = saveUserRegionalPrefs(uid, next);
+      state.modal.draftAppearance = Object.assign({}, saved);
+      applyUserAppearanceAndLocale(saved);
       renderModal();
       return;
     }
     if (target.closest('#pref-reset-scale-btn') && state.modal && state.modal.type === 'profile') {
       const uid = getCurrentSimUser().id;
       const next = Object.assign({}, getActiveUserPrefs(), { fontSizePx: 13.5, uiScale: 1.0 });
-      saveUserRegionalPrefs(uid, next);
-      applyUserAppearanceAndLocale(next);
+      const saved = saveUserRegionalPrefs(uid, next);
+      state.modal.draftAppearance = Object.assign({}, saved);
+      applyUserAppearanceAndLocale(saved);
       renderModal();
       showToast(t('toast.regionalApplied'), 'info');
       return;
@@ -10132,8 +10973,9 @@
         dateFormat: sysDef.dateFormat,
         weekStart: sysDef.weekStart
       });
-      saveUserRegionalPrefs(uid, next);
-      applyUserAppearanceAndLocale(next);
+      const saved = saveUserRegionalPrefs(uid, next);
+      state.modal.draftAppearance = Object.assign({}, saved);
+      applyUserAppearanceAndLocale(saved);
       renderAll();
       renderModal();
       showToast(t('toast.tzDetected'), 'success');
@@ -10206,6 +11048,7 @@
       return;
     }
     if (target.closest('#prof-cam-stop-btn') && state.modal && state.modal.type === 'profile') {
+      captureActiveProfileModalTabDrafts();
       stopAvatarCameraStream();
       state.modal.cameraActive = false;
       renderModal();
@@ -10221,6 +11064,7 @@
       return;
     }
     if (target.closest('#toggle-mic-test-btn') && state.modal && state.modal.type === 'profile') {
+      captureActiveProfileModalTabDrafts();
       if (state.micTestActive) stopMicTest();
       else startMicTest();
       renderModal();
@@ -10228,18 +11072,32 @@
     }
     const vsModeBtn = target.closest('[data-vs-input-mode]');
     if (vsModeBtn && state.modal && state.modal.type === 'profile') {
+      captureActiveProfileModalTabDrafts();
+      state.modal.draftVoice = Object.assign({}, state.userProfile.voiceSettings, state.modal.draftVoice || {}, { inputMode: vsModeBtn.dataset.vsInputMode });
       state.userProfile.voiceSettings.inputMode = vsModeBtn.dataset.vsInputMode;
       state.pttListening = false;
       renderModal();
       return;
     }
     if (target.closest('#bind-ptt-key-btn') && state.modal && state.modal.type === 'profile') {
+      captureActiveProfileModalTabDrafts();
       state.pttListening = !state.pttListening;
       renderModal();
       return;
     }
+    if (target.closest('#prof-export-snapshot-btn')) {
+      exportWorkspaceProfileSnapshot();
+      return;
+    }
+    if (target.closest('#prof-import-snapshot-btn')) {
+      const impInp = document.getElementById('workspace-snapshot-import-file');
+      if (impInp) impInp.click();
+      return;
+    }
     if (target.closest('#profile-toggle-google-btn')) {
+      captureActiveProfileModalTabDrafts();
       state.userProfile.googleVerified = !state.userProfile.googleVerified;
+      persistProfileState({ markCustomized: true });
       showToast(state.userProfile.googleVerified ? `Google-почта ${state.userProfile.email} подтверждена` : 'Google-аккаунт отключён', state.userProfile.googleVerified ? 'success' : 'info');
       renderModal();
       renderRightPanel();
@@ -10286,10 +11144,7 @@
     const pickProfTheme = target.closest('[data-prof-pick-theme]');
     if (pickProfTheme && state.modal && state.modal.type === 'profile') {
       const nextTheme = pickProfTheme.dataset.profPickTheme;
-      const nInp = document.getElementById('prof-name');
-      const uInp = document.getElementById('prof-username');
-      if (nInp) state.modal.draftDisplayName = nInp.value;
-      if (uInp) state.modal.draftUsername = uInp.value;
+      captureActiveProfileModalTabDrafts();
       state.modal.draftTheme = nextTheme;
       state.modal.themeDropdownOpen = false;
       state.theme = nextTheme;
@@ -10312,6 +11167,7 @@
       state.activeRoleId = roleBtn.dataset.simRole;
       state.activeUserId = null;
       state.openPopover = null;
+      persistProfileState({ markCustomized: false });
       applyUserAppearanceAndLocale(getActiveUserPrefs());
       showToast(`${t('topbar.rolePrefix')} «${tr(getRole(state.activeRoleId).name)}»`, 'info');
       renderAll();
@@ -10323,6 +11179,7 @@
       state.activeUserId = u.id;
       state.activeRoleId = u.roleId;
       state.openPopover = null;
+      persistProfileState({ markCustomized: false });
       applyUserAppearanceAndLocale(loadUserRegionalPrefs(u.id));
       showToast(`Активный пользователь: ${u.name} (@${u.username})`, 'info');
       renderAll();
@@ -10469,8 +11326,7 @@
       return;
     }
     if (target.closest('#prof-random-username-btn') && state.modal && state.modal.type === 'profile') {
-      const nameInp = document.getElementById('prof-name');
-      if (nameInp) state.modal.draftDisplayName = nameInp.value;
+      captureActiveProfileModalTabDrafts();
       state.modal.draftUsername = generateRandomHandle();
       renderModal();
       return;
@@ -10500,6 +11356,7 @@
       const found = findAnyChannel(srv, btn.dataset.nickChannelId);
       if (found && found.channel && found.channel.memberNicknames) {
         delete found.channel.memberNicknames[btn.dataset.nickUserId];
+        persistProfileState({ markCustomized: false });
         showToast('Локальный ник в канале сброшен', 'info');
         renderModal();
         renderAll();
@@ -11081,58 +11938,78 @@
 
     if (e.target.id === 'laconio-logo-file') {
       const file = e.target.files && e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = reader.result;
-          if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
-            state.customLogoDataUrl = dataUrl;
-            persistCustomLogo(dataUrl);
-            renderTopbar();
-            showToast('Логотип CRM Laconio сохранён', 'success');
-          }
-        };
-        reader.readAsDataURL(file);
-      }
       e.target.value = '';
+      if (file) {
+        (async () => {
+          const norm = await normalizeUploadedImageFile(file, { maxSide: 512, compress: true, maxChars: 350000 });
+          if (!norm.ok) {
+            showToast(norm.reason || 'Не удалось загрузить логотип', 'warning');
+            return;
+          }
+          const saveRes = await persistCustomLogo(norm.dataUrl);
+          renderTopbar();
+          if (saveRes.ok) {
+            showToast('Логотип CRM Laconio сохранён', 'success');
+          } else {
+            showToast('Логотип показан, но браузер заблокировал сохранение в хранилище', 'warning');
+          }
+        })();
+      }
+      return;
+    }
+
+    if (e.target.id === 'workspace-snapshot-import-file') {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (file) {
+        importWorkspaceProfileSnapshot(file);
+      }
       return;
     }
 
     if ((e.target.id === 'sp-img-file-input' || e.target.id === 'cs-img-file-input') && state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space')) {
       const file = e.target.files && e.target.files[0];
+      e.target.value = '';
       if (file) {
-        const reader = new FileReader();
-        reader.onload = () => { state.modal.draftImageUrl = reader.result; state.modal.draftIconTab = 'image'; renderModal(); };
-        reader.readAsDataURL(file);
+        (async () => {
+          const norm = await normalizeUploadedImageFile(file, { maxSide: 256, compress: true, maxChars: 180000 });
+          if (!norm.ok) {
+            showToast(norm.reason || 'Не удалось загрузить изображение', 'warning');
+            return;
+          }
+          if (state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space')) {
+            state.modal.draftImageUrl = norm.dataUrl;
+            state.modal.draftIconTab = 'image';
+            renderModal();
+          }
+        })();
       }
       return;
     }
     if ((e.target.id === 'prof-avatar-file' || e.target.id === 'prof-camera-native-file') && state.modal && state.modal.type === 'profile') {
       const file = e.target.files && e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = reader.result;
-          if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
-            const nInp = document.getElementById('prof-name');
-            const uInp = document.getElementById('prof-username');
-            if (nInp) state.modal.draftDisplayName = nInp.value;
-            if (uInp) state.modal.draftUsername = uInp.value;
-            stopAvatarCameraStream();
-            state.modal.cameraActive = false;
-            state.modal.draftCropSrc = dataUrl;
-            state.modal.cropPanX = 0;
-            state.modal.cropPanY = 0;
-            state.modal.cropZoom = 1;
-            state.modal.draftAvatarTab = 'image';
-            state.modal.draftAvatarType = 'image';
-            renderModal();
-            initAvatarCropperLayout();
-          }
-        };
-        reader.readAsDataURL(file);
-      }
       e.target.value = '';
+      if (file) {
+        captureActiveProfileModalTabDrafts();
+        (async () => {
+          const norm = await normalizeUploadedImageFile(file, { maxSide: 1024, compress: false });
+          if (!norm.ok) {
+            showToast(norm.reason || 'Не удалось загрузить файл аватара', 'warning');
+            return;
+          }
+          if (!state.modal || state.modal.type !== 'profile') return;
+          stopAvatarCameraStream();
+          state.modal.cameraActive = false;
+          state.modal.draftCropSrc = norm.dataUrl;
+          state.modal.cropPanX = 0;
+          state.modal.cropPanY = 0;
+          state.modal.cropZoom = 1;
+          state.modal.draftAvatarTab = 'image';
+          state.modal.draftAvatarType = 'image';
+          renderModal();
+          initAvatarCropperLayout();
+        })();
+      }
       return;
     }
     if (e.target.matches('[data-toggle-role-perm]') && state.modal && (state.modal.type === 'roles-studio' || state.modal.type === 'chat-space')) {
@@ -11176,12 +12053,16 @@
     }
 
     if (e.target.id === 'vs-auto-sens' && state.modal && state.modal.type === 'profile') {
+      captureActiveProfileModalTabDrafts();
       state.userProfile.voiceSettings.autoSensitivity = e.target.checked;
+      if (state.modal.draftVoice) state.modal.draftVoice.autoSensitivity = e.target.checked;
       renderModal();
       return;
     }
     if (e.target.id === 'cs-density' && state.modal && state.modal.type === 'profile') {
+      captureActiveProfileModalTabDrafts();
       state.userProfile.chatSettings.displayDensity = e.target.value;
+      if (state.modal.draftChat) state.modal.draftChat.displayDensity = e.target.value;
       renderMainCanvas();
       return;
     }
@@ -11204,6 +12085,7 @@
       else if (e.target.name === 'pref-week-start') cur.weekStart = e.target.value;
       else if (e.target.name === 'pref-time-format') cur.timeFormat = e.target.value;
       const saved = saveUserRegionalPrefs(uid, cur);
+      state.modal.draftAppearance = Object.assign({}, saved);
       applyUserAppearanceAndLocale(saved);
       const modalBody = document.querySelector('#modal-root .modal-body');
       const prevScroll = modalBody ? modalBody.scrollTop : 0;
@@ -11266,10 +12148,7 @@
       return;
     }
     if (e.target.id === 'prof-custom-color' && state.modal && state.modal.type === 'profile') {
-      const nInp = document.getElementById('prof-name');
-      const uInp = document.getElementById('prof-username');
-      if (nInp) state.modal.draftDisplayName = nInp.value;
-      if (uInp) state.modal.draftUsername = uInp.value;
+      captureActiveProfileModalTabDrafts();
       state.modal.draftColor = e.target.value;
       renderModal();
       return;
@@ -11365,8 +12244,9 @@
       const uid = getCurrentSimUser().id;
       const val = Number(e.target.value);
       const next = Object.assign({}, getActiveUserPrefs(), { fontSizePx: val });
-      saveUserRegionalPrefs(uid, next);
-      applyUserAppearanceAndLocale(next);
+      const saved = saveUserRegionalPrefs(uid, next);
+      state.modal.draftAppearance = Object.assign({}, saved);
+      applyUserAppearanceAndLocale(saved);
       const valEl = document.getElementById('pref-font-size-val');
       if (valEl) valEl.textContent = `${next.fontSizePx}px`;
       document.querySelectorAll('[data-set-font-size]').forEach((btn) => {
@@ -11376,24 +12256,28 @@
     }
     if (e.target.id === 'vs-input-vol') {
       state.userProfile.voiceSettings.inputVolume = Number(e.target.value);
+      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.inputVolume = Number(e.target.value);
       const lbl = document.getElementById('vs-input-vol-val');
       if (lbl) lbl.textContent = `${e.target.value}%`;
       return;
     }
     if (e.target.id === 'vs-output-vol') {
       state.userProfile.voiceSettings.outputVolume = Number(e.target.value);
+      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.outputVolume = Number(e.target.value);
       const lbl = document.getElementById('vs-output-vol-val');
       if (lbl) lbl.textContent = `${e.target.value}%`;
       return;
     }
     if (e.target.id === 'vs-ptt-delay') {
       state.userProfile.voiceSettings.pttDelayMs = Number(e.target.value);
+      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.pttDelayMs = Number(e.target.value);
       const lbl = document.getElementById('vs-ptt-delay-val');
       if (lbl) lbl.textContent = `${e.target.value} мс`;
       return;
     }
     if (e.target.id === 'vs-sens-db') {
       state.userProfile.voiceSettings.sensitivityDb = Number(e.target.value);
+      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.sensitivityDb = Number(e.target.value);
       const lbl = document.getElementById('vs-sens-db-val');
       if (lbl) lbl.textContent = `${e.target.value} dB`;
       return;
@@ -11439,6 +12323,7 @@
       setTimeout(() => {
         state.googleAuthLoading = false;
         state.userProfile.googleVerified = true;
+        persistProfileState({ markCustomized: true });
         showToast(`Google-почта ${state.userProfile.email} подтверждена — Antigravity Widget открыт`, 'success');
         renderRightPanel();
       }, 600);
@@ -11472,6 +12357,7 @@
         state.activeRoleId = roleId;
         applyUserAppearanceAndLocale(newUserDefaults);
       }
+      persistProfileState({ markCustomized: false });
       closeModal();
       renderAll();
       showToast(`Зарегистрирован ${newUser.name} (@${newUser.username})`, 'success');
@@ -11497,6 +12383,7 @@
           appendChatAuditLog(found.chatSpace, 'voice', `#${found.channel.name}`, 'Сброс ника в канале', `Участнику ${getUser(uid).name} сброшен локальный ник в канале #${found.channel.name}.`);
           showToast('Локальный ник сброшен на основной', 'info');
         }
+        persistProfileState({ markCustomized: false });
         renderModal();
         renderAll();
       }
@@ -11505,151 +12392,102 @@
 
     if (e.target.id === 'profile-settings-form') {
       e.preventDefault();
-      const tab = (state.modal && state.modal.activeTab) || 'profile';
-      if (tab === 'profile') {
-        const curUser = getCurrentSimUser();
-        const nameInp = document.getElementById('prof-name');
-        const unameInp = document.getElementById('prof-username');
-        const nameVal = nameInp ? nameInp.value.trim() : '';
-        const unameVal = unameInp ? unameInp.value.trim() : '';
-        if (unameInp) {
-          if (!isUsernameValidFormat(unameVal)) {
-            showToast('Некорректный @юзернейм (2–24 символа: латиница, цифры, . _ -)', 'warning');
-            return;
-          }
-          if (isUsernameTaken(unameVal, curUser.id)) {
-            showToast(`Юзернейм @${unameVal} уже занят`, 'warning');
-            return;
-          }
+      if (!state.modal || state.modal.type !== 'profile') return;
+      captureActiveProfileModalTabDrafts({ bakeCrop: true });
+      const m = state.modal;
+      const curUser = getCurrentSimUser();
+      const nameVal = String(m.draftDisplayName !== undefined ? m.draftDisplayName : curUser.name || '').trim();
+      const unameVal = String(m.draftUsername !== undefined ? m.draftUsername : curUser.username || '').trim();
+
+      if (!isUsernameValidFormat(unameVal)) {
+        m.activeTab = 'profile';
+        renderModal();
+        showToast('Некорректный @юзернейм (2–24 символа: латиница, цифры, . _ -)', 'warning');
+        return;
+      }
+      if (isUsernameTaken(unameVal, curUser.id)) {
+        m.activeTab = 'profile';
+        renderModal();
+        showToast(`Юзернейм @${unameVal} уже занят`, 'warning');
+        return;
+      }
+
+      const finalAvType = m.draftAvatarType || 'initials';
+      const finalAvColor = m.draftColor || curUser.avatarColor || state.userProfile.avatarColor;
+      const finalAvEmojiChar = m.draftEmojiChar || '';
+      const finalAvEmojiImage = m.draftEmojiImage || '';
+      const finalAvImgUrl = finalAvType === 'image' && isValidImageDataUrl(m.draftImageUrl) ? m.draftImageUrl : '';
+
+      if (curUser.id === 'u-alexey') {
+        if (nameVal) {
+          state.userProfile.name = nameVal;
+          state.userProfile.initials = computeInitials(nameVal);
         }
-        if (curUser.id === 'u-alexey') {
-          if (nameVal) { state.userProfile.name = nameVal; state.userProfile.initials = computeInitials(nameVal); }
-          if (unameVal) state.userProfile.username = unameVal;
-          const uRec = state.users.find((u) => u.id === 'u-alexey');
-          if (uRec) {
-            if (nameVal) { uRec.name = nameVal; uRec.initials = computeInitials(nameVal); }
-            if (unameVal) uRec.username = unameVal;
+        if (unameVal) state.userProfile.username = unameVal;
+        state.userProfile.avatarColor = finalAvColor;
+        state.userProfile.avatarType = finalAvType;
+        state.userProfile.avatarEmojiChar = finalAvEmojiChar;
+        state.userProfile.avatarEmojiImage = finalAvEmojiImage;
+        state.userProfile.avatarImageUrl = finalAvImgUrl;
+        if (m.draftStatus) state.userProfile.status = m.draftStatus;
+        syncPrimaryUserRecord();
+      } else {
+        const uRec = state.users.find((u) => u.id === curUser.id);
+        if (uRec) {
+          if (nameVal) {
+            uRec.name = nameVal;
+            uRec.initials = computeInitials(nameVal);
           }
-          state.userProfile.avatarColor = (state.modal && state.modal.draftColor) || state.userProfile.avatarColor;
-          if (state.modal && state.modal.draftCropSrc) {
-            state.modal.draftImageUrl = bakeCroppedAvatarToDataUrl() || state.modal.draftCropSrc;
-            state.modal.draftCropSrc = null;
-          }
-          const finalAvType = (state.modal && state.modal.draftAvatarType) || 'initials';
-          state.userProfile.avatarType = finalAvType;
-          state.userProfile.avatarEmojiChar = (state.modal && state.modal.draftEmojiChar) || '';
-          state.userProfile.avatarEmojiImage = (state.modal && state.modal.draftEmojiImage) || '';
-          state.userProfile.avatarImageUrl = finalAvType === 'image' && state.modal ? state.modal.draftImageUrl || '' : '';
-          if (uRec) {
-            uRec.avatarColor = state.userProfile.avatarColor;
-            uRec.avatarType = state.userProfile.avatarType;
-            uRec.avatarEmojiChar = state.userProfile.avatarEmojiChar;
-            uRec.avatarEmojiImage = state.userProfile.avatarEmojiImage;
-            uRec.avatarImageUrl = state.userProfile.avatarImageUrl;
-          }
-          persistUserAvatar(state.userProfile);
-        } else {
-          const uRec = state.users.find((u) => u.id === curUser.id);
-          if (uRec) {
-            if (nameVal) { uRec.name = nameVal; uRec.initials = computeInitials(nameVal); }
-            if (unameVal) uRec.username = unameVal;
-            uRec.avatarColor = (state.modal && state.modal.draftColor) || uRec.avatarColor;
-            if (state.modal && state.modal.draftCropSrc) {
-              state.modal.draftImageUrl = bakeCroppedAvatarToDataUrl() || state.modal.draftCropSrc;
-              state.modal.draftCropSrc = null;
-            }
-            const finalAvType = (state.modal && state.modal.draftAvatarType) || 'initials';
-            uRec.avatarType = finalAvType;
-            uRec.avatarEmojiChar = (state.modal && state.modal.draftEmojiChar) || '';
-            uRec.avatarEmojiImage = (state.modal && state.modal.draftEmojiImage) || '';
-            uRec.avatarImageUrl = finalAvType === 'image' && state.modal ? state.modal.draftImageUrl || '' : '';
-          }
+          if (unameVal) uRec.username = unameVal;
+          if (m.draftStatus) uRec.status = m.draftStatus;
+          uRec.avatarColor = finalAvColor;
+          uRec.avatarType = finalAvType;
+          uRec.avatarEmojiChar = finalAvEmojiChar;
+          uRec.avatarEmojiImage = finalAvEmojiImage;
+          uRec.avatarImageUrl = finalAvImgUrl;
+          state._editedUserIds = state._editedUserIds || new Set();
+          state._editedUserIds.add(curUser.id);
         }
-        const stEl = document.getElementById('prof-status');
-        if (stEl) state.userProfile.status = stEl.value;
-        const thEl = document.getElementById('prof-theme');
-        if (thEl) {
-          state.theme = thEl.value;
-          saveThemePreference(state.theme);
+      }
+
+      if (m.draftTheme) {
+        state.theme = m.draftTheme;
+        saveThemePreference(state.theme);
+      }
+      if (m.draftDefaultModelId) {
+        state.userProfile.defaultModelId = m.draftDefaultModelId;
+        state.activeModelId = m.draftDefaultModelId;
+        const mObj = state.aiModelsFlat.find((x) => x.id === m.draftDefaultModelId);
+        if (mObj) {
+          state.activeEffort = mObj.defaultEffort;
+          state.userProfile.defaultEffort = mObj.defaultEffort;
         }
-        const dmEl = document.getElementById('prof-default-model');
-        if (dmEl) {
-          state.userProfile.defaultModelId = dmEl.value;
-          state.activeModelId = dmEl.value;
-          const mObj = state.aiModelsFlat.find((m) => m.id === dmEl.value);
-          if (mObj) state.activeEffort = mObj.defaultEffort;
-        }
-        const pAi = document.getElementById('prof-pref-ai');
-        const pSnd = document.getElementById('prof-pref-sound');
-        const pCmp = document.getElementById('prof-pref-compact');
-        if (pAi) state.userProfile.prefs.notifyAiApproval = pAi.checked;
-        if (pSnd) state.userProfile.prefs.notifyChatSound = pSnd.checked;
-        if (pCmp) state.userProfile.prefs.compactCards = pCmp.checked;
-      } else if (tab === 'appearance') {
-        const uid = getCurrentSimUser().id;
-        const cur = Object.assign({}, getActiveUserPrefs());
-        const fRange = document.getElementById('pref-font-size-range');
-        const langSel = document.getElementById('pref-lang-select');
-        const tzSel = document.getElementById('pref-tz-select');
-        const notifyTz = document.getElementById('pref-notify-tz');
-        const dateFmtSel = document.getElementById('pref-date-format-select');
-        const weekRadio = document.querySelector('input[name="pref-week-start"]:checked');
-        const timeRadio = document.querySelector('input[name="pref-time-format"]:checked');
-        if (fRange) cur.fontSizePx = Number(fRange.value);
-        if (langSel) cur.languageChoice = langSel.value;
-        if (tzSel) cur.timezone = tzSel.value;
-        if (notifyTz) cur.notifyTimezoneChange = notifyTz.checked;
-        if (dateFmtSel) cur.dateFormat = dateFmtSel.value;
-        if (weekRadio) cur.weekStart = weekRadio.value;
-        if (timeRadio) cur.timeFormat = timeRadio.value;
-        const saved = saveUserRegionalPrefs(uid, cur);
-        applyUserAppearanceAndLocale(saved);
+      }
+      if (m.draftPrefAi !== undefined) state.userProfile.prefs.notifyAiApproval = Boolean(m.draftPrefAi);
+      if (m.draftPrefSound !== undefined) state.userProfile.prefs.notifyChatSound = Boolean(m.draftPrefSound);
+      if (m.draftPrefCompact !== undefined) state.userProfile.prefs.compactCards = Boolean(m.draftPrefCompact);
+
+      if (m.draftVoice && typeof m.draftVoice === 'object') {
+        Object.assign(state.userProfile.voiceSettings, m.draftVoice);
+      }
+      if (m.draftChat && typeof m.draftChat === 'object') {
+        Object.assign(state.userProfile.chatSettings, m.draftChat);
+      }
+      if (m.draftAppearance && typeof m.draftAppearance === 'object') {
+        const savedReg = saveUserRegionalPrefs(curUser.id, m.draftAppearance);
+        applyUserAppearanceAndLocale(savedReg);
+      }
+
+      (async () => {
+        const saveRes = await persistProfileState({ markCustomized: true });
         closeModal();
         renderAll();
-        showToast(t('toast.regionalApplied'), 'success');
-        return;
-      } else if (tab === 'voice') {
-        const vs = state.userProfile.voiceSettings;
-        const inDev = document.getElementById('vs-input-device');
-        const outDev = document.getElementById('vs-output-device');
-        const inVol = document.getElementById('vs-input-vol');
-        const outVol = document.getElementById('vs-output-vol');
-        const sens = document.getElementById('vs-sens-db');
-        const autoS = document.getElementById('vs-auto-sens');
-        const pttD = document.getElementById('vs-ptt-delay');
-        const ns = document.getElementById('vs-noise');
-        const br = document.getElementById('vs-bitrate');
-        const ec = document.getElementById('vs-echo');
-        const agc = document.getElementById('vs-agc');
-        const dc = document.getElementById('vs-confirm-dc');
-        if (inDev) vs.inputDevice = inDev.value;
-        if (outDev) vs.outputDevice = outDev.value;
-        if (inVol) vs.inputVolume = Number(inVol.value);
-        if (outVol) vs.outputVolume = Number(outVol.value);
-        if (sens) vs.sensitivityDb = Number(sens.value);
-        if (autoS) vs.autoSensitivity = autoS.checked;
-        if (pttD) vs.pttDelayMs = Number(pttD.value);
-        if (ns) vs.noiseSuppression = ns.value;
-        if (br) vs.bitrateKbps = Number(br.value);
-        if (ec) vs.echoCancellation = ec.checked;
-        if (agc) vs.autoGainControl = agc.checked;
-        if (dc) vs.confirmDisconnect = dc.checked;
-      } else {
-        const cs = state.userProfile.chatSettings;
-        const dens = document.getElementById('cs-density');
-        const notf = document.getElementById('cs-notify');
-        const emb = document.getElementById('cs-embeds');
-        const ent = document.getElementById('cs-enter');
-        const vsnd = document.getElementById('cs-voice-sounds');
-        if (dens) cs.displayDensity = dens.value;
-        if (notf) cs.notifyLevel = notf.value;
-        if (emb) cs.showEmbeds = emb.checked;
-        if (ent) cs.enterToSend = ent.checked;
-        if (vsnd) cs.voiceSounds = vsnd.checked;
-      }
-      closeModal();
-      renderAll();
-      showToast('Настройки сохранены', 'success');
+        if (saveRes.ok) {
+          showToast('Профиль и настройки сохранены', 'success');
+        } else {
+          showToast('Настройки применены, но браузер ограничил локальное сохранение', 'warning');
+        }
+      })();
       return;
     }
 
@@ -11704,6 +12542,7 @@
             }
           }
         }
+        persistProfileState({ markCustomized: false });
         closeModal();
         renderAll();
         showToast(`Пространство «${name}» обновлено`, 'success');
@@ -11749,6 +12588,7 @@
             }
           ]
         });
+        persistProfileState({ markCustomized: false });
         closeModal();
         selectBranch(brId);
         showToast(`Пространство «${name}» создано`, 'success');
@@ -12009,6 +12849,7 @@
             `Сохранены настройки сервера «${name}» (AFK: ${nextSettings.afkTimeoutMin} мин).`
           );
         }
+        persistProfileState({ markCustomized: false });
         closeModal();
         renderAll();
         showToast(`Сервер «${name}» обновлён`, 'success');
@@ -12117,6 +12958,7 @@
         spaces.push(newCs);
         state.activeChatSpaceId = csId;
         state.activeChannelId = tId;
+        persistProfileState({ markCustomized: false });
         closeModal();
         renderAll();
         showToast(`Создан сервер «${name}»`, 'success');
@@ -12378,6 +13220,7 @@
       e.preventDefault();
       if (e.key !== 'Escape') {
         state.userProfile.voiceSettings.pttKey = e.code || e.key;
+        if (state.modal && state.modal.draftVoice) state.modal.draftVoice.pttKey = e.code || e.key;
         showToast(`Клавиша рации (PTT): ${String(e.code || e.key).replace(/^Key/, '')}`, 'success');
       }
       state.pttListening = false;
@@ -12575,5 +13418,5 @@
   }
 
   renderAll();
-  hydrateCustomLogoFromDb();
+  hydrateAsyncAssetsAndIdentity();
 })();
