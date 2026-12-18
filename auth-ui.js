@@ -30,14 +30,22 @@
       'auth.passwordLabel': 'Пароль',
       'auth.passwordPlaceholder': 'Введите пароль',
       'auth.passwordAutofilled': 'Подставлен из хранилища',
-      'auth.nameLabel': 'Имя и фамилия',
-      'auth.namePlaceholder': 'Алексей Соколов',
-      'auth.emailLabel': 'Email',
-      'auth.emailPlaceholder': 'name@company.com',
-      'auth.usernameLabel': 'Юзернейм',
-      'auth.usernamePlaceholder': 'alexey_dev',
+      'auth.nameLabel': 'Никнейм',
+      'auth.namePlaceholder': 'Введите никнейм',
+      'auth.emailLabel': 'Электронная почта',
+      'auth.emailPlaceholder': 'Введите ваш email',
+      'auth.usernameLabel': '@username',
+      'auth.usernamePlaceholder': 'Введите юзернейм',
       'auth.confirmPasswordLabel': 'Подтвердите пароль',
       'auth.confirmPasswordPlaceholder': 'Повторите пароль',
+      'auth.pwMatchOk': 'Пароли совпадают',
+      'auth.pwMismatch': 'Пароли не совпадают',
+      'auth.emailValid': 'Email корректен',
+      'auth.nicknameValid': 'Никнейм подходит',
+      'auth.usernameFree': 'свободен',
+      'auth.openGoogleOAuth': 'Войти через сервисы Google',
+      'auth.openAppleOAuth': 'Продолжить через Apple ID',
+      'auth.openTelegramBot': 'Перейти в Telegram',
       'auth.savePassword': 'Сохранить пароль на будущее (шифрованное хранилище + браузер)',
       'auth.autoLoginCheck': 'Автовход — не выходить из аккаунта',
       'auth.submitLogin': 'Войти в CRM Laconio',
@@ -65,11 +73,11 @@
       'auth.providerApple': 'Apple',
       'auth.providerTelegram': 'Telegram',
       'auth.sheetGoogleTitle': 'Вход через Google',
-      'auth.sheetGoogleSub': 'Выберите привязанный аккаунт или укажите данные Google',
-      'auth.sheetAppleTitle': 'Вход через Apple ID',
-      'auth.sheetAppleSub': 'Поддержка Apple ID и скрытия почты Private Relay',
+      'auth.sheetGoogleSub': 'Войдите через сервисы Google или по Email и паролю',
+      'auth.sheetAppleTitle': 'Вход через Apple',
+      'auth.sheetAppleSub': 'Войдите через Apple ID или по Email и паролю',
       'auth.sheetTelegramTitle': 'Вход через Telegram',
-      'auth.sheetTelegramSub': 'Авторизация по @username или через виджет Telegram',
+      'auth.sheetTelegramSub': 'Авторизация через официального Telegram-бота CRM Laconio',
       'auth.sheetLinkedHeading': 'Ранее подключённые аккаунты',
       'auth.sheetAppleHideEmail': 'Скрыть мой e-mail (Apple Private Relay)',
       'auth.sheetTelegramPhone': 'Телефон (необязательно)',
@@ -142,14 +150,22 @@
       'auth.passwordLabel': 'Пароль',
       'auth.passwordPlaceholder': 'Введіть пароль',
       'auth.passwordAutofilled': 'Підставлено зі сховища',
-      'auth.nameLabel': "Ім'я та прізвище",
-      'auth.namePlaceholder': 'Олексій Соколов',
-      'auth.emailLabel': 'Email',
-      'auth.emailPlaceholder': 'name@company.com',
-      'auth.usernameLabel': 'Юзернейм',
-      'auth.usernamePlaceholder': 'alexey_dev',
+      'auth.nameLabel': 'Нікнейм',
+      'auth.namePlaceholder': 'Введіть нікнейм',
+      'auth.emailLabel': 'Електронна пошта',
+      'auth.emailPlaceholder': 'Введіть ваш email',
+      'auth.usernameLabel': '@username',
+      'auth.usernamePlaceholder': 'Введіть юзернейм',
       'auth.confirmPasswordLabel': 'Підтвердіть пароль',
       'auth.confirmPasswordPlaceholder': 'Повторіть пароль',
+      'auth.pwMatchOk': 'Паролі збігаються',
+      'auth.pwMismatch': 'Паролі не збігаються',
+      'auth.emailValid': 'Email коректний',
+      'auth.nicknameValid': 'Нікнейм підходить',
+      'auth.usernameFree': 'вільний',
+      'auth.openGoogleOAuth': 'Увійти через сервіси Google',
+      'auth.openAppleOAuth': 'Продовжити через Apple ID',
+      'auth.openTelegramBot': 'Перейти в Telegram',
       'auth.savePassword': 'Зберегти пароль на майбутнє (шифроване сховище + браузер)',
       'auth.autoLoginCheck': 'Автовхід — не виходити з акаунта',
       'auth.submitLogin': 'Увійти в CRM Laconio',
@@ -177,11 +193,11 @@
       'auth.providerApple': 'Apple',
       'auth.providerTelegram': 'Telegram',
       'auth.sheetGoogleTitle': 'Вхід через Google',
-      'auth.sheetGoogleSub': 'Оберіть підключений акаунт або вкажіть дані Google',
-      'auth.sheetAppleTitle': 'Вхід через Apple ID',
-      'auth.sheetAppleSub': 'Підтримка Apple ID та приховування пошти Private Relay',
+      'auth.sheetGoogleSub': 'Увійдіть через сервіси Google або за Email та паролем',
+      'auth.sheetAppleTitle': 'Вхід через Apple',
+      'auth.sheetAppleSub': 'Увійдіть через Apple ID або за Email та паролем',
       'auth.sheetTelegramTitle': 'Вхід через Telegram',
-      'auth.sheetTelegramSub': 'Авторизація за @username або через віджет Telegram',
+      'auth.sheetTelegramSub': 'Авторизація через Telegram-бота CRM Laconio',
       'auth.sheetLinkedHeading': 'Раніше підключені акаунти',
       'auth.sheetAppleHideEmail': 'Приховати мій e-mail (Apple Private Relay)',
       'auth.sheetTelegramPhone': "Телефон (необов'язково)",
@@ -254,14 +270,22 @@
       'auth.passwordLabel': 'Password',
       'auth.passwordPlaceholder': 'Enter your password',
       'auth.passwordAutofilled': 'Filled from vault',
-      'auth.nameLabel': 'Full name',
-      'auth.namePlaceholder': 'Alexey Sokolov',
+      'auth.nameLabel': 'Nickname',
+      'auth.namePlaceholder': 'Enter nickname',
       'auth.emailLabel': 'Email',
-      'auth.emailPlaceholder': 'name@company.com',
-      'auth.usernameLabel': 'Username',
-      'auth.usernamePlaceholder': 'alexey_dev',
+      'auth.emailPlaceholder': 'Enter your email',
+      'auth.usernameLabel': '@username',
+      'auth.usernamePlaceholder': 'Enter username',
       'auth.confirmPasswordLabel': 'Confirm password',
       'auth.confirmPasswordPlaceholder': 'Repeat password',
+      'auth.pwMatchOk': 'Passwords match',
+      'auth.pwMismatch': 'Passwords do not match',
+      'auth.emailValid': 'Valid email',
+      'auth.nicknameValid': 'Nickname looks good',
+      'auth.usernameFree': 'is available',
+      'auth.openGoogleOAuth': 'Sign in with Google Services',
+      'auth.openAppleOAuth': 'Continue with Apple ID',
+      'auth.openTelegramBot': 'Open Telegram',
       'auth.savePassword': 'Save password for future logins (encrypted vault + browser)',
       'auth.autoLoginCheck': 'Auto-login — stay signed in',
       'auth.submitLogin': 'Sign in to CRM Laconio',
@@ -289,11 +313,11 @@
       'auth.providerApple': 'Apple',
       'auth.providerTelegram': 'Telegram',
       'auth.sheetGoogleTitle': 'Sign in with Google',
-      'auth.sheetGoogleSub': 'Pick a linked Google account or enter Google details',
-      'auth.sheetAppleTitle': 'Sign in with Apple ID',
-      'auth.sheetAppleSub': 'Supports Apple ID and Hide My Email Private Relay',
+      'auth.sheetGoogleSub': 'Continue with Google Services or your Google email and password',
+      'auth.sheetAppleTitle': 'Sign in with Apple',
+      'auth.sheetAppleSub': 'Continue with Apple ID or your Apple email and password',
       'auth.sheetTelegramTitle': 'Sign in with Telegram',
-      'auth.sheetTelegramSub': 'Authenticate via @username or official Telegram Widget',
+      'auth.sheetTelegramSub': 'Sign in via the CRM Laconio Telegram bot',
       'auth.sheetLinkedHeading': 'Previously linked accounts',
       'auth.sheetAppleHideEmail': 'Hide My Email (Apple Private Relay)',
       'auth.sheetTelegramPhone': 'Phone (optional)',
@@ -363,9 +387,9 @@
   let prefillIdentifier = '';
   let currentLang = detectInitialLang();
   let vaultEntries = [];
-  let usernameTouched = false;
+  let touchedFields = new Set();
   let submitting = false;
-  let activeSheet = null; // { provider, privateRelay, relayEmail }
+  let activeSheet = null; // { provider, privateRelay, relayEmail, awaitingBot, botUsername, botUrl, callbackUrl }
   let configModalOpen = false;
   let passwordAutofilledFromVault = false;
   let footerPopoutOpen = false;
@@ -599,6 +623,341 @@
     return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
   }
 
+  function externalLinkSvg() {
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+  }
+
+  function copySvg() {
+    return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  }
+
+  function telegramPlaneSvg() {
+    return '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.93 4.66c.2-.85-.55-1.53-1.36-1.22L2.88 10.27c-.87.34-.83 1.58.05 1.86l4.46 1.4 10.35-6.52c.48-.3.92.14.55.55l-8.38 7.57-.32 4.58c.47 0 .68-.21.94-.46l2.25-2.19 4.68 3.45c.86.47 1.48.23 1.69-.8l2.77-15.05z"/></svg>';
+  }
+
+  // --------------------------------------------------------------------------
+  // Dynamic Asterisk (*) Validation Engine (neutral / invalid / valid)
+  // --------------------------------------------------------------------------
+  const STRICT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  function reqStarHtml(inputId) {
+    return '<span class="auth-req-star is-neutral" data-star-for="' + esc(inputId) + '" data-state="neutral" aria-hidden="true">*</span>';
+  }
+
+  function fieldMsgHtml(inputId, extraId) {
+    const idAttr = extraId ? ' id="' + esc(extraId) + '"' : '';
+    return '<div' + idAttr + ' class="auth-field-msg" data-msg-for="' + esc(inputId) + '" aria-live="polite"></div>';
+  }
+
+  function withCheckMark(text) {
+    const str = String(text || '').trim();
+    if (!str) return '';
+    return str.indexOf('✓') !== -1 ? str : (str + ' ✓');
+  }
+
+  function setFieldState(inputId, state, message) {
+    const normState = (state === 'valid' || state === 'invalid') ? state : 'neutral';
+    const input = document.getElementById(inputId);
+    const field = input && input.closest ? input.closest('.auth-field') : null;
+    const star = document.querySelector('.auth-req-star[data-star-for="' + inputId + '"]');
+    const msgEl = document.querySelector('[data-msg-for="' + inputId + '"]');
+
+    if (star) {
+      star.setAttribute('data-state', normState);
+      star.classList.toggle('is-neutral', normState === 'neutral');
+      star.classList.toggle('is-invalid', normState === 'invalid');
+      star.classList.toggle('is-valid', normState === 'valid');
+    }
+
+    if (field) {
+      field.classList.toggle('auth-field--invalid', normState === 'invalid');
+      field.classList.toggle('auth-field--valid', normState === 'valid');
+    }
+
+    if (input) {
+      input.setAttribute('aria-invalid', normState === 'invalid' ? 'true' : 'false');
+    }
+
+    if (msgEl) {
+      const msgText = message ? String(message) : '';
+      msgEl.textContent = msgText;
+      msgEl.classList.toggle('is-error', normState === 'invalid' && Boolean(msgText));
+      msgEl.classList.toggle('is-valid', normState === 'valid' && Boolean(msgText));
+      msgEl.classList.toggle('is-ok', normState === 'valid' && Boolean(msgText));
+    }
+  }
+
+  function localValidateNickname(rawName) {
+    const core = authCore();
+    const trimmed = String(rawName || '').trim();
+    if (core && typeof core.validateNickname === 'function') {
+      try {
+        const res = core.validateNickname(trimmed);
+        if (res && typeof res.ok === 'boolean') {
+          if (!res.ok && trimmed.length < 2) {
+            return { ok: false, normalized: trimmed, error: 'Минимум 2 символа', errorCode: res.errorCode || 'NICKNAME_SHORT' };
+          }
+          return res;
+        }
+      } catch (_) {}
+    }
+    if (trimmed.length < 2) {
+      return { ok: false, normalized: trimmed, error: 'Минимум 2 символа', errorCode: 'NICKNAME_SHORT' };
+    }
+    if (trimmed.length > 40) {
+      return { ok: false, normalized: trimmed, error: 'Максимум 40 символов', errorCode: 'NICKNAME_LONG' };
+    }
+    return { ok: true, normalized: trimmed };
+  }
+
+  function localValidateUsername(rawVal) {
+    const clean = String(rawVal || '').trim().replace(/^@+/, '');
+    if (!clean) {
+      return { ok: false, normalized: '', error: 'Введите юзернейм', errorCode: 'USERNAME_EMPTY' };
+    }
+    const core = authCore();
+    if (core && typeof core.validateUsername === 'function') {
+      try {
+        const res = core.validateUsername(clean);
+        if (res && typeof res.ok === 'boolean') {
+          return Object.assign({}, res, { normalized: String(res.normalized || clean).replace(/^@+/, '') });
+        }
+      } catch (_) {}
+    }
+    if (clean.length < 3) {
+      return { ok: false, normalized: clean, error: 'Минимум 3 символа', errorCode: 'USERNAME_SHORT' };
+    }
+    if (clean.length > 24) {
+      return { ok: false, normalized: clean, error: 'Максимум 24 символа', errorCode: 'USERNAME_LONG' };
+    }
+    if (!/^[a-zA-Z0-9._-]+$/.test(clean)) {
+      return { ok: false, normalized: clean, error: 'Только латиница, цифры, ., _ и -', errorCode: 'USERNAME_INVALID' };
+    }
+    const lower = clean.toLowerCase();
+    const taken = getAccountsSafe().some(function (a) {
+      return a && a.username && String(a.username).trim().replace(/^@+/, '').toLowerCase() === lower;
+    });
+    if (taken) {
+      return { ok: false, normalized: lower, error: 'Этот @username уже занят', errorCode: 'USERNAME_TAKEN' };
+    }
+    return { ok: true, normalized: lower };
+  }
+
+  function localValidateEmail(rawEmail, checkUnique) {
+    const trimmed = String(rawEmail || '').trim().toLowerCase();
+    const core = authCore();
+    if (core && typeof core.validateEmail === 'function') {
+      try {
+        const res = core.validateEmail(trimmed, { checkUnique: Boolean(checkUnique) });
+        if (res && typeof res.ok === 'boolean') {
+          return res;
+        }
+      } catch (_) {}
+    }
+    if (!trimmed || !STRICT_EMAIL_RE.test(trimmed)) {
+      return { ok: false, normalized: trimmed, error: 'Введите корректный email', errorCode: 'INVALID_EMAIL' };
+    }
+    if (checkUnique) {
+      const taken = getAccountsSafe().some(function (a) {
+        return a && a.email && String(a.email).trim().toLowerCase() === trimmed;
+      });
+      if (taken) {
+        return { ok: false, normalized: trimmed, error: 'Эта почта уже зарегистрирована', errorCode: 'EMAIL_TAKEN' };
+      }
+    }
+    return { ok: true, normalized: trimmed };
+  }
+
+  function validateRegNameField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-reg-name');
+    if (!input) return false;
+    const val = input.value.trim();
+    if (!val && !force && !touchedFields.has('auth-reg-name')) {
+      setFieldState('auth-reg-name', 'neutral', '');
+      return false;
+    }
+    const check = localValidateNickname(val);
+    if (!check.ok) {
+      setFieldState('auth-reg-name', 'invalid', check.error || 'Минимум 2 символа');
+      return false;
+    }
+    setFieldState('auth-reg-name', 'valid', withCheckMark(at('auth.nicknameValid', 'Никнейм подходит')));
+    return true;
+  }
+
+  function validateRegUsernameField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-reg-username');
+    if (!input) return false;
+    const clean = input.value.trim().replace(/^@+/, '');
+    if (!clean && !force && !touchedFields.has('auth-reg-username')) {
+      setFieldState('auth-reg-username', 'neutral', '');
+      return false;
+    }
+    const check = localValidateUsername(clean);
+    if (!check.ok) {
+      setFieldState('auth-reg-username', 'invalid', check.error || 'Некорректный @username');
+      return false;
+    }
+    const handle = String(check.normalized || clean).replace(/^@+/, '');
+    setFieldState('auth-reg-username', 'valid', '@' + handle + ' ' + at('auth.usernameFree', 'свободен') + ' ✓');
+    return true;
+  }
+
+  function validateRegEmailField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-reg-email');
+    if (!input) return false;
+    const val = input.value.trim();
+    if (!val && !force && !touchedFields.has('auth-reg-email')) {
+      setFieldState('auth-reg-email', 'neutral', '');
+      return false;
+    }
+    const check = localValidateEmail(val, true);
+    if (!check.ok) {
+      const msg = check.errorCode === 'EMAIL_TAKEN'
+        ? (check.error || 'Эта почта уже зарегистрирована')
+        : (check.error || 'Введите корректный email');
+      setFieldState('auth-reg-email', 'invalid', msg);
+      return false;
+    }
+    setFieldState('auth-reg-email', 'valid', withCheckMark(at('auth.emailValid', 'Email корректен')));
+    return true;
+  }
+
+  function validateRegPasswordField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-reg-password');
+    if (!input) return false;
+    const val = input.value || '';
+    updatePasswordStrengthUi(val);
+    if (!val && !force && !touchedFields.has('auth-reg-password')) {
+      setFieldState('auth-reg-password', 'neutral', '');
+      return false;
+    }
+    if (val.length < 6) {
+      setFieldState('auth-reg-password', 'invalid', 'Минимум 6 символов');
+      return false;
+    }
+    setFieldState('auth-reg-password', 'valid', '');
+    return true;
+  }
+
+  function validateRegPasswordConfirmField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-reg-password-confirm');
+    const pwInput = document.getElementById('auth-reg-password');
+    if (!input) return false;
+    const val = input.value || '';
+    const pw = pwInput ? (pwInput.value || '') : '';
+    if (!val && !force && !touchedFields.has('auth-reg-password-confirm')) {
+      setFieldState('auth-reg-password-confirm', 'neutral', '');
+      return false;
+    }
+    if (!val || val !== pw) {
+      setFieldState('auth-reg-password-confirm', 'invalid', at('auth.pwMismatch', 'Пароли не совпадают'));
+      return false;
+    }
+    if (pw.length < 6) {
+      setFieldState('auth-reg-password-confirm', 'invalid', 'Минимум 6 символов');
+      return false;
+    }
+    setFieldState('auth-reg-password-confirm', 'valid', withCheckMark(at('auth.pwMatchOk', 'Пароли совпадают')));
+    return true;
+  }
+
+  function validateLoginIdentifierField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-login-identifier');
+    if (!input) return false;
+    const val = input.value.trim();
+    if (!val) {
+      if (force) {
+        setFieldState('auth-login-identifier', 'invalid', 'Введите email или @username');
+      } else {
+        setFieldState('auth-login-identifier', 'neutral', '');
+      }
+      return false;
+    }
+    setFieldState('auth-login-identifier', 'valid', '');
+    return true;
+  }
+
+  function validateLoginPasswordField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-login-password');
+    if (!input) return false;
+    const val = input.value || '';
+    if (!val) {
+      if (force) {
+        setFieldState('auth-login-password', 'invalid', 'Введите пароль');
+      } else {
+        setFieldState('auth-login-password', 'neutral', '');
+      }
+      return false;
+    }
+    setFieldState('auth-login-password', 'valid', '');
+    return true;
+  }
+
+  function validateSheetEmailField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-sheet-email');
+    if (!input) return false;
+    const isAppleRelay = Boolean(activeSheet && activeSheet.provider === 'apple' && activeSheet.privateRelay);
+    const val = input.value.trim();
+    if (isAppleRelay && !val) {
+      setFieldState('auth-sheet-email', 'valid', 'Private Relay ✓');
+      return true;
+    }
+    if (!val && !force && !touchedFields.has('auth-sheet-email')) {
+      setFieldState('auth-sheet-email', 'neutral', '');
+      return false;
+    }
+    const check = localValidateEmail(val, false);
+    if (!check.ok) {
+      setFieldState('auth-sheet-email', 'invalid', check.error || 'Введите корректный email');
+      return false;
+    }
+    setFieldState('auth-sheet-email', 'valid', withCheckMark(at('auth.emailValid', 'Email корректен')));
+    return true;
+  }
+
+  function validateSheetPasswordField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-sheet-password');
+    if (!input) return false;
+    const val = input.value || '';
+    if (!val && !force && !touchedFields.has('auth-sheet-password')) {
+      setFieldState('auth-sheet-password', 'neutral', '');
+      return false;
+    }
+    if (val.length < 6) {
+      setFieldState('auth-sheet-password', 'invalid', 'Минимум 6 символов');
+      return false;
+    }
+    setFieldState('auth-sheet-password', 'valid', '');
+    return true;
+  }
+
+  function validateSheetTgUserField(opts) {
+    const force = Boolean(opts && opts.force);
+    const input = document.getElementById('auth-sheet-tg-user');
+    if (!input) return false;
+    const clean = input.value.trim().replace(/^@+/, '');
+    if (!clean && !force && !touchedFields.has('auth-sheet-tg-user')) {
+      setFieldState('auth-sheet-tg-user', 'neutral', '');
+      return false;
+    }
+    if (clean.length < 2 || !/^[a-zA-Z0-9._-]+$/.test(clean)) {
+      setFieldState('auth-sheet-tg-user', 'invalid', 'Введите корректный Telegram @username');
+      return false;
+    }
+    setFieldState('auth-sheet-tg-user', 'valid', '@' + clean + ' ✓');
+    return true;
+  }
+
   // --------------------------------------------------------------------------
   // Toast Banner (z-index: 20200)
   // --------------------------------------------------------------------------
@@ -814,21 +1173,23 @@
         '<div id="auth-login-error" class="auth-notice auth-notice--error" style="display:none"></div>' +
         '<div class="auth-field">' +
           '<label class="auth-label" for="auth-login-identifier">' +
-            '<span>' + esc(at('auth.identifierLabel', 'Email или @username')) + '</span>' +
+            '<span class="auth-label-main"><span>' + esc(at('auth.identifierLabel', 'Email или @username')) + '</span>' + reqStarHtml('auth-login-identifier') + '</span>' +
           '</label>' +
           '<div class="auth-input-wrap">' +
-            '<input id="auth-login-identifier" name="username" type="text" class="auth-input" autocomplete="username" required value="' + esc(prefillIdentifier) + '" placeholder="' + esc(at('auth.identifierPlaceholder', 'name@company.com или @username')) + '" />' +
+            '<input id="auth-login-identifier" name="username" type="text" class="auth-input" autocomplete="username" required value="' + esc(prefillIdentifier) + '" placeholder="' + esc(at('auth.identifierPlaceholder', 'Введите email или @username')) + '" />' +
           '</div>' +
+          fieldMsgHtml('auth-login-identifier') +
         '</div>' +
         '<div class="auth-field">' +
           '<label class="auth-label" for="auth-login-password">' +
-            '<span>' + esc(at('auth.passwordLabel', 'Пароль')) + '</span>' +
+            '<span class="auth-label-main"><span>' + esc(at('auth.passwordLabel', 'Пароль')) + '</span>' + reqStarHtml('auth-login-password') + '</span>' +
             '<span id="auth-login-autofill-tag" class="auth-autofill-tag" style="display:none">' + esc(at('auth.passwordAutofilled', 'Подставлен из хранилища')) + '</span>' +
           '</label>' +
           '<div class="auth-input-wrap">' +
             '<input id="auth-login-password" name="password" type="password" class="auth-input auth-input--with-toggle" autocomplete="current-password" required placeholder="' + esc(at('auth.passwordPlaceholder', 'Введите пароль')) + '" />' +
             '<button type="button" class="auth-eye-btn" data-auth-toggle-pw="auth-login-password" aria-label="Показать пароль">' + eyeSvg(false) + '</button>' +
           '</div>' +
+          fieldMsgHtml('auth-login-password') +
         '</div>' +
         '<div class="auth-options-stack">' +
           '<label class="auth-checkbox-row">' +
@@ -851,32 +1212,43 @@
         '<div id="auth-register-error" class="auth-notice auth-notice--error" style="display:none"></div>' +
         '<div class="auth-form-grid-2">' +
           '<div class="auth-field">' +
-            '<label class="auth-label" for="auth-reg-name"><span>' + esc(at('auth.nameLabel', 'Имя и фамилия')) + '</span></label>' +
+            '<label class="auth-label" for="auth-reg-name">' +
+              '<span class="auth-label-main"><span>' + esc(at('auth.nameLabel', 'Никнейм')) + '</span>' + reqStarHtml('auth-reg-name') + '</span>' +
+            '</label>' +
             '<div class="auth-input-wrap">' +
-              '<input id="auth-reg-name" name="name" type="text" class="auth-input" autocomplete="name" required placeholder="' + esc(at('auth.namePlaceholder', 'Алексей Соколов')) + '" />' +
+              '<input id="auth-reg-name" name="nickname" type="text" class="auth-input" autocomplete="nickname" required placeholder="' + esc(at('auth.namePlaceholder', 'Введите никнейм')) + '" />' +
             '</div>' +
+            fieldMsgHtml('auth-reg-name') +
           '</div>' +
           '<div class="auth-field">' +
-            '<label class="auth-label" for="auth-reg-username"><span>' + esc(at('auth.usernameLabel', 'Юзернейм')) + '</span></label>' +
+            '<label class="auth-label" for="auth-reg-username">' +
+              '<span class="auth-label-main"><span>' + esc(at('auth.usernameLabel', '@username')) + '</span>' + reqStarHtml('auth-reg-username') + '</span>' +
+            '</label>' +
             '<div class="auth-input-wrap">' +
               '<span class="auth-input-prefix">@</span>' +
-              '<input id="auth-reg-username" name="username" type="text" class="auth-input auth-input--with-prefix" autocomplete="username" required placeholder="' + esc(at('auth.usernamePlaceholder', 'alexey_dev')) + '" />' +
+              '<input id="auth-reg-username" name="username" type="text" class="auth-input auth-input--with-prefix" autocomplete="username" required placeholder="' + esc(at('auth.usernamePlaceholder', 'Введите юзернейм')) + '" />' +
             '</div>' +
-            '<div id="auth-reg-username-hint" class="auth-field-hint"></div>' +
+            fieldMsgHtml('auth-reg-username', 'auth-reg-username-hint') +
           '</div>' +
         '</div>' +
         '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-reg-email"><span>' + esc(at('auth.emailLabel', 'Email')) + '</span></label>' +
+          '<label class="auth-label" for="auth-reg-email">' +
+            '<span class="auth-label-main"><span>' + esc(at('auth.emailLabel', 'Электронная почта')) + '</span>' + reqStarHtml('auth-reg-email') + '</span>' +
+          '</label>' +
           '<div class="auth-input-wrap">' +
-            '<input id="auth-reg-email" name="email" type="email" class="auth-input" autocomplete="email" required placeholder="' + esc(at('auth.emailPlaceholder', 'name@company.com')) + '" />' +
+            '<input id="auth-reg-email" name="email" type="email" class="auth-input" autocomplete="email" required placeholder="' + esc(at('auth.emailPlaceholder', 'Введите ваш email')) + '" />' +
           '</div>' +
+          fieldMsgHtml('auth-reg-email') +
         '</div>' +
         '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-reg-password"><span>' + esc(at('auth.passwordLabel', 'Пароль')) + '</span></label>' +
+          '<label class="auth-label" for="auth-reg-password">' +
+            '<span class="auth-label-main"><span>' + esc(at('auth.passwordLabel', 'Пароль')) + '</span>' + reqStarHtml('auth-reg-password') + '</span>' +
+          '</label>' +
           '<div class="auth-input-wrap">' +
             '<input id="auth-reg-password" name="new-password" type="password" class="auth-input auth-input--with-toggle" autocomplete="new-password" required placeholder="' + esc(at('auth.passwordPlaceholder', 'Введите пароль')) + '" />' +
             '<button type="button" class="auth-eye-btn" data-auth-toggle-pw="auth-reg-password" aria-label="Показать пароль">' + eyeSvg(false) + '</button>' +
           '</div>' +
+          fieldMsgHtml('auth-reg-password') +
           '<div class="auth-pw-meter">' +
             '<div class="auth-pw-meter-top">' +
               '<div id="auth-pw-strength-bar" class="auth-pw-bar" data-level="weak">' +
@@ -896,11 +1268,14 @@
           '</div>' +
         '</div>' +
         '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-reg-password-confirm"><span>' + esc(at('auth.passwordConfirmLabel', 'Подтвердите пароль')) + '</span></label>' +
+          '<label class="auth-label" for="auth-reg-password-confirm">' +
+            '<span class="auth-label-main"><span>' + esc(at('auth.passwordConfirmLabel', 'Подтвердите пароль')) + '</span>' + reqStarHtml('auth-reg-password-confirm') + '</span>' +
+          '</label>' +
           '<div class="auth-input-wrap">' +
             '<input id="auth-reg-password-confirm" name="confirm-password" type="password" class="auth-input auth-input--with-toggle" autocomplete="new-password" required placeholder="' + esc(at('auth.confirmPasswordPlaceholder', 'Повторите пароль')) + '" />' +
             '<button type="button" class="auth-eye-btn" data-auth-toggle-pw="auth-reg-password-confirm" aria-label="Показать пароль">' + eyeSvg(false) + '</button>' +
           '</div>' +
+          fieldMsgHtml('auth-reg-password-confirm') +
         '</div>' +
         '<div class="auth-options-stack">' +
           '<label class="auth-checkbox-row">' +
@@ -917,12 +1292,37 @@
     );
   }
 
+  function getTelegramBotInfoSafe(botOverride) {
+    const core = authCore();
+    if (core && typeof core.getTelegramBotAuthUrl === 'function') {
+      try {
+        const info = core.getTelegramBotAuthUrl(botOverride);
+        if (info && typeof info === 'object') return info;
+      } catch (_) {}
+    }
+    const cfg = (core && typeof core.getProviderConfig === 'function') ? core.getProviderConfig() : {};
+    const cleanBot = String(botOverride !== undefined ? botOverride : (cfg.telegramBotUsername || '')).trim().replace(/^@+/, '');
+    const nonce = 'lcn' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const base = window.location.protocol.startsWith('http')
+      ? (window.location.origin + window.location.pathname)
+      : 'https://crm.laconio.app/';
+    return {
+      configured: Boolean(cleanBot),
+      botUsername: cleanBot,
+      url: cleanBot ? ('https://t.me/' + encodeURIComponent(cleanBot) + '?start=laconio_auth_' + nonce) : 'https://t.me/',
+      callbackUrl: base + '?tg_auth=1&id=<tg_id>&username=<user>&first_name=<name>'
+    };
+  }
+
   function buildProviderSheetHtml() {
     if (!activeSheet) {
       return '<div id="auth-provider-sheet" class="auth-sheet-overlay hidden" role="dialog" aria-modal="true"></div>';
     }
     const p = activeSheet.provider;
     const core = authCore();
+    const cfg = (core && typeof core.getProviderConfig === 'function')
+      ? core.getProviderConfig()
+      : { googleClientId: '', appleClientId: '', appleRedirectUri: '', telegramBotUsername: '' };
     const accounts = getAccountsSafe().filter(function (acc) {
       return acc.provider === p || (Array.isArray(acc.linkedProviders) && acc.linkedProviders.indexOf(p) !== -1);
     });
@@ -934,20 +1334,15 @@
     const title = isGoogle
       ? at('auth.sheetGoogleTitle', 'Вход через Google')
       : isApple
-        ? at('auth.sheetAppleTitle', 'Вход через Apple ID')
+        ? at('auth.sheetAppleTitle', 'Вход через Apple')
         : at('auth.sheetTelegramTitle', 'Вход через Telegram');
     const sub = isGoogle
-      ? at('auth.sheetGoogleSub', 'Выберите привязанный аккаунт или укажите данные Google')
+      ? at('auth.sheetGoogleSub', 'Войдите через сервисы Google или по Email и паролю')
       : isApple
-        ? at('auth.sheetAppleSub', 'Поддержка Apple ID и скрытия почты Private Relay')
-        : at('auth.sheetTelegramSub', 'Авторизация по @username или через виджет Telegram');
+        ? at('auth.sheetAppleSub', 'Войдите через Apple ID или по Email и паролю')
+        : at('auth.sheetTelegramSub', 'Авторизация через Telegram-бота CRM Laconio');
     const iconHtml = isGoogle ? googleSvg() : isApple ? appleSvg() : telegramSvg();
-    const iconBoxCls = isGoogle ? 'auth-sheet-icon-box--google' : isTelegram ? 'auth-sheet-icon-box--telegram' : '';
-
-    const tgCfg = isTelegram && core && typeof core.getTelegramWidgetConfig === 'function'
-      ? core.getTelegramWidgetConfig()
-      : { configured: false, botUsername: '' };
-    const useLiveTgWidget = Boolean(isTelegram && tgCfg && tgCfg.configured && window.location.protocol === 'https:');
+    const iconBoxCls = isGoogle ? 'auth-sheet-icon-box--google' : isTelegram ? 'auth-sheet-icon-box--telegram' : 'auth-sheet-icon-box--apple';
 
     const linkedHtml = accounts.length
       ? (
@@ -971,59 +1366,177 @@
       )
       : '';
 
-    let formFields = '';
+    let bodyHtml = '';
+
     if (isGoogle) {
-      formFields = (
-        '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-sheet-email"><span>Google Email</span></label>' +
-          '<input id="auth-sheet-email" type="email" class="auth-input" required placeholder="name@gmail.com" autocomplete="email" />' +
+      bodyHtml = (
+        linkedHtml +
+        '<div class="auth-oauth-direct-block">' +
+          '<button type="button" id="auth-oauth-direct-google" class="auth-oauth-hero-btn auth-oauth-hero-btn--google" data-auth-direct-oauth="google">' +
+            '<span class="auth-oauth-hero-icon">' + googleSvg() + '</span>' +
+            '<span>' + esc(at('auth.openGoogleOAuth', 'Войти через сервисы Google')) + '</span>' +
+          '</button>' +
+          '<details id="auth-inline-oauth-setup" class="auth-inline-details">' +
+            '<summary class="auth-inline-summary"><span>Подключить Google Client ID (accounts.google.com)</span></summary>' +
+            '<div class="auth-inline-details-body">' +
+              '<div class="auth-inline-hint" id="auth-inline-oauth-hint">Укажите Google OAuth Client ID — кнопка выше сразу откроет официальный вход Google.</div>' +
+              '<div class="auth-inline-input-row">' +
+                '<input id="auth-inline-google-client-id" type="text" class="auth-input auth-input--compact" value="' + esc(cfg.googleClientId || '') + '" placeholder="1234567890-xxxx.apps.googleusercontent.com" autocomplete="off" />' +
+                '<button type="button" class="auth-btn-primary-sm auth-btn-compact" data-auth-save-inline-oauth="google">Войти</button>' +
+              '</div>' +
+            '</div>' +
+          '</details>' +
         '</div>' +
-        '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-sheet-name"><span>' + esc(at('auth.nameLabel', 'Имя и фамилия')) + '</span></label>' +
-          '<input id="auth-sheet-name" type="text" class="auth-input" required placeholder="Алексей Соколов" autocomplete="name" />' +
-        '</div>'
+        '<div class="auth-divider"><span>или вход по Google Email и паролю</span></div>' +
+        '<form id="auth-provider-sheet-form" class="auth-form" novalidate>' +
+          '<div id="auth-sheet-error" class="auth-notice auth-notice--error" style="display:none"></div>' +
+          '<div class="auth-field">' +
+            '<label class="auth-label" for="auth-sheet-email">' +
+              '<span class="auth-label-main"><span>Google Email</span>' + reqStarHtml('auth-sheet-email') + '</span>' +
+            '</label>' +
+            '<div class="auth-input-wrap">' +
+              '<input id="auth-sheet-email" type="email" class="auth-input" required placeholder="' + esc(at('auth.emailPlaceholder', 'Введите ваш email')) + '" autocomplete="email" />' +
+            '</div>' +
+            fieldMsgHtml('auth-sheet-email') +
+          '</div>' +
+          '<div class="auth-field">' +
+            '<label class="auth-label" for="auth-sheet-password">' +
+              '<span class="auth-label-main"><span>' + esc(at('auth.passwordLabel', 'Пароль')) + '</span>' + reqStarHtml('auth-sheet-password') + '</span>' +
+            '</label>' +
+            '<div class="auth-input-wrap">' +
+              '<input id="auth-sheet-password" type="password" class="auth-input auth-input--with-toggle" required placeholder="' + esc(at('auth.passwordPlaceholder', 'Введите пароль')) + '" autocomplete="current-password" />' +
+              '<button type="button" class="auth-eye-btn" data-auth-toggle-pw="auth-sheet-password" aria-label="Показать пароль">' + eyeSvg(false) + '</button>' +
+            '</div>' +
+            fieldMsgHtml('auth-sheet-password') +
+          '</div>' +
+          '<button type="submit" id="auth-sheet-submit" class="auth-submit-btn">' + esc(at('auth.continueGoogle', 'Продолжить с Google')) + '</button>' +
+        '</form>'
       );
     } else if (isApple) {
       const relayChecked = Boolean(activeSheet.privateRelay);
       const relayAddr = activeSheet.relayEmail || generatePrivateRelayEmail();
       activeSheet.relayEmail = relayAddr;
-      formFields = (
-        '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-sheet-email"><span>Apple ID Email</span></label>' +
-          '<input id="auth-sheet-email" type="email" class="auth-input" ' + (relayChecked ? '' : 'required') + ' placeholder="name@icloud.com" autocomplete="email" />' +
+      bodyHtml = (
+        linkedHtml +
+        '<div class="auth-oauth-direct-block">' +
+          '<button type="button" id="auth-oauth-direct-apple" class="auth-oauth-hero-btn auth-oauth-hero-btn--apple" data-auth-direct-oauth="apple">' +
+            '<span class="auth-oauth-hero-icon">' + appleSvg() + '</span>' +
+            '<span>' + esc(at('auth.openAppleOAuth', 'Продолжить через Apple ID')) + '</span>' +
+          '</button>' +
+          '<details id="auth-inline-oauth-setup" class="auth-inline-details">' +
+            '<summary class="auth-inline-summary"><span>Подключить Apple Services ID (appleid.apple.com)</span></summary>' +
+            '<div class="auth-inline-details-body">' +
+              '<div class="auth-inline-hint" id="auth-inline-oauth-hint">Укажите Apple Services ID — кнопка выше сразу перенаправит на официальный вход Apple ID.</div>' +
+              '<div class="auth-inline-input-row">' +
+                '<input id="auth-inline-apple-client-id" type="text" class="auth-input auth-input--compact" value="' + esc(cfg.appleClientId || '') + '" placeholder="com.laconio.crm.web" autocomplete="off" />' +
+                '<button type="button" class="auth-btn-primary-sm auth-btn-compact" data-auth-save-inline-oauth="apple">Войти</button>' +
+              '</div>' +
+            '</div>' +
+          '</details>' +
         '</div>' +
-        '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-sheet-name"><span>' + esc(at('auth.nameLabel', 'Имя и фамилия')) + '</span></label>' +
-          '<input id="auth-sheet-name" type="text" class="auth-input" required placeholder="Алексей Соколов" autocomplete="name" />' +
-        '</div>' +
-        '<div class="auth-relay-box">' +
-          '<label class="auth-checkbox-row">' +
-            '<input id="auth-apple-private-relay" type="checkbox" ' + (relayChecked ? 'checked' : '') + ' />' +
-            '<span>' + esc(at('auth.sheetAppleHideEmail', 'Скрыть мой e-mail (Apple Private Relay)')) + '</span>' +
-          '</label>' +
-          '<div id="auth-apple-relay-preview" class="auth-relay-preview" style="display:' + (relayChecked ? 'block' : 'none') + '">' + esc(relayAddr) + '</div>' +
-        '</div>'
+        '<div class="auth-divider"><span>или вход по Apple ID (Email и пароль)</span></div>' +
+        '<form id="auth-provider-sheet-form" class="auth-form" novalidate>' +
+          '<div id="auth-sheet-error" class="auth-notice auth-notice--error" style="display:none"></div>' +
+          '<div class="auth-field">' +
+            '<label class="auth-label" for="auth-sheet-email">' +
+              '<span class="auth-label-main"><span>Apple ID Email</span>' + reqStarHtml('auth-sheet-email') + '</span>' +
+            '</label>' +
+            '<div class="auth-input-wrap">' +
+              '<input id="auth-sheet-email" type="email" class="auth-input" ' + (relayChecked ? '' : 'required') + ' placeholder="' + esc(at('auth.emailPlaceholder', 'Введите ваш email')) + '" autocomplete="email" />' +
+            '</div>' +
+            fieldMsgHtml('auth-sheet-email') +
+          '</div>' +
+          '<div class="auth-field">' +
+            '<label class="auth-label" for="auth-sheet-password">' +
+              '<span class="auth-label-main"><span>' + esc(at('auth.passwordLabel', 'Пароль')) + '</span>' + reqStarHtml('auth-sheet-password') + '</span>' +
+            '</label>' +
+            '<div class="auth-input-wrap">' +
+              '<input id="auth-sheet-password" type="password" class="auth-input auth-input--with-toggle" required placeholder="' + esc(at('auth.passwordPlaceholder', 'Введите пароль')) + '" autocomplete="current-password" />' +
+              '<button type="button" class="auth-eye-btn" data-auth-toggle-pw="auth-sheet-password" aria-label="Показать пароль">' + eyeSvg(false) + '</button>' +
+            '</div>' +
+            fieldMsgHtml('auth-sheet-password') +
+          '</div>' +
+          '<div class="auth-relay-box">' +
+            '<label class="auth-checkbox-row">' +
+              '<input id="auth-apple-private-relay" type="checkbox" ' + (relayChecked ? 'checked' : '') + ' />' +
+              '<span>' + esc(at('auth.sheetAppleHideEmail', 'Скрыть мой e-mail (Private Relay)')) + '</span>' +
+            '</label>' +
+            '<div id="auth-apple-relay-preview" class="auth-relay-preview" style="display:' + (relayChecked ? 'block' : 'none') + '">' + esc(relayAddr) + '</div>' +
+          '</div>' +
+          '<button type="submit" id="auth-sheet-submit" class="auth-submit-btn">' + esc(at('auth.continueApple', 'Продолжить с Apple')) + '</button>' +
+        '</form>'
       );
     } else if (isTelegram) {
-      formFields = (
-        (useLiveTgWidget
-          ? '<div id="auth-tg-widget-host" class="auth-tg-widget-host"></div><div class="auth-divider"><span>или вручную</span></div>'
-          : '') +
-        '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-sheet-tg-user"><span>Telegram @username</span></label>' +
-          '<div class="auth-input-wrap">' +
-            '<span class="auth-input-prefix">@</span>' +
-            '<input id="auth-sheet-tg-user" type="text" class="auth-input auth-input--with-prefix" required placeholder="laconio_user" autocomplete="username" />' +
+      const tgInfo = getTelegramBotInfoSafe();
+      const cleanBot = String(activeSheet.botUsername || tgInfo.botUsername || '').replace(/^@+/, '');
+      const hasBot = Boolean(cleanBot);
+      const awaiting = Boolean(activeSheet.awaitingBot && hasBot);
+      const callbackUrl = activeSheet.callbackUrl || tgInfo.callbackUrl || '';
+      const useLiveTgWidget = Boolean(hasBot && window.location.protocol === 'https:');
+
+      bodyHtml = (
+        linkedHtml +
+        '<div class="auth-tg-hero">' +
+          '<div class="auth-tg-hero-badge">' + telegramSvg() + '</div>' +
+          (awaiting
+            ? (
+              '<div class="auth-tg-hero-title">Ожидаем подтверждение в Telegram</div>' +
+              '<p class="auth-tg-hero-desc">Мы открыли <strong>@' + esc(cleanBot) + '</strong> в новой вкладке. Нажмите <strong>Start</strong> в боте, чтобы завершить вход в CRM Laconio.</p>'
+            )
+            : (
+              '<p class="auth-tg-hero-desc">Авторизация происходит через Telegram-бота CRM Laconio. Нажмите кнопку ниже, чтобы перейти в Telegram и подтвердить вход.</p>'
+            )) +
+        '</div>' +
+        (useLiveTgWidget ? '<div id="auth-tg-widget-host" class="auth-tg-widget-host"></div>' : '') +
+        '<button type="button" id="auth-tg-redirect-btn" class="auth-oauth-hero-btn auth-oauth-hero-btn--telegram" data-auth-tg-redirect="1">' +
+          '<span class="auth-oauth-hero-icon">' + telegramPlaneSvg() + '</span>' +
+          '<span>' + esc(awaiting ? ('Открыть @' + cleanBot + ' снова') : at('auth.openTelegramBot', 'Перейти в Telegram')) + '</span>' +
+        '</button>' +
+        '<div id="auth-tg-bot-box" class="auth-tg-bot-box">' +
+          '<div class="auth-field">' +
+            '<label class="auth-label" for="auth-tg-bot-input">' +
+              '<span class="auth-label-main"><span>Telegram-бот (@username)</span></span>' +
+            '</label>' +
+            '<div class="auth-input-wrap">' +
+              '<span class="auth-input-prefix">@</span>' +
+              '<input id="auth-tg-bot-input" type="text" class="auth-input auth-input--with-prefix auth-input--compact" value="' + esc(cleanBot) + '" placeholder="LaconioAuthBot" autocomplete="off" />' +
+            '</div>' +
+            '<div id="auth-tg-bot-hint" class="auth-field-hint">Прикрепите @username вашего бота, чтобы кнопка вела прямо в него</div>' +
+          '</div>' +
+          (callbackUrl
+            ? (
+              '<div class="auth-callback-row">' +
+                '<span class="auth-callback-label">Callback URL:</span>' +
+                '<code class="auth-callback-code" title="' + esc(callbackUrl) + '">' + esc(callbackUrl) + '</code>' +
+                '<button type="button" class="auth-copy-btn" data-auth-copy-callback="' + esc(callbackUrl) + '" title="Скопировать Callback URL">' + copySvg() + '</button>' +
+              '</div>'
+            )
+            : '') +
+          '<div class="auth-tg-direct-row">' +
+            '<a class="auth-tg-direct-link" href="' + esc(hasBot ? (activeSheet.botUrl || tgInfo.url) : 'https://t.me/') + '" target="_blank" rel="noopener">' +
+              '<span>Открыть Telegram (t.me)</span>' + externalLinkSvg() +
+            '</a>' +
           '</div>' +
         '</div>' +
-        '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-sheet-name"><span>' + esc(at('auth.nameLabel', 'Имя и фамилия')) + '</span></label>' +
-          '<input id="auth-sheet-name" type="text" class="auth-input" required placeholder="Алексей Соколов" autocomplete="name" />' +
-        '</div>' +
-        '<div class="auth-field">' +
-          '<label class="auth-label" for="auth-sheet-tg-phone"><span>' + esc(at('auth.sheetTelegramPhone', 'Телефон (необязательно)')) + '</span></label>' +
-          '<input id="auth-sheet-tg-phone" type="tel" class="auth-input" placeholder="+380 00 000 00 00" autocomplete="tel" />' +
-        '</div>'
+        '<details class="auth-inline-details auth-tg-local-details">' +
+          '<summary class="auth-inline-summary"><span>Локальный тест без бота</span></summary>' +
+          '<div class="auth-inline-details-body">' +
+            '<form id="auth-provider-sheet-form" class="auth-form auth-form--compact" novalidate>' +
+              '<div id="auth-sheet-error" class="auth-notice auth-notice--error" style="display:none"></div>' +
+              '<div class="auth-field">' +
+                '<label class="auth-label" for="auth-sheet-tg-user">' +
+                  '<span class="auth-label-main"><span>@username</span>' + reqStarHtml('auth-sheet-tg-user') + '</span>' +
+                '</label>' +
+                '<div class="auth-input-wrap">' +
+                  '<span class="auth-input-prefix">@</span>' +
+                  '<input id="auth-sheet-tg-user" type="text" class="auth-input auth-input--with-prefix auth-input--compact" required placeholder="' + esc(at('auth.usernamePlaceholder', 'Введите юзернейм')) + '" autocomplete="username" />' +
+                '</div>' +
+                fieldMsgHtml('auth-sheet-tg-user') +
+              '</div>' +
+              '<button type="submit" id="auth-sheet-submit" class="auth-btn-primary-sm" style="width:100%">Войти для теста</button>' +
+            '</form>' +
+          '</div>' +
+        '</details>'
       );
     }
 
@@ -1041,14 +1554,9 @@
             '<button type="button" class="auth-sheet-close" data-auth-close-sheet="1" aria-label="Закрыть">' + closeSvg() + '</button>' +
           '</div>' +
           '<div class="auth-sheet-body">' +
-            linkedHtml +
-            '<form id="auth-provider-sheet-form" class="auth-form" novalidate>' +
-              '<div id="auth-sheet-error" class="auth-notice auth-notice--error" style="display:none"></div>' +
-              formFields +
-              '<button type="submit" class="auth-submit-btn">' + esc(at('auth.sheetContinue', 'Продолжить')) + ' (' + esc(providerLabel(p)) + ')</button>' +
-            '</form>' +
+            bodyHtml +
             '<div class="auth-sheet-footer">' +
-              '<button type="button" class="auth-config-link" data-auth-open-config="1">' + settingsSvg() + '<span>' + esc(at('auth.sheetConfigureReal', 'Настроить реальный OAuth Client ID')) + '</span></button>' +
+              '<button type="button" class="auth-config-link" data-auth-open-config="1">' + settingsSvg() + '<span>' + esc(at('auth.sheetConfigureReal', 'Настроить OAuth-ключи')) + '</span></button>' +
               '<button type="button" class="auth-btn-secondary" style="height:32px;padding:0 12px;font-size:12px" data-auth-close-sheet="1">' + esc(at('auth.oauthCancel', 'Отмена')) + '</button>' +
             '</div>' +
           '</div>' +
@@ -1151,7 +1659,7 @@
           buildProvidersRowHtml() +
           '<div class="auth-card-footer">' +
             '<button type="button" id="auth-provider-config-btn" class="auth-config-link" data-auth-open-config="1">' + settingsSvg() + '<span>' + esc(at('auth.configureProviders', 'Настроить OAuth (Google / Apple / Telegram)')) + '</span></button>' +
-            '<span class="auth-version-tag">v0.15.0</span>' +
+            '<span class="auth-version-tag">v0.17.0</span>' +
           '</div>' +
         '</section>' +
       '</main>' +
@@ -1162,6 +1670,7 @@
     }
 
     if (activeTab === 'login' && prefillIdentifier) {
+      validateLoginIdentifierField({ force: false });
       maybeAutofillPasswordForIdentifier(prefillIdentifier);
     }
   }
@@ -1231,6 +1740,7 @@
         passwordAutofilledFromVault = true;
         const tag = document.getElementById('auth-login-autofill-tag');
         if (tag) tag.style.display = 'inline-block';
+        validateLoginPasswordField({ force: false });
       }
     } catch (_) {}
   }
@@ -1246,12 +1756,14 @@
       const pwEl = document.getElementById('auth-login-password');
       if (idEl && !idEl.value && creds.identifier) {
         idEl.value = creds.identifier;
+        validateLoginIdentifierField({ force: false });
       }
       if (pwEl && !pwEl.value && creds.password) {
         pwEl.value = creds.password;
         passwordAutofilledFromVault = true;
         const tag = document.getElementById('auth-login-autofill-tag');
         if (tag) tag.style.display = 'inline-block';
+        validateLoginPasswordField({ force: false });
       }
     } catch (_) {}
   }
@@ -1301,26 +1813,8 @@
     }
   }
 
-  function updateUsernameValidationUi(rawVal) {
-    const hint = document.getElementById('auth-reg-username-hint');
-    if (!hint) return;
-    const val = String(rawVal || '').trim().replace(/^@/, '');
-    if (!val) {
-      hint.textContent = '';
-      hint.className = 'auth-field-hint';
-      return;
-    }
-    const core = authCore();
-    if (core && typeof core.validateUsername === 'function') {
-      const check = core.validateUsername(val);
-      if (check.ok) {
-        hint.textContent = '@' + check.normalized + ' ✓';
-        hint.className = 'auth-field-hint is-ok';
-      } else {
-        hint.textContent = check.error || 'Некорректный @username';
-        hint.className = 'auth-field-hint is-error';
-      }
-    }
+  function updateUsernameValidationUi() {
+    validateRegUsernameField({ force: false });
   }
 
   function setFormError(id, msg) {
@@ -1355,15 +1849,23 @@
     const autoEl = document.getElementById('auth-login-autologin');
     const submitBtn = document.getElementById('auth-login-submit');
 
+    touchedFields.add('auth-login-identifier');
+    touchedFields.add('auth-login-password');
+
+    const idOk = validateLoginIdentifierField({ force: true });
+    const pwOk = validateLoginPasswordField({ force: true });
+
+    if (!idOk || !pwOk) {
+      setFormError('auth-login-error', '');
+      const firstInvalid = !idOk ? idEl : pwEl;
+      if (firstInvalid) firstInvalid.focus();
+      return;
+    }
+
     const identifier = idEl ? idEl.value.trim() : '';
     const password = pwEl ? pwEl.value : '';
     const savePassword = saveEl ? Boolean(saveEl.checked) : true;
     const autoLogin = autoEl ? Boolean(autoEl.checked) : true;
-
-    if (!identifier || !password) {
-      setFormError('auth-login-error', at('auth.errEmptyCredentials', 'Введите email/@username и пароль.'));
-      return;
-    }
 
     setFormError('auth-login-error', '');
     submitting = true;
@@ -1377,7 +1879,26 @@
         showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: name }), 'success');
         closeGate();
       } else {
-        setFormError('auth-login-error', (res && res.error) || 'Неверные учётные данные.');
+        const errCode = res && res.errorCode;
+        if (errCode === 'ACCOUNT_NOT_FOUND' || errCode === 'EMPTY_IDENTIFIER') {
+          setFieldState('auth-login-identifier', 'invalid', (res && res.error) || 'Аккаунт не найден');
+          if (idEl) idEl.focus();
+        } else if (errCode === 'WRONG_PASSWORD' || errCode === 'EMPTY_PASSWORD') {
+          setFieldState('auth-login-password', 'invalid', (res && res.error) || 'Неверный пароль');
+          if (pwEl) pwEl.focus();
+        } else {
+          // Fallback when errorCode is absent: inspect error text
+          const errMsg = (res && res.error) || 'Неверные учётные данные.';
+          if (/не найден|not found/i.test(errMsg)) {
+            setFieldState('auth-login-identifier', 'invalid', errMsg);
+            if (idEl) idEl.focus();
+          } else if (/парол|password/i.test(errMsg)) {
+            setFieldState('auth-login-password', 'invalid', errMsg);
+            if (pwEl) pwEl.focus();
+          } else {
+            setFormError('auth-login-error', errMsg);
+          }
+        }
       }
     } catch (err) {
       setFormError('auth-login-error', (err && err.message) || 'Ошибка входа.');
@@ -1393,38 +1914,42 @@
     const core = authCore();
     if (!core) return;
 
+    const fieldIds = [
+      'auth-reg-name',
+      'auth-reg-username',
+      'auth-reg-email',
+      'auth-reg-password',
+      'auth-reg-password-confirm'
+    ];
+    fieldIds.forEach(function (fid) { touchedFields.add(fid); });
+
+    const nameOk = validateRegNameField({ force: true });
+    const usernameOk = validateRegUsernameField({ force: true });
+    const emailOk = validateRegEmailField({ force: true });
+    const pwOk = validateRegPasswordField({ force: true });
+    const confirmOk = validateRegPasswordConfirmField({ force: true });
+
+    const firstInvalidId = !nameOk ? 'auth-reg-name'
+      : !usernameOk ? 'auth-reg-username'
+      : !emailOk ? 'auth-reg-email'
+      : !pwOk ? 'auth-reg-password'
+      : !confirmOk ? 'auth-reg-password-confirm'
+      : null;
+
+    if (firstInvalidId) {
+      setFormError('auth-register-error', '');
+      const firstEl = document.getElementById(firstInvalidId);
+      if (firstEl) firstEl.focus();
+      return;
+    }
+
     const name = (document.getElementById('auth-reg-name')?.value || '').trim();
     const email = (document.getElementById('auth-reg-email')?.value || '').trim();
-    const username = (document.getElementById('auth-reg-username')?.value || '').trim().replace(/^@/, '');
+    const username = (document.getElementById('auth-reg-username')?.value || '').trim().replace(/^@+/, '');
     const password = document.getElementById('auth-reg-password')?.value || '';
-    const confirm = document.getElementById('auth-reg-password-confirm')?.value || '';
     const savePassword = Boolean(document.getElementById('auth-reg-save-pw')?.checked);
     const autoLogin = Boolean(document.getElementById('auth-reg-autologin')?.checked);
     const submitBtn = document.getElementById('auth-reg-submit');
-
-    if (!name) {
-      setFormError('auth-register-error', at('auth.errEmptyName', 'Укажите отображаемое имя.'));
-      return;
-    }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setFormError('auth-register-error', at('auth.errInvalidEmail', 'Введите корректный адрес электронной почты.'));
-      return;
-    }
-    if (core.validateUsername) {
-      const uCheck = core.validateUsername(username);
-      if (!uCheck.ok) {
-        setFormError('auth-register-error', uCheck.error || 'Некорректный @username');
-        return;
-      }
-    }
-    if (password.length < 6) {
-      setFormError('auth-register-error', at('auth.errPasswordShort', 'Пароль должен содержать минимум 6 символов.'));
-      return;
-    }
-    if (password !== confirm) {
-      setFormError('auth-register-error', at('auth.errPasswordMismatch', 'Пароли не совпадают.'));
-      return;
-    }
 
     setFormError('auth-register-error', '');
     submitting = true;
@@ -1445,7 +1970,20 @@
         showToast(at('auth.toastRegistered', 'Аккаунт создан: {name}', { name: disp }), 'success');
         closeGate();
       } else {
-        setFormError('auth-register-error', (res && res.error) || 'Не удалось создать аккаунт.');
+        const errCode = res && res.errorCode;
+        const errMsg = (res && res.error) || 'Не удалось создать аккаунт.';
+        if (errCode === 'EMAIL_TAKEN' || errCode === 'INVALID_EMAIL') {
+          setFieldState('auth-reg-email', 'invalid', errMsg);
+          document.getElementById('auth-reg-email')?.focus();
+        } else if (errCode === 'USERNAME_TAKEN' || errCode === 'INVALID_USERNAME') {
+          setFieldState('auth-reg-username', 'invalid', errMsg);
+          document.getElementById('auth-reg-username')?.focus();
+        } else if (errCode === 'NICKNAME_SHORT' || errCode === 'INVALID_NAME') {
+          setFieldState('auth-reg-name', 'invalid', errMsg);
+          document.getElementById('auth-reg-name')?.focus();
+        } else {
+          setFormError('auth-register-error', errMsg);
+        }
       }
     } catch (err) {
       setFormError('auth-register-error', (err && err.message) || 'Ошибка регистрации.');
@@ -1501,71 +2039,250 @@
     } catch (_) {}
   }
 
+  async function launchRealOAuth(provider, opts) {
+    const core = authCore();
+    if (!core) return { ok: false, fallbackRequired: true };
+    const autoLogin = getAutoLoginFromActiveForm();
+
+    try {
+      if (provider === 'google' && typeof core.startRealGoogleOAuth === 'function') {
+        const res = await core.startRealGoogleOAuth(opts || {});
+        if (res && res.ok) {
+          if (res.redirected) return res;
+          if (res.profile && typeof core.completeProviderAuth === 'function') {
+            const done = await core.completeProviderAuth('google', res.profile, { autoLogin: autoLogin });
+            if (done && done.ok) {
+              showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: done.account.name }), 'success');
+              closeGate();
+              return done;
+            }
+          } else if (res.account) {
+            showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: res.account.name }), 'success');
+            closeGate();
+            return res;
+          }
+        }
+        return res || { ok: false, fallbackRequired: true };
+      }
+
+      if (provider === 'apple' && typeof core.startRealAppleOAuth === 'function') {
+        const res = await core.startRealAppleOAuth(opts || {});
+        if (res && res.ok) {
+          if (res.redirected) return res;
+          if (res.profile && typeof core.completeProviderAuth === 'function') {
+            const done = await core.completeProviderAuth('apple', res.profile, { autoLogin: autoLogin });
+            if (done && done.ok) {
+              showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: done.account.name }), 'success');
+              closeGate();
+              return done;
+            }
+          } else if (res.account) {
+            showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: res.account.name }), 'success');
+            closeGate();
+            return res;
+          }
+        }
+        return res || { ok: false, fallbackRequired: true };
+      }
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'Ошибка OAuth', fallbackRequired: false };
+    }
+
+    return { ok: false, fallbackRequired: true };
+  }
+
+  async function handleDirectOAuthLaunch(provider, saveFromInline) {
+    const core = authCore();
+    if (!core) return;
+    const inputId = provider === 'google' ? 'auth-inline-google-client-id' : 'auth-inline-apple-client-id';
+    const inlineInput = document.getElementById(inputId);
+    const inlineVal = inlineInput ? inlineInput.value.trim() : '';
+
+    if (inlineVal && typeof core.saveProviderConfig === 'function') {
+      if (provider === 'google') core.saveProviderConfig({ googleClientId: inlineVal });
+      if (provider === 'apple') core.saveProviderConfig({ appleClientId: inlineVal });
+    }
+
+    const configured = typeof core.isRealProviderConfigured === 'function'
+      ? Boolean(core.isRealProviderConfigured(provider))
+      : Boolean(inlineVal);
+
+    if (!configured) {
+      const details = document.getElementById('auth-inline-oauth-setup');
+      if (details) details.open = true;
+      const hint = document.getElementById('auth-inline-oauth-hint');
+      if (hint) {
+        hint.classList.add('is-accent');
+        hint.textContent = provider === 'google'
+          ? 'Вставьте Google OAuth Client ID ниже — и кнопка сразу перенаправит на accounts.google.com.'
+          : 'Вставьте Apple Services ID ниже — и кнопка сразу перенаправит на appleid.apple.com.';
+      }
+      if (inlineInput) {
+        inlineInput.focus();
+      }
+      if (saveFromInline) {
+        showToast(provider === 'google' ? 'Укажите Google Client ID' : 'Укажите Apple Services ID', 'warning');
+      }
+      return;
+    }
+
+    const res = await launchRealOAuth(provider, { preferRedirect: true });
+    if (res && res.ok) return;
+
+    // Fallback direct redirect via getGoogleOAuthRedirectUrl / getAppleOAuthRedirectUrl if available
+    if (provider === 'google' && typeof core.getGoogleOAuthRedirectUrl === 'function') {
+      const url = core.getGoogleOAuthRedirectUrl();
+      if (url && /^https:\/\//i.test(url)) {
+        window.location.assign(url);
+        return;
+      }
+    }
+    if (provider === 'apple' && typeof core.getAppleOAuthRedirectUrl === 'function') {
+      const url = core.getAppleOAuthRedirectUrl();
+      if (url && /^https:\/\//i.test(url)) {
+        window.location.assign(url);
+        return;
+      }
+    }
+
+    if (res && res.error) {
+      showToast(res.error, 'error');
+    }
+  }
+
+  function handleTelegramRedirectClick() {
+    const core = authCore();
+    const botInput = document.getElementById('auth-tg-bot-input');
+    const rawBot = botInput ? botInput.value.trim().replace(/^@+/, '') : '';
+    const existingInfo = getTelegramBotInfoSafe();
+    const effectiveBot = rawBot || (existingInfo && existingInfo.botUsername) || '';
+
+    if (effectiveBot && /^[a-zA-Z0-9_]{3,64}$/.test(effectiveBot)) {
+      if (core && typeof core.saveProviderConfig === 'function' && rawBot) {
+        core.saveProviderConfig({ telegramBotUsername: effectiveBot });
+      }
+      const tgInfo = getTelegramBotInfoSafe(effectiveBot);
+      const url = tgInfo.url || ('https://t.me/' + encodeURIComponent(effectiveBot) + '?start=laconio_auth_' + Date.now().toString(36));
+      try {
+        window.open(url, '_blank', 'noopener');
+      } catch (_) {
+        window.location.assign(url);
+      }
+      activeSheet = {
+        provider: 'telegram',
+        privateRelay: false,
+        relayEmail: '',
+        awaitingBot: true,
+        botUsername: effectiveBot,
+        botUrl: url,
+        callbackUrl: tgInfo.callbackUrl || ''
+      };
+      renderSheetInPlace();
+      showToast('Открыт Telegram-бот @' + effectiveBot, 'info');
+      return;
+    }
+
+    // No bot attached yet: highlight the @bot_username field cleanly
+    const botBox = document.getElementById('auth-tg-bot-box');
+    const hint = document.getElementById('auth-tg-bot-hint');
+    if (hint) {
+      hint.textContent = 'Прикрепите @username вашего бота, чтобы кнопка вела прямо в него';
+      hint.className = 'auth-field-hint is-accent';
+    }
+    if (botBox) {
+      botBox.classList.remove('auth-field--pulse');
+      void botBox.offsetWidth;
+      botBox.classList.add('auth-field--pulse');
+    }
+    if (botInput) {
+      botInput.focus();
+    }
+  }
+
+  function handleCopyCallbackUrl(url) {
+    if (!url) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(url).then(function () {
+        showToast('Callback URL скопирован', 'success');
+      }).catch(function () {
+        showToast('Скопируйте URL вручную', 'info');
+      });
+    } else {
+      showToast('Callback URL: ' + url, 'info');
+    }
+  }
+
   async function handleProviderClick(provider) {
     const core = authCore();
     if (!core) return;
-    const autoLogin = getAutoLoginFromActiveForm();
 
     if (provider === 'google') {
-      try {
-        if (typeof core.startRealGoogleOAuth === 'function') {
-          const res = await core.startRealGoogleOAuth();
-          if (res && res.ok) {
-            if (res.profile && typeof core.completeProviderAuth === 'function') {
-              const done = await core.completeProviderAuth('google', res.profile, { autoLogin: autoLogin });
-              if (done && done.ok) {
-                showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: done.account.name }), 'success');
-                closeGate();
-                return;
-              }
-            } else if (res.account) {
-              showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: res.account.name }), 'success');
-              closeGate();
-              return;
-            }
-          }
-          if (res && !res.fallbackRequired && res.error) {
-            showToast(res.error, 'error');
-            return;
-          }
+      const isConfigured = typeof core.isRealProviderConfigured === 'function'
+        ? Boolean(core.isRealProviderConfigured('google'))
+        : false;
+      if (isConfigured) {
+        const res = await launchRealOAuth('google', {});
+        if (res && res.ok) return;
+        if (res && !res.fallbackRequired && res.error) {
+          showToast(res.error, 'error');
+          return;
         }
-      } catch (_) {}
+      }
+      touchedFields.delete('auth-sheet-email');
+      touchedFields.delete('auth-sheet-password');
       activeSheet = { provider: 'google', privateRelay: false, relayEmail: '' };
       renderSheetInPlace();
       return;
     }
 
     if (provider === 'apple') {
-      try {
-        if (typeof core.startRealAppleOAuth === 'function') {
-          const res = await core.startRealAppleOAuth();
-          if (res && res.ok) {
-            if (res.profile && typeof core.completeProviderAuth === 'function') {
-              const done = await core.completeProviderAuth('apple', res.profile, { autoLogin: autoLogin });
-              if (done && done.ok) {
-                showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: done.account.name }), 'success');
-                closeGate();
-                return;
-              }
-            } else if (res.account) {
-              showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: res.account.name }), 'success');
-              closeGate();
-              return;
-            }
-          }
-          if (res && !res.fallbackRequired && res.error) {
-            showToast(res.error, 'error');
-            return;
-          }
+      const isConfigured = typeof core.isRealProviderConfigured === 'function'
+        ? Boolean(core.isRealProviderConfigured('apple'))
+        : false;
+      if (isConfigured) {
+        const res = await launchRealOAuth('apple', {});
+        if (res && res.ok) return;
+        if (res && !res.fallbackRequired && res.error) {
+          showToast(res.error, 'error');
+          return;
         }
-      } catch (_) {}
+      }
+      touchedFields.delete('auth-sheet-email');
+      touchedFields.delete('auth-sheet-password');
       activeSheet = { provider: 'apple', privateRelay: false, relayEmail: generatePrivateRelayEmail() };
       renderSheetInPlace();
       return;
     }
 
     if (provider === 'telegram') {
-      activeSheet = { provider: 'telegram', privateRelay: false, relayEmail: '' };
+      touchedFields.delete('auth-sheet-tg-user');
+      const tgInfo = getTelegramBotInfoSafe();
+      if (tgInfo && tgInfo.configured && tgInfo.botUsername) {
+        const botUrl = tgInfo.url;
+        try {
+          window.open(botUrl, '_blank', 'noopener');
+        } catch (_) {}
+        activeSheet = {
+          provider: 'telegram',
+          privateRelay: false,
+          relayEmail: '',
+          awaitingBot: true,
+          botUsername: tgInfo.botUsername,
+          botUrl: botUrl,
+          callbackUrl: tgInfo.callbackUrl || ''
+        };
+        renderSheetInPlace();
+        return;
+      }
+      activeSheet = {
+        provider: 'telegram',
+        privateRelay: false,
+        relayEmail: '',
+        awaitingBot: false,
+        botUsername: '',
+        botUrl: tgInfo ? tgInfo.url : 'https://t.me/',
+        callbackUrl: tgInfo ? tgInfo.callbackUrl : ''
+      };
       renderSheetInPlace();
     }
   }
@@ -1574,89 +2291,125 @@
     e.preventDefault();
     if (!activeSheet || submitting) return;
     const core = authCore();
-    if (!core || typeof core.completeProviderAuth !== 'function') return;
+    if (!core) return;
 
     const p = activeSheet.provider;
     const autoLogin = getAutoLoginFromActiveForm();
-    let payload = null;
+    const submitBtn = document.getElementById('auth-sheet-submit');
 
-    if (p === 'google') {
-      const email = (document.getElementById('auth-sheet-email')?.value || '').trim().toLowerCase();
-      const name = (document.getElementById('auth-sheet-name')?.value || '').trim();
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        setFormError('auth-sheet-error', at('auth.errInvalidEmail', 'Введите корректный адрес электронной почты.'));
+    if (p === 'google' || p === 'apple') {
+      touchedFields.add('auth-sheet-email');
+      touchedFields.add('auth-sheet-password');
+      const emailOk = validateSheetEmailField({ force: true });
+      const pwOk = validateSheetPasswordField({ force: true });
+
+      if (!emailOk || !pwOk) {
+        setFormError('auth-sheet-error', '');
+        const firstInvalid = !emailOk
+          ? document.getElementById('auth-sheet-email')
+          : document.getElementById('auth-sheet-password');
+        if (firstInvalid) firstInvalid.focus();
         return;
       }
-      if (!name) {
-        setFormError('auth-sheet-error', at('auth.errEmptyName', 'Укажите отображаемое имя.'));
-        return;
-      }
-      payload = {
-        providerUid: 'google_' + email,
-        email: email,
-        name: name,
-        username: suggestUsernameLocal(name || email),
-        avatarColor: pickColor(email)
-      };
-    } else if (p === 'apple') {
+
       const rawEmail = (document.getElementById('auth-sheet-email')?.value || '').trim().toLowerCase();
-      const name = (document.getElementById('auth-sheet-name')?.value || '').trim();
-      const privateRelay = Boolean(document.getElementById('auth-apple-private-relay')?.checked);
-      const effectiveEmail = privateRelay ? (activeSheet.relayEmail || generatePrivateRelayEmail()) : rawEmail;
-      if (!privateRelay && (!effectiveEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(effectiveEmail))) {
-        setFormError('auth-sheet-error', at('auth.errInvalidEmail', 'Введите корректный адрес электронной почты.'));
-        return;
+      const password = document.getElementById('auth-sheet-password')?.value || '';
+      const privateRelay = p === 'apple' ? Boolean(document.getElementById('auth-apple-private-relay')?.checked) : false;
+      const effectiveEmail = (p === 'apple' && privateRelay && !rawEmail)
+        ? (activeSheet.relayEmail || generatePrivateRelayEmail())
+        : rawEmail;
+
+      setFormError('auth-sheet-error', '');
+      submitting = true;
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        let res = null;
+        if (typeof core.authProviderWithEmailPassword === 'function') {
+          res = await core.authProviderWithEmailPassword(p, {
+            email: effectiveEmail,
+            password: password,
+            privateRelay: privateRelay,
+            savePassword: true,
+            autoLogin: autoLogin
+          });
+        } else if (typeof core.completeProviderAuth === 'function') {
+          const emailPrefix = effectiveEmail.split('@')[0] || (p === 'google' ? 'Google User' : 'Apple User');
+          const derivedName = emailPrefix.replace(/[._-]+/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); }).trim() || emailPrefix;
+          res = await core.completeProviderAuth(p, {
+            providerUid: p + '_' + effectiveEmail,
+            email: effectiveEmail,
+            name: derivedName,
+            username: suggestUsernameLocal(emailPrefix),
+            avatarColor: pickColor(effectiveEmail),
+            privateRelay: privateRelay
+          }, { autoLogin: autoLogin });
+        }
+
+        if (res && res.ok) {
+          activeSheet = null;
+          await refreshVaultCache();
+          showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: (res.account && res.account.name) || effectiveEmail }), 'success');
+          closeGate();
+        } else {
+          const errCode = res && res.errorCode;
+          const errMsg = (res && res.error) || 'Не удалось выполнить вход через ' + providerLabel(p);
+          if (errCode === 'WRONG_PASSWORD' || errCode === 'PASSWORD_SHORT') {
+            setFieldState('auth-sheet-password', 'invalid', errMsg);
+            document.getElementById('auth-sheet-password')?.focus();
+          } else if (errCode === 'INVALID_EMAIL') {
+            setFieldState('auth-sheet-email', 'invalid', errMsg);
+            document.getElementById('auth-sheet-email')?.focus();
+          } else {
+            setFormError('auth-sheet-error', errMsg);
+          }
+        }
+      } catch (err) {
+        setFormError('auth-sheet-error', (err && err.message) || 'Ошибка авторизации');
+      } finally {
+        submitting = false;
+        if (submitBtn) submitBtn.disabled = false;
       }
-      if (!name) {
-        setFormError('auth-sheet-error', at('auth.errEmptyName', 'Укажите отображаемое имя.'));
-        return;
-      }
-      payload = {
-        providerUid: 'apple_' + (rawEmail || effectiveEmail),
-        email: effectiveEmail,
-        name: name,
-        username: suggestUsernameLocal(name || effectiveEmail),
-        avatarColor: pickColor(effectiveEmail),
-        privateRelay: privateRelay
-      };
-    } else if (p === 'telegram') {
-      const tgUser = (document.getElementById('auth-sheet-tg-user')?.value || '').trim().replace(/^@/, '');
-      const name = (document.getElementById('auth-sheet-name')?.value || '').trim();
-      const phone = (document.getElementById('auth-sheet-tg-phone')?.value || '').trim();
-      if (!tgUser || tgUser.length < 2) {
-        setFormError('auth-sheet-error', 'Введите корректный Telegram @username.');
-        return;
-      }
-      if (!name) {
-        setFormError('auth-sheet-error', at('auth.errEmptyName', 'Укажите отображаемое имя.'));
-        return;
-      }
-      payload = {
-        providerUid: 'tg_' + tgUser.toLowerCase(),
-        email: '',
-        name: name,
-        username: tgUser.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 24),
-        avatarColor: '#2aabee',
-        telegramPhone: phone
-      };
+      return;
     }
 
-    setFormError('auth-sheet-error', '');
-    submitting = true;
-    try {
-      const res = await core.completeProviderAuth(p, payload, { autoLogin: autoLogin });
-      if (res && res.ok) {
-        activeSheet = null;
-        await refreshVaultCache();
-        showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: (res.account && res.account.name) || payload.name }), 'success');
-        closeGate();
-      } else {
-        setFormError('auth-sheet-error', (res && res.error) || 'Не удалось выполнить вход через ' + providerLabel(p));
+    if (p === 'telegram') {
+      touchedFields.add('auth-sheet-tg-user');
+      if (!validateSheetTgUserField({ force: true })) {
+        document.getElementById('auth-sheet-tg-user')?.focus();
+        return;
       }
-    } catch (err) {
-      setFormError('auth-sheet-error', (err && err.message) || 'Ошибка авторизации');
-    } finally {
-      submitting = false;
+      if (typeof core.completeProviderAuth !== 'function') return;
+
+      const tgUser = (document.getElementById('auth-sheet-tg-user')?.value || '').trim().replace(/^@+/, '');
+      const cleanHandle = tgUser.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 24);
+      const payload = {
+        providerUid: 'tg_' + cleanHandle.toLowerCase(),
+        email: '',
+        name: '@' + cleanHandle,
+        username: cleanHandle,
+        avatarColor: '#2aabee'
+      };
+
+      setFormError('auth-sheet-error', '');
+      submitting = true;
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await core.completeProviderAuth('telegram', payload, { autoLogin: autoLogin });
+        if (res && res.ok) {
+          activeSheet = null;
+          await refreshVaultCache();
+          showToast(at('auth.toastLoggedIn', 'Вы вошли как {name}', { name: (res.account && res.account.name) || payload.name }), 'success');
+          closeGate();
+        } else {
+          setFormError('auth-sheet-error', (res && res.error) || 'Не удалось выполнить вход через Telegram');
+        }
+      } catch (err) {
+        setFormError('auth-sheet-error', (err && err.message) || 'Ошибка авторизации');
+      } finally {
+        submitting = false;
+        if (submitBtn) submitBtn.disabled = false;
+      }
     }
   }
 
@@ -2589,7 +3342,7 @@
         const tab = tabBtn.getAttribute('data-auth-tab');
         if ((tab === 'login' || tab === 'register') && tab !== activeTab) {
           activeTab = tab;
-          usernameTouched = false;
+          touchedFields.clear();
           passwordAutofilledFromVault = false;
           renderGate();
         }
@@ -2637,6 +3390,33 @@
         return;
       }
 
+      // Google / Apple direct OAuth button inside Sheet
+      const directOAuthBtn = target.closest('[data-auth-direct-oauth]');
+      if (directOAuthBtn) {
+        handleDirectOAuthLaunch(directOAuthBtn.getAttribute('data-auth-direct-oauth'), false);
+        return;
+      }
+
+      // Save inline Client ID & launch OAuth
+      const saveInlineOAuthBtn = target.closest('[data-auth-save-inline-oauth]');
+      if (saveInlineOAuthBtn) {
+        handleDirectOAuthLaunch(saveInlineOAuthBtn.getAttribute('data-auth-save-inline-oauth'), true);
+        return;
+      }
+
+      // Telegram Bot Redirect button inside Sheet
+      if (target.closest('[data-auth-tg-redirect]')) {
+        handleTelegramRedirectClick();
+        return;
+      }
+
+      // Copy Telegram Callback URL
+      const copyCbBtn = target.closest('[data-auth-copy-callback]');
+      if (copyCbBtn) {
+        handleCopyCallbackUrl(copyCbBtn.getAttribute('data-auth-copy-callback'));
+        return;
+      }
+
       // Google / Apple / Telegram buttons
       const provBtn = target.closest('[data-auth-provider]');
       if (provBtn) {
@@ -2662,40 +3442,139 @@
 
     gateEl.addEventListener('input', function (ev) {
       const t = ev.target;
-      if (!t) return;
+      if (!t || !t.id) return;
 
       if (t.id === 'auth-login-identifier') {
+        setFormError('auth-login-error', '');
+        validateLoginIdentifierField({ force: false });
         maybeAutofillPasswordForIdentifier(t.value);
         return;
       }
 
       if (t.id === 'auth-login-password') {
+        setFormError('auth-login-error', '');
         passwordAutofilledFromVault = false;
         const tag = document.getElementById('auth-login-autofill-tag');
         if (tag) tag.style.display = 'none';
+        validateLoginPasswordField({ force: false });
         return;
       }
 
-      if (t.id === 'auth-reg-password') {
-        updatePasswordStrengthUi(t.value);
+      if (t.id === 'auth-reg-name') {
+        setFormError('auth-register-error', '');
+        if (t.value.length > 0) touchedFields.add('auth-reg-name');
+        validateRegNameField({ force: false });
         return;
       }
 
       if (t.id === 'auth-reg-username') {
-        usernameTouched = true;
-        updateUsernameValidationUi(t.value);
+        setFormError('auth-register-error', '');
+        if (t.value.length > 0) touchedFields.add('auth-reg-username');
+        validateRegUsernameField({ force: false });
         return;
       }
 
-      if ((t.id === 'auth-reg-name' || t.id === 'auth-reg-email') && !usernameTouched) {
-        const nameVal = (document.getElementById('auth-reg-name')?.value || '').trim();
-        const emailVal = (document.getElementById('auth-reg-email')?.value || '').trim();
-        const uEl = document.getElementById('auth-reg-username');
-        const seed = nameVal || emailVal;
-        if (uEl && seed) {
-          uEl.value = suggestUsernameLocal(seed);
-          updateUsernameValidationUi(uEl.value);
+      if (t.id === 'auth-reg-email') {
+        setFormError('auth-register-error', '');
+        if (t.value.length > 0) touchedFields.add('auth-reg-email');
+        validateRegEmailField({ force: false });
+        return;
+      }
+
+      if (t.id === 'auth-reg-password') {
+        setFormError('auth-register-error', '');
+        if (t.value.length > 0) touchedFields.add('auth-reg-password');
+        validateRegPasswordField({ force: false });
+        const confirmEl = document.getElementById('auth-reg-password-confirm');
+        if (confirmEl && (confirmEl.value.length > 0 || touchedFields.has('auth-reg-password-confirm'))) {
+          validateRegPasswordConfirmField({ force: true });
         }
+        return;
+      }
+
+      if (t.id === 'auth-reg-password-confirm') {
+        setFormError('auth-register-error', '');
+        if (t.value.length > 0) touchedFields.add('auth-reg-password-confirm');
+        validateRegPasswordConfirmField({ force: false });
+        return;
+      }
+
+      if (t.id === 'auth-sheet-email') {
+        setFormError('auth-sheet-error', '');
+        if (t.value.length > 0) touchedFields.add('auth-sheet-email');
+        validateSheetEmailField({ force: false });
+        return;
+      }
+
+      if (t.id === 'auth-sheet-password') {
+        setFormError('auth-sheet-error', '');
+        if (t.value.length > 0) touchedFields.add('auth-sheet-password');
+        validateSheetPasswordField({ force: false });
+        return;
+      }
+
+      if (t.id === 'auth-sheet-tg-user') {
+        setFormError('auth-sheet-error', '');
+        if (t.value.length > 0) touchedFields.add('auth-sheet-tg-user');
+        validateSheetTgUserField({ force: false });
+        return;
+      }
+
+      if (t.id === 'auth-tg-bot-input') {
+        const clean = t.value.trim().replace(/^@+/, '');
+        const link = gateEl.querySelector('.auth-tg-direct-link');
+        if (link) {
+          link.href = clean ? ('https://t.me/' + encodeURIComponent(clean)) : 'https://t.me/';
+        }
+      }
+    });
+
+    gateEl.addEventListener('focusout', function (ev) {
+      const t = ev.target;
+      if (!t || !t.id) return;
+
+      if (t.id === 'auth-reg-name') {
+        touchedFields.add('auth-reg-name');
+        validateRegNameField({ force: true });
+        return;
+      }
+      if (t.id === 'auth-reg-username') {
+        touchedFields.add('auth-reg-username');
+        validateRegUsernameField({ force: true });
+        return;
+      }
+      if (t.id === 'auth-reg-email') {
+        touchedFields.add('auth-reg-email');
+        validateRegEmailField({ force: true });
+        return;
+      }
+      if (t.id === 'auth-reg-password') {
+        touchedFields.add('auth-reg-password');
+        validateRegPasswordField({ force: true });
+        const confirmEl = document.getElementById('auth-reg-password-confirm');
+        if (confirmEl && (confirmEl.value.length > 0 || touchedFields.has('auth-reg-password-confirm'))) {
+          validateRegPasswordConfirmField({ force: true });
+        }
+        return;
+      }
+      if (t.id === 'auth-reg-password-confirm') {
+        touchedFields.add('auth-reg-password-confirm');
+        validateRegPasswordConfirmField({ force: true });
+        return;
+      }
+      if (t.id === 'auth-sheet-email') {
+        touchedFields.add('auth-sheet-email');
+        validateSheetEmailField({ force: true });
+        return;
+      }
+      if (t.id === 'auth-sheet-password') {
+        touchedFields.add('auth-sheet-password');
+        validateSheetPasswordField({ force: true });
+        return;
+      }
+      if (t.id === 'auth-sheet-tg-user') {
+        touchedFields.add('auth-sheet-tg-user');
+        validateSheetTgUserField({ force: true });
       }
     });
 
@@ -2715,6 +3594,7 @@
           if (activeSheet.privateRelay) emailInput.removeAttribute('required');
           else emailInput.setAttribute('required', 'required');
         }
+        validateSheetEmailField({ force: false });
       }
     });
   }
@@ -2815,7 +3695,7 @@
 
     gateReason = o.reason || '';
     prefillIdentifier = o.prefillIdentifier || '';
-    usernameTouched = false;
+    touchedFields.clear();
     passwordAutofilledFromVault = false;
     activeSheet = null;
     gateOpen = true;

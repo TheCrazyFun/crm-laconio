@@ -12,6 +12,8 @@
     VAULT: 'crm_laconio_auth_vault_v1',
     DEVICE_KEY: 'crm_laconio_auth_device_v1',
     OAUTH_CONFIG: 'crm_laconio_oauth_config_v1',
+    OAUTH_STATE: 'crm_laconio_oauth_state_v1',
+    TG_NONCE: 'crm_laconio_tg_nonce_v1',
     EXPLICIT_LOGOUT: 'crm_laconio_auth_explicit_logout',
     MIGRATED: 'crm_laconio_auth_migrated_v1',
     LEGACY_PROFILE_STATE: 'crm_laconio_profile_state_v1',
@@ -39,6 +41,8 @@
     inactivityTimeoutMin: 0
   });
 
+  // Production OAuth / Telegram Bot defaults (merged under localStorage config).
+  // Populate these constants directly when deploying with real OAuth credentials or a Telegram bot.
   const DEFAULT_OAUTH_CONFIG = Object.freeze({
     googleClientId: '',
     appleClientId: '',
@@ -905,6 +909,25 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
   }
 
+  function deriveDisplayNameFromEmail(email, provider) {
+    const norm = normalizeEmail(email);
+    const local = norm && norm.includes('@') ? norm.split('@')[0] : '';
+    const cleaned = local
+      .replace(/[._-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned) {
+      const titled = cleaned
+        .split(' ')
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ')
+        .slice(0, 40);
+      if (titled.length >= 2) return titled;
+    }
+    return `${providerDisplayName(provider)} User`;
+  }
+
   function providerDisplayName(provider) {
     if (provider === 'google') return 'Google';
     if (provider === 'apple') return 'Apple ID';
@@ -1182,8 +1205,77 @@
   }
 
   // =========================================================================
-  // Username Validation & Suggestion
+  // Nickname, Email & Username Validation & Suggestion
   // =========================================================================
+  function validateNickname(name) {
+    const normalized = typeof name === 'string' ? name.trim() : '';
+    if (!normalized) {
+      return {
+        ok: false,
+        normalized: '',
+        error: 'Введите никнейм (минимум 2 символа).',
+        errorCode: 'NICKNAME_REQUIRED'
+      };
+    }
+    if (normalized.length < 2) {
+      return {
+        ok: false,
+        normalized,
+        error: 'Никнейм должен содержать минимум 2 символа.',
+        errorCode: 'NICKNAME_TOO_SHORT'
+      };
+    }
+    if (normalized.length > 40) {
+      return {
+        ok: false,
+        normalized,
+        error: 'Никнейм не должен превышать 40 символов.',
+        errorCode: 'NICKNAME_TOO_LONG'
+      };
+    }
+    return { ok: true, normalized };
+  }
+
+  function validateEmail(email, opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const normalized = normalizeEmail(email);
+    if (!normalized) {
+      return {
+        ok: false,
+        normalized: '',
+        error: 'Введите адрес электронной почты.',
+        errorCode: 'EMAIL_REQUIRED'
+      };
+    }
+    if (!isValidEmailFormat(normalized)) {
+      return {
+        ok: false,
+        normalized,
+        error: 'Введите корректный адрес электронной почты.',
+        errorCode: 'INVALID_EMAIL'
+      };
+    }
+    if (o.checkUnique) {
+      const excludeId = o.excludeAccountId;
+      const accounts = loadRawAccounts();
+      const conflict = accounts.find(
+        (acc) =>
+          acc.id !== excludeId &&
+          typeof acc.email === 'string' &&
+          acc.email.toLowerCase() === normalized
+      );
+      if (conflict) {
+        return {
+          ok: false,
+          normalized,
+          error: 'Эта электронная почта уже зарегистрирована',
+          errorCode: 'EMAIL_TAKEN'
+        };
+      }
+    }
+    return { ok: true, normalized };
+  }
+
   function validateUsername(username, excludeAccountId) {
     const raw = typeof username === 'string' ? username.trim().replace(/^@+/, '') : '';
     const normalized = raw.toLowerCase();
@@ -1604,24 +1696,21 @@
     const password = typeof p.password === 'string' ? p.password : '';
 
     if (!name) {
-      return { ok: false, error: 'Укажите отображаемое имя.', errorCode: 'NAME_REQUIRED' };
+      return { ok: false, error: 'Укажите никнейм.', errorCode: 'NAME_REQUIRED' };
     }
-    if (!email || !isValidEmailFormat(email)) {
-      return { ok: false, error: 'Укажите корректный адрес электронной почты.', errorCode: 'INVALID_EMAIL' };
+    const nickCheck = validateNickname(name);
+    if (!nickCheck.ok) {
+      return { ok: false, error: nickCheck.error, errorCode: nickCheck.errorCode };
+    }
+    const emailCheck = validateEmail(email, { checkUnique: true });
+    if (!emailCheck.ok) {
+      return { ok: false, error: emailCheck.error, errorCode: emailCheck.errorCode };
     }
     if (password.length < 6) {
       return { ok: false, error: 'Пароль должен содержать минимум 6 символов.', errorCode: 'PASSWORD_TOO_SHORT' };
     }
 
     const accounts = loadRawAccounts();
-    const existingByEmail = accounts.find((a) => a.email && a.email.toLowerCase() === email);
-    if (existingByEmail) {
-      return {
-        ok: false,
-        error: 'Аккаунт с этим email уже зарегистрирован.',
-        errorCode: 'EMAIL_TAKEN'
-      };
-    }
 
     let username = '';
     if (typeof p.username === 'string' && p.username.trim()) {
@@ -1693,10 +1782,10 @@
     const password = typeof p.password === 'string' ? p.password : '';
 
     if (!rawIdentifier) {
-      return { ok: false, error: 'Введите email или @username.', errorCode: 'IDENTIFIER_REQUIRED' };
+      return { ok: false, error: 'Введите email или @username.', errorCode: 'EMPTY_IDENTIFIER' };
     }
     if (!password) {
-      return { ok: false, error: 'Введите пароль.', errorCode: 'PASSWORD_REQUIRED' };
+      return { ok: false, error: 'Введите пароль.', errorCode: 'EMPTY_PASSWORD' };
     }
 
     const idLower = rawIdentifier.toLowerCase();
@@ -1728,7 +1817,7 @@
 
     const valid = await verifyPassword(password, acc);
     if (!valid) {
-      return { ok: false, error: 'Неверный пароль.', errorCode: 'INVALID_PASSWORD' };
+      return { ok: false, error: 'Неверный пароль.', errorCode: 'WRONG_PASSWORD' };
     }
 
     acc.lastLoginAt = Date.now();
@@ -1844,16 +1933,79 @@
     }
   }
 
+  function getCurrentRedirectUri() {
+    try {
+      const loc = globalScope && globalScope.location;
+      if (loc) {
+        if (
+          (loc.protocol === 'http:' || loc.protocol === 'https:') &&
+          typeof loc.origin === 'string' &&
+          loc.origin &&
+          loc.origin !== 'null'
+        ) {
+          return `${loc.origin}${loc.pathname || '/'}`;
+        }
+        if (typeof loc.href === 'string' && loc.href) {
+          return loc.href.split('#')[0].split('?')[0];
+        }
+      }
+    } catch (_) {}
+    return 'https://laconio.local/';
+  }
+
+  function cleanTelegramBotUsername(raw) {
+    if (typeof raw !== 'string') return '';
+    return raw.trim().replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '');
+  }
+
+  function saveOAuthState(provider, state) {
+    if (!provider || !state) return;
+    const map = readJson('session', STORAGE_KEYS.OAUTH_STATE, {});
+    const next = map && typeof map === 'object' ? Object.assign({}, map) : {};
+    next[provider] = { state: String(state), createdAt: Date.now() };
+    writeJson('session', STORAGE_KEYS.OAUTH_STATE, next);
+  }
+
+  function readOAuthState(provider) {
+    const map = readJson('session', STORAGE_KEYS.OAUTH_STATE, null);
+    if (!map || typeof map !== 'object') return null;
+    const entry = map[provider];
+    return entry && typeof entry.state === 'string' ? entry.state : null;
+  }
+
+  function clearOAuthState(provider) {
+    const map = readJson('session', STORAGE_KEYS.OAUTH_STATE, null);
+    if (!map || typeof map !== 'object') return;
+    const next = Object.assign({}, map);
+    delete next[provider];
+    if (Object.keys(next).length === 0) {
+      storageRemove('session', STORAGE_KEYS.OAUTH_STATE);
+    } else {
+      writeJson('session', STORAGE_KEYS.OAUTH_STATE, next);
+    }
+  }
+
   function getProviderConfig() {
     const stored = readJson('local', STORAGE_KEYS.OAUTH_CONFIG, null);
     const cfg = stored && typeof stored === 'object' ? stored : {};
+    const googleClientId =
+      (typeof cfg.googleClientId === 'string' && cfg.googleClientId.trim()) ||
+      String(DEFAULT_OAUTH_CONFIG.googleClientId || '').trim();
+    const appleClientId =
+      (typeof cfg.appleClientId === 'string' && cfg.appleClientId.trim()) ||
+      String(DEFAULT_OAUTH_CONFIG.appleClientId || '').trim();
+    const appleRedirectUri =
+      (typeof cfg.appleRedirectUri === 'string' && cfg.appleRedirectUri.trim()) ||
+      String(DEFAULT_OAUTH_CONFIG.appleRedirectUri || '').trim();
+    const telegramBotUsername = cleanTelegramBotUsername(
+      (typeof cfg.telegramBotUsername === 'string' && cfg.telegramBotUsername.trim()) ||
+      String(DEFAULT_OAUTH_CONFIG.telegramBotUsername || '')
+    );
     return {
-      googleClientId: typeof cfg.googleClientId === 'string' ? cfg.googleClientId.trim() : '',
-      appleClientId: typeof cfg.appleClientId === 'string' ? cfg.appleClientId.trim() : '',
-      appleRedirectUri: typeof cfg.appleRedirectUri === 'string' ? cfg.appleRedirectUri.trim() : '',
-      telegramBotUsername: typeof cfg.telegramBotUsername === 'string'
-        ? cfg.telegramBotUsername.trim().replace(/^@+/, '')
-        : '',
+      googleClientId,
+      appleClientId,
+      appleRedirectUri,
+      telegramBotUsername,
       oauth2ProxyDetected: Boolean(runtimeOAuth2ProxyDetected)
     };
   }
@@ -1870,7 +2022,7 @@
         typeof patch.appleRedirectUri === 'string' ? patch.appleRedirectUri.trim() : current.appleRedirectUri,
       telegramBotUsername:
         typeof patch.telegramBotUsername === 'string'
-          ? patch.telegramBotUsername.trim().replace(/^@+/, '')
+          ? cleanTelegramBotUsername(patch.telegramBotUsername)
           : current.telegramBotUsername
     };
     writeJson('local', STORAGE_KEYS.OAUTH_CONFIG, next);
@@ -1883,12 +2035,73 @@
       return Boolean(cfg.googleClientId || cfg.oauth2ProxyDetected);
     }
     if (provider === 'apple') {
-      return Boolean(cfg.appleClientId && isHttpsOrigin());
+      return Boolean(cfg.appleClientId);
     }
     if (provider === 'telegram') {
-      return Boolean(cfg.telegramBotUsername && isHttpsOrigin());
+      return Boolean(cfg.telegramBotUsername);
     }
     return false;
+  }
+
+  function getGoogleOAuthRedirectUrl(stateNonce) {
+    const cfg = getProviderConfig();
+    const state =
+      typeof stateNonce === 'string' && stateNonce.trim()
+        ? stateNonce.trim()
+        : randomId('gstate', 12);
+    saveOAuthState('google', state);
+    const params = new URLSearchParams({
+      client_id: cfg.googleClientId || '',
+      redirect_uri: getCurrentRedirectUri(),
+      response_type: 'token',
+      scope: 'openid email profile',
+      prompt: 'select_account',
+      state
+    });
+    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+  }
+
+  function getAppleOAuthRedirectUrl(stateNonce) {
+    const cfg = getProviderConfig();
+    const state =
+      typeof stateNonce === 'string' && stateNonce.trim()
+        ? stateNonce.trim()
+        : randomId('astate', 12);
+    saveOAuthState('apple', state);
+    const redirectUri = cfg.appleRedirectUri || getCurrentRedirectUri();
+    const params = new URLSearchParams({
+      client_id: cfg.appleClientId || '',
+      redirect_uri: redirectUri,
+      response_type: 'code id_token',
+      response_mode: 'fragment',
+      scope: 'name email',
+      state
+    });
+    return `https://appleid.apple.com/auth/authorize?${params.toString()}`;
+  }
+
+  function getTelegramBotAuthUrl(botUsernameOverride) {
+    const cfg = getProviderConfig();
+    const cleanBot =
+      typeof botUsernameOverride === 'string' && botUsernameOverride.trim()
+        ? cleanTelegramBotUsername(botUsernameOverride)
+        : cleanTelegramBotUsername(cfg.telegramBotUsername);
+    const nonceBytes = randomBytes(8);
+    let nonce = '';
+    for (let i = 0; i < nonceBytes.length; i++) {
+      nonce += nonceBytes[i].toString(16).padStart(2, '0');
+    }
+    storageSet('session', STORAGE_KEYS.TG_NONCE, nonce);
+    const configured = Boolean(cleanBot);
+    const url = configured ? `https://t.me/${cleanBot}?start=laconio_auth_${nonce}` : 'https://t.me/';
+    const callbackUrl = `${getCurrentRedirectUri()}?tg_auth=1&id=<tg_id>&username=<user>&first_name=<name>`;
+    return {
+      configured,
+      botUsername: cleanBot,
+      url,
+      callbackUrl,
+      nonce
+    };
   }
 
   function loadExternalScript(src, timeoutMs) {
@@ -1991,14 +2204,53 @@
     }
   }
 
-  async function startRealGoogleOAuth() {
+  function navigateToOAuthUrl(url) {
+    try {
+      if (globalScope && globalScope.location) {
+        if (typeof globalScope.location.assign === 'function') {
+          globalScope.location.assign(url);
+        } else {
+          globalScope.location.href = url;
+        }
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function startRealGoogleOAuth(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const preferRedirect = Boolean(o.preferRedirect);
     const cfg = getProviderConfig();
 
-    if (cfg.googleClientId && typeof document !== 'undefined') {
+    // 1) oauth2-proxy reverse-proxy integration
+    if (cfg.oauth2ProxyDetected) {
+      const proxyProfile = await probeOAuth2ProxyUserinfo();
+      if (proxyProfile) {
+        return { ok: true, profile: proxyProfile };
+      }
+      if (!isFileProtocol() && globalScope && globalScope.location) {
+        const rd = `${globalScope.location.pathname || '/'}${globalScope.location.search || ''}`;
+        const proxyStartUrl = `/oauth2/start?rd=${encodeURIComponent(rd)}`;
+        navigateToOAuthUrl(proxyStartUrl);
+        return { ok: true, redirecting: true, provider: 'google', url: proxyStartUrl };
+      }
+    }
+
+    // 2) Direct Google OAuth2 (GIS popup or standard OAuth2 redirect)
+    if (cfg.googleClientId) {
+      if (preferRedirect || typeof document === 'undefined') {
+        const redirectUrl = getGoogleOAuthRedirectUrl();
+        navigateToOAuthUrl(redirectUrl);
+        return { ok: true, redirecting: true, provider: 'google', url: redirectUrl };
+      }
+
       try {
         await loadExternalScript('https://accounts.google.com/gsi/client', 10000);
         if (!globalScope.google || !globalScope.google.accounts || !globalScope.google.accounts.oauth2) {
-          return { ok: false, fallbackRequired: true, error: 'Google Identity Services недоступен.' };
+          const redirectUrl = getGoogleOAuthRedirectUrl();
+          navigateToOAuthUrl(redirectUrl);
+          return { ok: true, redirecting: true, provider: 'google', url: redirectUrl };
         }
         const tokenResp = await new Promise((resolve) => {
           let finished = false;
@@ -2023,8 +2275,10 @@
               }
             },
             error_callback: (err) => {
+              const isBlocked = err && err.type === 'popup_failed_to_open';
               finish({
                 ok: false,
+                popupBlocked: Boolean(isBlocked),
                 cancelled: err && err.type === 'popup_closed',
                 error: 'Окно авторизации Google было закрыто или заблокировано.'
               });
@@ -2034,6 +2288,11 @@
         });
 
         if (!tokenResp.ok) {
+          if (tokenResp.popupBlocked) {
+            const redirectUrl = getGoogleOAuthRedirectUrl();
+            navigateToOAuthUrl(redirectUrl);
+            return { ok: true, redirecting: true, provider: 'google', url: redirectUrl };
+          }
           return tokenResp;
         }
 
@@ -2056,29 +2315,30 @@
             rawClaims: info
           }
         };
-      } catch (err) {
-        return {
-          ok: false,
-          fallbackRequired: true,
-          error: (err && err.message) || 'Не удалось инициализировать Google OAuth.'
-        };
+      } catch (_) {
+        const redirectUrl = getGoogleOAuthRedirectUrl();
+        navigateToOAuthUrl(redirectUrl);
+        return { ok: true, redirecting: true, provider: 'google', url: redirectUrl };
       }
     }
 
-    if (cfg.oauth2ProxyDetected) {
-      const proxyProfile = await probeOAuth2ProxyUserinfo();
-      if (proxyProfile) {
-        return { ok: true, profile: proxyProfile };
-      }
-    }
-
+    // 3) Neither oauth2-proxy nor googleClientId configured
     return { ok: false, fallbackRequired: true };
   }
 
-  async function startRealAppleOAuth() {
+  async function startRealAppleOAuth(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const preferRedirect = Boolean(o.preferRedirect);
     const cfg = getProviderConfig();
-    if (!cfg.appleClientId || !isHttpsOrigin() || typeof document === 'undefined') {
+
+    if (!cfg.appleClientId) {
       return { ok: false, fallbackRequired: true };
+    }
+
+    if (preferRedirect || !isHttpsOrigin() || typeof document === 'undefined') {
+      const redirectUrl = getAppleOAuthRedirectUrl();
+      navigateToOAuthUrl(redirectUrl);
+      return { ok: true, redirecting: true, provider: 'apple', url: redirectUrl };
     }
 
     try {
@@ -2087,12 +2347,12 @@
         10000
       );
       if (!globalScope.AppleID || !globalScope.AppleID.auth) {
-        return { ok: false, fallbackRequired: true, error: 'Apple Sign In SDK недоступен.' };
+        const redirectUrl = getAppleOAuthRedirectUrl();
+        navigateToOAuthUrl(redirectUrl);
+        return { ok: true, redirecting: true, provider: 'apple', url: redirectUrl };
       }
 
-      const redirectURI =
-        cfg.appleRedirectUri ||
-        (globalScope.location ? `${globalScope.location.origin}${globalScope.location.pathname}` : '');
+      const redirectURI = cfg.appleRedirectUri || getCurrentRedirectUri();
 
       globalScope.AppleID.auth.init({
         clientId: cfg.appleClientId,
@@ -2109,7 +2369,7 @@
       );
       const firstName = (resp && resp.user && resp.user.name && resp.user.name.firstName) || '';
       const lastName = (resp && resp.user && resp.user.name && resp.user.name.lastName) || '';
-      const fullName = `${firstName} ${lastName}`.trim() || (email ? email.split('@')[0] : 'Apple User');
+      const fullName = `${firstName} ${lastName}`.trim() || (email ? deriveDisplayNameFromEmail(email, 'apple') : 'Apple User');
       const isPrivateRelay =
         Boolean(claims.is_private_email === true || claims.is_private_email === 'true') ||
         email.endsWith('@privaterelay.appleid.com');
@@ -2131,11 +2391,9 @@
       if (errCode === 'popup_closed_by_user' || errCode === 'user_cancelled_authorize') {
         return { ok: false, cancelled: true, error: 'Вход через Apple ID отменён.' };
       }
-      return {
-        ok: false,
-        fallbackRequired: true,
-        error: (err && err.message) || 'Не удалось выполнить вход через Apple ID.'
-      };
+      const redirectUrl = getAppleOAuthRedirectUrl();
+      navigateToOAuthUrl(redirectUrl);
+      return { ok: true, redirecting: true, provider: 'apple', url: redirectUrl };
     }
   }
 
@@ -2292,6 +2550,322 @@
     }
 
     return { ok: true, account: publicAcc, isNew };
+  }
+
+  async function authProviderWithEmailPassword(provider, params) {
+    if (provider !== 'google' && provider !== 'apple') {
+      return { ok: false, error: 'Неподдерживаемый провайдер авторизации.', errorCode: 'INVALID_PROVIDER' };
+    }
+    const p = params && typeof params === 'object' ? params : {};
+    const emailCheck = validateEmail(p.email, { checkUnique: false });
+    if (!emailCheck.ok) {
+      return { ok: false, error: emailCheck.error, errorCode: emailCheck.errorCode };
+    }
+    const email = emailCheck.normalized;
+    const password = typeof p.password === 'string' ? p.password : '';
+    if (!password) {
+      return { ok: false, error: 'Введите пароль.', errorCode: 'EMPTY_PASSWORD' };
+    }
+    if (password.length < 6) {
+      return { ok: false, error: 'Пароль должен содержать минимум 6 символов.', errorCode: 'PASSWORD_TOO_SHORT' };
+    }
+
+    const accounts = loadRawAccounts();
+    const now = Date.now();
+    const idx = accounts.findIndex((a) => a.email && a.email.toLowerCase() === email);
+    let isNew = false;
+    let account = null;
+
+    if (idx >= 0) {
+      account = accounts[idx];
+      if (account.passwordHash && account.passwordSalt) {
+        const valid = await verifyPassword(password, account);
+        if (!valid) {
+          return { ok: false, error: 'Неверный пароль.', errorCode: 'WRONG_PASSWORD' };
+        }
+      } else {
+        const hashInfo = await hashPassword(password);
+        account.passwordHash = hashInfo.passwordHash;
+        account.passwordSalt = hashInfo.passwordSalt;
+        account.passwordAlgo = hashInfo.passwordAlgo;
+      }
+
+      if (!account.linkedProviders.includes(provider)) {
+        account.linkedProviders.push(provider);
+      }
+      if (!account._providerUids || typeof account._providerUids !== 'object') {
+        account._providerUids = {};
+      }
+      if (!account._providerUids[provider]) {
+        account._providerUids[provider] = email;
+      }
+      if (provider === 'google') {
+        account.googleVerified = true;
+      }
+      account.lastLoginAt = now;
+      account.signedInOnDevice = true;
+      accounts[idx] = account;
+    } else {
+      isNew = true;
+      const hashInfo = await hashPassword(password);
+      const displayName = deriveDisplayNameFromEmail(email, provider);
+      const chosenUsername = suggestUsername(email);
+      const accId = randomId('acc', 8);
+      account = normalizeAccountRecord({
+        id: accId,
+        provider,
+        providerUid: email,
+        linkedProviders: [provider, 'password'],
+        email,
+        username: chosenUsername,
+        name: displayName,
+        initials: computeInitials(displayName),
+        title: '',
+        status: 'online',
+        avatarType: 'initials',
+        avatarColor: pickAvatarColor(email || accId),
+        avatarEmojiChar: '',
+        avatarEmojiImage: '',
+        avatarImageUrl: '',
+        googleVerified: provider === 'google',
+        passwordHash: hashInfo.passwordHash,
+        passwordSalt: hashInfo.passwordSalt,
+        passwordAlgo: hashInfo.passwordAlgo,
+        createdAt: now,
+        lastLoginAt: now,
+        signedInOnDevice: true,
+        _providerUids: { [provider]: email }
+      });
+      if (provider === 'apple' && p.privateRelay) {
+        account.privateRelay = true;
+      }
+      accounts.push(account);
+    }
+
+    saveRawAccounts(accounts);
+
+    if (p.savePassword) {
+      await saveCredentialsToVault(account, password);
+    }
+    if (typeof p.autoLogin === 'boolean') {
+      applyAuthFormAutoLoginOption(p.autoLogin);
+    }
+
+    storageRemove('local', STORAGE_KEYS.EXPLICIT_LOGOUT);
+    const prevId = getCurrentAccountId();
+    createAndPersistSession(account);
+
+    const publicAcc = cloneAccount(account);
+    emit('accounts-changed', { accounts: getAccounts() });
+    if (prevId && prevId !== account.id) {
+      emit('switch', { fromAccountId: prevId, toAccount: publicAcc });
+    } else {
+      emit('login', { account: publicAcc, isNew });
+    }
+
+    return { ok: true, account: publicAcc, isNew };
+  }
+
+  function cleanOAuthCallbackUrl(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    try {
+      if (
+        !globalScope ||
+        !globalScope.location ||
+        !globalScope.history ||
+        typeof globalScope.history.replaceState !== 'function'
+      ) {
+        return;
+      }
+      const loc = globalScope.location;
+      const pathname = loc.pathname || '/';
+      let searchStr = loc.search || '';
+      let hashStr = loc.hash || '';
+
+      if (o.clearHash) {
+        hashStr = '';
+      }
+      if (o.clearTelegramQuery && searchStr) {
+        const sp = new URLSearchParams(searchStr.startsWith('?') ? searchStr.slice(1) : searchStr);
+        const tgKeys = ['tg_auth', 'id', 'username', 'first_name', 'last_name', 'photo_url', 'auth_date', 'hash', 'nonce', 'state'];
+        for (const k of tgKeys) sp.delete(k);
+        const rebuilt = sp.toString();
+        searchStr = rebuilt ? `?${rebuilt}` : '';
+      }
+      globalScope.history.replaceState(null, '', `${pathname}${searchStr}${hashStr}`);
+    } catch (_) {}
+  }
+
+  function parseTelegramCallbackPayload(paramsObj) {
+    if (!paramsObj) return null;
+    const rawFlag = paramsObj.get('tg_auth');
+    if (!rawFlag) return null;
+
+    let data = null;
+    if (rawFlag !== '1' && rawFlag !== 'true') {
+      try {
+        const decoded = bytesToUtf8(base64UrlToBytes(rawFlag));
+        const parsed = JSON.parse(decoded);
+        if (parsed && typeof parsed === 'object') data = parsed;
+      } catch (_) {
+        data = null;
+      }
+    }
+
+    if (!data) {
+      data = {
+        id: paramsObj.get('id') || '',
+        username: paramsObj.get('username') || '',
+        first_name: paramsObj.get('first_name') || '',
+        last_name: paramsObj.get('last_name') || '',
+        photo_url: paramsObj.get('photo_url') || '',
+        nonce: paramsObj.get('nonce') || ''
+      };
+    }
+
+    const id = data.id != null ? String(data.id).trim() : '';
+    const username = typeof data.username === 'string' ? data.username.trim().replace(/^@+/, '') : '';
+    const first = typeof data.first_name === 'string' ? data.first_name.trim() : '';
+    const last = typeof data.last_name === 'string' ? data.last_name.trim() : '';
+    const fallbackName = typeof data.name === 'string' ? data.name.trim() : '';
+    const photoUrl = typeof data.photo_url === 'string' ? data.photo_url.trim() : '';
+    const nonce = typeof data.nonce === 'string' ? data.nonce.trim() : '';
+
+    if (!id && !username && !first && !fallbackName) return null;
+
+    const storedNonce = storageGet('session', STORAGE_KEYS.TG_NONCE);
+    if (nonce && storedNonce && !constantTimeEqualStrings(nonce, storedNonce)) {
+      return null;
+    }
+
+    const fullName = `${first} ${last}`.trim() || fallbackName || username || 'Telegram User';
+    return {
+      providerUid: id || username || randomId('tg', 6),
+      email: '',
+      name: fullName,
+      username: username || fullName,
+      avatarImageUrl: photoUrl,
+      rawClaims: data
+    };
+  }
+
+  async function processPendingOAuthCallback() {
+    if (!globalScope || !globalScope.location) return null;
+    const rawHash = typeof globalScope.location.hash === 'string' ? globalScope.location.hash : '';
+    const rawSearch = typeof globalScope.location.search === 'string' ? globalScope.location.search : '';
+    if (!rawHash && !rawSearch) return null;
+
+    const hashStr = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
+    const searchStr = rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch;
+    const hashParams = new URLSearchParams(hashStr);
+    const searchParams = new URLSearchParams(searchStr);
+
+    // 1) Google OAuth2 implicit callback (#access_token=...&state=...)
+    const googleAccessToken = hashParams.get('access_token');
+    if (googleAccessToken) {
+      const returnedState = hashParams.get('state') || '';
+      const expectedState = readOAuthState('google');
+      const stateValid = Boolean(expectedState && returnedState && constantTimeEqualStrings(expectedState, returnedState));
+      clearOAuthState('google');
+      cleanOAuthCallbackUrl({ clearHash: true });
+
+      if (stateValid && typeof fetch === 'function') {
+        try {
+          const userResp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { Authorization: `Bearer ${googleAccessToken}` }
+          });
+          if (userResp && userResp.ok) {
+            const info = await userResp.json();
+            const email = normalizeEmail(info && info.email);
+            const profile = {
+              providerUid: String((info && info.sub) || email || randomId('google', 6)),
+              email,
+              name:
+                (info && typeof info.name === 'string' && info.name.trim()) ||
+                (email ? deriveDisplayNameFromEmail(email, 'google') : 'Google User'),
+              username: email ? email.split('@')[0] : '',
+              avatarImageUrl: info && typeof info.picture === 'string' ? info.picture : '',
+              rawClaims: info || {}
+            };
+            const res = await completeProviderAuth('google', profile, { emitEvent: false });
+            if (res && res.ok && res.account) {
+              return {
+                authenticated: true,
+                account: res.account,
+                reason: 'oauth-callback',
+                hasLegacyProfile: hasLegacyV14Profile()
+              };
+            }
+          }
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    // 2) Apple Sign-In fragment callback (#id_token=...)
+    const appleIdToken = hashParams.get('id_token') || searchParams.get('id_token');
+    if (appleIdToken) {
+      const returnedState = hashParams.get('state') || searchParams.get('state') || '';
+      const expectedState = readOAuthState('apple');
+      const stateValid = !expectedState || (returnedState && constantTimeEqualStrings(expectedState, returnedState));
+      clearOAuthState('apple');
+      cleanOAuthCallbackUrl({ clearHash: true });
+
+      if (stateValid) {
+        const claims = decodeJwtPayload(appleIdToken);
+        if (claims && (claims.sub || claims.email)) {
+          const email = normalizeEmail(claims.email);
+          const isPrivateRelay =
+            Boolean(claims.is_private_email === true || claims.is_private_email === 'true') ||
+            email.endsWith('@privaterelay.appleid.com');
+          const profile = {
+            providerUid: String(claims.sub || email || randomId('apple', 6)),
+            email,
+            name: email ? deriveDisplayNameFromEmail(email, 'apple') : 'Apple User',
+            username: email ? email.split('@')[0] : '',
+            avatarImageUrl: '',
+            privateRelay: isPrivateRelay,
+            rawClaims: claims
+          };
+          const res = await completeProviderAuth('apple', profile, { emitEvent: false });
+          if (res && res.ok && res.account) {
+            return {
+              authenticated: true,
+              account: res.account,
+              reason: 'oauth-callback',
+              hasLegacyProfile: hasLegacyV14Profile()
+            };
+          }
+        }
+      }
+      return null;
+    }
+
+    // 3) Telegram Bot / Widget callback (?tg_auth=1&id=... or #tg_auth=...)
+    const hasSearchTg = searchParams.has('tg_auth');
+    const hasHashTg = hashParams.has('tg_auth');
+    if (hasSearchTg || hasHashTg) {
+      const tgProfile = hasSearchTg
+        ? parseTelegramCallbackPayload(searchParams)
+        : parseTelegramCallbackPayload(hashParams);
+      storageRemove('session', STORAGE_KEYS.TG_NONCE);
+      cleanOAuthCallbackUrl({ clearHash: hasHashTg, clearTelegramQuery: hasSearchTg });
+
+      if (tgProfile) {
+        const res = await completeProviderAuth('telegram', tgProfile, { emitEvent: false });
+        if (res && res.ok && res.account) {
+          return {
+            authenticated: true,
+            account: res.account,
+            reason: 'oauth-callback',
+            hasLegacyProfile: hasLegacyV14Profile()
+          };
+        }
+      }
+      return null;
+    }
+
+    return null;
   }
 
   // =========================================================================
@@ -2638,6 +3212,11 @@
     wireLifecycleListeners();
     registerTelegramGlobalCallback();
 
+    const oauthCallbackResult = await processPendingOAuthCallback();
+    if (oauthCallbackResult && oauthCallbackResult.authenticated) {
+      return oauthCallbackResult;
+    }
+
     const policy = getSessionPolicy();
     const tabSession = readJson('session', STORAGE_KEYS.SESSION_TAB, null);
     const persistentSession = readJson('local', STORAGE_KEYS.SESSION_PERSISTENT, null);
@@ -2738,6 +3317,8 @@
 
     // Password & Crypto
     evaluatePasswordStrength,
+    validateNickname,
+    validateEmail,
     validateUsername,
     suggestUsername,
     registerWithPassword,
@@ -2753,9 +3334,14 @@
     loginWithSavedAccount,
 
     // OAuth / Social Providers
+    DEFAULT_OAUTH_CONFIG,
     getProviderConfig,
     saveProviderConfig,
     isRealProviderConfigured,
+    getGoogleOAuthRedirectUrl,
+    getAppleOAuthRedirectUrl,
+    getTelegramBotAuthUrl,
+    authProviderWithEmailPassword,
     completeProviderAuth,
     startRealGoogleOAuth,
     startRealAppleOAuth,
