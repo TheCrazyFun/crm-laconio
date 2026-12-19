@@ -109,7 +109,7 @@ button:disabled {
   border-bottom: 1px solid var(--cu-topbar-border);
   color: var(--cu-topbar-text);
   display: grid;
-  grid-template-columns: 1fr minmax(300px, 504px) 1fr;
+  grid-template-columns: 1fr minmax(284px, 480px) 1fr;
   align-items: center;
   padding: 0 12px;
   gap: 10px;
@@ -7232,7 +7232,7 @@ body.compact-cards .ai-task-card {
   }
 
   .cu-topbar {
-    grid-template-columns: 1fr minmax(360px, 548px) 1fr;
+    grid-template-columns: 1fr minmax(344px, 524px) 1fr;
     padding: 0 16px;
   }
 
@@ -7280,7 +7280,7 @@ body.compact-cards .ai-task-card {
   }
 
   .cu-topbar {
-    grid-template-columns: 1fr minmax(420px, 632px) 1fr;
+    grid-template-columns: 1fr minmax(404px, 608px) 1fr;
     padding: 0 22px;
   }
 
@@ -8668,53 +8668,25 @@ body.compact-cards .ai-task-card {
   }
 }
 
-/* Split Theme Switcher (Cycle + Dropdown Arrow) & Minimalist Colored SVG Icons */
-.cu-theme-split {
-  display: inline-flex;
-  align-items: center;
+/* Single Animated Theme Toggle Button (Sun <-> Moon) & Settings Segmented Picker */
+.cu-theme-toggle-btn {
+  width: 28px;
+  min-width: 28px;
   height: 28px;
+  padding: 0;
   border-radius: var(--r-xs);
   border: 1px solid transparent;
   background: var(--cu-topbar-pill-bg);
-  overflow: hidden;
-  flex-shrink: 0;
-  transition: border-color 0.14s ease;
-}
-
-.cu-theme-split:hover {
-  border-color: var(--border-hairline);
-}
-
-.cu-theme-split .cu-theme-main-btn {
-  width: 28px !important;
-  min-width: 28px !important;
-  height: 100% !important;
-  min-height: 0 !important;
-  border: none !important;
-  border-radius: 0 !important;
-  background: transparent;
-  padding: 0;
-}
-
-.cu-theme-split .cu-theme-arrow-btn {
-  width: 19px !important;
-  min-width: 19px !important;
-  height: 100% !important;
-  min-height: 0 !important;
-  border: none !important;
-  border-left: 1px solid var(--border-hairline) !important;
-  border-radius: 0 !important;
-  background: transparent;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  color: var(--cu-topbar-muted);
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
-.cu-theme-split .cu-theme-main-btn:hover,
-.cu-theme-split .cu-theme-arrow-btn:hover,
-.cu-theme-split .cu-theme-arrow-btn[aria-expanded="true"] {
+.cu-theme-toggle-btn:hover {
   background: var(--cu-topbar-pill-hover);
-  color: var(--cu-topbar-text);
+  border-color: var(--border-hairline);
 }
 
 #theme-toggle-icon {
@@ -8727,7 +8699,7 @@ body.compact-cards .ai-task-card {
 }
 
 /* ==========================================================================
-   v0.21.0 — Animated Morphing SVG Theme Switcher (Sun <-> Moon <-> System)
+   v0.21.1 — Animated Morphing SVG Theme Switcher (Sun <-> Moon)
    ========================================================================== */
 
 .cu-theme-morph-svg {
@@ -8748,35 +8720,12 @@ body.compact-cards .ai-task-card {
   color: #5b5bd6;
 }
 
-.cu-theme-morph-svg[data-mode="system"] {
-  color: #64748b;
-}
-
-.cu-theme-morph-svg[data-mode="system"] .tm-celestial {
-  color: #7b68ee;
-}
-
 [data-theme="dark"] .cu-theme-morph-svg[data-mode="light"] {
   color: #fbbf24;
 }
 
 [data-theme="dark"] .cu-theme-morph-svg[data-mode="dark"] {
   color: #a5b4fc;
-}
-
-[data-theme="dark"] .cu-theme-morph-svg[data-mode="system"] {
-  color: #cbd5e1;
-}
-
-[data-theme="dark"] .cu-theme-morph-svg[data-mode="system"] .tm-celestial {
-  color: #a78bfa;
-}
-
-.cu-theme-morph-svg .tm-monitor-group {
-  transform-origin: 12px 12px;
-  opacity: 0;
-  transform: scale(0.62) translateY(2px);
-  transition: transform 0.46s var(--tm-spring), opacity 0.28s var(--tm-ease);
 }
 
 .cu-theme-morph-svg .tm-celestial {
@@ -8819,11 +8768,6 @@ body.compact-cards .ai-task-card {
 }
 
 /* Light (Sun) */
-.cu-theme-morph-svg[data-mode="light"] .tm-monitor-group {
-  opacity: 0;
-  transform: scale(0.62) translateY(2px);
-}
-
 .cu-theme-morph-svg[data-mode="light"] .tm-celestial {
   transform: translate(0px, 0px) scale(1);
 }
@@ -8842,11 +8786,6 @@ body.compact-cards .ai-task-card {
 }
 
 /* Dark (Crescent Moon + Twinkling Sparkles) */
-.cu-theme-morph-svg[data-mode="dark"] .tm-monitor-group {
-  opacity: 0;
-  transform: scale(0.62) translateY(2px);
-}
-
 .cu-theme-morph-svg[data-mode="dark"] .tm-celestial {
   transform: translate(0px, 0px) scale(1);
 }
@@ -8878,37 +8817,6 @@ body.compact-cards .ai-task-card {
   animation: cuThemeStarTwinkle 3.4s ease-in-out 1.4s infinite;
 }
 
-/* System (Computer Monitor + Docked Celestial Glyph) */
-.cu-theme-morph-svg[data-mode="system"] .tm-monitor-group {
-  opacity: 1;
-  transform: scale(1) translateY(0px);
-}
-
-.cu-theme-morph-svg[data-mode="system"] .tm-celestial {
-  transform: translate(0px, -1.75px) scale(0.44);
-}
-
-.cu-theme-morph-svg[data-mode="system"] .tm-rays {
-  opacity: 0;
-  transform: rotate(-35deg) scale(0.28);
-}
-
-.cu-theme-morph-svg[data-mode="system"][data-effective="light"] .tm-disc {
-  transform: scale(0.84);
-}
-
-.cu-theme-morph-svg[data-mode="system"][data-effective="light"] .tm-mask-cut {
-  transform: translate(11.5px, -11.5px) scale(0.45);
-}
-
-.cu-theme-morph-svg[data-mode="system"][data-effective="dark"] .tm-disc {
-  transform: scale(1.06);
-}
-
-.cu-theme-morph-svg[data-mode="system"][data-effective="dark"] .tm-mask-cut {
-  transform: translate(3.4px, -2.6px) scale(1);
-}
-
 #theme-toggle-btn:hover .cu-theme-morph-svg[data-mode="light"] .tm-rays {
   transform: rotate(15deg) scale(1.04);
 }
@@ -8917,12 +8825,8 @@ body.compact-cards .ai-task-card {
   transform: rotate(-8deg) scale(1.03);
 }
 
-#theme-toggle-btn:hover .cu-theme-morph-svg[data-mode="system"] .tm-monitor-group {
-  transform: scale(1.04) translateY(0px);
-}
-
 #theme-toggle-btn:active .cu-theme-morph-svg {
-  transform: scale(0.9);
+  transform: scale(0.88);
 }
 
 @keyframes cuThemeStarTwinkle {
@@ -8936,7 +8840,6 @@ body.compact-cards .ai-task-card {
 
 @media (prefers-reduced-motion: reduce) {
   .cu-theme-morph-svg,
-  .cu-theme-morph-svg .tm-monitor-group,
   .cu-theme-morph-svg .tm-celestial,
   .cu-theme-morph-svg .tm-disc,
   .cu-theme-morph-svg .tm-mask-cut,
@@ -8947,10 +8850,45 @@ body.compact-cards .ai-task-card {
   }
 }
 
-/* Dark topbar contrasts softly with pastel theme SVG tones; Light topbar inherits crisp tones */
-[data-theme="dark"] .cu-theme-split .ui-ico-amber { color: #fbbf24; }
-[data-theme="dark"] .cu-theme-split .ui-ico-indigo { color: #a5b4fc; }
-[data-theme="dark"] .cu-theme-split .ui-ico-slate { color: #cbd5e1; }
+/* Profile Settings Inline 2-State Theme Segmented Control (Light | Dark) */
+.cu-theme-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  height: 36px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+}
+
+.cu-theme-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--r-xs) - 2px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cu-theme-seg-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.cu-theme-seg-btn.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-color: var(--border-card);
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+}
 
 .ui-ico {
   display: inline-flex;
@@ -8988,44 +8926,26 @@ body.compact-cards .ai-task-card {
 }
 
 @media (min-width: 1920px) {
-  .cu-theme-split {
+  .cu-theme-toggle-btn {
+    width: 30px;
+    min-width: 30px;
     height: 30px;
-  }
-  .cu-theme-split .cu-theme-main-btn {
-    width: 30px !important;
-    min-width: 30px !important;
-  }
-  .cu-theme-split .cu-theme-arrow-btn {
-    width: 20px !important;
-    min-width: 20px !important;
   }
 }
 
 @media (min-width: 2400px) {
-  .cu-theme-split {
+  .cu-theme-toggle-btn {
+    width: 34px;
+    min-width: 34px;
     height: 34px;
-  }
-  .cu-theme-split .cu-theme-main-btn {
-    width: 34px !important;
-    min-width: 34px !important;
-  }
-  .cu-theme-split .cu-theme-arrow-btn {
-    width: 22px !important;
-    min-width: 22px !important;
   }
 }
 
 @media (max-width: 767px) {
-  .cu-theme-split {
-    height: 30px;
-  }
-  .cu-theme-split .cu-theme-main-btn {
-    width: 29px !important;
-    min-width: 29px !important;
-  }
-  .cu-theme-split .cu-theme-arrow-btn {
-    width: 20px !important;
-    min-width: 20px !important;
+  .cu-theme-toggle-btn {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
   }
 }
 

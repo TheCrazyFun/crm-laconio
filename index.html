@@ -11,8 +11,9 @@
   <script>
     (function () {
       try {
-        var t = window.localStorage.getItem('crm_laconio_theme_v1') || 'system';
+        var t = window.localStorage.getItem('crm_laconio_theme_v1');
         if (t !== 'light' && t !== 'dark') {
+          if (t) window.localStorage.removeItem('crm_laconio_theme_v1');
           t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         document.documentElement.setAttribute('data-theme', t);
@@ -32,15 +33,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./tokens.css?v=0.21.0" />
-  <link rel="stylesheet" href="./styles.css?v=0.21.0" />
-  <link rel="stylesheet" href="./auth.css?v=0.21.0" />
-  <link rel="stylesheet" href="./quick-task.css?v=0.21.0" />
-  <link rel="stylesheet" href="./tickets.css?v=0.21.0" />
-  <link rel="stylesheet" href="./finance.css?v=0.21.0" />
-  <link rel="stylesheet" href="./boards.css?v=0.21.0" />
-  <link rel="stylesheet" href="./call-stage.css?v=0.21.0" />
-  <link rel="stylesheet" href="./graph-studio.css?v=0.21.0" />
+  <link rel="stylesheet" href="./tokens.css?v=0.21.1" />
+  <link rel="stylesheet" href="./styles.css?v=0.21.1" />
+  <link rel="stylesheet" href="./auth.css?v=0.21.1" />
+  <link rel="stylesheet" href="./quick-task.css?v=0.21.1" />
+  <link rel="stylesheet" href="./tickets.css?v=0.21.1" />
+  <link rel="stylesheet" href="./finance.css?v=0.21.1" />
+  <link rel="stylesheet" href="./boards.css?v=0.21.1" />
+  <link rel="stylesheet" href="./call-stage.css?v=0.21.1" />
+  <link rel="stylesheet" href="./graph-studio.css?v=0.21.1" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -98,18 +99,10 @@
           <div id="global-search-popover" class="cu-popover cu-search-popover hidden" role="listbox" aria-label="Быстрый поиск CRM Laconio"></div>
         </div>
 
-        <div class="popover-anchor cu-theme-anchor">
-          <div id="theme-split-group" class="cu-theme-split" role="group" aria-label="Тема интерфейса">
-            <button id="theme-toggle-btn" class="cu-top-btn cu-icon-only cu-theme-main-btn" type="button" title="Сменить тему (Системная → Светлая → Тёмная)">
-              <span id="theme-toggle-icon" aria-hidden="true"></span>
-            </button>
-            <button id="theme-menu-arrow-btn" class="cu-top-btn cu-theme-arrow-btn" type="button" title="Выбрать тему из списка" aria-expanded="false" aria-haspopup="menu" aria-controls="theme-dropdown-menu">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
-          </div>
-          <div id="theme-dropdown-menu" class="cu-popover cu-theme-menu hidden" role="menu" aria-label="Тема интерфейса"></div>
+        <div class="cu-theme-anchor">
+          <button id="theme-toggle-btn" class="cu-top-btn cu-icon-only cu-theme-toggle-btn" type="button" aria-label="Переключить тему (Светлая / Тёмная)" title="Переключить тему (Светлая / Тёмная)">
+            <span id="theme-toggle-icon" aria-hidden="true"></span>
+          </button>
         </div>
       </div>
 
@@ -332,20 +325,21 @@
   <!-- Toast Notifications (capped to max 2) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="./emojis.js?v=0.21.0"></script>
-  <script src="./i18n.js?v=0.21.0"></script>
-  <script src="./data.js?v=0.21.0"></script>
-  <script src="./auth-core.js?v=0.21.0"></script>
-  <script src="./auth-ui.js?v=0.21.0"></script>
-  <script src="./quick-task.js?v=0.21.0"></script>
-  <script src="./tickets.js?v=0.21.0"></script>
-  <script src="./finance.js?v=0.21.0"></script>
-  <script src="./boards-core.js?v=0.21.0"></script>
-  <script src="./boards-nodes.js?v=0.21.0"></script>
-  <script src="./boards-edges.js?v=0.21.0"></script>
-  <script src="./boards-studio.js?v=0.21.0"></script>
-  <script src="./boards.js?v=0.21.0"></script>
-  <script src="./call-stage.js?v=0.21.0"></script>
-  <script src="./app.js?v=0.21.0"></script>
+  <script src="./emojis.js?v=0.21.1"></script>
+  <script src="./i18n.js?v=0.21.1"></script>
+  <script src="./data.js?v=0.21.1"></script>
+  <script src="./auth-core.js?v=0.21.1"></script>
+  <script src="./auth-ui.js?v=0.21.1"></script>
+  <script src="./quick-task.js?v=0.21.1"></script>
+  <script src="./tickets.js?v=0.21.1"></script>
+  <script src="./finance.js?v=0.21.1"></script>
+  <script src="./boards-core.js?v=0.21.1"></script>
+  <script src="./boards-nodes.js?v=0.21.1"></script>
+  <script src="./boards-edges.js?v=0.21.1"></script>
+  <script src="./boards-studio.js?v=0.21.1"></script>
+  <script src="./boards.js?v=0.21.1"></script>
+  <script src="./call-stage.js?v=0.21.1"></script>
+  <script src="./graph-studio.js?v=0.21.1"></script>
+  <script src="./app.js?v=0.21.1"></script>
 </body>
 </html>

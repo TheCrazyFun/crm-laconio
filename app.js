@@ -63,24 +63,18 @@
   const SIDEBAR_TAB_STORAGE_KEY = 'crm_laconio_sidebar_tab_v1';
   const CHAT_HUB_MODE_STORAGE_KEY = 'crm_laconio_chat_hub_mode_v1';
   const THEME_OPTIONS = [
-    { id: 'system', label: 'Системная', iconName: 'monitor', tone: 'slate' },
     { id: 'light', label: 'Светлая', iconName: 'sun', tone: 'amber' },
     { id: 'dark', label: 'Тёмная', iconName: 'moon', tone: 'indigo' }
   ];
 
   const THEME_MORPH_SVG_HTML = `
-    <svg class="cu-theme-morph-svg" width="16" height="16" viewBox="0 0 24 24" data-mode="system" data-effective="light" aria-hidden="true">
+    <svg class="cu-theme-morph-svg" width="16" height="16" viewBox="0 0 24 24" data-mode="light" aria-hidden="true">
       <defs>
         <mask id="cu-theme-moon-mask">
           <rect x="0" y="0" width="24" height="24" fill="#ffffff" />
           <circle class="tm-mask-cut" cx="12" cy="12" r="5.5" fill="#000000" />
         </mask>
       </defs>
-      <g class="tm-monitor-group" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-        <rect class="tm-monitor-screen" x="2.5" y="3.5" width="19" height="13.5" rx="2.5" />
-        <path class="tm-monitor-stand" d="M12 17v3.2" />
-        <path class="tm-monitor-base" d="M8.2 20.5h7.6" />
-      </g>
       <g class="tm-celestial">
         <g class="tm-rays" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <line x1="12" y1="2.2" x2="12" y2="4.3" />
@@ -165,28 +159,70 @@
     renderDesktopMenubar();
   }
 
+  function isInstalledAppRuntime() {
+    try {
+      if (window.matchMedia && (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches
+      )) {
+        return true;
+      }
+      if (window.navigator && window.navigator.standalone === true) return true;
+      if (typeof navigator !== 'undefined' && /Electron|LaconioDesktop/i.test(navigator.userAgent || '')) return true;
+      if (window.__TAURI__ || window.electronAPI) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function getSystemDefaultTheme() {
+    try {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    } catch (_) {
+      return 'light';
+    }
+  }
+
+  function hasExplicitThemePreference() {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      return saved === 'light' || saved === 'dark';
+    } catch (_) {
+      return false;
+    }
+  }
+
   function loadThemePreference() {
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'system' || saved === 'light' || saved === 'dark') return saved;
+      if (saved === 'light' || saved === 'dark') return saved;
+      if (saved) window.localStorage.removeItem(THEME_STORAGE_KEY);
     } catch (_) {}
-    return 'system';
+    return getSystemDefaultTheme();
   }
 
   function saveThemePreference(mode) {
+    if (mode !== 'light' && mode !== 'dark') return;
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, mode);
     } catch (_) {}
   }
 
+  function clearThemePreference() {
+    try {
+      window.localStorage.removeItem(THEME_STORAGE_KEY);
+    } catch (_) {}
+  }
+
   function getEffectiveTheme(mode) {
-    const pref = mode || (typeof state !== 'undefined' && state.theme) || 'system';
+    const pref = mode || (typeof state !== 'undefined' && state.theme);
     if (pref === 'light' || pref === 'dark') return pref;
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return getSystemDefaultTheme();
   }
 
   function getThemeMeta(mode) {
-    return THEME_OPTIONS.find((t) => t.id === mode) || THEME_OPTIONS[0];
+    const eff = getEffectiveTheme(mode);
+    return THEME_OPTIONS.find((t) => t.id === eff) || THEME_OPTIONS[0];
   }
 
   // =========================================================================
@@ -736,7 +772,7 @@
       registeredUsers,
       activeRoleId: state.activeRoleId || 'owner',
       activeUserId: state.activeUserId || null,
-      theme: state.theme || 'system',
+      theme: getEffectiveTheme(state.theme),
       channelNicknames: collectPersistedChannelNicknames(),
       spaceAssets: collectPersistedSpaceAssets()
     };
@@ -842,9 +878,6 @@
       state.activeUserId = null;
     } else if (payload.activeUserId && state.users.some((u) => u.id === payload.activeUserId)) {
       state.activeUserId = payload.activeUserId;
-    }
-    if (payload.theme === 'system' || payload.theme === 'light' || payload.theme === 'dark') {
-      state.theme = payload.theme;
     }
 
     if (payload.channelNicknames && typeof payload.channelNicknames === 'object') {
@@ -1215,7 +1248,7 @@
         version: 2,
         accountId: targetAccId,
         updatedAt: Date.now(),
-        theme: state.theme || 'system',
+        theme: getEffectiveTheme(state.theme),
         activeServerId: state.activeServerId,
         activeRoleId: state.activeRoleId || 'owner',
         activeUserId: state.activeUserId || null,
@@ -1350,8 +1383,7 @@
       delete userPrefsCache[keys.prefsLocalKey];
     }
 
-    // 1. Load account-scoped workspace snapshot (servers, active view, theme)
-    let savedTheme = null;
+    // 1. Load account-scoped workspace snapshot (servers, active view)
     const wsSnapshot = await loadAssetFromIndexedDb(keys.idbWorkspaceKey);
     if (wsSnapshot && typeof wsSnapshot === 'object') {
       if (Array.isArray(wsSnapshot.servers) && wsSnapshot.servers.length) {
@@ -1372,9 +1404,6 @@
       if (wsSnapshot.expandedSpaceId) state.expandedSpaceId = wsSnapshot.expandedSpaceId;
       if (wsSnapshot.devViewMode === 'board' || wsSnapshot.devViewMode === 'list') {
         state.devViewMode = wsSnapshot.devViewMode;
-      }
-      if (wsSnapshot.theme === 'system' || wsSnapshot.theme === 'light' || wsSnapshot.theme === 'dark') {
-        savedTheme = wsSnapshot.theme;
       }
       if (wsSnapshot.dmThreads && typeof wsSnapshot.dmThreads === 'object') {
         state.dmThreads = serializeDmThreadsForSnapshot(wsSnapshot.dmThreads);
@@ -1417,9 +1446,6 @@
     if (localProfileState) {
       applyProfileStatePayload(localProfileState);
       hasSavedProfile = true;
-      if (localProfileState.theme === 'system' || localProfileState.theme === 'light' || localProfileState.theme === 'dark') {
-        savedTheme = localProfileState.theme;
-      }
     }
     const dbProfileState = await loadAssetFromIndexedDb(keys.idbProfileKey);
     if (dbProfileState && typeof dbProfileState === 'object') {
@@ -1428,9 +1454,6 @@
       if (dbTs > localTs || !hasSavedProfile) {
         applyProfileStatePayload(dbProfileState);
         hasSavedProfile = true;
-        if (dbProfileState.theme === 'system' || dbProfileState.theme === 'light' || dbProfileState.theme === 'dark') {
-          savedTheme = dbProfileState.theme;
-        }
       } else if (dbTs === localTs && state._profileHeavyInIdb) {
         applyProfileStatePayload(dbProfileState, { heavyOnly: true });
       }
@@ -1468,13 +1491,8 @@
 
     state._profileCustomized = true;
 
-    // 5. Sync theme and regional prefs for this account
-    if (savedTheme) {
-      state.theme = savedTheme;
-      saveThemePreference(savedTheme);
-    } else {
-      state.theme = loadThemePreference();
-    }
+    // 5. Sync theme (persisted user choice or fresh OS default) and regional prefs
+    state.theme = loadThemePreference();
 
     syncPrimaryUserRecord();
     applyUserAppearanceAndLocale();
@@ -1555,7 +1573,7 @@
         applyProfileStatePayload({ version: 1, updatedAt: Date.now(), customized: true, userProfile: parsed.userProfile });
       }
 
-      if (parsed.theme === 'system' || parsed.theme === 'light' || parsed.theme === 'dark') {
+      if (parsed.theme === 'light' || parsed.theme === 'dark') {
         state.theme = parsed.theme;
         saveThemePreference(state.theme);
       }
@@ -4099,11 +4117,13 @@
       return;
     }
     if (action === 'set-theme') {
-      state.theme = val;
-      saveThemePreference(val);
-      if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = val;
+      const nextTheme = val === 'dark' ? 'dark' : 'light';
+      state.theme = nextTheme;
+      saveThemePreference(nextTheme);
+      if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = nextTheme;
       renderTopbar();
-      showToast(`Тема: ${getThemeMeta(val).label}`, 'info');
+      renderDesktopMenubar();
+      showToast(`Тема: ${getThemeMeta(nextTheme).label}`, 'info');
       return;
     }
     if (action === 'toggle-fullscreen') {
@@ -4743,25 +4763,15 @@
         morphSvg = themeIcon.querySelector('.cu-theme-morph-svg');
       }
       if (morphSvg) {
-        morphSvg.setAttribute('data-mode', state.theme || 'system');
-        morphSvg.setAttribute('data-effective', effTheme);
+        morphSvg.setAttribute('data-mode', effTheme);
       }
     }
-    const themeArrowBtn = document.getElementById('theme-menu-arrow-btn');
-    const themeMenu = document.getElementById('theme-dropdown-menu');
-    const themeOpen = state.openPopover === 'theme';
-    if (themeArrowBtn) themeArrowBtn.setAttribute('aria-expanded', String(themeOpen));
-    if (themeMenu) {
-      themeMenu.classList.toggle('hidden', !themeOpen);
-      themeMenu.innerHTML = `
-        <div class="cu-role-menu-title">Тема интерфейса</div>
-        ${THEME_OPTIONS.map((opt) => `
-          <button type="button" class="theme-check-item ${state.theme === opt.id ? 'active' : ''}" data-pick-global-theme="${opt.id}" role="menuitemradio" aria-checked="${state.theme === opt.id ? 'true' : 'false'}">
-            <span class="theme-check-left">${colorIconSvg(opt.iconName, 14, opt.tone)}<span>${opt.label}</span></span>
-            ${state.theme === opt.id ? `<span class="theme-check-mark">${iconSvg('check', 14)}</span>` : ''}
-          </button>
-        `).join('')}
-      `;
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    if (themeToggleBtn) {
+      const nextLabel = effTheme === 'dark' ? 'Переключить на светлую тему' : 'Переключить на тёмную тему';
+      themeToggleBtn.setAttribute('title', nextLabel);
+      themeToggleBtn.setAttribute('aria-label', nextLabel);
+      themeToggleBtn.setAttribute('aria-pressed', String(effTheme === 'dark'));
     }
     if (toggleRightBtn) toggleRightBtn.classList.toggle('active', state.rightPanelOpen);
     if (rightPanel) rightPanel.classList.toggle('collapsed', !state.rightPanelOpen);
@@ -4907,7 +4917,7 @@
         { group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на борде разработчиков или через MCP', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp' },
         { group: 'Быстрые действия', icon: 'hash', title: 'Создать канал (текст / голос)', sub: 'Добавить текстовый или голосовой канал с RBAC', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат' },
         { group: 'Быстрые действия', icon: 'cog', title: 'Настройки профиля', sub: `${state.userProfile.name} · Google Antigravity, аватар, тема`, badge: 'Профиль', kind: 'action', value: 'open-profile', keywords: 'profile settings профиль аккаунт google' },
-        { group: 'Быстрые действия', icon: 'sparkles', title: 'Переключить тему интерфейса', sub: 'Системная, Светлая или Тёмная', badge: getThemeMeta(state.theme).label, kind: 'action', value: 'toggle-theme', keywords: 'theme dark light system тема светлая тёмная системная' },
+        { group: 'Быстрые действия', icon: 'sparkles', title: 'Переключить тему интерфейса', sub: 'Светлая или Тёмная', badge: getThemeMeta(state.theme).label, kind: 'action', value: 'toggle-theme', keywords: 'theme dark light тема светлая тёмная' },
         { group: 'Быстрые действия', icon: 'bot', title: state.rightPanelOpen ? 'Скрыть панель ИИ-агента' : 'Открыть панель ИИ-агента', sub: 'Боковая панель Antigravity и быстрого чата', badge: 'Панель', kind: 'action', value: 'toggle-right-panel', keywords: 'panel drawer agent панель ии агент' }
       ];
 
@@ -5262,12 +5272,13 @@
       else if (item.value === 'create-channel') openChannelModal(null, 'text');
       else if (item.value === 'open-profile') openProfileModal();
       else if (item.value === 'toggle-theme') {
-        const order = ['system', 'light', 'dark'];
-        const nextIdx = (order.indexOf(state.theme) + 1) % order.length;
-        state.theme = order[nextIdx];
-        saveThemePreference(state.theme);
+        const nextTheme = getEffectiveTheme(state.theme) === 'dark' ? 'light' : 'dark';
+        state.theme = nextTheme;
+        saveThemePreference(nextTheme);
+        if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = nextTheme;
         renderTopbar();
-        showToast(`Тема: ${getThemeMeta(state.theme).label}`, 'info');
+        renderDesktopMenubar();
+        showToast(`Тема: ${getThemeMeta(nextTheme).label}`, 'info');
       } else if (item.value === 'toggle-right-panel') {
         state.rightPanelOpen = !state.rightPanelOpen;
         renderTopbar();
@@ -11016,26 +11027,17 @@
         <div class="form-grid-2">
           <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${draftStatus === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
           <div class="form-field">
-            <label for="prof-theme-btn">Тема интерфейса</label>
+            <label>Тема интерфейса</label>
             ${(() => {
-              const curTheme = state.modal.draftTheme || state.theme || 'system';
-              const meta = getThemeMeta(curTheme);
-              const ddOpen = Boolean(state.modal.themeDropdownOpen);
+              const curTheme = getEffectiveTheme(state.modal.draftTheme || state.theme);
               return `
-                <div class="theme-select-box">
+                <div class="cu-theme-seg" role="radiogroup" aria-label="Тема интерфейса">
                   <input type="hidden" id="prof-theme" value="${esc(curTheme)}" />
-                  <button type="button" id="prof-theme-btn" class="form-select theme-select-trigger" data-prof-theme-toggle="1" aria-expanded="${ddOpen ? 'true' : 'false'}">
-                    <span class="theme-select-val">${colorIconSvg(meta.iconName, 14, meta.tone)}<span>${esc(meta.label)}</span></span>
-                    <span style="display:inline-flex;opacity:0.7">${iconSvg('chevron', 12)}</span>
-                  </button>
-                  <div id="prof-theme-menu" class="theme-select-menu ${ddOpen ? '' : 'hidden'}" role="listbox">
-                    ${THEME_OPTIONS.map((opt) => `
-                      <button type="button" class="theme-check-item ${curTheme === opt.id ? 'active' : ''}" data-prof-pick-theme="${opt.id}" role="option" aria-selected="${curTheme === opt.id ? 'true' : 'false'}">
-                        <span class="theme-check-left">${colorIconSvg(opt.iconName, 14, opt.tone)}<span>${opt.label}</span></span>
-                        ${curTheme === opt.id ? `<span class="theme-check-mark">${iconSvg('check', 14)}</span>` : ''}
-                      </button>
-                    `).join('')}
-                  </div>
+                  ${THEME_OPTIONS.map((opt) => `
+                    <button type="button" class="cu-theme-seg-btn ${curTheme === opt.id ? 'active' : ''}" data-prof-pick-theme="${opt.id}" role="radio" aria-checked="${curTheme === opt.id ? 'true' : 'false'}">
+                      ${colorIconSvg(opt.iconName, 14, opt.tone)}<span>${opt.label}</span>
+                    </button>
+                  `).join('')}
                 </div>
               `;
             })()}
@@ -13716,61 +13718,31 @@
       return;
     }
 
-    // Theme Dropdown & Selection (Topbar & Profile Settings)
+    // Theme Toggle (Topbar Sun <-> Moon & Profile Settings Light / Dark)
     if (target.closest('#theme-toggle-btn')) {
-      const order = ['system', 'light', 'dark'];
-      const curIdx = Math.max(0, order.indexOf(state.theme));
-      const nextTheme = order[(curIdx + 1) % order.length];
+      const nextTheme = getEffectiveTheme(state.theme) === 'dark' ? 'light' : 'dark';
       state.theme = nextTheme;
       saveThemePreference(nextTheme);
       state.openPopover = null;
       if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = nextTheme;
       renderTopbar();
+      renderDesktopMenubar();
+      if (state.modal && state.modal.type === 'profile') renderModal();
       showToast(`Тема: ${getThemeMeta(nextTheme).label}`, 'info');
-      return;
-    }
-    if (target.closest('#theme-menu-arrow-btn')) {
-      state.openPopover = state.openPopover === 'theme' ? null : 'theme';
-      renderTopbar();
-      return;
-    }
-    const pickGlobalTheme = target.closest('[data-pick-global-theme]');
-    if (pickGlobalTheme) {
-      const nextTheme = pickGlobalTheme.dataset.pickGlobalTheme;
-      state.theme = nextTheme;
-      saveThemePreference(nextTheme);
-      state.openPopover = null;
-      if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = nextTheme;
-      renderTopbar();
-      showToast(`Тема: ${getThemeMeta(nextTheme).label}`, 'info');
-      return;
-    }
-    if (target.closest('[data-prof-theme-toggle]') && state.modal && state.modal.type === 'profile') {
-      state.modal.themeDropdownOpen = !state.modal.themeDropdownOpen;
-      const menu = document.getElementById('prof-theme-menu');
-      const btn = document.getElementById('prof-theme-btn');
-      if (menu) menu.classList.toggle('hidden', !state.modal.themeDropdownOpen);
-      if (btn) btn.setAttribute('aria-expanded', String(Boolean(state.modal.themeDropdownOpen)));
       return;
     }
     const pickProfTheme = target.closest('[data-prof-pick-theme]');
     if (pickProfTheme && state.modal && state.modal.type === 'profile') {
-      const nextTheme = pickProfTheme.dataset.profPickTheme;
+      const nextTheme = pickProfTheme.dataset.profPickTheme === 'dark' ? 'dark' : 'light';
       captureActiveProfileModalTabDrafts();
       state.modal.draftTheme = nextTheme;
-      state.modal.themeDropdownOpen = false;
+      state.modal.themeChangedExplicitly = true;
       state.theme = nextTheme;
       saveThemePreference(nextTheme);
       renderTopbar();
+      renderDesktopMenubar();
       renderModal();
       return;
-    }
-    if (state.modal && state.modal.type === 'profile' && state.modal.themeDropdownOpen && !target.closest('.theme-select-box')) {
-      state.modal.themeDropdownOpen = false;
-      const menu = document.getElementById('prof-theme-menu');
-      const btn = document.getElementById('prof-theme-btn');
-      if (menu) menu.classList.add('hidden');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
     }
 
     // Role Switch & Registered User Switch
@@ -15179,7 +15151,7 @@
         }
       }
 
-      if (m.draftTheme) {
+      if (m.themeChangedExplicitly && (m.draftTheme === 'light' || m.draftTheme === 'dark')) {
         state.theme = m.draftTheme;
         saveThemePreference(state.theme);
       }
@@ -16131,7 +16103,11 @@
   if (window.matchMedia) {
     const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
     const onSysThemeChange = () => {
-      if (state.theme === 'system') renderTopbar();
+      if (!hasExplicitThemePreference()) {
+        state.theme = getSystemDefaultTheme();
+        renderTopbar();
+        renderDesktopMenubar();
+      }
     };
     if (mqDark.addEventListener) mqDark.addEventListener('change', onSysThemeChange);
     else if (mqDark.addListener) mqDark.addListener(onSysThemeChange);
@@ -16256,6 +16232,12 @@
             await saveAccountWorkspaceSnapshot(prevId);
           }
           activeLoadedAccountId = null;
+          // In a regular browser, signing out resets saved theme so next sign-in pulls OS system theme again.
+          // In an installed app (PWA standalone / Electron / Desktop), chosen theme stays locked until reinstall.
+          if (!isInstalledAppRuntime()) {
+            clearThemePreference();
+            state.theme = loadThemePreference();
+          }
           closeAllTransientUiForAuthTransition();
           renderAll();
           window.LaconioAuthUI.openGate({
