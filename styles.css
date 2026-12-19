@@ -109,7 +109,7 @@ button:disabled {
   border-bottom: 1px solid var(--cu-topbar-border);
   color: var(--cu-topbar-text);
   display: grid;
-  grid-template-columns: 1fr minmax(260px, 440px) 1fr;
+  grid-template-columns: 1fr minmax(300px, 504px) 1fr;
   align-items: center;
   padding: 0 12px;
   gap: 10px;
@@ -213,16 +213,26 @@ button:disabled {
   box-shadow: 0 0 0 2.5px var(--cu-green-soft);
 }
 
-/* Center Command Bar & Quick Switcher Palette */
+/* Center Command Bar, Quick Switcher Palette & Theme Switcher */
 .cu-topbar-center {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 12px;
   min-width: 0;
 }
 
 .cu-search-anchor {
+  flex: 1 1 auto;
   width: 100%;
   max-width: 440px;
+  min-width: 0;
+}
+
+.cu-theme-anchor {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
 }
 
 .cu-command-bar {
@@ -7222,7 +7232,7 @@ body.compact-cards .ai-task-card {
   }
 
   .cu-topbar {
-    grid-template-columns: 1fr minmax(320px, 480px) 1fr;
+    grid-template-columns: 1fr minmax(360px, 548px) 1fr;
     padding: 0 16px;
   }
 
@@ -7270,7 +7280,7 @@ body.compact-cards .ai-task-card {
   }
 
   .cu-topbar {
-    grid-template-columns: 1fr minmax(380px, 560px) 1fr;
+    grid-template-columns: 1fr minmax(420px, 632px) 1fr;
     padding: 0 22px;
   }
 
@@ -7388,9 +7398,13 @@ body.compact-cards .ai-task-card {
   }
 
   .cu-topbar {
-    grid-template-columns: auto minmax(160px, 1fr) auto;
+    grid-template-columns: auto minmax(200px, 1fr) auto;
     gap: 8px;
     padding: 0 10px;
+  }
+
+  .cu-topbar-center {
+    gap: 8px;
   }
 
   .cu-sidebar {
@@ -7639,25 +7653,29 @@ body.compact-cards .ai-task-card {
     display: inline-flex;
   }
 
-  /* Collapsible mobile search overlay strip */
+  /* Collapsible mobile search overlay strip (keep theme switcher visible in topbar) */
   .cu-topbar-center {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0;
+  }
+
+  .cu-topbar-center .cu-search-anchor {
     display: none;
   }
 
-  #app.mobile-search-open .cu-topbar-center {
-    display: flex;
+  #app.mobile-search-open .cu-topbar-center .cu-search-anchor {
+    display: block;
     position: fixed;
     top: calc(var(--menubar-h, 0px) + var(--topbar-h));
     left: 0;
     right: 0;
+    width: 100%;
+    max-width: none;
     padding: 8px 10px;
     background: var(--cu-topbar-bg);
     border-bottom: 1px solid var(--cu-topbar-border);
     z-index: 142;
-  }
-
-  #app.mobile-search-open .cu-search-anchor {
-    max-width: none;
   }
 
   #app.mobile-search-open .cu-command-bar {
