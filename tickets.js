@@ -9,7 +9,7 @@
   const STORAGE_KEY = 'laconio_tickets_v1';
 
   const DEFAULT_SERVERS = [
-    { id: 'srv-laconio-rpg', name: 'Laconio Paxmain', shortName: 'Laconio Paxmain', color: '#7b68ee' },
+    { id: 'srv-laconio-rpg', name: 'Laconio Paxmain', shortName: 'Laconio Paxmain', color: 'var(--cu-purple, #5f55ee)' },
     { id: 'srv-laconio-anarchy', name: 'Laconio Anarchy PvP', shortName: 'Laconio Anarchy PvP', color: '#ef4444' },
     { id: 'srv-laconio-creative', name: 'Laconio Mini-Games', shortName: 'Laconio Mini-Games', color: '#10b981' }
   ];
@@ -323,7 +323,7 @@
       id: s.id,
       name: s.shortName || s.name || s.id,
       fullName: s.name || s.shortName || s.id,
-      color: s.color || '#7b68ee'
+      color: s.color || 'var(--cu-purple, #5f55ee)'
     }));
   }
 
@@ -345,7 +345,7 @@
       id: u.id || u.username || u.name,
       name: u.name || u.username || 'Сотрудник',
       initials: u.initials || getInitials(u.name || u.username),
-      avatarColor: u.avatarColor || u.color || '#6d5ce7',
+      avatarColor: u.avatarColor || u.color || 'var(--cu-purple, #5f55ee)',
       title: u.title || ''
     }));
   }
@@ -357,7 +357,7 @@
         id: cu.id || 'u-alexey',
         name: cu.name || cu.username,
         initials: cu.initials || getInitials(cu.name || cu.username),
-        avatarColor: cu.avatarColor || cu.color || '#6d5ce7'
+        avatarColor: cu.avatarColor || cu.color || 'var(--cu-purple, #5f55ee)'
       };
     }
     const staff = getStaffMembers();
@@ -377,7 +377,7 @@
     if (old) old.remove();
     const el = document.createElement('div');
     el.className = 'lt-fallback-toast';
-    el.style.cssText = 'position:absolute;bottom:16px;right:16px;z-index:90;padding:8px 13px;border-radius:8px;background:var(--bg-popover);border:1px solid var(--border-card);box-shadow:var(--shadow-pop);color:var(--text-primary);font-size:12px;font-weight:500;';
+    el.style.cssText = 'position:absolute;bottom:16px;right:16px;z-index:90;padding:8px 13px;border-radius:var(--r-sm,8px);background:var(--bg-popover);border:1px solid var(--border-card);box-shadow:var(--shadow-pop);color:var(--text-primary);font-family:var(--font-sans,Inter,sans-serif);font-size:12px;font-weight:500;';
     el.textContent = message;
     const appEl = activeContainer.querySelector('.lt-app') || activeContainer;
     appEl.appendChild(el);
@@ -1574,7 +1574,7 @@
         id: 'sim-reply-' + Date.now(),
         kind: 'incoming',
         author: ticket.requester.playerNick,
-        authorColor: ticket.requester.avatarColor || '#6d5ce7',
+        authorColor: ticket.requester.avatarColor || 'var(--cu-purple, #5f55ee)',
         source: ticket.source,
         text: text,
         createdAt: nowIso,
@@ -1874,7 +1874,7 @@
       return `
         <div class="lt-msg-row ${isStaff ? 'is-staff' : 'is-incoming'}">
           <div class="lt-msg-header">
-            <span class="lt-msg-avatar" style="background:${esc(m.authorColor || '#6d5ce7')}">${esc(getInitials(m.author))}</span>
+            <span class="lt-msg-avatar" style="background:${esc(m.authorColor || 'var(--cu-purple, #5f55ee)')}">${esc(getInitials(m.author))}</span>
             <span class="lt-msg-author">${esc(m.author)}</span>
             <span class="lt-msg-source-tag is-${isStaff ? 'staff' : esc(m.source || ticket.source)}">
               ${isStaff ? 'Поддержка' : (ticket.source === 'telegram' ? 'Telegram' : 'Discord')}
@@ -2100,7 +2100,7 @@
             </button>
           </div>
           <div class="lt-profile-card">
-            <span class="lt-profile-avatar" style="background:${esc(req.avatarColor || '#6d5ce7')}">
+            <span class="lt-profile-avatar" style="background:${esc(req.avatarColor || 'var(--cu-purple, #5f55ee)')}">
               ${esc(getInitials(req.playerNick || 'PL'))}
             </span>
             <div class="lt-profile-info">

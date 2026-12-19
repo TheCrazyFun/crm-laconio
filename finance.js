@@ -27,7 +27,7 @@
   ];
 
   const INCOME_CATEGORIES = [
-    { id: 'subscriptions', label: 'Подписки', color: '#6d5ce7', badge: 'is-purple' },
+    { id: 'subscriptions', label: 'Подписки', color: '#5f55ee', badge: 'is-purple' },
     { id: 'skins', label: 'Скины', color: '#3b82f6', badge: 'is-blue' },
     { id: 'customization', label: 'Кастомизация', color: '#ec4899', badge: 'is-purple' },
     { id: 'access', label: 'Доступы и проходки', color: '#16a34a', badge: 'is-green' },
@@ -35,7 +35,7 @@
   ];
 
   const EXPENSE_CATEGORIES = [
-    { id: 'payroll', label: 'Выплаты команде', color: '#6d5ce7', badge: 'is-purple' },
+    { id: 'payroll', label: 'Выплаты команде', color: '#5f55ee', badge: 'is-purple' },
     { id: 'hosting', label: 'Хостинг и серверы', color: '#3b82f6', badge: 'is-blue' },
     { id: 'tools', label: 'Подписки и инструменты', color: '#d97706', badge: 'is-amber' },
     { id: 'procurement', label: 'Закупки и реклама', color: '#dc2626', badge: 'is-red' }
@@ -128,7 +128,7 @@
       id: 'admin',
       name: 'Администратор',
       badge: 'ADMIN',
-      color: '#6d5ce7',
+      color: '#5f55ee',
       locked: false,
       builtin: true,
       perms: {
@@ -284,7 +284,7 @@
   }
 
   function hashColor(str) {
-    const palette = ['#6d5ce7', '#3b82f6', '#16a34a', '#d97706', '#ec4899', '#0ea5e9', '#14b8a6', '#8b5cf6', '#f97316'];
+    const palette = ['#5f55ee', '#3b82f6', '#16a34a', '#d97706', '#ec4899', '#0ea5e9', '#14b8a6', '#8b5cf6', '#f97316'];
     let h = 0;
     const s = String(str || 'x');
     for (let i = 0; i < s.length; i++) {
@@ -644,7 +644,7 @@
       name: role.name,
       shortName: role.name,
       badge: role.badge || 'ROLE',
-      color: role.color || '#6d5ce7',
+      color: role.color || 'var(--cu-purple, #5f55ee)',
       perms: Object.assign({}, role.perms)
     };
   }
@@ -2247,7 +2247,7 @@
             </thead>
             <tbody>
               ${Object.keys(overrides).length ? Object.keys(overrides).map((mId) => {
-                const m = staff.find((x) => x.id === mId) || { id: mId, name: mId, title: '', color: '#6d5ce7', roleId: 'viewer' };
+                const m = staff.find((x) => x.id === mId) || { id: mId, name: mId, title: '', color: 'var(--cu-purple, #5f55ee)', roleId: 'viewer' };
                 const ov = overrides[mId];
                 const base = getRoleById(ov.roleId || m.roleId);
                 const eff = Object.assign({}, base.perms, ov.customPerms || {});
@@ -2328,7 +2328,7 @@
             <button type="button" class="lf-btn lf-btn-ghost lf-btn-sm" data-lf-close-overlay="1">${icon('close', 15)}</button>
           </div>
           <div class="lf-panel-body">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:var(--r-md,12px);background:var(--bg-subtle);border:1px solid var(--border-hairline)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:var(--r-sm,8px);background:var(--bg-subtle);border:1px solid var(--border-hairline)">
               <div>
                 <div class="lf-cell-sub">${tx.type === 'income' ? 'Поступление' : 'Списание'}</div>
                 <div class="lf-mono ${tx.status === 'refunded' ? 'lf-amount-refund' : (tx.type === 'income' ? 'lf-amount-pos' : 'lf-amount-neg')}" style="font-size:20px">

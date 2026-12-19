@@ -1,7 +1,7 @@
 /* ==========================================================================
    CRM Laconio — Discord Tickets & Telegram Bot Feedback Center (v0.19.0)
    Scoped strictly with .lt- prefix · Aligned with tokens.css (Light & Dark)
-   ClickUp 3.0 × Onest Calm Minimalism
+   ClickUp 3.0 / 4.0 Design System (Inter + JetBrains Mono)
    ========================================================================== */
 
 .lt-app {
@@ -19,17 +19,30 @@
   height: 100%;
   min-height: 560px;
   flex: 1 1 auto;
-  background: var(--bg-card);
+  background: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-sans, 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
-  font-size: var(--text-base, 13.5px);
+  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
+  font-optical-sizing: auto;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-size: var(--text-base, 13px);
   line-height: 1.45;
   border: 1px solid var(--border-card);
-  border-radius: var(--r-md, 12px);
+  border-radius: var(--r-md, 10px);
   box-shadow: var(--shadow-card);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   box-sizing: border-box;
+}
+
+/* Seamless full-bleed integration inside docked ClickUp canvas & floating window */
+.cu-canvas-content.is-module-hub-mode .lt-app,
+.mw-body .lt-app {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 0;
 }
 
 [data-theme="dark"] .lt-app {
@@ -88,9 +101,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-3, 12px);
-  min-height: 52px;
-  padding: 8px var(--sp-4, 16px);
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px var(--sp-4, 16px);
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-hairline);
   flex-shrink: 0;
@@ -100,7 +113,7 @@
 .lt-topbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
 }
 
@@ -108,9 +121,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-sm, 8px);
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-xs, 6px);
   background: var(--cu-purple-soft);
   color: var(--cu-purple);
   flex-shrink: 0;
@@ -130,9 +143,9 @@
 
 .lt-title {
   margin: 0;
-  font-size: var(--text-md, 15px);
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.014em;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -193,9 +206,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 11px;
-  border-radius: var(--r-sm, 8px);
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-card);
   color: var(--text-primary);
@@ -275,19 +288,19 @@
 }
 
 .lt-btn-icon {
-  width: 32px;
+  width: 28px;
   padding: 0;
 }
 
 .lt-btn.is-active {
   background: var(--cu-purple-soft);
-  border-color: rgba(109, 92, 231, 0.28);
+  border-color: var(--cu-callout-border, rgba(95, 85, 238, 0.24));
   color: var(--cu-purple-text, var(--cu-purple));
 }
 
 .lt-btn-sm {
-  height: 28px;
-  padding: 0 9px;
+  height: 26px;
+  padding: 0 8px;
   font-size: var(--text-xs, 12px);
 }
 
@@ -316,10 +329,10 @@
   top: calc(100% + 6px);
   right: 0;
   min-width: 286px;
-  padding: 6px;
+  padding: 5px;
   background: var(--bg-popover);
   border: 1px solid var(--border-card);
-  border-radius: var(--r-md, 12px);
+  border-radius: var(--r-md, 10px);
   box-shadow: var(--shadow-pop);
   z-index: 40;
   display: flex;
@@ -353,9 +366,9 @@
   align-items: flex-start;
   gap: 9px;
   width: 100%;
-  padding: 8px 9px;
+  padding: 7px 8px;
   border: none;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   background: transparent;
   color: var(--text-primary);
   text-align: left;
@@ -436,22 +449,22 @@
    -------------------------------------------------------------------------- */
 
 .lt-inbox {
-  width: 326px;
+  width: 316px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-subtle);
-  border-right: 1px solid var(--border-hairline);
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-sidebar, var(--border-hairline));
 }
 
 .lt-inbox-controls {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 12px 10px;
+  gap: 7px;
+  padding: 10px 10px 8px;
   border-bottom: 1px solid var(--border-hairline);
-  background: var(--bg-subtle);
+  background: var(--bg-sidebar);
   flex-shrink: 0;
 }
 
@@ -459,10 +472,10 @@
 .lt-source-pills {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 3px;
-  border-radius: var(--r-sm, 8px);
-  background: var(--bg-track);
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-xs, 6px);
+  background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
 }
 
@@ -471,10 +484,10 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 28px;
+  height: 26px;
   padding: 0 6px;
   border: none;
-  border-radius: var(--r-xs, 6px);
+  border-radius: var(--r-2xs, 4px);
   background: transparent;
   color: var(--text-secondary);
   font-size: var(--text-xs, 12px);
@@ -549,9 +562,9 @@
 
 .lt-search-input {
   width: 100%;
-  height: 32px;
+  height: 30px;
   padding: 0 26px 0 30px;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -601,9 +614,9 @@
   appearance: none;
   -webkit-appearance: none;
   width: 100%;
-  height: 32px;
+  height: 30px;
   padding: 0 24px 0 9px;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -651,9 +664,9 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 23px;
+  height: 24px;
   padding: 0 7px;
-  border-radius: var(--r-pill, 999px);
+  border-radius: var(--r-xs, 6px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
@@ -688,19 +701,20 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
 }
 
 .lt-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   width: 100%;
-  padding: 10px 11px 10px 13px;
+  min-height: 32px;
+  padding: 8px 10px 8px 12px;
   border-radius: var(--r-sm, 8px);
   border: 1px solid transparent;
   background: transparent;
@@ -714,8 +728,8 @@
   content: '';
   position: absolute;
   left: 3px;
-  top: 10px;
-  bottom: 10px;
+  top: 8px;
+  bottom: 8px;
   width: 3px;
   border-radius: 999px;
   background: transparent;
@@ -731,8 +745,8 @@
 }
 
 .lt-card:hover {
-  background: var(--bg-card-hover);
-  border-color: var(--border-hairline);
+  background: var(--bg-hover);
+  border-color: transparent;
 }
 
 .lt-card.is-active {
@@ -766,7 +780,7 @@
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--r-2xs, 4px);
   flex-shrink: 0;
 }
 
@@ -781,9 +795,10 @@
 }
 
 .lt-ticket-code {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: var(--text-2xs, 11px);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   letter-spacing: -0.01em;
 }
@@ -855,9 +870,10 @@
   align-items: center;
   height: 18px;
   padding: 0 6px;
-  border-radius: var(--r-pill, 999px);
-  font-size: 10.5px;
+  border-radius: var(--r-2xs, 4px);
+  font-size: 10px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -901,7 +917,7 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: var(--r-md, 12px);
+  border-radius: var(--r-md, 10px);
   background: var(--bg-card);
   border: 1px solid var(--border-hairline);
   color: var(--text-muted);
@@ -936,8 +952,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px var(--sp-5, 20px);
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px var(--sp-4, 16px);
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-hairline);
   flex-shrink: 0;
@@ -975,14 +992,15 @@
   align-items: center;
   gap: 4px;
   height: 22px;
-  padding: 0 7px;
-  border-radius: var(--r-xs, 6px);
+  padding: 0 6px;
+  border-radius: var(--r-2xs, 4px);
   border: 1px solid var(--border-hairline);
   background: var(--bg-subtle);
   color: var(--text-secondary);
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: var(--text-2xs, 11px);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   flex-shrink: 0;
   transition: border-color 0.12s ease, color 0.12s ease;
@@ -995,9 +1013,9 @@
 
 .lt-thread-subject {
   margin: 0;
-  font-size: var(--text-md, 15px);
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.014em;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -1070,10 +1088,10 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px var(--sp-5, 20px);
+  padding: 14px var(--sp-4, 16px);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .lt-msg-row {
@@ -1113,6 +1131,7 @@
   color: var(--text-muted);
   font-size: var(--text-2xs, 11px);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .lt-msg-header {
@@ -1121,6 +1140,7 @@
   gap: 6px;
   padding: 0 2px;
   font-size: var(--text-2xs, 11px);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -1165,10 +1185,10 @@
 }
 
 .lt-msg-bubble {
-  padding: 10px 13px;
-  border-radius: var(--r-md, 12px);
-  font-size: var(--text-base, 13.5px);
-  line-height: 1.5;
+  padding: 9px 12px;
+  border-radius: var(--r-sm, 8px);
+  font-size: var(--text-base, 13px);
+  line-height: 1.48;
   word-break: break-word;
 }
 
@@ -1180,20 +1200,16 @@
 .lt-msg-row.is-incoming .lt-msg-bubble {
   background: var(--bg-card);
   border: 1px solid var(--border-card);
-  border-top-left-radius: 4px;
+  border-top-left-radius: var(--r-2xs, 4px);
   color: var(--text-primary);
   box-shadow: var(--shadow-card);
 }
 
 .lt-msg-row.is-staff .lt-msg-bubble {
   background: var(--cu-purple-soft);
-  border: 1px solid rgba(109, 92, 231, 0.22);
-  border-top-right-radius: 4px;
+  border: 1px solid var(--cu-callout-border, rgba(95, 85, 238, 0.24));
+  border-top-right-radius: var(--r-2xs, 4px);
   color: var(--text-primary);
-}
-
-[data-theme="dark"] .lt-msg-row.is-staff .lt-msg-bubble {
-  border-color: rgba(130, 112, 245, 0.28);
 }
 
 .lt-note-card {
@@ -1212,6 +1228,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: var(--text-2xs, 11px);
+  font-variant-numeric: tabular-nums;
   color: var(--cu-amber-text, var(--cu-amber));
   font-weight: 600;
 }
@@ -1261,8 +1278,9 @@
 
 .lt-attach-size {
   color: var(--text-muted);
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .lt-delivery-meta {
@@ -1271,6 +1289,7 @@
   gap: 4px;
   padding: 0 3px;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -1288,7 +1307,7 @@
 
 /* Composer Dock */
 .lt-composer-wrap {
-  padding: 12px var(--sp-5, 20px) 14px;
+  padding: 10px var(--sp-4, 16px) 12px;
   background: var(--bg-card);
   border-top: 1px solid var(--border-hairline);
   flex-shrink: 0;
@@ -1297,7 +1316,7 @@
 .lt-composer-box {
   display: flex;
   flex-direction: column;
-  border-radius: var(--r-md, 12px);
+  border-radius: var(--r-sm, 8px);
   border: 1px solid var(--border-card);
   background: var(--bg-input);
   transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
@@ -1323,7 +1342,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--border-hairline);
   flex-wrap: wrap;
 }
@@ -1388,10 +1407,10 @@
   width: 310px;
   max-height: 300px;
   overflow-y: auto;
-  padding: 6px;
+  padding: 5px;
   background: var(--bg-popover);
   border: 1px solid var(--border-card);
-  border-radius: var(--r-md, 12px);
+  border-radius: var(--r-md, 10px);
   box-shadow: var(--shadow-pop);
   z-index: 45;
   display: flex;
@@ -1405,9 +1424,9 @@
   flex-direction: column;
   gap: 2px;
   width: 100%;
-  padding: 8px 9px;
+  padding: 6px 8px;
   border: none;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -1434,13 +1453,13 @@
 
 .lt-composer-input {
   width: 100%;
-  min-height: 62px;
+  min-height: 54px;
   max-height: 180px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: var(--text-base, 13.5px);
+  font-size: var(--text-base, 13px);
   line-height: 1.48;
   resize: none;
   outline: none;
@@ -1490,11 +1509,12 @@
   display: inline-flex;
   align-items: center;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--r-2xs, 4px);
   border: 1px solid var(--border-card);
   background: var(--bg-subtle);
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 10px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
 
@@ -1503,13 +1523,13 @@
    -------------------------------------------------------------------------- */
 
 .lt-inspector {
-  width: 280px;
+  width: 272px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-card);
-  border-left: 1px solid var(--border-hairline);
+  background: var(--bg-sidebar);
+  border-left: 1px solid var(--border-sidebar, var(--border-hairline));
   overflow-y: auto;
 }
 
@@ -1518,11 +1538,11 @@
 }
 
 .lt-insp-section {
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--border-hairline);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .lt-insp-section:last-child {
@@ -1604,6 +1624,7 @@
 .lt-kv-val {
   color: var(--text-primary);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1611,8 +1632,9 @@
 }
 
 .lt-kv-val.is-mono {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: var(--text-2xs, 11px);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Editable Inspector Fields */
@@ -1665,8 +1687,8 @@
   align-items: center;
   gap: 4px;
   height: 22px;
-  padding: 0 5px 0 8px;
-  border-radius: var(--r-xs, 6px);
+  padding: 0 5px 0 7px;
+  border-radius: var(--r-2xs, 4px);
   background: var(--cu-purple-soft);
   color: var(--cu-purple-text, var(--cu-purple));
   font-size: var(--text-2xs, 11px);
@@ -1680,7 +1702,7 @@
   width: 14px;
   height: 14px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--r-2xs, 4px);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -1690,14 +1712,14 @@
 
 .lt-tag-rm:hover {
   opacity: 1;
-  background: rgba(109, 92, 231, 0.2);
+  background: var(--cu-purple-soft);
 }
 
 .lt-tag-input {
   width: 100%;
-  height: 30px;
+  height: 28px;
   padding: 0 9px;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -1797,9 +1819,9 @@
 .lt-bot-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border-radius: var(--r-md, 12px);
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--r-md, 10px);
   border: 1px solid var(--border-card);
   background: var(--bg-subtle);
 }
@@ -1821,9 +1843,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-sm, 8px);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-xs, 6px);
 }
 
 .lt-bot-logo.is-discord {
@@ -1864,9 +1886,9 @@
 
 .lt-input {
   width: 100%;
-  height: 34px;
+  height: 32px;
   padding: 0 10px;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -1881,14 +1903,15 @@
 }
 
 .lt-input.is-mono {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
 }
 
 .lt-textarea {
   width: 100%;
   min-height: 70px;
   padding: 8px 10px;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -2005,7 +2028,7 @@
   max-width: 520px;
   background: var(--bg-card);
   border: 1px solid var(--border-card);
-  border-radius: var(--r-md, 12px);
+  border-radius: var(--r-lg, 12px);
   box-shadow: var(--shadow-modal);
   overflow: hidden;
   display: flex;
@@ -2025,8 +2048,9 @@
   border-radius: var(--r-sm, 8px);
   background: var(--bg-canvas);
   border: 1px solid var(--border-hairline);
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: var(--text-2xs, 11px);
+  font-variant-numeric: tabular-nums;
   line-height: 1.5;
   color: var(--text-secondary);
   white-space: pre-wrap;

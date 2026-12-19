@@ -370,7 +370,7 @@
           spacesOut.push({
             id: space.id,
             name: space.name || space.id,
-            color: space.color || '#7b68ee',
+            color: space.color || 'var(--cu-purple, #5f55ee)',
             targets: targets
           });
         }
@@ -384,7 +384,7 @@
           id: srv.id,
           name: srv.shortName || srv.name || srv.id,
           fullName: srv.name || srv.shortName || srv.id,
-          color: srv.color || '#7b68ee',
+          color: srv.color || 'var(--cu-purple, #5f55ee)',
           spaces: spacesOut,
           kbArticles: kbArticles
         });
@@ -567,9 +567,9 @@
       return `<span class="qt-user-avatar is-empty">${svgIcon('user', 11)}</span>`;
     }
     if (user.avatarUrl) {
-      return `<span class="qt-user-avatar" style="background:${esc(user.color || '#7b68ee')}"><img src="${esc(user.avatarUrl)}" alt="" /></span>`;
+      return `<span class="qt-user-avatar" style="background:${esc(user.color || 'var(--cu-purple, #5f55ee)')}"><img src="${esc(user.avatarUrl)}" alt="" /></span>`;
     }
-    return `<span class="qt-user-avatar" style="background:${esc(user.color || '#7b68ee')}">${esc(getInitials(user.name))}</span>`;
+    return `<span class="qt-user-avatar" style="background:${esc(user.color || 'var(--cu-purple, #5f55ee)')}">${esc(getInitials(user.name))}</span>`;
   }
 
   function renderModal() {
@@ -656,7 +656,7 @@
             </span>
 
             <label class="qt-crumb-pill" title="${esc(dict.serverLabel)}">
-              <span id="qt-server-dot" class="qt-crumb-dot" style="background:${esc(srv ? srv.color : '#7b68ee')}"></span>
+              <span id="qt-server-dot" class="qt-crumb-dot" style="background:${esc(srv ? srv.color : 'var(--cu-purple, #5f55ee)')}"></span>
               <select id="qt-server-select" class="qt-crumb-select" aria-label="${esc(dict.serverLabel)}">
                 ${serverOptionsHtml}
               </select>
@@ -666,7 +666,7 @@
             <span class="qt-crumb-sep">${svgIcon('chevron-right', 13)}</span>
 
             <label class="qt-crumb-pill" title="${esc(dict.spaceLabel)}">
-              <span id="qt-space-dot" class="qt-crumb-dot" style="background:${esc(sp ? sp.color : '#7b68ee')}"></span>
+              <span id="qt-space-dot" class="qt-crumb-dot" style="background:${esc(sp ? sp.color : 'var(--cu-purple, #5f55ee)')}"></span>
               <select id="qt-space-select" class="qt-crumb-select" aria-label="${esc(dict.spaceLabel)}">
                 ${spaceOptionsHtml}
               </select>
@@ -886,8 +886,8 @@
     const listSel = root.querySelector('#qt-list-select');
     const mcpHint = root.querySelector('#qt-mcp-hint');
 
-    if (serverDot) serverDot.style.background = srv.color || '#7b68ee';
-    if (spaceDot) spaceDot.style.background = (sp && sp.color) || '#7b68ee';
+    if (serverDot) serverDot.style.background = srv.color || 'var(--cu-purple, #5f55ee)';
+    if (spaceDot) spaceDot.style.background = (sp && sp.color) || 'var(--cu-purple, #5f55ee)';
 
     if (changedLevel === 'server' && spaceSel) {
       spaceSel.innerHTML = srv.spaces.map((item) => (

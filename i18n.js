@@ -1,6 +1,6 @@
 (function () {
   const DEFAULT_FALLBACK_TIMEZONE = 'Europe/Kyiv';
-  const DEFAULT_FONT_SIZE_PX = 13.5;
+  const DEFAULT_FONT_SIZE_PX = 13;
   const DEFAULT_UI_SCALE = 1.0;
 
   const SUPPORTED_LANGUAGES = [
@@ -398,6 +398,7 @@
       'menu.closeWindow': 'Закрыть окно',
       'topbar.rolePrefix': 'Роль:',
       'topbar.aiAgent': 'ИИ-Агент',
+      'topbar.quickCreate': 'Создать',
       'topbar.themeToggle': 'Сменить тему',
       'topbar.navTitle': 'Навигация',
       'topbar.serverMenuTitle': 'Серверы и проекты CRM Laconio',
@@ -425,6 +426,16 @@
       'nav.graphShort': 'Граф',
       'nav.serverShort': 'Сервер',
       'nav.aiShort': 'ИИ',
+      'rail.home': 'Главная',
+      'rail.spaces': 'Простр.',
+      'rail.chat': 'Чат',
+      'rail.server': 'Сервер',
+      'rail.graph': 'Граф',
+      'rail.tickets': 'Тикеты',
+      'rail.finance': 'Финансы',
+      'rail.quickCreate': 'Создать задачу (Alt+N)',
+      'rail.toggleSidebar': 'Свернуть панель (Ctrl+\\)',
+      'rail.expandSidebar': 'Развернуть панель (Ctrl+\\)',
 
       // Views & Board
       'view.board': 'Доска',
@@ -463,7 +474,7 @@
       'settings.scale.title': 'Размер шрифта и интерфейса',
       'settings.scale.subtitle': 'Настройте плотность и масштаб интерфейса под ваш экран (индивидуально для аккаунта).',
       'settings.scale.fontSize': 'Размер шрифта',
-      'settings.scale.fontSizeHint': 'Базовый размер текста интерфейса (стандарт 13.5px).',
+      'settings.scale.fontSizeHint': 'Базовый размер текста интерфейса (стандарт 13px).',
       'settings.scale.uiScale': 'Масштаб интерфейса',
       'settings.scale.uiScaleHint': 'Пропорционально изменяет панели, кнопки и карточки.',
       'settings.scale.presetDefault': 'Стандарт',
@@ -658,6 +669,7 @@
       'menu.closeWindow': 'Закрити вікно',
       'topbar.rolePrefix': 'Роль:',
       'topbar.aiAgent': 'ШІ-Агент',
+      'topbar.quickCreate': 'Створити',
       'topbar.themeToggle': 'Змінити тему',
       'topbar.navTitle': 'Навігація',
       'topbar.serverMenuTitle': 'Сервери та проєкти CRM Laconio',
@@ -685,6 +697,16 @@
       'nav.graphShort': 'Граф',
       'nav.serverShort': 'Сервер',
       'nav.aiShort': 'ШІ',
+      'rail.home': 'Головна',
+      'rail.spaces': 'Простори',
+      'rail.chat': 'Чат',
+      'rail.server': 'Сервер',
+      'rail.graph': 'Граф',
+      'rail.tickets': 'Тікети',
+      'rail.finance': 'Фінанси',
+      'rail.quickCreate': 'Створити завдання (Alt+N)',
+      'rail.toggleSidebar': 'Згорнути панель (Ctrl+\\)',
+      'rail.expandSidebar': 'Розгорнути панель (Ctrl+\\)',
 
       // Views & Board
       'view.board': 'Дошка',
@@ -723,7 +745,7 @@
       'settings.scale.title': 'Розмір шрифту та інтерфейсу',
       'settings.scale.subtitle': 'Налаштуйте щільність і масштаб інтерфейсу під ваш екран (індивідуально для акаунту).',
       'settings.scale.fontSize': 'Розмір шрифту',
-      'settings.scale.fontSizeHint': 'Базовий розмір тексту інтерфейсу (стандарт 13.5px).',
+      'settings.scale.fontSizeHint': 'Базовий розмір тексту інтерфейсу (стандарт 13px).',
       'settings.scale.uiScale': 'Масштаб інтерфейсу',
       'settings.scale.uiScaleHint': 'Пропорційно змінює панелі, кнопки та картки.',
       'settings.scale.presetDefault': 'Стандарт',
@@ -918,6 +940,7 @@
       'menu.closeWindow': 'Close Window',
       'topbar.rolePrefix': 'Role:',
       'topbar.aiAgent': 'AI Agent',
+      'topbar.quickCreate': 'New',
       'topbar.themeToggle': 'Toggle theme',
       'topbar.navTitle': 'Navigation',
       'topbar.serverMenuTitle': 'CRM Laconio Servers & Projects',
@@ -945,6 +968,16 @@
       'nav.graphShort': 'Graph',
       'nav.serverShort': 'Server',
       'nav.aiShort': 'AI',
+      'rail.home': 'Home',
+      'rail.spaces': 'Spaces',
+      'rail.chat': 'Chat',
+      'rail.server': 'Server',
+      'rail.graph': 'Graph',
+      'rail.tickets': 'Tickets',
+      'rail.finance': 'Finance',
+      'rail.quickCreate': 'New task (Alt+N)',
+      'rail.toggleSidebar': 'Collapse sidebar (Ctrl+\\)',
+      'rail.expandSidebar': 'Expand sidebar (Ctrl+\\)',
 
       // Views & Board
       'view.board': 'Board',
@@ -983,7 +1016,7 @@
       'settings.scale.title': 'Font Size & Interface Scale',
       'settings.scale.subtitle': 'Customize text density and workspace scale for your screen (saved per account).',
       'settings.scale.fontSize': 'Font size',
-      'settings.scale.fontSizeHint': 'Base UI font size (standard 13.5px).',
+      'settings.scale.fontSizeHint': 'Base UI font size (standard 13px).',
       'settings.scale.uiScale': 'Interface scale',
       'settings.scale.uiScaleHint': 'Proportionally scales panels, buttons, and cards.',
       'settings.scale.presetDefault': 'Standard',

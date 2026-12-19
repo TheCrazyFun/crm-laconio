@@ -10,7 +10,7 @@
   const RAW = window.ORGANIZER_DATA;
   if (!RAW) {
     document.body.innerHTML =
-      '<div style="padding:32px;color:#ef4444;font-family:sans-serif">Ошибка загрузки data.js: window.ORGANIZER_DATA не найден.</div>';
+      '<div style="padding:32px;color:#ef4444;font-family:var(--font-sans, \'Inter\', sans-serif)">Ошибка загрузки data.js: window.ORGANIZER_DATA не найден.</div>';
     return;
   }
 
@@ -59,11 +59,42 @@
   );
 
   const THEME_STORAGE_KEY = 'crm_laconio_theme_v1';
+  const SIDEBAR_COLLAPSED_STORAGE_KEY = 'crm_laconio_sidebar_collapsed_v1';
   const THEME_OPTIONS = [
     { id: 'system', label: 'Системная', iconName: 'monitor', tone: 'slate' },
     { id: 'light', label: 'Светлая', iconName: 'sun', tone: 'amber' },
     { id: 'dark', label: 'Тёмная', iconName: 'moon', tone: 'indigo' }
   ];
+
+  function loadSidebarCollapsedPreference() {
+    try {
+      return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function saveSidebarCollapsedPreference(hidden) {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, hidden ? '1' : '0');
+    } catch (_) {}
+  }
+
+  function toggleDesktopSidebar() {
+    if (window.innerWidth >= 1024) {
+      state.desktopSidebarHidden = !state.desktopSidebarHidden;
+      saveSidebarCollapsedPreference(state.desktopSidebarHidden);
+    } else {
+      state.mobileNavOpen = !state.mobileNavOpen;
+      if (state.mobileNavOpen) {
+        state.mobileSearchOpen = false;
+        if (window.innerWidth < 1120) state.rightPanelOpen = false;
+      }
+    }
+    syncResponsiveShell();
+    renderGlobalNavRail();
+    renderDesktopMenubar();
+  }
 
   function loadThemePreference() {
     try {
@@ -109,7 +140,7 @@
       dateFormat: 'dd.mm.yyyy',
       weekStart: 'monday',
       notifyTimezoneChange: true,
-      fontSizePx: 13.5,
+      fontSizePx: 13,
       uiScale: 1.0
     };
   }
@@ -132,7 +163,7 @@
       dateFormat: validDates.includes(p.dateFormat) ? p.dateFormat : def.dateFormat,
       weekStart: p.weekStart === 'sunday' || p.weekStart === 'monday' ? p.weekStart : def.weekStart,
       notifyTimezoneChange: typeof p.notifyTimezoneChange === 'boolean' ? p.notifyTimezoneChange : true,
-      fontSizePx: Number.isFinite(fontPxNum) ? Math.min(18, Math.max(12, Math.round(fontPxNum * 2) / 2)) : 13.5,
+      fontSizePx: Number.isFinite(fontPxNum) ? Math.min(18, Math.max(12, Math.round(fontPxNum * 2) / 2)) : 13,
       uiScale: Number.isFinite(scaleNum) ? Math.min(1.2, Math.max(0.85, Math.round(scaleNum * 100) / 100)) : 1.0
     };
   }
@@ -1594,7 +1625,7 @@
     // Popovers, Desktop Menu Bar, Navigation History & Quick Switcher
     openPopover: null,
     openMenuBarId: null,
-    desktopSidebarHidden: false,
+    desktopSidebarHidden: loadSidebarCollapsedPreference(),
     navHistory: [],
     navHistoryIdx: -1,
     isRestoringHistory: false,
@@ -2130,6 +2161,7 @@
       wallet: `<svg ${base}><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>`,
       'external-link': `<svg ${base}><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`,
       maximize: `<svg ${base}><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+      'panel-left': `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
     return map[name] || map.folder;
@@ -3702,8 +3734,8 @@
     if (menuId === 'view') {
       return [
         { type: 'section', label: L('Панели и разделы', 'Панелі та розділи', 'Panels & Views') },
-        { action: 'toggle-sidebar', checked: sidebarVisible, label: L('Боковая панель', 'Бічна панель', 'Sidebar') },
-        { action: 'toggle-ai-panel', checked: Boolean(state.rightPanelOpen), label: L('Панель ИИ-Агента', 'Панель ШІ-Агента', 'AI Agent Drawer'), kbd: 'Ctrl+\\' },
+        { action: 'toggle-sidebar', checked: sidebarVisible, label: L('Боковая панель', 'Бічна панель', 'Sidebar'), kbd: 'Ctrl+\\' },
+        { action: 'toggle-ai-panel', checked: Boolean(state.rightPanelOpen), label: L('Панель ИИ-Агента', 'Панель ШІ-Агента', 'AI Agent Drawer'), kbd: 'Ctrl+Shift+\\' },
         { type: 'sep' },
         { action: 'open-special', val: 'home', checked: state.specialView === 'home', label: t('nav.home') },
         { action: 'view-board', checked: onStandardBranch && state.devViewMode === 'board', label: t('view.board') },
@@ -3849,14 +3881,13 @@
     }
 
     if (action === 'toggle-sidebar') {
-      if (window.innerWidth >= 1024) state.desktopSidebarHidden = !state.desktopSidebarHidden;
-      else state.mobileNavOpen = !state.mobileNavOpen;
-      renderAll();
+      toggleDesktopSidebar();
       return;
     }
     if (action === 'toggle-ai-panel') {
       state.rightPanelOpen = !state.rightPanelOpen;
       renderTopbar();
+      renderGlobalNavRail();
       renderRightPanel();
       return;
     }
@@ -4391,7 +4422,7 @@
     const effTheme = getEffectiveTheme(state.theme);
     document.documentElement.setAttribute('data-theme', effTheme);
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) metaThemeColor.setAttribute('content', effTheme === 'dark' ? '#121316' : '#ffffff');
+    if (metaThemeColor) metaThemeColor.setAttribute('content', effTheme === 'dark' ? '#141519' : '#ffffff');
     document.body.classList.toggle('compact-cards', Boolean(state.userProfile.prefs && state.userProfile.prefs.compactCards));
 
     const srv = getActiveServer();
@@ -4440,7 +4471,7 @@
                   <span class="cu-server-dot" style="background:${esc(s.color)}"></span>
                   <div style="flex:1;min-width:0">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                      <span style="font-size:12.5px;font-weight:650;color:var(--text-primary)">${esc(s.name)}</span>
+                      <span style="font-size:12.5px;font-weight:600;color:var(--text-primary)">${esc(s.name)}</span>
                       ${active ? `<span style="color:var(--cu-purple-text)">${iconSvg('check', 13)}</span>` : `<span class="ag-model-tag">${esc(s.badge || 'Сервер')}</span>`}
                     </div>
                     <div class="mono" style="font-size:10.5px;color:var(--text-muted);margin-top:2px">
@@ -4540,6 +4571,8 @@
     }
     if (toggleRightBtn) toggleRightBtn.classList.toggle('active', state.rightPanelOpen);
     if (rightPanel) rightPanel.classList.toggle('collapsed', !state.rightPanelOpen);
+    const railBrainBtn = document.querySelector('#cu-global-rail [data-rail-action="toggle-brain"]');
+    if (railBrainBtn) railBrainBtn.classList.toggle('active', Boolean(state.rightPanelOpen));
     syncResponsiveShell();
     renderMobileBottomNav();
     renderSearchPopover();
@@ -5103,10 +5136,105 @@
   }
 
   // =========================================================================
-  // Left Sidebar (5 Quick Links incl. Server Analytics & Obsidian Graph + Spaces)
+  // ClickUp 4.0 Far-Left Global Navigation Rail (58px)
+  // =========================================================================
+
+  function renderGlobalNavRail() {
+    const railEl = document.getElementById('cu-global-rail');
+    if (!railEl) return;
+
+    const srv = getActiveServer();
+    const curLoc = findBranchLocation(state.activeBranchId);
+    const unreadChats = getUnreadChatsCount(srv);
+    const ticketsUnread = getTicketsUnreadCountSafe();
+    const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || srv.serverStatus.tps || 20.0;
+    const tpsHealthy = Number(tpsVal) >= 19.5;
+
+    const isHome = state.specialView === 'home';
+    const isChat = state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat');
+    const isServer = state.specialView === 'server-analytics';
+    const isGraph = state.specialView === 'obsidian-graph';
+    const isTickets = state.specialView === 'tickets-hub';
+    const isFinance = state.specialView === 'finance-hub';
+    const isSpaces = !state.specialView && curLoc.branch.type !== 'chat';
+
+    const role = getRole(state.activeRoleId);
+    const displayUser = getCurrentSimUser();
+    const isPrimaryProfile = displayUser.id === 'u-alexey';
+    const activeStatusKey = isPrimaryProfile
+      ? state.userProfile.status || 'online'
+      : displayUser.status || state.userProfile.status || 'online';
+    const statusMeta = USER_STATUS_META[activeStatusKey] || USER_STATUS_META.online;
+    const avatarBg = isPrimaryProfile ? state.userProfile.avatarColor : displayUser.avatarColor || role.color;
+
+    const sidebarToggleTitle = state.desktopSidebarHidden ? t('rail.expandSidebar') : t('rail.toggleSidebar');
+
+    railEl.innerHTML = `
+      <div class="cu-rail-top">
+        <button type="button" class="cu-rail-item ${isHome ? 'active' : ''}" data-open-special="home" title="${esc(t('nav.home'))}">
+          <span class="cu-rail-ico">${iconSvg('home', 16)}</span>
+          <span class="cu-rail-label">${esc(t('rail.home'))}</span>
+        </button>
+        <button type="button" class="cu-rail-item ${isSpaces ? 'active' : ''}" data-rail-action="spaces" title="${esc(t('nav.spaces'))}">
+          <span class="cu-rail-ico">${iconSvg('layers', 16)}</span>
+          <span class="cu-rail-label">${esc(t('rail.spaces'))}</span>
+        </button>
+        <button type="button" class="cu-rail-item ${isChat ? 'active' : ''}" data-open-special="chat-hub" title="${esc(t('nav.chatHub'))}">
+          <span class="cu-rail-ico">
+            ${iconSvg('message', 16)}
+            ${unreadChats > 0 ? `<span class="cu-rail-badge">${unreadChats > 99 ? '99+' : unreadChats}</span>` : ''}
+          </span>
+          <span class="cu-rail-label">${esc(t('rail.chat'))}</span>
+        </button>
+        <button type="button" class="cu-rail-item ${isServer ? 'active' : ''}" data-open-special="server-analytics" title="${esc(t('nav.serverStatus'))} (${Number(tpsVal).toFixed(1)} TPS)">
+          <span class="cu-rail-ico">
+            ${iconSvg('activity', 16)}
+            <span class="cu-rail-dot ${tpsHealthy ? 'is-ok' : 'is-warn'}" aria-hidden="true"></span>
+          </span>
+          <span class="cu-rail-label">${esc(t('rail.server'))}</span>
+        </button>
+        <button type="button" class="cu-rail-item ${isGraph ? 'active' : ''}" data-open-special="obsidian-graph" title="${esc(t('nav.obsidianGraph'))}">
+          <span class="cu-rail-ico">${iconSvg('network', 16)}</span>
+          <span class="cu-rail-label">${esc(t('rail.graph'))}</span>
+        </button>
+        <button type="button" class="cu-rail-item ${isTickets ? 'active' : ''}" data-open-special="tickets-hub" title="${esc(t('nav.ticketsHubTitle'))}">
+          <span class="cu-rail-ico">
+            ${iconSvg('ticket', 16)}
+            <span class="cu-rail-badge ${ticketsUnread > 0 ? '' : 'hidden'}" data-tickets-unread-badge>${ticketsUnread > 99 ? '99+' : ticketsUnread}</span>
+          </span>
+          <span class="cu-rail-label">${esc(t('rail.tickets'))}</span>
+        </button>
+        <button type="button" class="cu-rail-item ${isFinance ? 'active' : ''}" data-open-special="finance-hub" title="${esc(t('nav.financeHub'))}">
+          <span class="cu-rail-ico">${iconSvg('wallet', 16)}</span>
+          <span class="cu-rail-label">${esc(t('rail.finance'))}</span>
+        </button>
+      </div>
+      <div class="cu-rail-bottom">
+        <button id="rail-quick-create-btn" type="button" class="cu-rail-util-btn cu-rail-create-btn" data-rail-action="quick-create" title="${esc(t('rail.quickCreate'))}" aria-label="${esc(t('rail.quickCreate'))}">
+          ${iconSvg('plus', 15)}
+        </button>
+        <button type="button" class="cu-rail-util-btn ${state.rightPanelOpen ? 'active' : ''}" data-rail-action="toggle-brain" title="${esc(t('topbar.aiAgent'))} (Ctrl + Shift + \\)" aria-label="${esc(t('topbar.aiAgent'))}">
+          <span class="cu-sparkle-grad" style="font-size:14px;line-height:1">✦</span>
+        </button>
+        <button id="rail-sidebar-toggle-btn" type="button" class="cu-rail-util-btn ${!state.desktopSidebarHidden ? 'active' : ''}" data-rail-action="toggle-sidebar" title="${esc(sidebarToggleTitle)}" aria-label="${esc(sidebarToggleTitle)}" aria-pressed="${String(!state.desktopSidebarHidden)}">
+          ${iconSvg('panel-left', 15)}
+        </button>
+        <button type="button" class="cu-rail-avatar-btn" data-footer-popout-toggle="1" title="${esc(displayUser.name)} (@${esc(displayUser.username || 'username1')}) · ${esc(statusMeta.label)}" aria-label="${esc(displayUser.name)}">
+          <span class="cu-footer-avatar-wrap">
+            ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
+            <span class="cu-user-status-dot ${statusMeta.cls}"></span>
+          </span>
+        </button>
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // Left Sidebar (Quick Links + Collapsible Spaces Tree + User Footer)
   // =========================================================================
 
   function renderSidebar() {
+    renderGlobalNavRail();
     const srv = getActiveServer();
     const quickEl = document.getElementById('sidebar-quick-links');
     const noticeEl = document.getElementById('sidebar-rbac-notice');
@@ -5135,7 +5263,7 @@
         <button type="button" class="cu-nav-item ${state.specialView === 'server-analytics' ? 'active' : ''}" data-open-special="server-analytics">
           ${iconSvg('activity', 14)}
           <span class="tree-label">${esc(t('nav.serverStatus'))}</span>
-          <span class="cu-nav-count mono" style="color:${tpsColor};font-weight:650">${Number(tpsVal).toFixed(1)} TPS</span>
+          <span class="cu-nav-count mono" style="color:${tpsColor};font-weight:600">${Number(tpsVal).toFixed(1)} TPS</span>
         </button>
         <button type="button" class="cu-nav-item ${state.specialView === 'obsidian-graph' ? 'active' : ''}" data-open-special="obsidian-graph">
           ${iconSvg('network', 14)}
@@ -5578,14 +5706,14 @@
       ? `
         <div class="cu-popover cu-crumb-menu">
           <div class="cu-role-menu-title">${esc(loc.space.name)}</div>
-          ${(loc.space.lists || []).length ? `<div style="font-size:10.5px;font-weight:650;color:var(--text-muted);padding:4px 8px 2px">Прямые листы</div>` : ''}
+          ${(loc.space.lists || []).length ? `<div style="font-size:10.5px;font-weight:600;color:var(--text-muted);padding:4px 8px 2px">Прямые листы</div>` : ''}
           ${(loc.space.lists || [])
             .map((dl) => `<button type="button" class="cu-crumb-menu-item ${dl.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(dl.id)}">${iconSvg(dl.icon || 'list', 12)} <span class="tree-label">${esc(dl.name)}</span></button>`)
             .join('')}
           ${(loc.space.folders || [])
             .map(
               (fl) => `
-              <div style="font-size:10.5px;font-weight:650;color:var(--text-muted);padding:4px 8px 2px">${esc(fl.name)}</div>
+              <div style="font-size:10.5px;font-weight:600;color:var(--text-muted);padding:4px 8px 2px">${esc(fl.name)}</div>
               ${getFolderLists(fl)
                 .map(
                   (br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon || 'list', 12)} <span class="tree-label">${esc(br.name)}</span></button>`
@@ -6008,7 +6136,7 @@
                   <div class="profiler-row">
                     <div class="profiler-top">
                       <strong style="color:var(--text-primary)">${esc(tc.name)}</strong>
-                      <span class="mono" style="font-size:11.5px;font-weight:650;color:${tc.status === 'critical' ? 'var(--cu-red-text)' : tc.status === 'warn' ? 'var(--cu-amber-text)' : 'var(--cu-green-text)'}">
+                      <span class="mono" style="font-size:11.5px;font-weight:600;color:${tc.status === 'critical' ? 'var(--cu-red-text)' : tc.status === 'warn' ? 'var(--cu-amber-text)' : 'var(--cu-green-text)'}">
                         ${tc.sharePercent}% · ${tc.mspt} ms
                       </span>
                     </div>
@@ -6086,7 +6214,7 @@
       `
       : `
         <div class="srv-card" style="text-align:center;padding:24px">
-          <div style="color:var(--cu-amber-text);font-weight:650;margin-bottom:4px">${iconSvg('lock', 15)} Профайлер тиков и консоль сервера ограничены RBAC</div>
+          <div style="color:var(--cu-amber-text);font-weight:600;margin-bottom:4px">${iconSvg('lock', 15)} Профайлер тиков и консоль сервера ограничены RBAC</div>
           <div style="font-size:12.5px;color:var(--text-secondary)">Роль «${esc(getRole(state.activeRoleId).name)}» видит общую сводку здоровья и онлайна сервера. Для доступа к профайлеру плагинов и консоли переключитесь на «Кодер» или «Владелец».</div>
         </div>
       `;
@@ -7411,7 +7539,7 @@
       ? `<section class="kb-section"><h3>Станции и модули</h3><div class="kb-two-col-list">${art.stations.map((st) => `<div><div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(st.name)} <span style="color:var(--text-muted);font-weight:500">· ${esc(st.power)}</span></div><div style="font-size:12px;color:var(--text-secondary)">${esc(st.role)}</div></div>`).join('')}</div></section>`
       : '';
     const timelineHtml = art.timeline && art.timeline.length
-      ? `<section class="kb-section"><h3>Хроника</h3><div style="display:flex;flex-direction:column;gap:9px;border-left:2px solid var(--border-card);padding-left:14px">${art.timeline.map((tl) => `<div><div style="font-size:12px;font-weight:650;color:var(--cu-purple-text)">${esc(tl.day)}</div><div style="font-size:13px;color:var(--text-secondary)">${esc(tl.text)}</div></div>`).join('')}</div></section>`
+      ? `<section class="kb-section"><h3>Хроника</h3><div style="display:flex;flex-direction:column;gap:9px;border-left:2px solid var(--border-card);padding-left:14px">${art.timeline.map((tl) => `<div><div style="font-size:12px;font-weight:600;color:var(--cu-purple-text)">${esc(tl.day)}</div><div style="font-size:13px;color:var(--text-secondary)">${esc(tl.text)}</div></div>`).join('')}</div></section>`
       : '';
     const painPointsHtml = art.painPoints && art.painPoints.length
       ? `<section class="kb-section"><h3>История проблем комьюнити</h3><div style="display:flex;flex-direction:column;gap:11px">${art.painPoints.map((pp) => `<div style="border-left:2.5px solid ${pp.severity === 'high' ? '#ef4444' : pp.severity === 'medium' ? '#f59e0b' : '#3b82f6'};padding-left:12px"><div style="font-size:13px;font-weight:600;color:var(--text-primary)">${esc(pp.title)} <span style="font-size:11.5px;color:var(--text-muted);font-weight:500">· ${esc(pp.status)}</span></div><div style="font-size:12.5px;color:var(--text-secondary)">${esc(pp.context)}</div></div>`).join('')}</div></section>`
@@ -9093,7 +9221,7 @@
             </div>
             <span class="role-dot" style="background:${esc(r.color)};flex-shrink:0"></span>
             <div style="flex:1;min-width:0">
-              <div class="tree-label" style="font-size:12px;font-weight:650;color:var(--text-primary)">${esc(r.name)}</div>
+              <div class="tree-label" style="font-size:12px;font-weight:600;color:var(--text-primary)">${esc(r.name)}</div>
               <div style="font-size:10px;color:var(--text-muted)">Ранг ${r.rank || 0} · ${cnt} уч.</div>
             </div>
           </div>
@@ -9299,7 +9427,7 @@
     root.innerHTML = `
       <div class="modal-card" style="max-width:460px">
         <div class="modal-header" style="border-bottom:none;padding-bottom:8px">
-          <span style="font-size:12px;font-weight:650;color:var(--text-muted)">Профиль участника</span>
+          <span style="font-size:12px;font-weight:600;color:var(--text-muted)">Профиль участника</span>
           <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 15)}</button>
         </div>
         <div class="modal-body" style="padding-top:0">
@@ -9393,7 +9521,7 @@
                     <span class="up-card-channel-label">Ник в канале «${ch.kind === 'voice' ? '' : '#'}${esc(ch.name)}»</span>
                     ${chNick ? `<span class="ch-nick-tag">Локальный ник</span>` : ''}
                   </div>
-                  <div style="font-size:13.5px;font-weight:650;color:var(--text-primary)">
+                  <div style="font-size:13.5px;font-weight:600;color:var(--text-primary)">
                     ${chNick ? esc(chNick) : `<span style="color:var(--text-muted);font-weight:500">Не задан (используется основной: ${esc(user.name)})</span>`}
                   </div>
                   ${
@@ -10354,7 +10482,7 @@
               ${renderAvatarCircleHtml(previewDraftUser, { sizePx: 56, fontSizePx: 19 })}
             </div>
             <div style="flex:1;min-width:190px">
-              <div style="font-size:12px;font-weight:650;color:var(--text-primary);margin-bottom:6px">Аватар профиля</div>
+              <div style="font-size:12px;font-weight:600;color:var(--text-primary);margin-bottom:6px">Аватар профиля</div>
               <div class="sp-picker-tabs" style="margin:0">
                 <button type="button" class="sp-picker-tab ${avTab === 'initials' ? 'active' : ''}" data-prof-avatar-tab="initials">Буквы</button>
                 <button type="button" class="sp-picker-tab ${avTab === 'emoji' ? 'active' : ''}" data-prof-avatar-tab="emoji">Эмодзи</button>
@@ -10459,7 +10587,7 @@
         <div class="mic-test-box">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
             <div>
-              <div style="font-size:12.5px;font-weight:650;color:var(--text-primary)">Проверка микрофона (Mic Test)</div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--text-primary)">Проверка микрофона (Mic Test)</div>
               <div style="font-size:11px;color:var(--text-muted)">Проверьте уровень входного сигнала и шумоподавление</div>
             </div>
             <button type="button" class="btn btn-sm ${state.micTestActive ? 'btn-danger-soft' : 'btn-primary'}" id="toggle-mic-test-btn">${state.micTestActive ? `${colorIconSvg('stop', 12, 'rose')} <span>Остановить</span>` : `${colorIconSvg('mic', 13, 'emerald')} <span>Проверить</span>`}</button>
@@ -12427,6 +12555,44 @@
       return;
     }
 
+    // ClickUp 4.0 Global Navigation Rail & Topbar Quick-Action Hooks
+    const railActBtn = target.closest('[data-rail-action]');
+    if (railActBtn) {
+      const act = railActBtn.dataset.railAction;
+      if (act === 'quick-create') {
+        openNewTaskModal('backlog');
+        return;
+      }
+      if (act === 'toggle-sidebar') {
+        toggleDesktopSidebar();
+        return;
+      }
+      if (act === 'toggle-brain') {
+        state.rightPanelOpen = !state.rightPanelOpen;
+        if (state.rightPanelOpen && window.innerWidth < 1120) {
+          state.mobileNavOpen = false;
+          state.mobileSearchOpen = false;
+        }
+        renderTopbar();
+        renderGlobalNavRail();
+        renderRightPanel();
+        return;
+      }
+      if (act === 'spaces') {
+        if (window.innerWidth >= 1024 && state.desktopSidebarHidden) {
+          state.desktopSidebarHidden = false;
+          saveSidebarCollapsedPreference(false);
+        } else if (window.innerWidth < 1024) {
+          state.mobileNavOpen = true;
+        }
+        if (state.specialView !== null) {
+          state.specialView = null;
+        }
+        renderAll();
+        return;
+      }
+    }
+
     // Special Views (Home / Server Analytics / Obsidian Graph / Chat Hub / Tickets / Finance)
     const specBtn = target.closest('[data-open-special]');
     if (specBtn) {
@@ -12587,10 +12753,14 @@
       openProfileModal('profile');
       return;
     }
-    if (target.closest('[data-footer-popout-toggle]')) {
+    const footerPopBtn = target.closest('[data-footer-popout-toggle]');
+    if (footerPopBtn) {
       closeUserHoverCard();
       if (window.LaconioAuthUI && typeof window.LaconioAuthUI.toggleFooterPopout === 'function') {
-        window.LaconioAuthUI.toggleFooterPopout(document.getElementById('sidebar-user-footer'));
+        const anchorEl = footerPopBtn.closest('#cu-global-rail')
+          ? footerPopBtn
+          : document.getElementById('sidebar-user-footer') || footerPopBtn;
+        window.LaconioAuthUI.toggleFooterPopout(anchorEl);
       } else {
         openProfileModal('profile');
       }
@@ -13318,7 +13488,7 @@
       renderTopbar();
       return;
     }
-    if (target.closest('#close-right-panel-btn')) { state.rightPanelOpen = false; renderTopbar(); return; }
+    if (target.closest('#close-right-panel-btn')) { state.rightPanelOpen = false; renderTopbar(); renderGlobalNavRail(); return; }
 
     // Chat Space Switcher, Settings & Channel Controls
     const swChatSpaceBtn = target.closest('[data-switch-chat-space]');
@@ -15302,11 +15472,16 @@
       openProfileModal('profile');
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+    if ((e.ctrlKey || e.metaKey) && (e.key === '\\' || e.code === 'Backslash')) {
       e.preventDefault();
-      state.rightPanelOpen = !state.rightPanelOpen;
-      renderTopbar();
-      renderRightPanel();
+      if (e.shiftKey) {
+        state.rightPanelOpen = !state.rightPanelOpen;
+        renderTopbar();
+        renderGlobalNavRail();
+        renderRightPanel();
+      } else {
+        toggleDesktopSidebar();
+      }
       return;
     }
   });

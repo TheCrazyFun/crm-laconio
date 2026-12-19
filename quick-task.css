@@ -1,7 +1,7 @@
 /* ==========================================================================
-   CRM Laconio — ClickUp 3.0 Quick Task Creator Modal (v0.18.0)
-   Aligned with tokens.css (Onest + JetBrains Mono, 7-step type scale,
-   5-step radii, 400/500/600/700 weights, calm hairlines in Light & Dark)
+   CRM Laconio — ClickUp 3.0 / 4.0 Quick Task Creator Modal
+   Aligned with tokens.css (Inter + JetBrains Mono, 8-step type scale,
+   crisp ClickUp radii 4/6/8/10/12px, hairlines in Light & Dark)
    ========================================================================== */
 
 #laconio-quick-task-root.qt-overlay {
@@ -12,11 +12,15 @@
   align-items: center;
   justify-content: center;
   padding: var(--sp-5, 20px);
-  background: var(--modal-backdrop, rgba(23, 23, 21, 0.42));
+  background: var(--modal-backdrop, rgba(15, 23, 42, 0.42));
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  font-family: var(--font-sans, 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
+  font-optical-sizing: auto;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.16s ease;
@@ -34,17 +38,19 @@
 .qt-modal {
   position: relative;
   width: 100%;
-  max-width: 680px;
-  max-height: min(90vh, 780px);
+  max-width: 640px;
+  max-height: min(90vh, 760px);
   display: flex;
   flex-direction: column;
   background: var(--bg-card);
   border: 1px solid var(--border-card);
-  border-radius: var(--r-lg, 16px);
+  border-radius: var(--r-lg, 12px);
   box-shadow: var(--shadow-modal);
   overflow: hidden;
   color: var(--text-primary);
-  font-family: var(--font-sans, 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
+  font-optical-sizing: auto;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   transform: translateY(10px) scale(0.98);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
   opacity: 0;
@@ -79,7 +85,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3, 12px);
-  padding: var(--sp-4, 16px) var(--sp-6, 24px) 14px;
+  padding: 12px 18px;
   border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-card);
   flex-shrink: 0;
@@ -88,7 +94,7 @@
 .qt-header-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
 }
 
@@ -96,9 +102,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-sm, 8px);
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-xs, 6px);
   background: var(--cu-purple-soft);
   color: var(--cu-purple);
   flex-shrink: 0;
@@ -110,13 +116,14 @@
   font-size: var(--text-md, 15px);
   font-weight: 600;
   color: var(--text-primary);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.014em;
   line-height: 1.25;
 }
 
 .qt-header-sub {
   font-size: var(--text-xs, 12px);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -127,9 +134,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-sm, 8px);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-xs, 6px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
@@ -155,7 +162,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 10px var(--sp-6, 24px);
+  padding: 8px 18px;
   border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-subtle);
   flex-shrink: 0;
@@ -177,9 +184,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 24px 0 9px;
-  border-radius: var(--r-sm, 8px);
+  height: 26px;
+  padding: 0 22px 0 8px;
+  border-radius: var(--r-xs, 6px);
   background: var(--bg-card);
   border: 1px solid var(--border-hairline);
   color: var(--text-primary);
@@ -274,13 +281,13 @@
    -------------------------------------------------------------------------- */
 
 .qt-body {
-  padding: var(--sp-5, 20px) var(--sp-6, 24px);
+  padding: 16px 18px;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4, 16px);
+  gap: 14px;
 }
 
 /* Title Field */
@@ -292,16 +299,16 @@
 
 .qt-title-input {
   width: 100%;
-  padding: 10px var(--sp-3, 12px);
+  padding: 8px 10px;
   font-family: var(--font-display, var(--font-sans));
   font-size: var(--text-lg, 18px);
   font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
+  line-height: 1.28;
+  letter-spacing: -0.018em;
   color: var(--text-primary);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   outline: none;
   transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
@@ -356,16 +363,16 @@
 
 .qt-desc-textarea {
   width: 100%;
-  min-height: 88px;
+  min-height: 82px;
   max-height: 220px;
-  padding: 11px var(--sp-3, 12px);
-  font-size: var(--text-base, 13.5px);
+  padding: 9px 11px;
+  font-size: var(--text-base, 13px);
   font-weight: 400;
-  line-height: 1.52;
+  line-height: 1.5;
   color: var(--text-primary);
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   resize: vertical;
   outline: none;
   transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
@@ -408,9 +415,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 24px 0 10px;
-  border-radius: var(--r-sm, 8px);
+  height: 28px;
+  padding: 0 22px 0 9px;
+  border-radius: var(--r-xs, 6px);
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
   color: var(--text-primary);
@@ -497,7 +504,7 @@
 .qt-pill.is-priority-high .qt-priority-icon { color: var(--cu-amber); }
 
 .qt-pill.is-priority-medium {
-  border-color: rgba(109, 92, 231, 0.24);
+  border-color: var(--cu-callout-border, rgba(95, 85, 238, 0.24));
   background: var(--cu-purple-soft);
 }
 .qt-pill.is-priority-medium .qt-priority-icon { color: var(--cu-purple); }
@@ -541,9 +548,9 @@
 }
 
 .qt-assign-me-btn {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--r-sm, 8px);
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--r-xs, 6px);
   border: 1px dashed var(--border-card);
   background: transparent;
   color: var(--cu-purple-text, var(--cu-purple));
@@ -571,9 +578,9 @@
 .qt-source-toggle {
   display: inline-flex;
   align-items: center;
-  height: 32px;
+  height: 28px;
   padding: 2px;
-  border-radius: var(--r-sm, 8px);
+  border-radius: var(--r-xs, 6px);
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
   gap: 2px;
@@ -583,9 +590,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: var(--r-xs, 6px);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-2xs, 4px);
   border: none;
   background: transparent;
   color: var(--text-secondary);
@@ -622,8 +629,8 @@
 }
 
 .qt-pill-date {
-  padding: 0 10px;
-  gap: 7px;
+  padding: 0 9px;
+  gap: 6px;
 }
 
 .qt-date-icon {
@@ -634,7 +641,7 @@
 }
 
 .qt-pill-date.has-value {
-  border-color: rgba(109, 92, 231, 0.28);
+  border-color: var(--cu-callout-border, rgba(95, 85, 238, 0.28));
   background: var(--cu-purple-soft);
 }
 
@@ -672,8 +679,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 10px;
+  height: 26px;
+  padding: 0 9px;
   border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-hairline);
   background: var(--bg-subtle);
@@ -693,7 +700,7 @@
 
 .qt-chip-btn.is-active {
   background: var(--cu-purple-soft);
-  border-color: rgba(109, 92, 231, 0.34);
+  border-color: var(--cu-callout-border, rgba(95, 85, 238, 0.34));
   color: var(--cu-purple-text, var(--cu-purple));
   font-weight: 600;
 }
@@ -725,9 +732,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 6px 10px;
-  border-radius: var(--r-sm, 8px);
+  min-height: 36px;
+  padding: 5px 9px;
+  border-radius: var(--r-xs, 6px);
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
   cursor: text;
@@ -756,9 +763,9 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 5px 0 8px;
-  border-radius: var(--r-xs, 6px);
+  height: 22px;
+  padding: 0 5px 0 7px;
+  border-radius: var(--r-2xs, 4px);
   background: var(--cu-purple-soft);
   color: var(--cu-purple-text, var(--cu-purple));
   font-size: var(--text-xs, 12px);
@@ -777,9 +784,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--r-xs, 6px);
+  width: 15px;
+  height: 15px;
+  border-radius: var(--r-2xs, 4px);
   border: none;
   background: transparent;
   color: inherit;
@@ -791,7 +798,7 @@
 
 .qt-tag-remove:hover {
   opacity: 1;
-  background: rgba(109, 92, 231, 0.18);
+  background: var(--cu-purple-soft);
 }
 
 .qt-tag-text-input {
@@ -830,9 +837,9 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: var(--r-xs, 6px);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-2xs, 4px);
   border: 1px solid var(--border-hairline);
   background: transparent;
   color: var(--text-secondary);
@@ -865,7 +872,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-3, 12px);
-  padding: 14px var(--sp-6, 24px);
+  padding: 10px 18px;
   border-top: 1px solid var(--border-hairline);
   background: var(--bg-subtle);
   flex-shrink: 0;
@@ -905,9 +912,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--r-xs, 6px);
+  width: 15px;
+  height: 15px;
+  border-radius: var(--r-2xs, 4px);
   border: 1.5px solid var(--border-strong, var(--border-card));
   background: var(--bg-card);
   color: #ffffff;
@@ -948,12 +955,12 @@
   display: inline-flex;
   align-items: center;
   height: 20px;
-  padding: 0 6px;
-  border-radius: var(--r-xs, 6px);
+  padding: 0 5px;
+  border-radius: var(--r-2xs, 4px);
   border: 1px solid var(--border-card);
   background: var(--bg-card);
   color: var(--text-secondary);
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: var(--text-2xs, 11px);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -971,9 +978,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 var(--sp-4, 16px);
-  border-radius: var(--r-sm, 8px);
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--r-xs, 6px);
   font-size: var(--text-sm, 13px);
   font-weight: 600;
   cursor: pointer;
@@ -1034,7 +1041,7 @@
   .qt-modal {
     max-width: 100%;
     max-height: 92vh;
-    border-radius: var(--r-lg, 16px) var(--r-lg, 16px) var(--r-md, 12px) var(--r-md, 12px);
+    border-radius: var(--r-lg, 12px) var(--r-lg, 12px) var(--r-md, 10px) var(--r-md, 10px);
   }
 
   .qt-header {

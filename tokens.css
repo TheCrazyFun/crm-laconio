@@ -1,26 +1,27 @@
 /* ==========================================================================
-   CRM Laconio — Design System Tokens (v0.18.0)
+   CRM Laconio — ClickUp 3.0 / 4.0 Design System Tokens (v0.20.0)
    Single Source of Truth for Typography, Scale, Surfaces, Borders & Elevation
-   ClickUp 3.0 × wtmelon.store (Onest) Calm Minimalism
+   Fonts: Inter (Full Cyrillic + Latin Variable) & JetBrains Mono
    ========================================================================== */
 
 :root,
 [data-theme="light"] {
-  /* Typography */
-  --font-sans: 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* ClickUp App Typography (Verified full Cyrillic + Latin coverage) */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* 7-Step Type Scale (floor >= 11px for crisp Cyrillic legibility) */
+  /* 8-Step ClickUp Type Scale */
+  --text-micro: 10px;
   --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
-  --text-base: var(--user-font-size, 13.5px);
+  --text-base: var(--user-font-size, 13px);
   --text-md: 15px;
   --text-lg: 18px;
-  --text-xl: 24px;
+  --text-xl: 22px;
 
-  /* Spacing Scale */
+  /* Spacing Scale (4px base grid) */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -29,61 +30,74 @@
   --sp-6: 24px;
   --sp-8: 32px;
 
-  /* 5-Step Radius Scale */
+  /* ClickUp Crisp Radius Scale */
+  --r-2xs: 4px;
   --r-xs: 6px;
   --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
+  --r-md: 10px;
+  --r-lg: 12px;
   --r-pill: 999px;
 
-  /* Layout Dimensions */
-  --user-font-size: 13.5px;
+  /* ClickUp 4.0 Shell Dimensions */
+  --user-font-size: 13px;
   --ui-scale: 1;
   --menubar-h: 24px;
-  --topbar-h: calc(46px * var(--ui-scale));
-  --sidebar-w: calc(252px * var(--ui-scale));
-  --brain-w: calc(340px * var(--ui-scale));
+  --topbar-h: calc(42px * var(--ui-scale));
+  --rail-w: calc(58px * var(--ui-scale));
+  --sidebar-w: calc(244px * var(--ui-scale));
+  --brain-w: calc(336px * var(--ui-scale));
+  --views-bar-h: 38px;
+  --toolbar-h: 36px;
 
-  /* Light Theme — Unified Calm Light Topbar & Menubar */
+  /* Light Theme — ClickUp Global Topbar & Desktop Menubar */
+  --cu-menubar-bg: #f0f1f5;
   --cu-topbar-bg: #ffffff;
-  --cu-topbar-border: rgba(23, 23, 21, 0.08);
-  --cu-topbar-text: #171715;
-  --cu-topbar-muted: #666c7a;
-  --cu-topbar-pill-bg: rgba(23, 23, 21, 0.045);
-  --cu-topbar-pill-hover: rgba(23, 23, 21, 0.08);
-  --cu-menubar-bg: #eef0f4;
+  --cu-topbar-border: #e4e7ee;
+  --cu-topbar-text: #1f2328;
+  --cu-topbar-muted: #656d76;
+  --cu-topbar-pill-bg: #f3f4f7;
+  --cu-topbar-pill-hover: #e9ecf2;
 
-  /* Light Theme — Surfaces (Silvery Canvas + Distinct Darker Sidebar + White Cards) */
-  --bg-canvas: #f5f6f8;
-  --bg-sidebar: #e9ecf1;
-  --bg-track: #eceff4;
+  /* Light Theme — ClickUp 4.0 Global Navigation Rail */
+  --bg-rail: #f3f4f8;
+  --border-rail: #e4e7ee;
+  --rail-text: #596070;
+  --rail-hover: rgba(15, 23, 42, 0.06);
+  --rail-active-bg: rgba(95, 85, 238, 0.12);
+  --rail-active-text: #5145cd;
+
+  /* Light Theme — Layered Monochrome Surfaces */
+  --bg-canvas: #ffffff;
+  --bg-sidebar: #f9fafb;
+  --bg-track: #f5f6f9;
   --bg-card: #ffffff;
   --bg-card-hover: #fcfcfd;
-  --bg-brain: #f1f3f7;
-  --bg-subtle: #edf0f5;
+  --bg-brain: #fafafc;
+  --bg-subtle: #f3f4f6;
   --bg-input: #ffffff;
   --bg-popover: #ffffff;
-  --bg-hover: rgba(23, 23, 21, 0.05);
-  --bg-active: rgba(109, 92, 231, 0.10);
+  --bg-hover: rgba(15, 23, 42, 0.045);
+  --bg-active: rgba(95, 85, 238, 0.10);
 
-  /* Light Theme — Hairline Borders */
-  --border-sidebar: rgba(23, 23, 21, 0.095);
-  --border-hairline: rgba(23, 23, 21, 0.065);
-  --border-card: rgba(23, 23, 21, 0.08);
-  --border-strong: rgba(23, 23, 21, 0.16);
+  /* Light Theme — Crisp 1px ClickUp Hairlines */
+  --border-sidebar: #e4e7ee;
+  --border-hairline: #eceef2;
+  --border-card: #e5e7eb;
+  --border-strong: #cfd5df;
 
-  /* Light Theme — Ink & 10%-Alpha Semantic Tints */
-  --text-primary: #171715;
-  --text-secondary: #555b68;
-  --text-muted: #828998;
+  /* Light Theme — Ink */
+  --text-primary: #1f2328;
+  --text-secondary: #525a66;
+  --text-muted: #7d8594;
 
-  --cu-purple: #6d5ce7;
-  --cu-purple-hover: #5b49dc;
-  --cu-purple-soft: rgba(109, 92, 231, 0.10);
-  --cu-purple-text: #5543d6;
+  /* Light Theme — ClickUp Signature Purple & Semantics */
+  --cu-purple: #5f55ee;
+  --cu-purple-hover: #4f46e5;
+  --cu-purple-soft: rgba(95, 85, 238, 0.10);
+  --cu-purple-text: #4f46e5;
 
-  --cu-blue: #3b82f6;
-  --cu-blue-soft: rgba(59, 130, 246, 0.10);
+  --cu-blue: #2563eb;
+  --cu-blue-soft: rgba(37, 99, 235, 0.10);
 
   --cu-green: #16a34a;
   --cu-green-soft: rgba(22, 163, 74, 0.10);
@@ -97,84 +111,98 @@
   --cu-red-soft: rgba(220, 38, 38, 0.10);
   --cu-red-text: #b91c1c;
 
-  --cu-callout-bg: #f6f4ff;
-  --cu-callout-border: rgba(109, 92, 231, 0.22);
+  --cu-callout-bg: #f5f4ff;
+  --cu-callout-border: rgba(95, 85, 238, 0.24);
   --cu-diff-bg: #f4f6f9;
   --cu-diff-text: #15803d;
   --cu-row-unfair: rgba(220, 38, 38, 0.055);
   --cu-row-ai: rgba(22, 163, 74, 0.075);
 
-  /* Light Theme — Ultra-Soft Elevation & Brand Gradient */
-  --shadow-card: 0 1px 2px rgba(23, 23, 21, 0.035);
-  --shadow-card-hover: 0 8px 20px -6px rgba(23, 23, 21, 0.08), 0 1px 3px rgba(23, 23, 21, 0.04);
-  --shadow-pop: 0 14px 36px -8px rgba(23, 23, 21, 0.14), 0 2px 6px rgba(23, 23, 21, 0.05);
-  --shadow-modal: 0 24px 64px -12px rgba(23, 23, 21, 0.22);
-  --modal-backdrop: rgba(23, 23, 21, 0.42);
+  /* Light Theme — Crisp ClickUp Elevation */
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-card-hover: 0 4px 12px -2px rgba(16, 24, 40, 0.08), 0 1px 3px rgba(16, 24, 40, 0.04);
+  --shadow-pop: 0 10px 28px -4px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.05);
+  --shadow-modal: 0 20px 56px -10px rgba(16, 24, 40, 0.22);
+  --modal-backdrop: rgba(15, 23, 42, 0.42);
 
-  --cu-brain-grad: linear-gradient(90deg, #6d5ce7 0%, #8b5cf6 55%, #38bdf8 100%);
+  /* Signature ClickUp Brain Tri-Stop Gradient */
+  --cu-brain-grad: linear-gradient(135deg, #49ccf9 0%, #7b68ee 52%, #ff02f0 100%);
 }
 
-/* Dark Theme — Velvety Obsidian Calm Minimalism */
+/* Dark Theme — ClickUp 3.0 / 4.0 Deep Charcoal Obsidian */
 [data-theme="dark"] {
-  --cu-topbar-bg: #121316;
-  --cu-topbar-border: rgba(255, 255, 255, 0.065);
-  --cu-topbar-text: #eef0f4;
-  --cu-topbar-muted: #989fab;
-  --cu-topbar-pill-bg: rgba(255, 255, 255, 0.05);
-  --cu-topbar-pill-hover: rgba(255, 255, 255, 0.09);
-  --cu-menubar-bg: #0e0f12;
+  --cu-menubar-bg: #0d0e11;
+  --cu-topbar-bg: #141519;
+  --cu-topbar-border: #262832;
+  --cu-topbar-text: #f1f2f6;
+  --cu-topbar-muted: #989fae;
+  --cu-topbar-pill-bg: rgba(255, 255, 255, 0.055);
+  --cu-topbar-pill-hover: rgba(255, 255, 255, 0.095);
 
-  --bg-canvas: #121316;
-  --bg-sidebar: #17181d;
-  --bg-track: #181a20;
-  --bg-card: #1d1f26;
-  --bg-card-hover: #22252d;
-  --bg-brain: #16171c;
-  --bg-subtle: #1c1e24;
-  --bg-input: #17181e;
-  --bg-popover: #1f2129;
-  --bg-hover: rgba(255, 255, 255, 0.05);
-  --bg-active: rgba(130, 112, 245, 0.14);
+  /* Dark Theme — ClickUp 4.0 Global Navigation Rail */
+  --bg-rail: #111216;
+  --border-rail: #23252f;
+  --rail-text: #8c92a4;
+  --rail-hover: rgba(255, 255, 255, 0.07);
+  --rail-active-bg: rgba(123, 104, 238, 0.20);
+  --rail-active-text: #c2b8ff;
 
-  --border-sidebar: rgba(255, 255, 255, 0.065);
-  --border-hairline: rgba(255, 255, 255, 0.055);
-  --border-card: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.15);
+  /* Dark Theme — Layered Charcoal Surfaces */
+  --bg-canvas: #1b1c22;
+  --bg-sidebar: #18191e;
+  --bg-track: #15161b;
+  --bg-card: #22242c;
+  --bg-card-hover: #272a34;
+  --bg-brain: #17181d;
+  --bg-subtle: #1f2128;
+  --bg-input: #14151a;
+  --bg-popover: #23252e;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(123, 104, 238, 0.16);
 
-  --text-primary: #eef0f4;
-  --text-secondary: #9da3b0;
-  --text-muted: #6e7482;
+  /* Dark Theme — Crisp Hairlines */
+  --border-sidebar: #272934;
+  --border-hairline: #262832;
+  --border-card: #2e313d;
+  --border-strong: #3e4252;
 
-  --cu-purple: #8270f5;
-  --cu-purple-hover: #9383f7;
-  --cu-purple-soft: rgba(130, 112, 245, 0.14);
-  --cu-purple-text: #c2b8ff;
+  /* Dark Theme — Ink */
+  --text-primary: #f1f2f6;
+  --text-secondary: #a1a7b7;
+  --text-muted: #707687;
+
+  /* Dark Theme — ClickUp Signature Violet & Semantics */
+  --cu-purple: #7b68ee;
+  --cu-purple-hover: #8f7ef5;
+  --cu-purple-soft: rgba(123, 104, 238, 0.16);
+  --cu-purple-text: #c0b6ff;
 
   --cu-blue: #60a5fa;
-  --cu-blue-soft: rgba(96, 165, 250, 0.13);
+  --cu-blue-soft: rgba(96, 165, 250, 0.14);
 
   --cu-green: #22c55e;
-  --cu-green-soft: rgba(34, 197, 94, 0.13);
+  --cu-green-soft: rgba(34, 197, 94, 0.14);
   --cu-green-text: #4ade80;
 
   --cu-amber: #f59e0b;
-  --cu-amber-soft: rgba(245, 158, 11, 0.13);
+  --cu-amber-soft: rgba(245, 158, 11, 0.14);
   --cu-amber-text: #fbbf24;
 
   --cu-red: #ef4444;
-  --cu-red-soft: rgba(239, 68, 68, 0.14);
+  --cu-red-soft: rgba(239, 68, 68, 0.15);
   --cu-red-text: #f87171;
 
-  --cu-callout-bg: rgba(130, 112, 245, 0.09);
-  --cu-callout-border: rgba(130, 112, 245, 0.24);
+  --cu-callout-bg: rgba(123, 104, 238, 0.10);
+  --cu-callout-border: rgba(123, 104, 238, 0.28);
   --cu-diff-bg: #15161b;
   --cu-diff-text: #4ade80;
   --cu-row-unfair: rgba(239, 68, 68, 0.09);
   --cu-row-ai: rgba(34, 197, 94, 0.10);
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-card-hover: 0 8px 22px -6px rgba(0, 0, 0, 0.45);
-  --shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, 0.62);
-  --shadow-modal: 0 28px 70px -12px rgba(0, 0, 0, 0.72);
-  --modal-backdrop: rgba(0, 0, 0, 0.65);
+  /* Dark Theme — Elevation */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-card-hover: 0 6px 18px -4px rgba(0, 0, 0, 0.46);
+  --shadow-pop: 0 14px 36px -6px rgba(0, 0, 0, 0.62);
+  --shadow-modal: 0 24px 64px -10px rgba(0, 0, 0, 0.74);
+  --modal-backdrop: rgba(0, 0, 0, 0.66);
 }

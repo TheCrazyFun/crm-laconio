@@ -11,7 +11,7 @@
   const FOOTER_POPOUT_ID = 'laconio-footer-popout';
 
   const AVATAR_PALETTE = [
-    '#ff9900', '#7b68ee', '#3b82f6', '#10b981', '#ec4899', '#f59e0b', '#06b6d4', '#8b5cf6'
+    '#ff9900', '#5f55ee', '#3b82f6', '#10b981', '#ec4899', '#f59e0b', '#06b6d4', '#8b5cf6'
   ];
 
   // Built-in fallback translations for RU / UK / EN if specific auth.* keys are absent in CRM_LOCALE
@@ -1354,8 +1354,8 @@
                 '<span style="display:flex;align-items:center;gap:9px;min-width:0">' +
                   '<span class="auth-saved-avatar" style="width:30px;height:30px;background:' + esc(acc.avatarColor || pickColor(acc.id)) + '">' + renderAvatarInner(acc) + '</span>' +
                   '<span style="min-width:0">' +
-                    '<div style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(acc.name) + '</div>' +
-                    '<div style="font-size:11.2px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(acc.email || ('@' + acc.username)) + '</div>' +
+                    '<div style="font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(acc.name) + '</div>' +
+                    '<div style="font-size:11px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(acc.email || ('@' + acc.username)) + '</div>' +
                   '</span>' +
                 '</span>' +
                 '<span class="auth-quick-go-btn">' + esc(at('auth.quickSignIn', 'Войти')) + '</span>' +
@@ -1557,7 +1557,7 @@
             bodyHtml +
             '<div class="auth-sheet-footer">' +
               '<button type="button" class="auth-config-link" data-auth-open-config="1">' + settingsSvg() + '<span>' + esc(at('auth.sheetConfigureReal', 'Настроить OAuth-ключи')) + '</span></button>' +
-              '<button type="button" class="auth-btn-secondary" style="height:32px;padding:0 12px;font-size:12px" data-auth-close-sheet="1">' + esc(at('auth.oauthCancel', 'Отмена')) + '</button>' +
+              '<button type="button" class="auth-btn-secondary" style="height:30px;padding:0 11px;font-size:12px" data-auth-close-sheet="1">' + esc(at('auth.oauthCancel', 'Отмена')) + '</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -2989,7 +2989,7 @@
       : '<div class="auth-popout-acc-empty">' + esc(at('auth.popoutNoAccounts', 'На устройстве пока только текущий профиль')) + '</div>';
 
     return (
-      '<div class="auth-popout-banner" style="background:linear-gradient(135deg, ' + esc(snap.avatarColor) + ' 0%, var(--cu-purple, #7b68ee) 100%)">' +
+      '<div class="auth-popout-banner" style="background:linear-gradient(135deg, ' + esc(snap.avatarColor) + ' 0%, var(--cu-purple, #5f55ee) 100%)">' +
         '<span class="auth-popout-banner-sheen"></span>' +
       '</div>' +
       '<div class="auth-popout-body">' +
@@ -3058,40 +3058,103 @@
     );
   }
 
+  function isVisibleAnchorRect(el) {
+    if (!el || typeof el.getBoundingClientRect !== 'function') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function resolveFooterPopoutAnchor(anchorEl) {
+    if (anchorEl && isVisibleAnchorRect(anchorEl)) {
+      const parentFooter = anchorEl.closest ? anchorEl.closest('#sidebar-user-footer') : null;
+      if (parentFooter && isVisibleAnchorRect(parentFooter) && parentFooter.getBoundingClientRect().width >= 90) {
+        return parentFooter;
+      }
+      return anchorEl;
+    }
+
+    const sidebarFooter = document.getElementById('sidebar-user-footer');
+    if (sidebarFooter && isVisibleAnchorRect(sidebarFooter)) {
+      return sidebarFooter;
+    }
+
+    const railBtn = document.querySelector('#cu-global-rail [data-footer-popout-toggle]');
+    if (railBtn && isVisibleAnchorRect(railBtn)) {
+      return railBtn;
+    }
+
+    const anyToggle = document.querySelectorAll('[data-footer-popout-toggle]');
+    for (let i = 0; i < anyToggle.length; i++) {
+      if (isVisibleAnchorRect(anyToggle[i])) return anyToggle[i];
+    }
+
+    return anchorEl || sidebarFooter || railBtn || null;
+  }
+
+  function syncFooterPopoutAriaExpanded(isOpen, activeAnchor) {
+    const btns = document.querySelectorAll('[data-footer-popout-toggle]');
+    btns.forEach(function (btn) {
+      if (!isOpen) {
+        btn.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      const matches = !activeAnchor
+        || btn === activeAnchor
+        || (activeAnchor.contains && activeAnchor.contains(btn))
+        || (btn.contains && btn.contains(activeAnchor));
+      btn.setAttribute('aria-expanded', matches ? 'true' : 'false');
+    });
+  }
+
   function positionFooterPopout(popoutEl, anchorEl) {
     const el = popoutEl || document.getElementById(FOOTER_POPOUT_ID);
     if (!el || el.classList.contains('hidden')) return;
-    const anchor = anchorEl || footerPopoutAnchor || document.getElementById('sidebar-user-footer');
+    const anchor = resolveFooterPopoutAnchor(anchorEl || footerPopoutAnchor);
     const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
     const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-    const margin = 10;
+    const margin = 8;
     const gap = 8;
 
     // Reset max-height before measuring so content height is accurate
     el.style.maxHeight = Math.max(220, vh - margin * 2) + 'px';
 
     const popRect = el.getBoundingClientRect();
-    const popW = popRect.width || Math.min(312, vw - margin * 2);
+    const popW = popRect.width || Math.min(304, vw - margin * 2);
     const popH = popRect.height || 360;
 
     let left = margin;
     let top = vh - popH - margin;
+    let isRailAnchored = false;
 
     if (anchor && typeof anchor.getBoundingClientRect === 'function') {
       const aRect = anchor.getBoundingClientRect();
       if (aRect.width > 0 || aRect.height > 0) {
-        left = aRect.left;
-        top = aRect.top - popH - gap;
-        // If not enough space above, clamp inside viewport cleanly
-        if (top < margin) {
-          top = margin;
+        const railEl = anchor.closest ? anchor.closest('#cu-global-rail') : null;
+        const insideRail = Boolean(railEl);
+        isRailAnchored = aRect.width < 90 || insideRail;
+
+        if (isRailAnchored) {
+          // Anchored to narrow ClickUp Global Nav Rail button: open cleanly outside rail border, bottom-aligned
+          const railRight = railEl && typeof railEl.getBoundingClientRect === 'function'
+            ? railEl.getBoundingClientRect().right
+            : aRect.right;
+          left = Math.max(aRect.right, railRight) + gap;
+          top = aRect.bottom - popH;
+        } else {
+          // Anchored to wide Secondary Sidebar footer: open cleanly ABOVE it
+          left = aRect.left;
+          top = aRect.top - popH - gap;
         }
-        // On narrow mobile screens center/align nicely within viewport
+
+        // Clamp safely inside viewport margins
         if (left + popW > vw - margin) {
           left = vw - popW - margin;
         }
         if (left < margin) {
           left = margin;
+        }
+        if (top < margin) {
+          top = margin;
         }
       }
     }
@@ -3100,6 +3163,7 @@
       top = Math.max(margin, vh - popH - margin);
     }
 
+    el.classList.toggle('is-rail-anchored', isRailAnchored);
     el.style.left = Math.round(left) + 'px';
     el.style.top = Math.round(top) + 'px';
   }
@@ -3255,7 +3319,7 @@
     if (!inited) init();
     bindFooterPopoutGlobalListeners();
 
-    footerPopoutAnchor = anchorEl || document.getElementById('sidebar-user-footer') || null;
+    footerPopoutAnchor = resolveFooterPopoutAnchor(anchorEl);
     footerPopoutOpen = true;
     footerPopoutSwitcherOpen = false;
 
@@ -3274,8 +3338,7 @@
       }
     });
 
-    const toggleBtn = document.querySelector('[data-footer-popout-toggle]');
-    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+    syncFooterPopoutAriaExpanded(true, footerPopoutAnchor);
   }
 
   function closeFooterPopout() {
@@ -3284,18 +3347,23 @@
     const el = document.getElementById(FOOTER_POPOUT_ID);
     if (el) {
       el.classList.remove('is-open');
+      el.classList.remove('is-rail-anchored');
       el.classList.add('hidden');
       el.innerHTML = '';
     }
-    const toggleBtn = document.querySelector('[data-footer-popout-toggle]');
-    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    syncFooterPopoutAriaExpanded(false, null);
   }
 
   function toggleFooterPopout(anchorEl) {
+    const resolved = resolveFooterPopoutAnchor(anchorEl);
     if (footerPopoutOpen) {
+      if (resolved && footerPopoutAnchor && resolved !== footerPopoutAnchor) {
+        openFooterPopout(resolved);
+        return;
+      }
       closeFooterPopout();
     } else {
-      openFooterPopout(anchorEl);
+      openFooterPopout(resolved);
     }
   }
 
