@@ -3002,9 +3002,57 @@
     ui.previewAttachment = null;
   }
 
+  function getSummary() {
+    const st = loadStore();
+    const list = Array.isArray(st && st.tickets) ? st.tickets : [];
+    let open = 0;
+    let inProgress = 0;
+    let resolved = 0;
+    let urgent = 0;
+    const byPlatform = { discord: 0, telegram: 0, web: 0 };
+
+    list.forEach((tk) => {
+      if (!tk) return;
+      const status = String(tk.status || 'open');
+      if (status === 'open') open += 1;
+      else if (status === 'in_progress' || status === 'waiting') inProgress += 1;
+      else if (status === 'closed' || status === 'resolved') resolved += 1;
+
+      if (tk.priority === 'urgent' && status !== 'closed' && status !== 'resolved') {
+        urgent += 1;
+      }
+
+      const src = String(tk.source || 'web').toLowerCase();
+      if (src === 'discord') byPlatform.discord += 1;
+      else if (src === 'telegram') byPlatform.telegram += 1;
+      else byPlatform.web += 1;
+    });
+
+    const recent = list.slice(0, 6).map((tk) => ({
+      id: tk.id || '',
+      title: tk.subject || tk.title || tk.id || 'Тикет',
+      platform: tk.source || 'web',
+      status: tk.status || 'open',
+      priority: tk.priority || 'medium',
+      author: (tk.requester && (tk.requester.playerNick || tk.requester.discordTag || tk.requester.telegramHandle)) || 'Игрок'
+    }));
+
+    return {
+      total: list.length,
+      open,
+      inProgress,
+      resolved,
+      urgent,
+      unread: getUnreadCount(),
+      byPlatform,
+      recent
+    };
+  }
+
   window.LaconioTickets = {
     render: render,
     getUnreadCount: getUnreadCount,
+    getSummary: getSummary,
     destroy: destroy
   };
 })();

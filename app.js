@@ -60,11 +60,44 @@
 
   const THEME_STORAGE_KEY = 'crm_laconio_theme_v1';
   const SIDEBAR_COLLAPSED_STORAGE_KEY = 'crm_laconio_sidebar_collapsed_v1';
+  const SIDEBAR_TAB_STORAGE_KEY = 'crm_laconio_sidebar_tab_v1';
+  const CHAT_HUB_MODE_STORAGE_KEY = 'crm_laconio_chat_hub_mode_v1';
   const THEME_OPTIONS = [
     { id: 'system', label: 'Системная', iconName: 'monitor', tone: 'slate' },
     { id: 'light', label: 'Светлая', iconName: 'sun', tone: 'amber' },
     { id: 'dark', label: 'Тёмная', iconName: 'moon', tone: 'indigo' }
   ];
+
+  const THEME_MORPH_SVG_HTML = `
+    <svg class="cu-theme-morph-svg" width="16" height="16" viewBox="0 0 24 24" data-mode="system" data-effective="light" aria-hidden="true">
+      <defs>
+        <mask id="cu-theme-moon-mask">
+          <rect x="0" y="0" width="24" height="24" fill="#ffffff" />
+          <circle class="tm-mask-cut" cx="12" cy="12" r="5.5" fill="#000000" />
+        </mask>
+      </defs>
+      <g class="tm-monitor-group" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+        <rect class="tm-monitor-screen" x="2.5" y="3.5" width="19" height="13.5" rx="2.5" />
+        <path class="tm-monitor-stand" d="M12 17v3.2" />
+        <path class="tm-monitor-base" d="M8.2 20.5h7.6" />
+      </g>
+      <g class="tm-celestial">
+        <g class="tm-rays" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="12" y1="2.2" x2="12" y2="4.3" />
+          <line x1="12" y1="19.7" x2="12" y2="21.8" />
+          <line x1="2.2" y1="12" x2="4.3" y2="12" />
+          <line x1="19.7" y1="12" x2="21.8" y2="12" />
+          <line x1="5.07" y1="5.07" x2="6.56" y2="6.56" />
+          <line x1="17.44" y1="17.44" x2="18.93" y2="18.93" />
+          <line x1="5.07" y1="18.93" x2="6.56" y2="17.44" />
+          <line x1="17.44" y1="6.56" x2="18.93" y2="5.07" />
+        </g>
+        <circle class="tm-disc" cx="12" cy="12" r="6.1" fill="currentColor" mask="url(#cu-theme-moon-mask)" />
+        <path class="tm-star tm-star-1" d="M18.6 3.5l.55 1.35 1.35.55-1.35.55-.55 1.35-.55-1.35-1.35-.55 1.35-.55z" fill="currentColor" />
+        <circle class="tm-star tm-star-2" cx="19.6" cy="10.2" r="0.95" fill="currentColor" />
+      </g>
+    </svg>
+  `;
 
   function loadSidebarCollapsedPreference() {
     try {
@@ -78,6 +111,42 @@
     try {
       window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, hidden ? '1' : '0');
     } catch (_) {}
+  }
+
+  function loadSidebarTabPreference() {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_TAB_STORAGE_KEY);
+      if (saved === 'spaces' || saved === 'nav') return saved;
+    } catch (_) {}
+    return 'spaces';
+  }
+
+  function saveSidebarTabPreference(tab) {
+    try {
+      window.localStorage.setItem(SIDEBAR_TAB_STORAGE_KEY, tab === 'nav' ? 'nav' : 'spaces');
+    } catch (_) {}
+  }
+
+  function loadChatHubModePreference() {
+    try {
+      const saved = window.localStorage.getItem(CHAT_HUB_MODE_STORAGE_KEY);
+      if (saved === 'dms' || saved === 'servers') return saved;
+    } catch (_) {}
+    return 'servers';
+  }
+
+  function saveChatHubModePreference(mode) {
+    try {
+      window.localStorage.setItem(CHAT_HUB_MODE_STORAGE_KEY, mode === 'dms' ? 'dms' : 'servers');
+    } catch (_) {}
+  }
+
+  function isGraphStudioMounted() {
+    return Boolean(
+      window.LaconioGraphStudio &&
+      typeof window.LaconioGraphStudio.isMounted === 'function' &&
+      window.LaconioGraphStudio.isMounted()
+    );
   }
 
   function toggleDesktopSidebar() {
@@ -1312,6 +1381,8 @@
       }
       if (typeof wsSnapshot.activeDmUserId === 'string' && wsSnapshot.activeDmUserId && state.dmThreads[wsSnapshot.activeDmUserId]) {
         state.activeDmUserId = wsSnapshot.activeDmUserId;
+        state.lastActiveDmId = wsSnapshot.activeDmUserId;
+        state.chatHubMode = 'dms';
       }
     }
 
@@ -1608,7 +1679,7 @@
     theme: loadThemePreference(),
     activeRoleId: 'owner',
     activeUserId: null, // Optional specific simulated user override (e.g. newly registered user)
-    specialView: 'home', // 'home' | null | 'server-analytics' | 'obsidian-graph' | 'chat-hub' | 'tickets-hub' | 'finance-hub'
+    specialView: 'home', // 'home' | null | 'server-analytics' | 'obsidian-graph' | 'boards-hub' | 'chat-hub' | 'tickets-hub' | 'finance-hub'
     activeBranchId: 'b-dev-board',
     expandedSpaceId: 'dev',
     collapsedFolders: new Set(),
@@ -1626,6 +1697,7 @@
     openPopover: null,
     openMenuBarId: null,
     desktopSidebarHidden: loadSidebarCollapsedPreference(),
+    sidebarTab: loadSidebarTabPreference(), // 'spaces' | 'nav'
     navHistory: [],
     navHistoryIdx: -1,
     isRestoringHistory: false,
@@ -1648,11 +1720,16 @@
     consoleFilter: 'all', // 'all' | 'warn' | 'mcp' | 'git'
 
     // Multi-Channel Text & Voice Chat Hub state
+    chatHubMode: loadChatHubModePreference(), // 'dms' | 'servers'
     activeChatSpaceId: null,
     activeChannelId: null,
+    lastActiveServerChannelId: null,
     activeVoiceChannelId: null,
     dmThreads: {},
     activeDmUserId: null,
+    lastActiveDmId: null,
+    chatDmSearch: '',
+    dmNewPickerOpen: false,
     voiceSeconds: 0,
     voiceMuted: false,
     voiceDeafened: false,
@@ -1662,6 +1739,7 @@
     // Obsidian Graph state
     obsMode: 'graph', // 'graph' | 'focus' | 'tree'
     obsDarkCanvas: true,
+    obsTheme: null, // null (follows global theme) | 'light' | 'dark'
     obsLayer: 'all', // 'all' | 'tasks' | 'wiki' | 'impact'
     obsSearch: '',
     obsSelectedNodeId: 'kb-factories',
@@ -2093,6 +2171,7 @@
       sparkles: `<svg ${base}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>`,
       activity: `<svg ${base}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
       network: `<svg ${base}><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><line x1="10.7" y1="7.2" x2="6.3" y2="15.8"/><line x1="13.3" y1="7.2" x2="17.7" y2="15.8"/><line x1="7.5" y1="18" x2="16.5" y2="18"/></svg>`,
+      boards: `<svg ${base}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4"/><path d="M6.5 10v1.5A2.5 2.5 0 0 0 9 14h.5"/><path d="M17.5 10v1.5A2.5 2.5 0 0 1 15 14h-.5"/></svg>`,
       kanban: `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>`,
       list: `<svg ${base}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
       plug: `<svg ${base}><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>`,
@@ -3066,6 +3145,14 @@
     return cnt;
   }
 
+  function getServerChatsUnreadCount(srv) {
+    let total = 0;
+    for (const cs of getChatSpaces(srv)) {
+      total += getChatSpaceUnreadCount(cs);
+    }
+    return total;
+  }
+
   function getUnreadDmCount() {
     let cnt = 0;
     const threads = state.dmThreads || {};
@@ -3076,11 +3163,70 @@
   }
 
   function getUnreadChatsCount(srv) {
-    let total = getUnreadDmCount();
-    for (const cs of getChatSpaces(srv)) {
-      total += getChatSpaceUnreadCount(cs);
+    return getUnreadDmCount() + getServerChatsUnreadCount(srv);
+  }
+
+  function getDmPeerCandidates() {
+    const curUser = getCurrentSimUser();
+    return (state.users || []).filter((u) => u && !u.isAI && u.id !== curUser.id);
+  }
+
+  function resolvePreferredDmPeerId() {
+    const curUser = getCurrentSimUser();
+    const candidates = getDmPeerCandidates();
+    if (state.activeDmUserId && state.activeDmUserId !== curUser.id && candidates.some((u) => u.id === state.activeDmUserId)) {
+      return state.activeDmUserId;
     }
-    return total;
+    if (state.lastActiveDmId && state.lastActiveDmId !== curUser.id && candidates.some((u) => u.id === state.lastActiveDmId)) {
+      return state.lastActiveDmId;
+    }
+    const threads = Object.values(state.dmThreads || {})
+      .filter((th) => th && th.peerUserId && th.peerUserId !== curUser.id && candidates.some((u) => u.id === th.peerUserId))
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    if (threads.length) return threads[0].peerUserId;
+    return candidates.length ? candidates[0].id : null;
+  }
+
+  function setChatHubMode(mode) {
+    const nextMode = mode === 'dms' ? 'dms' : 'servers';
+    const srv = getActiveServer();
+    if (nextMode === 'dms') {
+      if (state.activeChannelId) state.lastActiveServerChannelId = state.activeChannelId;
+      state.chatHubMode = 'dms';
+      saveChatHubModePreference('dms');
+      const targetPeerId = resolvePreferredDmPeerId();
+      if (targetPeerId) {
+        const th = ensureDmThread(targetPeerId);
+        if (th) th.hasUnread = false;
+        state.activeDmUserId = targetPeerId;
+        state.lastActiveDmId = targetPeerId;
+      } else {
+        state.activeDmUserId = null;
+      }
+      state.dmNewPickerOpen = false;
+    } else {
+      if (state.activeDmUserId) state.lastActiveDmId = state.activeDmUserId;
+      state.chatHubMode = 'servers';
+      saveChatHubModePreference('servers');
+      state.activeDmUserId = null;
+      state.dmNewPickerOpen = false;
+      if (state.lastActiveServerChannelId) {
+        const found = findAnyChannel(srv, state.lastActiveServerChannelId);
+        if (found) {
+          state.activeChatSpaceId = found.chatSpace.id;
+          state.activeChannelId = found.channel.id;
+        }
+      }
+      if (!state.activeChannelId) {
+        const fallbackCh = getActiveChannel(srv);
+        if (fallbackCh) {
+          state.activeChannelId = fallbackCh.id;
+          state.lastActiveServerChannelId = fallbackCh.id;
+        }
+      }
+    }
+    state.openPopover = null;
+    renderAll();
   }
 
   function ensureDmThread(peerUserId) {
@@ -3104,10 +3250,15 @@
     if (!peerUserId) return;
     const curUser = getCurrentSimUser();
     if (peerUserId === curUser.id) return;
+    if (state.activeChannelId) state.lastActiveServerChannelId = state.activeChannelId;
     const thread = ensureDmThread(peerUserId);
     if (thread) thread.hasUnread = false;
     state.specialView = 'chat-hub';
+    state.chatHubMode = 'dms';
+    saveChatHubModePreference('dms');
     state.activeDmUserId = peerUserId;
+    state.lastActiveDmId = peerUserId;
+    state.dmNewPickerOpen = false;
     state.openPopover = null;
     if (window.innerWidth <= 960) {
       state.mobileChatChannelsOpen = false;
@@ -3321,7 +3472,10 @@
     const srv = getActiveServer();
     const cs = getChatSpaces(srv).find((s) => s.id === chatSpaceId);
     if (!cs) return;
+    if (state.activeDmUserId) state.lastActiveDmId = state.activeDmUserId;
     state.activeDmUserId = null;
+    state.chatHubMode = 'servers';
+    saveChatHubModePreference('servers');
     state.activeChatSpaceId = cs.id;
     state.openPopover = null;
     const csAccess = getChatSpaceAccess(cs, state.activeRoleId);
@@ -3331,6 +3485,7 @@
       (cs.channels || [])[0];
     if (firstOpenText) {
       state.activeChannelId = firstOpenText.id;
+      state.lastActiveServerChannelId = firstOpenText.id;
       if (csAccess !== 'none' && firstOpenText.kind === 'text' && getChannelAccess(firstOpenText, state.activeRoleId) !== 'none') {
         firstOpenText.hasUnread = false;
       }
@@ -3344,9 +3499,13 @@
     const srv = getActiveServer();
     const found = findAnyChannel(srv, channelId);
     if (!found) return;
+    if (state.activeDmUserId) state.lastActiveDmId = state.activeDmUserId;
     state.activeDmUserId = null;
+    state.chatHubMode = 'servers';
+    saveChatHubModePreference('servers');
     state.activeChatSpaceId = found.chatSpace.id;
     state.activeChannelId = found.channel.id;
+    state.lastActiveServerChannelId = found.channel.id;
     if (
       found.channel.kind === 'text' &&
       getChatSpaceAccess(found.chatSpace, state.activeRoleId) !== 'none' &&
@@ -3465,7 +3624,11 @@
     const channels = getServerChannels(srv);
     const targetCh = channels.find((c) => c.id === channelId && c.kind === 'voice');
     if (!targetCh) return;
+    if (state.activeDmUserId) state.lastActiveDmId = state.activeDmUserId;
     state.activeDmUserId = null;
+    state.chatHubMode = 'servers';
+    saveChatHubModePreference('servers');
+    state.lastActiveServerChannelId = targetCh.id;
     const access = getChannelAccess(targetCh, state.activeRoleId);
     if (access === 'none') {
       state.activeChannelId = targetCh.id;
@@ -3514,6 +3677,13 @@
     state.activeVoiceChannelId = null;
     state.voiceSeconds = 0;
     state.voiceScreenShare = false;
+    if (window.LaconioCallStage && typeof window.LaconioCallStage.closeStage === 'function') {
+      try {
+        if (typeof window.LaconioCallStage.isOpen !== 'function' || window.LaconioCallStage.isOpen()) {
+          window.LaconioCallStage.closeStage();
+        }
+      } catch (_) {}
+    }
     showToast('Вы отключились от голосового канала', 'info');
     renderAll();
   }
@@ -3592,6 +3762,10 @@
     } else if (state.specialView === 'obsidian-graph') {
       key += `graph`;
       label = t('nav.obsidianGraph');
+      sub = srv.shortName;
+    } else if (state.specialView === 'boards-hub') {
+      key += `boards-hub`;
+      label = t('nav.boardsHub');
       sub = srv.shortName;
     } else if (state.specialView === 'server-analytics') {
       key += `analytics`;
@@ -3741,6 +3915,7 @@
         { action: 'view-board', checked: onStandardBranch && state.devViewMode === 'board', label: t('view.board') },
         { action: 'view-list', checked: onStandardBranch && state.devViewMode === 'list', label: t('view.list') },
         { action: 'open-special', val: 'obsidian-graph', checked: state.specialView === 'obsidian-graph', label: t('nav.obsidianGraph') },
+        { action: 'open-special', val: 'boards-hub', checked: state.specialView === 'boards-hub', label: t('nav.boardsHub') },
         { action: 'open-special', val: 'chat-hub', checked: state.specialView === 'chat-hub', label: t('nav.chatHub') },
         { action: 'open-special', val: 'server-analytics', checked: state.specialView === 'server-analytics', label: t('nav.serverStatus') },
         { action: 'open-special', val: 'tickets-hub', checked: state.specialView === 'tickets-hub', label: t('nav.ticketsHubTitle') },
@@ -4099,6 +4274,16 @@
         icon: 'wallet',
         color: '#10b981',
         globalName: 'LaconioFinance'
+      };
+    }
+    if (moduleId === 'boards-hub') {
+      return {
+        id: 'boards-hub',
+        title: t('nav.boardsHub'),
+        shortTitle: t('nav.boardsHubShort'),
+        icon: 'boards',
+        color: '#7b68ee',
+        globalName: 'LaconioBoards'
       };
     }
     return null;
@@ -4551,8 +4736,17 @@
       `;
     }
 
-    const curThemeMeta = getThemeMeta(state.theme);
-    if (themeIcon) themeIcon.innerHTML = colorIconSvg(curThemeMeta.iconName, 14, curThemeMeta.tone);
+    if (themeIcon) {
+      let morphSvg = themeIcon.querySelector('.cu-theme-morph-svg');
+      if (!morphSvg) {
+        themeIcon.innerHTML = THEME_MORPH_SVG_HTML;
+        morphSvg = themeIcon.querySelector('.cu-theme-morph-svg');
+      }
+      if (morphSvg) {
+        morphSvg.setAttribute('data-mode', state.theme || 'system');
+        morphSvg.setAttribute('data-effective', effTheme);
+      }
+    }
     const themeArrowBtn = document.getElementById('theme-menu-arrow-btn');
     const themeMenu = document.getElementById('theme-dropdown-menu');
     const themeOpen = state.openPopover === 'theme';
@@ -4612,15 +4806,20 @@
     const curLoc = findBranchLocation(state.activeBranchId);
     const isChat = state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat');
     const isObs = state.specialView === 'obsidian-graph';
+    const isBoardsHub = state.specialView === 'boards-hub';
     const isAnalytics = state.specialView === 'server-analytics';
     const isAiDrawer = window.innerWidth < 1120 && state.rightPanelOpen;
-    const isBoards = !isChat && !isObs && !isAnalytics && !isAiDrawer;
+    const isBoards = !isChat && !isObs && !isBoardsHub && !isAnalytics && !isAiDrawer;
     const unreadChats = getUnreadChatsCount(srv);
 
     navEl.innerHTML = `
       <button type="button" class="mbn-btn ${isBoards ? 'active' : ''}" data-mobile-nav="boards" aria-label="${esc(t('nav.boards'))}">
         ${iconSvg('kanban', 18)}
         <span>${esc(t('nav.boards'))}</span>
+      </button>
+      <button type="button" class="mbn-btn ${isBoardsHub && !isAiDrawer ? 'active' : ''}" data-mobile-nav="boards-hub" aria-label="${esc(t('nav.boardsHub'))}">
+        ${iconSvg('boards', 18)}
+        <span>${esc(t('nav.boardsHubShort'))}</span>
       </button>
       <button type="button" class="mbn-btn ${isChat && !isAiDrawer ? 'active' : ''}" data-mobile-nav="chat" aria-label="${esc(t('nav.chatHub'))}">
         <span class="mbn-icon-wrap">
@@ -4700,6 +4899,7 @@
         { group: 'Интерфейс', icon: 'home', title: 'Главная', sub: `Общая навигация по разделам и пространствам · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'home', keywords: 'home main главная головна навигация старт обзор' },
         { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
+        { group: 'Интерфейс', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, иерархии, CRM-карточки, схемы и студия рисования', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
         { group: 'Интерфейс', icon: 'message', title: 'Чат и связь', sub: 'Текстовые каналы и голосовые комнаты', badge: 'Раздел', kind: 'special', value: 'chat-hub', keywords: 'chat voice чат голос каналы связь' },
         { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
         { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? 'Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
@@ -5154,6 +5354,7 @@
     const isChat = state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat');
     const isServer = state.specialView === 'server-analytics';
     const isGraph = state.specialView === 'obsidian-graph';
+    const isBoardsHub = state.specialView === 'boards-hub';
     const isTickets = state.specialView === 'tickets-hub';
     const isFinance = state.specialView === 'finance-hub';
     const isSpaces = !state.specialView && curLoc.branch.type !== 'chat';
@@ -5197,6 +5398,10 @@
           <span class="cu-rail-ico">${iconSvg('network', 16)}</span>
           <span class="cu-rail-label">${esc(t('rail.graph'))}</span>
         </button>
+        <button type="button" class="cu-rail-item ${isBoardsHub ? 'active' : ''}" data-open-special="boards-hub" title="${esc(t('nav.boardsHub'))}">
+          <span class="cu-rail-ico">${iconSvg('boards', 16)}</span>
+          <span class="cu-rail-label">${esc(t('rail.boards'))}</span>
+        </button>
         <button type="button" class="cu-rail-item ${isTickets ? 'active' : ''}" data-open-special="tickets-hub" title="${esc(t('nav.ticketsHubTitle'))}">
           <span class="cu-rail-ico">
             ${iconSvg('ticket', 16)}
@@ -5233,6 +5438,25 @@
   // Left Sidebar (Quick Links + Collapsible Spaces Tree + User Footer)
   // =========================================================================
 
+  function syncSidebarTabsUi(unreadBadgeCount) {
+    const activeTab = state.sidebarTab === 'nav' ? 'nav' : 'spaces';
+    const spacesPane = document.getElementById('sidebar-pane-spaces');
+    const navPane = document.getElementById('sidebar-pane-nav');
+    if (spacesPane) spacesPane.classList.toggle('cu-sidebar-pane-hidden', activeTab !== 'spaces');
+    if (navPane) navPane.classList.toggle('cu-sidebar-pane-hidden', activeTab !== 'nav');
+
+    document.querySelectorAll('#sidebar-mode-tabs [data-sidebar-tab]').forEach((btn) => {
+      const isAct = btn.dataset.sidebarTab === activeTab;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+
+    const navDot = document.getElementById('sidebar-nav-tab-dot');
+    if (navDot && typeof unreadBadgeCount === 'number') {
+      navDot.classList.toggle('hidden', !(unreadBadgeCount > 0 && activeTab !== 'nav'));
+    }
+  }
+
   function renderSidebar() {
     renderGlobalNavRail();
     const srv = getActiveServer();
@@ -5240,6 +5464,9 @@
     const noticeEl = document.getElementById('sidebar-rbac-notice');
     const treeEl = document.getElementById('sidebar-spaces-tree');
     const footerEl = document.getElementById('sidebar-user-footer');
+    const unreadChats = getUnreadChatsCount(srv);
+    const ticketsUnread = getTicketsUnreadCountSafe();
+    syncSidebarTabsUi(unreadChats + ticketsUnread);
 
     if (quickEl) {
       const chatLoc = findFirstBranchByType('chat');
@@ -5252,9 +5479,6 @@
       const chatLocked = chatLoc && getBranchEffectiveAccess(chatLoc, state.activeRoleId) === 'none';
       const aiLocked = aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none';
       const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
-
-      const unreadChats = getUnreadChatsCount(srv);
-      const ticketsUnread = getTicketsUnreadCountSafe();
       quickEl.innerHTML = `
         <button type="button" class="cu-nav-item ${state.specialView === 'home' ? 'active' : ''}" data-open-special="home">
           ${iconSvg('home', 14)}
@@ -5268,6 +5492,10 @@
         <button type="button" class="cu-nav-item ${state.specialView === 'obsidian-graph' ? 'active' : ''}" data-open-special="obsidian-graph">
           ${iconSvg('network', 14)}
           <span class="tree-label">${esc(t('nav.obsidianGraph'))}</span>
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'boards-hub' ? 'active' : ''}" data-open-special="boards-hub">
+          ${iconSvg('boards', 14)}
+          <span class="tree-label">${esc(t('nav.boardsHub'))}</span>
         </button>
         <button type="button" class="cu-nav-item ${state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat') ? 'active' : ''}" data-open-special="chat-hub">
           ${iconSvg('message', 14)}
@@ -5501,8 +5729,16 @@
       state.specialView === 'chat-hub' ||
       (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
     contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
-    const isModuleHubActive = state.specialView === 'tickets-hub' || state.specialView === 'finance-hub';
+    const isModuleHubActive =
+      state.specialView === 'tickets-hub' ||
+      state.specialView === 'finance-hub' ||
+      state.specialView === 'boards-hub';
     contentEl.classList.toggle('is-module-hub-mode', isModuleHubActive);
+    contentEl.classList.toggle('is-boards-hub-mode', state.specialView === 'boards-hub');
+
+    if (state.specialView !== 'obsidian-graph' && isGraphStudioMounted()) {
+      window.LaconioGraphStudio.destroy();
+    }
 
     if (state._mountedCanvasModule && state._mountedCanvasModule !== state.specialView) {
       if (state._mountedWindowModule !== state._mountedCanvasModule) {
@@ -5535,19 +5771,30 @@
       const cs = getActiveChatSpace(srv);
       const ch = getActiveChannel(srv);
       const topCsOpen = state.openPopover === 'chat-space-top';
-      const isDmView = Boolean(state.activeDmUserId);
-      const dmPeer = isDmView ? getUser(state.activeDmUserId) : null;
+      const isDmMode = state.chatHubMode === 'dms';
+      if (isDmMode && !state.activeDmUserId) {
+        const prefDm = resolvePreferredDmPeerId();
+        if (prefDm) {
+          state.activeDmUserId = prefDm;
+          state.lastActiveDmId = prefDm;
+        }
+      }
+      const dmPeer = isDmMode && state.activeDmUserId ? getUser(state.activeDmUserId) : null;
       headerEl.innerHTML = `
         <div class="cu-breadcrumb-bar cu-chat-crumb-bar">
           <div class="cu-breadcrumbs">
-            <span class="cu-space-avatar" style="background:${esc(isDmView ? (dmPeer && dmPeer.avatarColor) || '#7b68ee' : srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('message', 11)}</span>
+            <span class="cu-space-avatar" style="background:${esc(isDmMode ? (dmPeer && dmPeer.avatarColor) || '#7b68ee' : srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('message', 11)}</span>
             ${
-              isDmView && dmPeer
+              isDmMode
                 ? `
-                  <span class="cu-chat-srv-short">Личные сообщения</span>
-                  <span class="cu-crumb-sep">/</span>
-                  <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(dmPeer.name)}</strong>
-                  <span class="mono cu-chat-crumb-ch" style="font-size:11.5px;color:var(--text-muted)">@${esc(dmPeer.username || 'user')}</span>
+                  <span class="cu-chat-srv-short">${esc(t('chat.dmTitle'))}</span>
+                  ${
+                    dmPeer
+                      ? `<span class="cu-crumb-sep">/</span>
+                         <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(dmPeer.name)}</strong>
+                         <span class="mono cu-chat-crumb-ch" style="font-size:11.5px;color:var(--text-muted)">@${esc(dmPeer.username || 'user')}</span>`
+                      : ''
+                  }
                 `
                 : `
                   <span class="cu-chat-srv-short">${esc(srv.shortName)}</span>
@@ -5555,7 +5802,7 @@
                   <div class="popover-anchor">
                     <button type="button" class="cu-crumb-btn is-current ${topCsOpen ? 'open' : ''}" data-toggle-crumb="chat-space-top" data-ctx="chat-space" data-ctx-id="${esc(cs ? cs.id : '')}" title="Переключить сервер">
                       ${renderChatSpaceAvatarHtml(cs, 16)}
-                      <span class="crumb-text">${esc(cs ? cs.name : 'Чат и связь')}</span>
+                      <span class="crumb-text">${esc(cs ? cs.name : t('nav.chatHub'))}</span>
                       ${iconSvg('chevron', 11)}
                     </button>
                     ${topCsOpen ? renderChatSpaceDropdownMenuHtml(srv, cs, state.activeRoleId) : ''}
@@ -5566,10 +5813,8 @@
           </div>
           <div class="cu-chat-top-actions">
             ${
-              isDmView && dmPeer
-                ? ch
-                  ? `<button type="button" class="btn btn-xs btn-ghost" data-select-channel="${esc(ch.id)}" title="Вернуться к каналам сервера">${iconSvg('hash', 12)} <span>К каналам</span></button>`
-                  : ''
+              isDmMode
+                ? `<button type="button" class="btn btn-xs btn-ghost" data-chat-hub-mode="servers" title="${esc(t('chat.backToServers'))}">${iconSvg('server', 12)} <span>${esc(t('chat.tabServers'))}</span></button>`
                 : `
                   ${cs ? `<button type="button" class="btn btn-ghost btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">${colorIconSvg('clipboard', 12, 'slate')} <span>Журнал</span></button>` : ''}
                   ${cs ? `<button type="button" class="btn btn-ghost btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
@@ -5615,6 +5860,31 @@
         </div>
       `;
       renderObsidianGraphView(contentEl);
+      return;
+    }
+
+    // Special View 2.5: Unified Spatial Workspace — Связи и Доски (boards-hub)
+    if (state.specialView === 'boards-hub') {
+      const meta = getTestModuleMeta('boards-hub');
+      const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
+      const L = (ru, uk, en) => (lang === 'en' ? en : lang === 'uk' ? uk : ru);
+      headerEl.innerHTML = `
+        <div class="cu-breadcrumb-bar">
+          <div class="cu-breadcrumbs" style="overflow:hidden">
+            <span class="cu-space-avatar" style="background:${esc(meta.color)};width:18px;height:18px;flex-shrink:0">${iconSvg(meta.icon, 11)}</span>
+            <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
+            <span class="cu-crumb-sep">/</span>
+            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(meta.title)}</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <button type="button" class="btn btn-xs btn-ghost" id="boards-hub-call-stage-btn" title="${esc(L('Открыть сцену звонка и общую доску', 'Відкрити сцену дзвінка та спільну дошку', 'Open Call Stage & Collaborative Board'))}">
+              ${iconSvg('video', 12)} <span>${esc(t('callStage.openStage'))}</span>
+            </button>
+          </div>
+        </div>
+      `;
+      state._mountedCanvasModule = 'boards-hub';
+      mountExternalModule('boards-hub', contentEl);
       return;
     }
 
@@ -5853,6 +6123,17 @@
     const ticketsUnread = getTicketsUnreadCountSafe();
 
     const cards = [
+      {
+        title: t('nav.boardsHub'),
+        desc: L(
+          'Единое пространство схем, иерархий, живых CRM-карточек людей и отчётов, гибких связей и студии рисования.',
+          'Єдиний простір схем, ієрархій, живих CRM-карток людей і звітів, гнучких звʼязків та студії малювання.',
+          'Unified spatial workspace for hierarchies, live CRM people & report cards, flexible links, and creative drawing studio.'
+        ),
+        icon: 'boards',
+        tone: 'purple',
+        attrs: 'data-open-special="boards-hub"'
+      },
       {
         title: t('nav.obsidianGraph'),
         desc: L(
@@ -6798,6 +7079,46 @@
     const graph = buildObsidianGraph(srv);
     currentObsGraphCache = graph;
 
+    if (window.LaconioGraphStudio && typeof window.LaconioGraphStudio.render === 'function') {
+      window.LaconioGraphStudio.render(container, {
+        server: srv,
+        graph,
+        theme: getEffectiveTheme(),
+        obsTheme: state.obsTheme,
+        onThemeChange: (nextObsTheme) => {
+          state.obsTheme = nextObsTheme;
+          state.obsDarkCanvas = nextObsTheme === 'dark';
+        },
+        openTask: (taskId) => openTaskDetailModal(taskId),
+        openKbArticle: (articleId) => {
+          state.specialView = null;
+          const kbLoc = findFirstBranchByType('kb');
+          const kbBr =
+            (kbLoc && kbLoc.branch) ||
+            (srv.spaces || [])
+              .flatMap((sp) => [
+                ...(sp.lists || []),
+                ...(sp.branches || []),
+                ...(sp.folders || []).flatMap((f) => [...(f.lists || []), ...(f.branches || [])])
+              ])
+              .find((b) => b.type === 'kb');
+          if (kbBr) state.activeBranchId = kbBr.id;
+          state.activeKbArticleId = articleId;
+          renderAll();
+        },
+        toggleSubtask: (taskId, subtaskId) => {
+          const t = (srv.devTasks || []).find((x) => x.id === taskId);
+          const st = t && (t.subtasks || []).find((s) => s.id === subtaskId);
+          if (st) {
+            st.done = !st.done;
+            renderMainCanvas();
+          }
+        },
+        showToast: (msg, type) => showToast(msg, type)
+      });
+      return;
+    }
+
     if (!graph.allNodes[state.obsSelectedNodeId] && graph.nodes.length) {
       state.obsSelectedNodeId = graph.nodes[0].id;
     }
@@ -7622,11 +7943,124 @@
             <span class="chat-time">${esc(formatDisplayTime(msg.time, msg.isoTimestamp))}</span>
           </div>
           ${msg.text ? `<div class="chat-text">${formatInlineMd(msg.text)}</div>` : ''}
+          ${
+            msg.imageDataUrl
+              ? `<div class="chat-snapshot-card">
+                   <a href="${esc(msg.imageDataUrl)}" target="_blank" rel="noopener noreferrer" title="Открыть снимок в полном размере">
+                     <img class="chat-snapshot-img" src="${esc(msg.imageDataUrl)}" alt="${esc(msg.imageCaption || 'Снимок доски')}" loading="lazy" />
+                   </a>
+                   <div class="chat-snapshot-meta">
+                     <span>${esc(msg.imageCaption || 'Снимок доски')}</span>
+                     <a class="chat-snapshot-dl" href="${esc(msg.imageDataUrl)}" download="laconio-board-snapshot.png">Скачать PNG</a>
+                   </div>
+                 </div>`
+              : ''
+          }
           ${inviteCardHtml}
           ${showEmbeds && (msg.linkedTaskCode || msg.linkedKbId) ? `<div style="display:flex;gap:10px;margin-top:4px">${msg.linkedTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>` : ''}${msg.linkedKbId ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>` : ''}</div>` : ''}
         </div>
       </div>
     `;
+  }
+
+  function renderDmSidebarListHtml() {
+    const curUser = getCurrentSimUser();
+    const q = String(state.chatDmSearch || '').trim().toLowerCase();
+    const dmThreadMap = state.dmThreads || {};
+    const allCandidates = getDmPeerCandidates();
+
+    const activeDmThreads = Object.values(dmThreadMap)
+      .filter((th) => th && th.peerUserId && th.peerUserId !== curUser.id)
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+
+    const existingPeerIds = new Set(activeDmThreads.map((th) => th.peerUserId));
+    const otherPeers = allCandidates.filter((u) => !existingPeerIds.has(u.id));
+
+    const matchesQuery = (peer, thread) => {
+      if (!q) return true;
+      const name = String(peer.name || '').toLowerCase();
+      const uname = String(peer.username || '').toLowerCase();
+      const roleName = String((getRole(peer.roleId) || {}).name || '').toLowerCase();
+      const lastMsg =
+        thread && thread.messages && thread.messages.length
+          ? String(thread.messages[thread.messages.length - 1].text || '').toLowerCase()
+          : '';
+      return name.includes(q) || uname.includes(q) || `@${uname}`.includes(q) || roleName.includes(q) || lastMsg.includes(q);
+    };
+
+    const renderDmRowHtml = (peerId, thread) => {
+      const peer = getUser(peerId);
+      if (!peer) return '';
+      const st = USER_STATUS_META[peer.status] || USER_STATUS_META.online;
+      const isActiveRow = state.chatHubMode === 'dms' && state.activeDmUserId === peer.id;
+      const unreadCount =
+        thread && !isActiveRow
+          ? typeof thread.unreadCount === 'number' && thread.unreadCount > 0
+            ? thread.unreadCount
+            : thread.hasUnread
+            ? 1
+            : 0
+          : 0;
+      const hasUnread = unreadCount > 0;
+      const lastMsg = thread && thread.messages && thread.messages.length ? thread.messages[thread.messages.length - 1] : null;
+      const previewText = lastMsg
+        ? lastMsg.invite
+          ? `Приглашение: ${lastMsg.invite.targetName}`
+          : String(lastMsg.text || '').replace(/\*\*/g, '')
+        : `@${peer.username || 'user'}`;
+      return `
+        <button type="button" class="ch-dm-row ${isActiveRow ? 'active' : ''} ${hasUnread ? 'is-unread' : ''}" data-open-dm="${esc(peer.id)}" title="${esc(peer.name)} (@${esc(peer.username || 'user')})">
+          <span class="ch-dm-avatar">
+            ${renderAvatarCircleHtml(peer, { sm: true, sizePx: 26, fontSizePx: 10 })}
+            <span class="cu-user-status-dot ${st.cls}"></span>
+          </span>
+          <span class="ch-dm-info">
+            <span class="ch-dm-name-row">
+              <span class="ch-dm-name">${esc(peer.name)}</span>
+              <span class="ch-dm-handle mono">@${esc(peer.username || 'user')}</span>
+            </span>
+            <span class="ch-dm-sub">${esc(previewText)}</span>
+          </span>
+          ${hasUnread ? `<span class="ch-dm-unread-pill" title="Непрочитанные сообщения">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}
+        </button>
+      `;
+    };
+
+    const filteredThreads = activeDmThreads.filter((th) => matchesQuery(getUser(th.peerUserId), th));
+    const filteredOtherPeers = otherPeers.filter((u) => matchesQuery(u, null));
+
+    const parts = [];
+    if (filteredThreads.length) {
+      parts.push(`
+        <div class="ch-dm-group">
+          <div class="ch-cat-head">
+            <span>${esc(t('chat.dmRecent'))}</span>
+            <span class="cu-nav-count">${filteredThreads.length}</span>
+          </div>
+          <div class="ch-list ch-dm-list">
+            ${filteredThreads.map((th) => renderDmRowHtml(th.peerUserId, th)).join('')}
+          </div>
+        </div>
+      `);
+    }
+    if (filteredOtherPeers.length) {
+      parts.push(`
+        <div class="ch-dm-group">
+          <div class="ch-cat-head">
+            <span>${esc(t('chat.dmAllPeople'))}</span>
+            <span class="cu-nav-count">${filteredOtherPeers.length}</span>
+          </div>
+          <div class="ch-list ch-dm-list">
+            ${filteredOtherPeers.map((u) => renderDmRowHtml(u.id, null)).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    if (!parts.length) {
+      return `<div class="ch-dm-empty-list">${esc(t('chat.noDms'))}</div>`;
+    }
+    return parts.join('');
   }
 
   function renderChatHubView(container) {
@@ -7647,149 +8081,233 @@
     const sideCsOpen = state.openPopover === 'chat-space-side';
 
     const curUser = getCurrentSimUser();
-    const isDmActive = Boolean(state.activeDmUserId && state.activeDmUserId !== curUser.id);
+    const isDmMode = state.chatHubMode === 'dms';
+    if (isDmMode && (!state.activeDmUserId || state.activeDmUserId === curUser.id)) {
+      const prefDm = resolvePreferredDmPeerId();
+      if (prefDm) {
+        state.activeDmUserId = prefDm;
+        state.lastActiveDmId = prefDm;
+      }
+    }
+    const isDmActive = Boolean(isDmMode && state.activeDmUserId && state.activeDmUserId !== curUser.id);
     const activeDmPeer = isDmActive ? getUser(state.activeDmUserId) : null;
     const activeDmThread = isDmActive ? ensureDmThread(state.activeDmUserId) : null;
 
-    // 0. Direct Messages Sidebar Section
-    const dmThreadMap = state.dmThreads || {};
-    const activeDmThreads = Object.values(dmThreadMap)
-      .filter((th) => th && th.peerUserId && th.peerUserId !== curUser.id)
-      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
-    const existingPeerIds = new Set(activeDmThreads.map((th) => th.peerUserId));
-    const quickPeers = state.users
-      .filter((u) => !u.isAI && u.id !== curUser.id && !existingPeerIds.has(u.id))
-      .slice(0, 4);
+    const dmUnreadCount = getUnreadDmCount();
+    const serverUnreadCount = getServerChatsUnreadCount(srv);
 
-    const renderDmRowHtml = (peerId, thread) => {
-      const peer = getUser(peerId);
-      const st = USER_STATUS_META[peer.status] || USER_STATUS_META.online;
-      const isActiveRow = isDmActive && state.activeDmUserId === peer.id;
-      const hasUnread = Boolean(thread && thread.hasUnread && !isActiveRow);
-      const lastMsg = thread && thread.messages && thread.messages.length ? thread.messages[thread.messages.length - 1] : null;
-      const previewText = lastMsg
-        ? lastMsg.invite
-          ? `Приглашение: ${lastMsg.invite.targetName}`
-          : String(lastMsg.text || '').replace(/\*\*/g, '')
-        : `@${peer.username || 'user'}`;
-      return `
-        <button type="button" class="ch-dm-row ${isActiveRow ? 'active' : ''} ${hasUnread ? 'is-unread' : ''}" data-open-dm="${esc(peer.id)}" title="${esc(peer.name)} (@${esc(peer.username || 'user')})">
-          <span class="ch-dm-avatar">
-            ${renderAvatarCircleHtml(peer, { sm: true, sizePx: 24, fontSizePx: 10 })}
-            <span class="cu-user-status-dot ${st.cls}"></span>
-          </span>
-          <span class="ch-dm-info">
-            <span class="ch-dm-name">${esc(peer.name)}</span>
-            <span class="ch-dm-sub">${esc(previewText)}</span>
-          </span>
-          ${hasUnread ? `<span class="ch-dm-unread-dot" title="Непрочитанное сообщение"></span>` : ''}
-        </button>
-      `;
-    };
-
-    const dmRowsHtml = [
-      ...activeDmThreads.map((th) => renderDmRowHtml(th.peerUserId, th)),
-      ...quickPeers.map((u) => renderDmRowHtml(u.id, null))
-    ].join('');
-
-    const dmSectionHtml = `
-      <div class="ch-dm-section">
-        <div class="ch-cat-head ch-dm-header">
-          <span style="display:inline-flex;align-items:center;gap:4px">${iconSvg('message', 11)} Личные сообщения</span>
-          ${activeDmThreads.length ? `<span class="cu-nav-count">${activeDmThreads.length}</span>` : ''}
+    // 0. Segmented 2-tab mode switcher at the top of .ch-sidebar (Личные | Серверы)
+    const modeTabsHtml = `
+      <div class="ch-mode-tabs-wrap">
+        <div class="ch-mode-tabs" role="tablist" aria-label="${esc(t('nav.chatHub'))}">
+          <button type="button" class="ch-mode-tab ${isDmMode ? 'active' : ''}" data-chat-hub-mode="dms" role="tab" aria-selected="${isDmMode ? 'true' : 'false'}">
+            ${iconSvg('message', 12)}
+            <span>${esc(t('chat.tabDms'))}</span>
+            ${dmUnreadCount > 0 ? `<span class="ch-mode-badge">${dmUnreadCount > 99 ? '99+' : dmUnreadCount}</span>` : ''}
+          </button>
+          <button type="button" class="ch-mode-tab ${!isDmMode ? 'active' : ''}" data-chat-hub-mode="servers" role="tab" aria-selected="${!isDmMode ? 'true' : 'false'}">
+            ${iconSvg('server', 12)}
+            <span>${esc(t('chat.tabServers'))}</span>
+            ${serverUnreadCount > 0 ? `<span class="ch-mode-badge">${serverUnreadCount > 99 ? '99+' : serverUnreadCount}</span>` : ''}
+          </button>
         </div>
-        <div class="ch-list ch-dm-list">
-          ${dmRowsHtml || `<div style="padding:6px 8px;font-size:11px;color:var(--text-muted)">Нет переписок</div>`}
-        </div>
+        <button type="button" class="cu-icon-btn ch-mobile-only-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-mobile-channels-close-btn" title="Закрыть список">${iconSvg('close', 13)}</button>
       </div>
     `;
 
-    // 1. Left Channel List (Voice at top + Text below)
-    const voiceListHtml = voiceChannels
-      .map((vc) => {
-        const vAccess = getChannelAccess(vc, state.activeRoleId);
-        const locked = vAccess === 'none';
-        if (locked && !state.showLockedItems) return '';
-        const isConnected = state.activeVoiceChannelId === vc.id;
-        const isSelected = !isDmActive && activeCh && activeCh.id === vc.id;
-        const participants = (vc.activeVoiceUserIds || []).map((uid) => getUser(uid));
-
-        return `
-          <div>
-            <div class="ch-item ${isConnected ? 'is-voice-connected' : isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
-                 data-join-voice="${esc(vc.id)}"
-                 data-ctx="channel"
-                 data-ctx-id="${esc(vc.id)}"
-                 title="${esc(vc.topic || vc.name)} (${ACCESS_LABELS[vAccess]}) · ПКМ — меню">
-              <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isConnected ? 'var(--cu-green)' : 'var(--text-muted)'}">
-                ${locked ? iconSvg('lock', 13) : iconSvg('volume', 13)}
-              </span>
-              <span class="tree-label">${esc(vc.name)}</span>
-              ${vc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
-              <div class="ch-item-actions" data-stop-card-click="1">
-                <button type="button" class="space-action-btn" data-edit-channel="${esc(vc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
-                <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(vc.id)}" title="Права канала (RBAC)">${iconSvg('shield', 11)}</button>
-              </div>
+    // 1. Sidebar Content: EITHER Direct Messages ONLY OR Server Channels ONLY
+    let sidebarInnerHtml = '';
+    if (isDmMode) {
+      const dmCandidates = getDmPeerCandidates();
+      const pickerHtml = state.dmNewPickerOpen
+        ? `
+          <div class="ch-dm-picker-panel">
+            <div class="ch-dm-picker-head">
+              <span>${esc(t('chat.dmPickPerson'))}</span>
+              <button type="button" class="cu-icon-btn" style="width:18px;height:18px" id="ch-new-dm-close-btn" title="Закрыть">${iconSvg('close', 11)}</button>
             </div>
-            ${
-              participants.length && !locked
-                ? `<div class="ch-voice-users">
-                    ${participants
+            <div class="ch-dm-picker-list">
+              ${
+                dmCandidates.length
+                  ? dmCandidates
                       .map((u) => {
-                        const sMuted = modState.mutedUserIds.includes(u.id);
-                        const sDeaf = modState.deafenedUserIds.includes(u.id);
+                        const st = USER_STATUS_META[u.status] || USER_STATUS_META.online;
+                        const uRole = getRole(u.roleId);
                         return `
-                          <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(vc.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(vc.id)}" style="cursor:pointer" title="${esc(u.name)} · ПКМ — действия и роли">
-                            <span class="ch-speaking-dot" style="${sMuted || sDeaf ? 'background:var(--cu-red);box-shadow:none' : ''}"></span>
-                            ${renderAvatarCircleHtml(u, { sm: true, sizePx: 17, fontSizePx: 8 })}
-                            <span class="tree-label">${esc(getChannelDisplayName(u, vc))}</span>
-                            ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">${colorIconSvg('mic-off', 11, 'rose')}</span>` : ''}
-                            ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">${colorIconSvg('headphones-off', 11, 'rose')}</span>` : ''}
-                          </div>
+                          <button type="button" class="ch-dm-picker-item" data-open-dm="${esc(u.id)}">
+                            <span class="ch-dm-avatar">
+                              ${renderAvatarCircleHtml(u, { sm: true, sizePx: 22, fontSizePx: 9 })}
+                              <span class="cu-user-status-dot ${st.cls}"></span>
+                            </span>
+                            <span class="ch-dm-info">
+                              <span class="ch-dm-name">${esc(u.name)}</span>
+                              <span class="ch-dm-sub mono">@${esc(u.username || 'user')}${uRole ? ` · ${esc(tr(uRole.name))}` : ''}</span>
+                            </span>
+                          </button>
                         `;
                       })
-                      .join('')}
-                  </div>`
-                : ''
-            }
+                      .join('')
+                  : `<div class="ch-dm-empty-list">${esc(t('chat.noDms'))}</div>`
+              }
+            </div>
           </div>
-        `;
-      })
-      .join('');
+        `
+        : '';
 
-    const renderTextChannelRow = (tc) => {
-      const tAccess = csAccess === 'none' ? 'none' : getChannelAccess(tc, state.activeRoleId);
-      const locked = tAccess === 'none';
-      if (locked && !state.showLockedItems) return '';
-      const isSelected = !isDmActive && activeCh && activeCh.id === tc.id;
-      const isUnread = Boolean(tc.hasUnread && !locked);
-      const isSys = Boolean(tc.isSystemDefault || tc.category === 'СИСТЕМНЫЕ');
-
-      return `
-        <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''} ${isUnread ? 'is-unread' : ''}"
-             data-select-channel="${esc(tc.id)}"
-             data-ctx="channel"
-             data-ctx-id="${esc(tc.id)}"
-             title="${esc(tc.topic || tc.name)} (${ACCESS_LABELS[tAccess]}) · ПКМ — меню">
-          <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isSelected ? 'var(--cu-purple)' : isSys ? 'var(--cu-amber)' : 'var(--text-muted)'}">
-            ${locked ? iconSvg('lock', 13) : isSys ? iconSvg('bell', 13) : iconSvg('hash', 13)}
-          </span>
-          <span class="tree-label">${esc(tc.name)}</span>
-          ${isUnread ? `<span class="ch-unread-dot" title="Есть непрочитанные сообщения"></span>` : ''}
-          ${tc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
-          <div class="ch-item-actions" data-stop-card-click="1">
-            <button type="button" class="space-action-btn" data-edit-channel="${esc(tc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
-            <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(tc.id)}" title="Права канала (RBAC)">${iconSvg('shield', 11)}</button>
+      sidebarInnerHtml = `
+        <div class="ch-dm-toolbar">
+          <div class="ch-dm-search-box">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="ch-dm-search-input" type="search" value="${esc(state.chatDmSearch || '')}" placeholder="${esc(t('chat.dmSearchPlaceholder'))}" autocomplete="off" />
           </div>
+          <button type="button" class="ch-dm-new-btn ${state.dmNewPickerOpen ? 'active' : ''}" id="ch-new-dm-btn" title="${esc(t('chat.newDm'))}">
+            ${iconSvg('plus', 12)}
+            <span>${esc(t('chat.newDm'))}</span>
+          </button>
+          ${pickerHtml}
+        </div>
+        <div class="ch-sidebar-scroll ch-dm-scroll" id="ch-dm-list-wrap">
+          ${renderDmSidebarListHtml()}
         </div>
       `;
-    };
-    const systemListHtml = systemChannels.map(renderTextChannelRow).join('');
-    const textListHtml = textChannels.map(renderTextChannelRow).join('');
+    } else {
+      // Server Mode: Left Channel List (System + Voice + Text ONLY — zero DMs)
+      const voiceListHtml = voiceChannels
+        .map((vc) => {
+          const vAccess = getChannelAccess(vc, state.activeRoleId);
+          const locked = vAccess === 'none';
+          if (locked && !state.showLockedItems) return '';
+          const isConnected = state.activeVoiceChannelId === vc.id;
+          const isSelected = activeCh && activeCh.id === vc.id;
+          const participants = (vc.activeVoiceUserIds || []).map((uid) => getUser(uid));
 
-    // 2. Top Voice Stage Bar (Connected Stage vs Quick-Join Strip) — hidden in DM view
+          return `
+            <div>
+              <div class="ch-item ${isConnected ? 'is-voice-connected' : isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
+                   data-join-voice="${esc(vc.id)}"
+                   data-ctx="channel"
+                   data-ctx-id="${esc(vc.id)}"
+                   title="${esc(vc.topic || vc.name)} (${ACCESS_LABELS[vAccess]}) · ПКМ — меню">
+                <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isConnected ? 'var(--cu-green)' : 'var(--text-muted)'}">
+                  ${locked ? iconSvg('lock', 13) : iconSvg('volume', 13)}
+                </span>
+                <span class="tree-label">${esc(vc.name)}</span>
+                ${vc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
+                <div class="ch-item-actions" data-stop-card-click="1">
+                  <button type="button" class="space-action-btn" data-edit-channel="${esc(vc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
+                  <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(vc.id)}" title="Права канала (RBAC)">${iconSvg('shield', 11)}</button>
+                </div>
+              </div>
+              ${
+                participants.length && !locked
+                  ? `<div class="ch-voice-users">
+                      ${participants
+                        .map((u) => {
+                          const sMuted = modState.mutedUserIds.includes(u.id);
+                          const sDeaf = modState.deafenedUserIds.includes(u.id);
+                          return `
+                            <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(vc.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(vc.id)}" style="cursor:pointer" title="${esc(u.name)} · ПКМ — действия и роли">
+                              <span class="ch-speaking-dot" style="${sMuted || sDeaf ? 'background:var(--cu-red);box-shadow:none' : ''}"></span>
+                              ${renderAvatarCircleHtml(u, { sm: true, sizePx: 17, fontSizePx: 8 })}
+                              <span class="tree-label">${esc(getChannelDisplayName(u, vc))}</span>
+                              ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">${colorIconSvg('mic-off', 11, 'rose')}</span>` : ''}
+                              ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">${colorIconSvg('headphones-off', 11, 'rose')}</span>` : ''}
+                            </div>
+                          `;
+                        })
+                        .join('')}
+                    </div>`
+                  : ''
+              }
+            </div>
+          `;
+        })
+        .join('');
+
+      const renderTextChannelRow = (tc) => {
+        const tAccess = csAccess === 'none' ? 'none' : getChannelAccess(tc, state.activeRoleId);
+        const locked = tAccess === 'none';
+        if (locked && !state.showLockedItems) return '';
+        const isSelected = activeCh && activeCh.id === tc.id;
+        const isUnread = Boolean(tc.hasUnread && !locked);
+        const isSys = Boolean(tc.isSystemDefault || tc.category === 'СИСТЕМНЫЕ');
+
+        return `
+          <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''} ${isUnread ? 'is-unread' : ''}"
+               data-select-channel="${esc(tc.id)}"
+               data-ctx="channel"
+               data-ctx-id="${esc(tc.id)}"
+               title="${esc(tc.topic || tc.name)} (${ACCESS_LABELS[tAccess]}) · ПКМ — меню">
+            <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isSelected ? 'var(--cu-purple)' : isSys ? 'var(--cu-amber)' : 'var(--text-muted)'}">
+              ${locked ? iconSvg('lock', 13) : isSys ? iconSvg('bell', 13) : iconSvg('hash', 13)}
+            </span>
+            <span class="tree-label">${esc(tc.name)}</span>
+            ${isUnread ? `<span class="ch-unread-dot" title="Есть непрочитанные сообщения"></span>` : ''}
+            ${tc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
+            <div class="ch-item-actions" data-stop-card-click="1">
+              <button type="button" class="space-action-btn" data-edit-channel="${esc(tc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
+              <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(tc.id)}" title="Права канала (RBAC)">${iconSvg('shield', 11)}</button>
+            </div>
+          </div>
+        `;
+      };
+      const systemListHtml = systemChannels.map(renderTextChannelRow).join('');
+      const textListHtml = textChannels.map(renderTextChannelRow).join('');
+
+      sidebarInnerHtml = `
+        <div class="ch-sidebar-head popover-anchor">
+          <button type="button" class="ch-srv-trigger" data-toggle-crumb="chat-space-side" data-ctx="chat-space" data-ctx-id="${esc(activeCs ? activeCs.id : '')}" title="Переключить сервер · ПКМ — настройка">
+            ${renderChatSpaceAvatarHtml(activeCs, 20)}
+            <span class="tree-label">${esc(activeCs ? activeCs.name : srv.shortName)}</span>
+            ${iconSvg('chevron', 12)}
+          </button>
+          <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
+          ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
+        </div>
+        <div class="ch-sidebar-scroll">
+          ${
+            systemListHtml
+              ? `<div>
+                   <div class="ch-cat-head"><span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('cog', 11, 'slate')} Системные</span></div>
+                   <div class="ch-list">${systemListHtml}</div>
+                 </div>`
+              : ''
+          }
+          <div>
+            <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="voice">
+              <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('volume', 11, 'emerald')} Голосовые</span>
+              <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="voice" title="Новый голосовой канал">${iconSvg('plus', 11)}</button>
+            </div>
+            <div class="ch-list">${voiceListHtml}</div>
+          </div>
+          <div>
+            <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="text">
+              <span># Текстовые</span>
+              <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="text" title="Новый текстовый канал">${iconSvg('plus', 11)}</button>
+            </div>
+            <div class="ch-list">${textListHtml}</div>
+          </div>
+        </div>
+        ${
+          activeCs
+            ? `<div class="ch-sidebar-footer">
+                 <button type="button" class="ch-sidebar-footer-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройка и переименование сервера">
+                   ${renderChatSpaceAvatarHtml(activeCs, 18)}
+                   <span class="tree-label">${esc(activeCs.name)}</span>
+                   ${iconSvg('cog', 13)}
+                 </button>
+               </div>`
+            : ''
+        }
+      `;
+    }
+
+    // 2. Top Voice Stage Bar (Connected Stage vs Quick-Join Strip) — ONLY in Servers mode
     let voiceTopBarHtml = '';
-    if (isDmActive) {
+    if (isDmMode) {
       voiceTopBarHtml = '';
     } else if (connectedVoiceCh) {
       const voiceUsers = (connectedVoiceCh.activeVoiceUserIds || []).map((uid) => getUser(uid));
@@ -7839,7 +8357,13 @@
               ${iconSvg('headphones', 12)} <span>${state.voiceDeafened ? 'Звук выкл.' : 'Звук'}</span>
             </button>
             <button type="button" class="ch-vbtn ${state.voiceScreenShare ? 'is-on' : ''}" id="voice-screen-btn" ${canStream ? '' : 'disabled title="Нет права Демонстрация экрана"'}>
-              ${iconSvg('monitor', 12)} <span>${state.voiceScreenShare ? 'Экран идёт' : 'Экран'}</span>
+              ${iconSvg('monitor', 12)} <span>${state.voiceScreenShare ? esc(t('callStage.liveActive')) : esc(t('callStage.goLive'))}</span>
+            </button>
+            <button type="button" class="ch-vbtn is-stage" id="voice-stage-open-btn" title="${esc(t('callStage.openStage'))}">
+              ${iconSvg('video', 12)} <span>${esc(t('callStage.openStage'))}</span>
+            </button>
+            <button type="button" class="ch-vbtn is-board" id="voice-board-open-btn" title="${esc(t('callStage.openBoard'))}">
+              ${iconSvg('boards', 12)} <span>${esc(t('callStage.openBoard'))}</span>
             </button>
             <button type="button" class="ch-vbtn" id="voice-ai-summary-btn">
               <span class="cu-sparkle-grad">✦</span> <span>ИИ-конспект</span>
@@ -7864,7 +8388,12 @@
               <span class="ch-voice-quick-name" title="${esc(openVoice.name)}">${esc(openVoice.name)}</span>
               <span class="ch-voice-quick-meta">${cnt > 0 ? `${cnt} в голосе` : 'Свободна'}</span>
             </div>
-            <button type="button" class="btn btn-xs btn-success-soft" data-join-voice="${esc(openVoice.id)}">Войти в голос</button>
+            <div class="ch-voice-quick-actions">
+              <button type="button" class="btn btn-xs btn-ghost" data-join-voice-board="${esc(openVoice.id)}" title="${esc(t('callStage.joinWithBoard'))}">
+                ${iconSvg('boards', 12)} <span>${esc(t('callStage.joinWithBoard'))}</span>
+              </button>
+              <button type="button" class="btn btn-xs btn-success-soft" data-join-voice="${esc(openVoice.id)}">Войти в голос</button>
+            </div>
           </div>
         `;
       }
@@ -7872,33 +8401,43 @@
 
     // 3. Center Messages: Direct Message Thread OR Server Channel (with RBAC)
     let bodyHtml = '';
-    if (isDmActive && activeDmPeer && activeDmThread) {
-      const dmMsgs = activeDmThread.messages || [];
-      bodyHtml = `
-        <div class="chat-messages-scroll" id="hub-messages-scroll">
-          ${
-            dmMsgs.length
-              ? dmMsgs.map((m) => renderChatMessageHtml(m, null, activeDmPeer.id)).join('')
-              : `
-                <div class="ch-dm-empty" style="padding:36px 18px;text-align:center;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:10px">
-                  ${renderAvatarCircleHtml(activeDmPeer, { sizePx: 54, fontSizePx: 18 })}
-                  <div style="font-size:15px;font-weight:700;color:var(--text-primary)">${esc(activeDmPeer.name)}</div>
-                  <div style="font-size:12.5px;max-width:340px">Это начало вашей личной переписки с <span class="mono">@${esc(activeDmPeer.username || 'user')}</span>. Вы можете написать сообщение или отправить приглашение в любой канал или пространство.</div>
-                  <button type="button" class="btn btn-xs btn-primary" data-open-invite-user="${esc(activeDmPeer.id)}">${iconSvg('user-plus', 12)} Пригласить в канал / пространство</button>
-                </div>
-              `
-          }
-        </div>
-        <div class="cu-brain-dock">
-          <div id="main-mention-popup" class="mention-popup hidden" role="listbox"></div>
-          <form class="cu-composer-form" id="main-chat-form">
-            <div class="cu-composer-wrap">
-              <input id="main-chat-input" type="text" autocomplete="off" placeholder="Написать ${esc(activeDmPeer.name)} (@${esc(activeDmPeer.username || 'user')})..." />
-              <button type="submit" class="btn btn-primary btn-sm">Отправить</button>
-            </div>
-          </form>
-        </div>
-      `;
+    if (isDmMode) {
+      if (isDmActive && activeDmPeer && activeDmThread) {
+        const dmMsgs = activeDmThread.messages || [];
+        bodyHtml = `
+          <div class="chat-messages-scroll" id="hub-messages-scroll">
+            ${
+              dmMsgs.length
+                ? dmMsgs.map((m) => renderChatMessageHtml(m, null, activeDmPeer.id)).join('')
+                : `
+                  <div class="ch-dm-empty" style="padding:36px 18px;text-align:center;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:10px">
+                    ${renderAvatarCircleHtml(activeDmPeer, { sizePx: 54, fontSizePx: 18 })}
+                    <div style="font-size:15px;font-weight:700;color:var(--text-primary)">${esc(activeDmPeer.name)}</div>
+                    <div style="font-size:12.5px;max-width:340px">Это начало вашей личной переписки с <span class="mono">@${esc(activeDmPeer.username || 'user')}</span>. Вы можете написать сообщение или отправить приглашение в любой канал или пространство.</div>
+                    <button type="button" class="btn btn-xs btn-primary" data-open-invite-user="${esc(activeDmPeer.id)}">${iconSvg('user-plus', 12)} Пригласить в канал / пространство</button>
+                  </div>
+                `
+            }
+          </div>
+          <div class="cu-brain-dock">
+            <div id="main-mention-popup" class="mention-popup hidden" role="listbox"></div>
+            <form class="cu-composer-form" id="main-chat-form">
+              <div class="cu-composer-wrap">
+                <input id="main-chat-input" type="text" autocomplete="off" placeholder="Написать ${esc(activeDmPeer.name)} (@${esc(activeDmPeer.username || 'user')})..." />
+                <button type="submit" class="btn btn-primary btn-sm">${esc(t('panel.send'))}</button>
+              </div>
+            </form>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="ch-dm-empty" style="margin:auto;padding:42px 20px;text-align:center;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:10px">
+            <div class="access-denied-icon">${iconSvg('message', 22)}</div>
+            <div style="font-size:15px;font-weight:700;color:var(--text-primary)">${esc(t('chat.dmEmptyTitle'))}</div>
+            <div style="font-size:12.5px;max-width:320px">${esc(t('chat.dmEmptyDesc'))}</div>
+          </div>
+        `;
+      }
     } else if (csAccess === 'none') {
       const openCs = getChatSpaces(srv).find((s) => getChatSpaceAccess(s, state.activeRoleId) !== 'none');
       bodyHtml = `
@@ -7940,16 +8479,16 @@
                   ? `Написать в ${activeCh.kind === 'voice' ? '' : '#'}${activeCh.name} (@username для упоминания)...`
                   : 'Только чтение — отправка сообщений отключена для вашей роли'
               }" ${canWrite ? '' : 'disabled'} />
-              <button type="submit" class="btn btn-primary btn-sm" ${canWrite ? '' : 'disabled'}>Отправить</button>
+              <button type="submit" class="btn btn-primary btn-sm" ${canWrite ? '' : 'disabled'}>${esc(t('panel.send'))}</button>
             </div>
           </form>
         </div>
       `;
     }
 
-    // 4. Collapsible Right Member List (Filtered to users with access to this channel; hidden in DM view)
+    // 4. Collapsible Right Member List (ONLY in Servers mode; completely hidden in DM mode)
     let membersHtml = '';
-    if (!isDmActive && state.chatMembersOpen && activeCh) {
+    if (!isDmMode && state.chatMembersOpen && activeCh) {
       const activeVoiceIds = new Set((connectedVoiceCh && connectedVoiceCh.activeVoiceUserIds) || []);
       const allowedHumans = state.users.filter((u) => {
         if (u.isAI) return false;
@@ -7990,78 +8529,48 @@
     const headerVoiceTarget = connectedVoiceCh || voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
 
     container.innerHTML = `
-      <div class="ch-workspace ${isCompactChat ? 'chat-density-compact' : ''} ${state.mobileChatChannelsOpen ? 'mobile-ch-open' : ''} ${state.chatMembersOpen ? 'mobile-members-open' : ''}">
+      <div class="ch-workspace ${isDmMode ? 'is-dm-mode' : 'is-servers-mode'} ${isCompactChat ? 'chat-density-compact' : ''} ${state.mobileChatChannelsOpen ? 'mobile-ch-open' : ''} ${!isDmMode && state.chatMembersOpen ? 'mobile-members-open' : ''}">
         <aside class="ch-sidebar">
-          <div class="ch-sidebar-head popover-anchor">
-            <button type="button" class="ch-srv-trigger" data-toggle-crumb="chat-space-side" data-ctx="chat-space" data-ctx-id="${esc(activeCs ? activeCs.id : '')}" title="Переключить сервер · ПКМ — настройка">
-              ${renderChatSpaceAvatarHtml(activeCs, 20)}
-              <span class="tree-label">${esc(activeCs ? activeCs.name : srv.shortName)}</span>
-              ${iconSvg('chevron', 12)}
-            </button>
-            <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
-            <button type="button" class="cu-icon-btn ch-mobile-only-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-mobile-channels-close-btn" title="Закрыть список каналов">${iconSvg('close', 13)}</button>
-            ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
-          </div>
-          <div class="ch-sidebar-scroll">
-            ${dmSectionHtml}
-            ${
-              systemListHtml
-                ? `<div>
-                     <div class="ch-cat-head"><span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('cog', 11, 'slate')} Системные</span></div>
-                     <div class="ch-list">${systemListHtml}</div>
-                   </div>`
-                : ''
-            }
-            <div>
-              <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="voice">
-                <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('volume', 11, 'emerald')} Голосовые</span>
-                <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="voice" title="Новый голосовой канал">${iconSvg('plus', 11)}</button>
-              </div>
-              <div class="ch-list">${voiceListHtml}</div>
-            </div>
-            <div>
-              <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="text">
-                <span># Текстовые</span>
-                <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="text" title="Новый текстовый канал">${iconSvg('plus', 11)}</button>
-              </div>
-              <div class="ch-list">${textListHtml}</div>
-            </div>
-          </div>
-          ${
-            activeCs
-              ? `<div class="ch-sidebar-footer">
-                   <button type="button" class="ch-sidebar-footer-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройка и переименование сервера">
-                     ${renderChatSpaceAvatarHtml(activeCs, 18)}
-                     <span class="tree-label">${esc(activeCs.name)}</span>
-                     ${iconSvg('cog', 13)}
-                   </button>
-                 </div>`
-              : ''
-          }
+          ${modeTabsHtml}
+          ${sidebarInnerHtml}
         </aside>
 
         <section class="ch-main">
           <div class="ch-header">
             ${
-              isDmActive && activeDmPeer
-                ? (() => {
-                    const peerStatus = USER_STATUS_META[activeDmPeer.status] || USER_STATUS_META.online;
-                    return `
-                      <div class="ch-header-left">
-                        <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="Каналы и ЛС">${iconSvg('list', 13)} <span>Чаты</span></button>
-                        <span class="ch-dm-avatar" style="flex-shrink:0">
-                          ${renderAvatarCircleHtml(activeDmPeer, { sm: true, sizePx: 24, fontSizePx: 10 })}
-                          <span class="cu-user-status-dot ${peerStatus.cls}"></span>
-                        </span>
-                        <span class="ch-header-title">${esc(activeDmPeer.name)}</span>
-                        <span class="ch-header-topic mono">@${esc(activeDmPeer.username || 'user')} · ${esc(peerStatus.label)}</span>
-                      </div>
-                      <div class="ch-header-actions">
-                        <button type="button" class="btn btn-xs btn-primary" data-open-invite-user="${esc(activeDmPeer.id)}" title="Пригласить в канал или пространство">${iconSvg('user-plus', 12)} <span>Пригласить</span></button>
-                        <button type="button" class="btn btn-ghost btn-xs" data-open-user-profile="${esc(activeDmPeer.id)}" title="Полный профиль">${iconSvg('users', 12)} <span>Профиль</span></button>
-                      </div>
-                    `;
-                  })()
+              isDmMode
+                ? activeDmPeer
+                  ? (() => {
+                      const peerStatus = USER_STATUS_META[activeDmPeer.status] || USER_STATUS_META.online;
+                      const peerRole = getRole(activeDmPeer.roleId);
+                      return `
+                        <div class="ch-header-left">
+                          <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="${esc(t('chat.tabDms'))}">${iconSvg('list', 13)} <span>${esc(t('chat.tabDms'))}</span></button>
+                          <span class="ch-dm-avatar" style="flex-shrink:0">
+                            ${renderAvatarCircleHtml(activeDmPeer, { sm: true, sizePx: 26, fontSizePx: 10 })}
+                            <span class="cu-user-status-dot ${peerStatus.cls}"></span>
+                          </span>
+                          <span class="ch-header-title">${esc(activeDmPeer.name)}</span>
+                          ${peerRole ? `<span class="ch-dm-header-role" style="--role-col:${esc(peerRole.color)}"><span class="role-dot" style="background:${esc(peerRole.color)}"></span>${esc(tr(peerRole.name))}</span>` : ''}
+                          <span class="ch-header-topic mono">@${esc(activeDmPeer.username || 'user')} · ${esc(peerStatus.label)}</span>
+                        </div>
+                        <div class="ch-header-actions">
+                          <button type="button" class="btn btn-ghost btn-xs" data-dm-quick-call="${esc(activeDmPeer.id)}" title="${esc(t('chat.call'))} ${esc(activeDmPeer.name)}">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                            <span class="cu-hide-narrow">${esc(t('chat.call'))}</span>
+                          </button>
+                          <button type="button" class="btn btn-xs btn-primary" data-open-invite-user="${esc(activeDmPeer.id)}" title="${esc(t('chat.invite'))}">${iconSvg('user-plus', 12)} <span>${esc(t('chat.invite'))}</span></button>
+                          <button type="button" class="btn btn-ghost btn-xs" data-open-user-profile="${esc(activeDmPeer.id)}" title="${esc(t('chat.profile'))}">${iconSvg('users', 12)} <span class="cu-hide-narrow">${esc(t('chat.profile'))}</span></button>
+                        </div>
+                      `;
+                    })()
+                  : `
+                    <div class="ch-header-left">
+                      <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="${esc(t('chat.tabDms'))}">${iconSvg('list', 13)} <span>${esc(t('chat.tabDms'))}</span></button>
+                      <span style="color:var(--text-muted);display:inline-flex">${iconSvg('message', 15)}</span>
+                      <span class="ch-header-title">${esc(t('chat.dmTitle'))}</span>
+                    </div>
+                  `
                 : `
                   <div class="ch-header-left">
                     <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="Каналы и серверы">${iconSvg('list', 13)} <span>Каналы</span></button>
@@ -12070,6 +12579,7 @@
   }
 
   document.addEventListener('pointerdown', (e) => {
+    if (isGraphStudioMounted()) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const nodeG = e.target.closest('[data-obs-drag]');
     if (nodeG && state.specialView === 'obsidian-graph' && currentObsGraphCache) {
@@ -12113,6 +12623,7 @@
       tip.classList.add('hidden');
     }
 
+    if (isGraphStudioMounted()) return;
     if (!dragState) return;
     const dx = e.clientX - dragState.startX;
     const dy = e.clientY - dragState.startY;
@@ -12137,6 +12648,7 @@
   });
 
   document.addEventListener('pointerup', () => {
+    if (isGraphStudioMounted()) return;
     cancelHoldPinTimer();
     const svg = document.getElementById('obs-svg');
     if (svg) svg.classList.remove('is-panning');
@@ -12148,6 +12660,7 @@
   });
 
   document.addEventListener('pointercancel', () => {
+    if (isGraphStudioMounted()) return;
     cancelHoldPinTimer();
     const svg = document.getElementById('obs-svg');
     if (svg) svg.classList.remove('is-panning');
@@ -12155,6 +12668,7 @@
   });
 
   document.addEventListener('mouseover', (e) => {
+    if (isGraphStudioMounted()) return;
     if (state.specialView !== 'obsidian-graph') return;
     const nEl = e.target.closest('[data-obs-node]');
     if (nEl) applyObsidianHoverFocus(nEl.getAttribute('data-obs-node'));
@@ -12164,6 +12678,7 @@
   });
 
   document.addEventListener('dblclick', (e) => {
+    if (isGraphStudioMounted()) return;
     if (state.specialView !== 'obsidian-graph') return;
     const nEl = e.target.closest('[data-obs-node]');
     if (nEl && !e.target.closest('[data-toggle-subtask]') && !e.target.closest('[data-obs-toggle-task-subs]')) {
@@ -12486,6 +13001,8 @@
           const devLoc = findFirstBranchByType('dev-board');
           if (devLoc) state.activeBranchId = devLoc.branch.id;
         }
+      } else if (dest === 'boards-hub') {
+        state.specialView = 'boards-hub';
       } else if (dest === 'chat') {
         state.specialView = 'chat-hub';
       } else if (dest === 'obsidian') {
@@ -12555,6 +13072,16 @@
       return;
     }
 
+    // Secondary Sidebar Segmented 2-Tab Bar (Пространства | Навигация)
+    const sidebarTabBtn = target.closest('[data-sidebar-tab]');
+    if (sidebarTabBtn) {
+      const nextTab = sidebarTabBtn.dataset.sidebarTab === 'nav' ? 'nav' : 'spaces';
+      state.sidebarTab = nextTab;
+      saveSidebarTabPreference(nextTab);
+      renderSidebar();
+      return;
+    }
+
     // ClickUp 4.0 Global Navigation Rail & Topbar Quick-Action Hooks
     const railActBtn = target.closest('[data-rail-action]');
     if (railActBtn) {
@@ -12579,14 +13106,18 @@
         return;
       }
       if (act === 'spaces') {
-        if (window.innerWidth >= 1024 && state.desktopSidebarHidden) {
-          state.desktopSidebarHidden = false;
-          saveSidebarCollapsedPreference(false);
-        } else if (window.innerWidth < 1024) {
-          state.mobileNavOpen = true;
-        }
-        if (state.specialView !== null) {
-          state.specialView = null;
+        state.sidebarTab = 'spaces';
+        saveSidebarTabPreference('spaces');
+        state.specialView = null;
+        state.openPopover = null;
+        state.openMenuBarId = null;
+        const curLoc = findBranchLocation(state.activeBranchId);
+        if (curLoc && curLoc.branch && curLoc.branch.type === 'chat') {
+          const boardLoc = findFirstBranchByType('dev-board') || findFirstBranchByType('kb') || findFirstBranchByType('ai-board');
+          if (boardLoc && boardLoc.branch) {
+            state.activeBranchId = boardLoc.branch.id;
+            if (boardLoc.space) state.expandedSpaceId = boardLoc.space.id;
+          }
         }
         renderAll();
         return;
@@ -12619,129 +13150,131 @@
       return;
     }
 
-    // Obsidian Controls (Mode / Pin / Isolate / Subtasks / Sections / Theme / Layer / Zoom / Node Select)
-    const obsPinToggle = target.closest('[data-obs-pin-toggle]');
-    if (obsPinToggle) {
-      e.stopPropagation();
-      togglePinObsidianNode(obsPinToggle.dataset.obsPinToggle);
-      return;
-    }
-    if (target.closest('#obs-unpin-btn')) {
-      unpinObsidianNode();
-      return;
-    }
-    if (target.closest('#obs-toggle-isolate-btn')) {
-      state.obsIsolatePinned = !state.obsIsolatePinned;
-      syncObsidianSelectionUi();
-      return;
-    }
-    if (target.closest('#obs-toggle-subtasks-btn')) {
-      state.obsShowSubtasks = !state.obsShowSubtasks;
-      renderObsidianGraphView(document.getElementById('canvas-content'));
-      return;
-    }
-    const obsSecToggle = target.closest('[data-obs-toggle-section]');
-    if (obsSecToggle) {
-      const sec = obsSecToggle.dataset.obsToggleSection;
-      if (state.obsCollapsedSections.has(sec)) state.obsCollapsedSections.delete(sec);
-      else state.obsCollapsedSections.add(sec);
-      renderObsidianGraphView(document.getElementById('canvas-content'));
-      return;
-    }
-    const obsTaskSubToggle = target.closest('[data-obs-toggle-task-subs]');
-    if (obsTaskSubToggle) {
-      e.stopPropagation();
-      const tid = obsTaskSubToggle.dataset.obsToggleTaskSubs;
-      if (state.obsExpandedTasks.has(tid)) state.obsExpandedTasks.delete(tid);
-      else state.obsExpandedTasks.add(tid);
-      renderObsidianGraphView(document.getElementById('canvas-content'));
-      return;
-    }
-    const obsModeBtn = target.closest('[data-obs-mode]');
-    if (obsModeBtn) {
-      const prevMode = state.obsMode;
-      const nextMode = obsModeBtn.dataset.obsMode;
-      state.obsMode = nextMode;
-      if (nextMode === 'focus') {
-        const targetId = state.obsPinnedNodeId || state.obsSelectedNodeId || (currentObsGraphCache && currentObsGraphCache.nodes[0] && currentObsGraphCache.nodes[0].id);
-        if (targetId) {
-          state.obsPinnedNodeId = targetId;
-          state.obsSelectedNodeId = targetId;
-          state.obsIsolatePinned = true;
-        }
-      } else {
-        state.obsIsolatePinned = false;
+    // Obsidian Controls (Legacy fallback — bypassed completely when Graph Studio is mounted)
+    if (!isGraphStudioMounted()) {
+      const obsPinToggle = target.closest('[data-obs-pin-toggle]');
+      if (obsPinToggle) {
+        e.stopPropagation();
+        togglePinObsidianNode(obsPinToggle.dataset.obsPinToggle);
+        return;
       }
-      if (prevMode === 'tree' || nextMode === 'tree') renderObsidianGraphView(document.getElementById('canvas-content'));
-      else syncObsidianSelectionUi();
-      return;
-    }
-    const obsThemeBtn = target.closest('[data-obs-theme]');
-    if (obsThemeBtn) {
-      state.obsDarkCanvas = obsThemeBtn.dataset.obsTheme === 'dark';
-      syncObsidianSelectionUi();
-      return;
-    }
-    const obsLayerBtn = target.closest('[data-obs-layer]');
-    if (obsLayerBtn) {
-      state.obsLayer = obsLayerBtn.dataset.obsLayer;
-      renderObsidianGraphView(document.getElementById('canvas-content'));
-      return;
-    }
-    const obsZoomBtn = target.closest('[data-obs-zoom]');
-    if (obsZoomBtn) {
-      const z = obsZoomBtn.dataset.obsZoom;
-      if (z === 'in') state.obsZoom = Math.min(1.8, +(state.obsZoom + 0.15).toFixed(2));
-      else if (z === 'out') state.obsZoom = Math.max(0.55, +(state.obsZoom - 0.15).toFixed(2));
-      else { state.obsZoom = 1; state.obsPanX = 0; state.obsPanY = 0; }
-      syncObsidianSelectionUi();
-      return;
-    }
-    if (target.closest('#obs-mobile-tree-btn') || target.closest('[data-obs-mobile-tree]')) {
-      state.mobileObsTreeOpen = !state.mobileObsTreeOpen;
-      if (state.mobileObsTreeOpen && window.innerWidth <= 900) state.obsInspectorOpen = false;
-      syncObsidianSelectionUi();
-      return;
-    }
-    if (target.closest('#obs-mobile-tree-close-btn')) {
-      state.mobileObsTreeOpen = false;
-      syncObsidianSelectionUi();
-      return;
-    }
-    if (target.closest('#close-obs-inspector-btn')) {
-      state.obsInspectorOpen = false;
-      syncObsidianSelectionUi();
-      return;
-    }
-    if (target.closest('#toggle-obs-inspector-btn')) {
-      state.obsInspectorOpen = !state.obsInspectorOpen;
-      if (state.obsInspectorOpen && window.innerWidth <= 900) state.mobileObsTreeOpen = false;
-      syncObsidianSelectionUi();
-      return;
-    }
-    if (target.id === 'obs-svg' && state.specialView === 'obsidian-graph' && !(dragState && dragState.moved)) {
-      if (state.obsPinnedNodeId || state.obsPinnedEdge) {
+      if (target.closest('#obs-unpin-btn')) {
         unpinObsidianNode();
+        return;
       }
-      return;
-    }
-    const obsEdgeEl = target.closest('.obs-edge');
-    if (obsEdgeEl && state.specialView === 'obsidian-graph') {
-      pinObsidianEdge(obsEdgeEl.getAttribute('data-edge-src'), obsEdgeEl.getAttribute('data-edge-dst'), obsEdgeEl.getAttribute('data-edge-label'));
-      return;
-    }
-    const obsNodeEl = target.closest('[data-obs-node]');
-    if (obsNodeEl && !target.closest('[data-toggle-subtask]') && !target.closest('[data-obs-toggle-task-subs]') && !(dragState && (dragState.moved || dragState.holdPinned))) {
-      const clickedId = obsNodeEl.getAttribute('data-obs-node');
-      state.obsSelectedNodeId = clickedId;
-      state.obsPinnedNodeId = clickedId;
-      state.obsPinnedEdge = null;
-      state.obsHoveredNodeId = null;
-      if (obsNodeEl.closest('.obs-tree-pane') && window.innerWidth <= 900) {
+      if (target.closest('#obs-toggle-isolate-btn')) {
+        state.obsIsolatePinned = !state.obsIsolatePinned;
+        syncObsidianSelectionUi();
+        return;
+      }
+      if (target.closest('#obs-toggle-subtasks-btn')) {
+        state.obsShowSubtasks = !state.obsShowSubtasks;
+        renderObsidianGraphView(document.getElementById('canvas-content'));
+        return;
+      }
+      const obsSecToggle = target.closest('[data-obs-toggle-section]');
+      if (obsSecToggle) {
+        const sec = obsSecToggle.dataset.obsToggleSection;
+        if (state.obsCollapsedSections.has(sec)) state.obsCollapsedSections.delete(sec);
+        else state.obsCollapsedSections.add(sec);
+        renderObsidianGraphView(document.getElementById('canvas-content'));
+        return;
+      }
+      const obsTaskSubToggle = target.closest('[data-obs-toggle-task-subs]');
+      if (obsTaskSubToggle) {
+        e.stopPropagation();
+        const tid = obsTaskSubToggle.dataset.obsToggleTaskSubs;
+        if (state.obsExpandedTasks.has(tid)) state.obsExpandedTasks.delete(tid);
+        else state.obsExpandedTasks.add(tid);
+        renderObsidianGraphView(document.getElementById('canvas-content'));
+        return;
+      }
+      const obsModeBtn = target.closest('[data-obs-mode]');
+      if (obsModeBtn) {
+        const prevMode = state.obsMode;
+        const nextMode = obsModeBtn.dataset.obsMode;
+        state.obsMode = nextMode;
+        if (nextMode === 'focus') {
+          const targetId = state.obsPinnedNodeId || state.obsSelectedNodeId || (currentObsGraphCache && currentObsGraphCache.nodes[0] && currentObsGraphCache.nodes[0].id);
+          if (targetId) {
+            state.obsPinnedNodeId = targetId;
+            state.obsSelectedNodeId = targetId;
+            state.obsIsolatePinned = true;
+          }
+        } else {
+          state.obsIsolatePinned = false;
+        }
+        if (prevMode === 'tree' || nextMode === 'tree') renderObsidianGraphView(document.getElementById('canvas-content'));
+        else syncObsidianSelectionUi();
+        return;
+      }
+      const obsThemeBtn = target.closest('[data-obs-theme]');
+      if (obsThemeBtn) {
+        state.obsDarkCanvas = obsThemeBtn.dataset.obsTheme === 'dark';
+        syncObsidianSelectionUi();
+        return;
+      }
+      const obsLayerBtn = target.closest('[data-obs-layer]');
+      if (obsLayerBtn) {
+        state.obsLayer = obsLayerBtn.dataset.obsLayer;
+        renderObsidianGraphView(document.getElementById('canvas-content'));
+        return;
+      }
+      const obsZoomBtn = target.closest('[data-obs-zoom]');
+      if (obsZoomBtn) {
+        const z = obsZoomBtn.dataset.obsZoom;
+        if (z === 'in') state.obsZoom = Math.min(1.8, +(state.obsZoom + 0.15).toFixed(2));
+        else if (z === 'out') state.obsZoom = Math.max(0.55, +(state.obsZoom - 0.15).toFixed(2));
+        else { state.obsZoom = 1; state.obsPanX = 0; state.obsPanY = 0; }
+        syncObsidianSelectionUi();
+        return;
+      }
+      if (target.closest('#obs-mobile-tree-btn') || target.closest('[data-obs-mobile-tree]')) {
+        state.mobileObsTreeOpen = !state.mobileObsTreeOpen;
+        if (state.mobileObsTreeOpen && window.innerWidth <= 900) state.obsInspectorOpen = false;
+        syncObsidianSelectionUi();
+        return;
+      }
+      if (target.closest('#obs-mobile-tree-close-btn')) {
         state.mobileObsTreeOpen = false;
+        syncObsidianSelectionUi();
+        return;
       }
-      syncObsidianSelectionUi();
-      return;
+      if (target.closest('#close-obs-inspector-btn')) {
+        state.obsInspectorOpen = false;
+        syncObsidianSelectionUi();
+        return;
+      }
+      if (target.closest('#toggle-obs-inspector-btn')) {
+        state.obsInspectorOpen = !state.obsInspectorOpen;
+        if (state.obsInspectorOpen && window.innerWidth <= 900) state.mobileObsTreeOpen = false;
+        syncObsidianSelectionUi();
+        return;
+      }
+      if (target.id === 'obs-svg' && state.specialView === 'obsidian-graph' && !(dragState && dragState.moved)) {
+        if (state.obsPinnedNodeId || state.obsPinnedEdge) {
+          unpinObsidianNode();
+        }
+        return;
+      }
+      const obsEdgeEl = target.closest('.obs-edge');
+      if (obsEdgeEl && state.specialView === 'obsidian-graph') {
+        pinObsidianEdge(obsEdgeEl.getAttribute('data-edge-src'), obsEdgeEl.getAttribute('data-edge-dst'), obsEdgeEl.getAttribute('data-edge-label'));
+        return;
+      }
+      const obsNodeEl = target.closest('[data-obs-node]');
+      if (obsNodeEl && !target.closest('[data-toggle-subtask]') && !target.closest('[data-obs-toggle-task-subs]') && !(dragState && (dragState.moved || dragState.holdPinned))) {
+        const clickedId = obsNodeEl.getAttribute('data-obs-node');
+        state.obsSelectedNodeId = clickedId;
+        state.obsPinnedNodeId = clickedId;
+        state.obsPinnedEdge = null;
+        state.obsHoveredNodeId = null;
+        if (obsNodeEl.closest('.obs-tree-pane') && window.innerWidth <= 900) {
+          state.mobileObsTreeOpen = false;
+        }
+        syncObsidianSelectionUi();
+        return;
+      }
     }
 
     // Discord-style Split Sidebar User Footer (Left Popout + Right Settings Gear)
@@ -13617,6 +14150,31 @@
       return;
     }
 
+    // Chat Hub Mode Switcher (Личные | Серверы), New DM Picker & Quick Call
+    const chatModeBtn = target.closest('[data-chat-hub-mode]');
+    if (chatModeBtn) {
+      setChatHubMode(chatModeBtn.dataset.chatHubMode);
+      return;
+    }
+    if (target.closest('#ch-new-dm-btn')) {
+      state.dmNewPickerOpen = !state.dmNewPickerOpen;
+      renderMainCanvas();
+      return;
+    }
+    if (target.closest('#ch-new-dm-close-btn')) {
+      state.dmNewPickerOpen = false;
+      renderMainCanvas();
+      return;
+    }
+    const dmCallBtn = target.closest('[data-dm-quick-call]');
+    if (dmCallBtn) {
+      const peer = getUser(dmCallBtn.dataset.dmQuickCall);
+      if (peer) {
+        showToast(`Вызов ${peer.name} (@${peer.username || 'user'}) — аудиозвонок 1-на-1`, 'info');
+      }
+      return;
+    }
+
     // Chat & Voice Hub Controls
     if (target.closest('#create-channel-btn') || target.closest('#create-channel-btn-top')) {
       openChannelModal(null, 'text');
@@ -13632,6 +14190,17 @@
     if (editChBtn) {
       e.stopPropagation();
       openChannelModal(editChBtn.dataset.editChannel);
+      return;
+    }
+    if (target.closest('#boards-hub-call-stage-btn')) {
+      openCallStage('stage');
+      return;
+    }
+    const joinVoiceBoardEl = target.closest('[data-join-voice-board]');
+    if (joinVoiceBoardEl && !target.closest('[data-stop-card-click]')) {
+      const chId = joinVoiceBoardEl.dataset.joinVoiceBoard;
+      if (chId) joinVoiceChannel(chId);
+      openCallStage('board');
       return;
     }
     const joinVoiceEl = target.closest('[data-join-voice]');
@@ -13657,9 +14226,28 @@
       return;
     }
     if (target.closest('#voice-screen-btn')) {
+      const srv = getActiveServer();
+      const connectedVoiceCh = getAllServerChannels(srv).find((c) => c.kind === 'voice' && c.id === state.activeVoiceChannelId) || null;
+      if (window.LaconioCallStage) {
+        const csState = typeof window.LaconioCallStage.getState === 'function' ? window.LaconioCallStage.getState() : null;
+        if (csState && csState.streaming && typeof window.LaconioCallStage.openStage === 'function') {
+          window.LaconioCallStage.openStage({ channel: connectedVoiceCh, ctx: buildLaconioContext(), initialTab: 'stage' });
+        } else if (typeof window.LaconioCallStage.openGoLiveModal === 'function') {
+          window.LaconioCallStage.openGoLiveModal({ channel: connectedVoiceCh, ctx: buildLaconioContext() });
+        }
+        return;
+      }
       state.voiceScreenShare = !state.voiceScreenShare;
       showToast(state.voiceScreenShare ? 'Трансляция экрана запущена' : 'Трансляция экрана остановлена', 'info');
       renderMainCanvas();
+      return;
+    }
+    if (target.closest('#voice-stage-open-btn')) {
+      openCallStage('stage');
+      return;
+    }
+    if (target.closest('#voice-board-open-btn')) {
+      openCallStage('board');
       return;
     }
     if (target.closest('#voice-ai-summary-btn')) {
@@ -14031,6 +14619,7 @@
     if (e.target && e.target.closest && e.target.closest('#laconio-auth-gate')) return;
     // Subtask Checkbox Toggle (works live in Obsidian Tree, Inspector, AND Task Detail Modal!)
     if (e.target.matches('[data-toggle-subtask]')) {
+      if (isGraphStudioMounted() && e.target.closest('.obs-workspace')) return;
       const srv = getActiveServer();
       const t = (srv.devTasks || []).find((x) => x.id === e.target.dataset.parentTask);
       const st = t && (t.subtasks || []).find((s) => s.id === e.target.dataset.toggleSubtask);
@@ -14348,7 +14937,13 @@
       if (prevBar) prevBar.textContent = (state.modal.draftLetter || 'С').toUpperCase();
       return;
     }
-    if (e.target.id === 'obs-search-input') {
+    if (e.target.id === 'ch-dm-search-input') {
+      state.chatDmSearch = e.target.value;
+      const wrap = document.getElementById('ch-dm-list-wrap');
+      if (wrap) wrap.innerHTML = renderDmSidebarListHtml();
+      return;
+    }
+    if (e.target.id === 'obs-search-input' && !isGraphStudioMounted()) {
       state.obsSearch = e.target.value;
       const pos = e.target.selectionStart;
       renderObsidianGraphView(document.getElementById('canvas-content'));
@@ -15178,7 +15773,7 @@
       e.preventDefault();
       const inp = e.target.querySelector('input');
       if (inp && inp.value.trim()) {
-        if (e.target.id === 'main-chat-form' && state.specialView === 'chat-hub' && state.activeDmUserId) {
+        if (e.target.id === 'main-chat-form' && state.chatHubMode === 'dms' && state.activeDmUserId) {
           addDirectMessage(state.activeDmUserId, inp.value);
         } else {
           addTeamChatMessage(inp.value, e.target.id === 'panel-chat-form');
@@ -15428,7 +16023,7 @@
       else if (state.modal) closeModal();
       else if (state.openPopover) { state.openPopover = null; renderAll(); }
       else if (state.mobileNavOpen || state.mobileSearchOpen) { state.mobileNavOpen = false; state.mobileSearchOpen = false; renderTopbar(); }
-      else if (state.specialView === 'obsidian-graph' && (state.obsPinnedNodeId || state.obsPinnedEdge)) unpinObsidianNode();
+      else if (state.specialView === 'obsidian-graph' && !isGraphStudioMounted() && (state.obsPinnedNodeId || state.obsPinnedEdge)) unpinObsidianNode();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !state.appWindowMode) {
@@ -15735,6 +16330,122 @@
     hydrateAsyncAssetsAndIdentity();
   }
 
+  function getConnectedVoiceChannel() {
+    const srv = getActiveServer();
+    if (!srv) return null;
+    const allCh = getAllServerChannels(srv);
+    if (state.activeVoiceChannelId) {
+      const found = allCh.find((c) => c.kind === 'voice' && c.id === state.activeVoiceChannelId);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function openCallStage(initialTab) {
+    const srv = getActiveServer();
+    let connectedVoiceCh = getConnectedVoiceChannel();
+    if (!connectedVoiceCh && srv) {
+      const voiceList = getAllServerChannels(srv).filter((c) => c.kind === 'voice' && getChannelAccess(c, state.activeRoleId) !== 'none');
+      const preferred = voiceList.find((c) => (c.activeVoiceUserIds || []).length > 0) || voiceList[0] || null;
+      if (preferred) {
+        joinVoiceChannel(preferred.id);
+        connectedVoiceCh = getConnectedVoiceChannel() || preferred;
+      }
+    }
+    if (!window.LaconioCallStage) {
+      showToast('Модуль сцены звонка ещё не загружен', 'warning');
+      return false;
+    }
+    const tab = initialTab || 'stage';
+    const payload = { channel: connectedVoiceCh, ctx: buildLaconioContext(), initialTab: tab };
+    if (tab === 'board' && typeof window.LaconioCallStage.openCallBoard === 'function') {
+      window.LaconioCallStage.openCallBoard(payload);
+    } else if (tab === 'golive' && typeof window.LaconioCallStage.openGoLiveModal === 'function') {
+      window.LaconioCallStage.openGoLiveModal(payload);
+    } else if (typeof window.LaconioCallStage.openStage === 'function') {
+      window.LaconioCallStage.openStage(payload);
+    }
+    return true;
+  }
+
+  function postBoardSnapshotToChat(dataUrl, caption) {
+    if (!dataUrl || typeof dataUrl !== 'string') {
+      showToast('Не удалось получить изображение снимка доски', 'warning');
+      return false;
+    }
+    const srv = getActiveServer();
+    if (!srv) return false;
+    const allCh = getAllServerChannels(srv);
+    let targetCh =
+      (state.activeChannelId ? allCh.find((c) => c.id === state.activeChannelId) : null) ||
+      getConnectedVoiceChannel() ||
+      allCh.find((c) => c.kind === 'text' && getChannelAccess(c, state.activeRoleId) !== 'none') ||
+      allCh[0] ||
+      null;
+    if (!targetCh) {
+      showToast('Нет доступного канала для отправки снимка', 'warning');
+      return false;
+    }
+    const curUser = getCurrentSimUser();
+    const label = String(caption || 'Снимок доски «Связи и Доски»').trim();
+    targetCh.messages = targetCh.messages || [];
+    targetCh.messages.push({
+      id: `snap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      authorId: curUser ? curUser.id : 'u-alexey',
+      time: 'Только что',
+      isoTimestamp: new Date().toISOString(),
+      text: `🖼 **${label}**`,
+      imageDataUrl: dataUrl,
+      imageCaption: label
+    });
+    try {
+      saveAccountWorkspaceSnapshot();
+    } catch (_) {}
+    renderRightPanel();
+    if (state.specialView === 'chat-hub') {
+      renderMainCanvas();
+    }
+    showToast(`Снимок отправлен в ${targetCh.kind === 'voice' ? '' : '#'}${targetCh.name}`, 'success');
+    return true;
+  }
+
+  function refreshVoiceBarIfVisible() {
+    const curLoc = findBranchLocation(state.activeBranchId);
+    const onChat =
+      state.specialView === 'chat-hub' ||
+      (!state.specialView && curLoc && curLoc.branch && curLoc.branch.type === 'chat');
+    if (onChat) renderMainCanvas();
+  }
+
+  const callControls = {
+    toggleMute: () => {
+      state.voiceMuted = !state.voiceMuted;
+      if (!state.voiceMuted && state.voiceDeafened) state.voiceDeafened = false;
+      refreshVoiceBarIfVisible();
+      return { voiceMuted: state.voiceMuted, voiceDeafened: state.voiceDeafened };
+    },
+    toggleDeafen: () => {
+      state.voiceDeafened = !state.voiceDeafened;
+      if (state.voiceDeafened) state.voiceMuted = true;
+      refreshVoiceBarIfVisible();
+      return { voiceMuted: state.voiceMuted, voiceDeafened: state.voiceDeafened };
+    },
+    leaveVoice: () => {
+      leaveVoiceChannel();
+    },
+    setScreenShareActive: (active) => {
+      state.voiceScreenShare = !!active;
+      refreshVoiceBarIfVisible();
+    },
+    getVoiceState: () => ({
+      activeVoiceChannelId: state.activeVoiceChannelId,
+      voiceMuted: state.voiceMuted,
+      voiceDeafened: state.voiceDeafened,
+      voiceScreenShare: state.voiceScreenShare,
+      voiceSeconds: state.voiceSeconds
+    })
+  };
+
   // Public Contract Bridge for Auth Popout, Quick Task Creator & Test Modules (v0.19.0)
   window.LaconioApp = {
     getContext: buildLaconioContext,
@@ -15748,6 +16459,9 @@
     openModuleWindow,
     closeModuleWindow,
     refreshBadges,
+    callControls,
+    postBoardSnapshotToChat,
+    openCallStage,
     saveWorkspaceSnapshot: () => saveAccountWorkspaceSnapshot(),
     renderAll,
     showToast,

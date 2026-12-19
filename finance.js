@@ -3253,9 +3253,85 @@
     S.exportMenuOpen = false;
   }
 
+  function getSummary() {
+    const txs = Array.isArray(S.transactions) && S.transactions.length ? S.transactions : loadTransactions();
+    const currencyCode = S.currency && CURRENCIES[S.currency] ? S.currency : 'RUB';
+    const cur = CURRENCIES[currencyCode] || CURRENCIES.RUB;
+    const conv = (rubVal) => {
+      const n = Number(rubVal || 0) * cur.rate;
+      return cur.decimals > 0 ? Number(n.toFixed(cur.decimals)) : Math.round(n);
+    };
+
+    let revenueRub = 0;
+    let expensesRub = 0;
+    let pendingCount = 0;
+    const monthBuckets = {};
+    const catTotals = {};
+
+    txs.forEach((tx) => {
+      if (!tx) return;
+      const amt = Number(tx.amount || 0);
+      if (tx.status === 'pending') pendingCount += 1;
+      const ym = String(tx.date || '').slice(0, 7) || formatIsoDate(new Date()).slice(0, 7);
+      if (!monthBuckets[ym]) monthBuckets[ym] = { ym, income: 0, expense: 0 };
+
+      if (tx.type === 'income') {
+        if (tx.status === 'completed') {
+          revenueRub += amt;
+          monthBuckets[ym].income += amt;
+          const catId = tx.category || 'subscriptions';
+          catTotals[catId] = (catTotals[catId] || 0) + amt;
+        }
+      } else if (tx.type === 'expense') {
+        if (tx.status !== 'refunded') {
+          expensesRub += amt;
+          monthBuckets[ym].expense += amt;
+        }
+      }
+    });
+
+    const netProfitRub = revenueRub - expensesRub;
+    const monthlySeries = Object.keys(monthBuckets)
+      .sort()
+      .slice(-6)
+      .map((ym) => {
+        const parts = ym.split('-').map(Number);
+        const mLabel = RU_MONTHS_SHORT[(parts[1] || 1) - 1] || ym;
+        return {
+          label: mLabel.charAt(0).toUpperCase() + mLabel.slice(1),
+          ym,
+          income: conv(monthBuckets[ym].income),
+          expense: conv(monthBuckets[ym].expense)
+        };
+      });
+
+    const categories = INCOME_CATEGORIES.map((c) => ({
+      id: c.id,
+      label: c.label,
+      value: conv(catTotals[c.id] || 0),
+      color: c.color
+    }))
+      .filter((c) => c.value > 0)
+      .sort((a, b) => b.value - a.value);
+
+    return {
+      currency: cur.code,
+      currencySymbol: cur.symbol,
+      revenue: conv(revenueRub),
+      expenses: conv(expensesRub),
+      netProfit: conv(netProfitRub),
+      balance: conv(netProfitRub),
+      pendingCount,
+      monthlySeries,
+      categories,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
   window.LaconioFinance = {
     render,
     canAccess,
+    getSummary,
     destroy
   };
 })();
