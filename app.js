@@ -1577,13 +1577,19 @@
     theme: loadThemePreference(),
     activeRoleId: 'owner',
     activeUserId: null, // Optional specific simulated user override (e.g. newly registered user)
-    specialView: 'home', // 'home' | null | 'server-analytics' | 'obsidian-graph' | 'chat-hub'
+    specialView: 'home', // 'home' | null | 'server-analytics' | 'obsidian-graph' | 'chat-hub' | 'tickets-hub' | 'finance-hub'
     activeBranchId: 'b-dev-board',
     expandedSpaceId: 'dev',
     collapsedFolders: new Set(),
     collapsedListGroups: new Set(),
     expandedListTaskIds: new Set(),
     showLockedItems: true,
+
+    // App Window State & Floating Test Module Windows (v0.19.0)
+    appWindowMode: null, // null | 'minimized' | 'closed' | 'exited'
+    moduleWindow: null, // null | { id: 'tickets-hub' | 'finance-hub', minimized: boolean }
+    _mountedCanvasModule: null,
+    _mountedWindowModule: null,
 
     // Popovers, Desktop Menu Bar, Navigation History & Quick Switcher
     openPopover: null,
@@ -2120,6 +2126,10 @@
       languages: `<svg ${base}><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`,
       'user-plus': `<svg ${base}><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>`,
       send: `<svg ${base}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
+      ticket: `<svg ${base}><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>`,
+      wallet: `<svg ${base}><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>`,
+      'external-link': `<svg ${base}><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`,
+      maximize: `<svg ${base}><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
     return map[name] || map.folder;
@@ -3555,6 +3565,14 @@
       key += `analytics`;
       label = t('nav.serverStatus');
       sub = srv.shortName;
+    } else if (state.specialView === 'tickets-hub') {
+      key += `tickets-hub`;
+      label = t('nav.ticketsHubTitle');
+      sub = srv.shortName;
+    } else if (state.specialView === 'finance-hub') {
+      key += `finance-hub`;
+      label = t('nav.financeHub');
+      sub = srv.shortName;
     } else if (loc && loc.branch && (loc.branch.type === 'kb' || loc.branch.type === 'kb-view')) {
       key += `kb|${loc.branch.id}|${curArt ? curArt.id : ''}`;
       label = curArt ? curArt.title.split('—')[0].trim() : tr(loc.branch.name);
@@ -3634,7 +3652,7 @@
   }
 
   function buildMenubarDropdownItems(menuId) {
-    const lang = typeof getEffectiveLanguage === 'function' ? getEffectiveLanguage() : 'ru';
+    const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
     const isEn = lang === 'en';
     const isUk = lang === 'uk';
     const L = (ru, uk, en) => (isEn ? en : isUk ? uk : ru);
@@ -3647,7 +3665,7 @@
     const onStandardBranch = !state.specialView && loc && loc.branch && loc.branch.type !== 'kb-view' && loc.branch.type !== 'chat';
 
     if (menuId === 'file') {
-      const fileItems = [
+      return [
         { type: 'section', label: L('Создание', 'Створення', 'Create') },
         { action: 'new-task', icon: 'plus', tone: 'purple', label: L('Создать задачу', 'Створити завдання', 'New Task'), kbd: 'Alt+N' },
         { action: 'new-space', icon: 'layers', tone: 'indigo', label: L('Создать пространство', 'Створити простір', 'New Space') },
@@ -3659,26 +3677,10 @@
         { type: 'sep' },
         { action: 'export-snapshot', icon: 'database', tone: 'amber', label: L('Экспорт профиля и данных (.json)', 'Експорт профілю та даних (.json)', 'Export Profile & Snapshot (.json)') },
         { action: 'import-snapshot', icon: 'folder', tone: 'emerald', label: L('Импорт профиля и данных (.json)', 'Імпорт профілю та даних (.json)', 'Import Profile & Snapshot (.json)') },
-        { action: 'reload-app', icon: 'refresh', tone: 'slate', label: L('Перезагрузить приложение', 'Перезавантажити застосунок', 'Reload Workspace'), kbd: 'Ctrl+R' }
+        { action: 'reload-app', icon: 'refresh', tone: 'slate', label: L('Перезагрузить приложение', 'Перезавантажити застосунок', 'Reload Workspace'), kbd: 'Ctrl+R' },
+        { type: 'sep' },
+        { action: 'app-exit', icon: 'log-out', tone: 'rose', label: t('menu.exit') }
       ];
-      if (window.LaconioAuth) {
-        fileItems.push({ type: 'sep' });
-        if (window.LaconioAuthUI && typeof window.LaconioAuthUI.openGate === 'function') {
-          fileItems.push({
-            action: 'auth-add-account',
-            icon: 'users',
-            tone: 'amber',
-            label: t('auth.addAccount')
-          });
-        }
-        fileItems.push({
-          action: 'auth-sign-out',
-          icon: 'log-out',
-          tone: 'rose',
-          label: t('auth.menuSignOut')
-        });
-      }
-      return fileItems;
     }
 
     if (menuId === 'edit') {
@@ -3709,11 +3711,13 @@
         { action: 'open-special', val: 'obsidian-graph', checked: state.specialView === 'obsidian-graph', label: t('nav.obsidianGraph') },
         { action: 'open-special', val: 'chat-hub', checked: state.specialView === 'chat-hub', label: t('nav.chatHub') },
         { action: 'open-special', val: 'server-analytics', checked: state.specialView === 'server-analytics', label: t('nav.serverStatus') },
+        { action: 'open-special', val: 'tickets-hub', checked: state.specialView === 'tickets-hub', label: t('nav.ticketsHubTitle') },
+        { action: 'open-special', val: 'finance-hub', checked: state.specialView === 'finance-hub', label: t('nav.financeHub') },
         { type: 'sep' },
         { type: 'section', label: `${L('Масштаб', 'Масштаб', 'Scale')} · ${scalePct}%` },
+        { action: 'zoom-reset', icon: 'refresh', tone: 'slate', label: L('Сбросить масштаб (100%)', 'Скинути масштаб (100%)', 'Actual Size (100%)'), kbd: 'Ctrl+0' },
         { action: 'zoom-in', icon: 'plus', tone: 'slate', label: L('Увеличить масштаб', 'Збільшити масштаб', 'Zoom In'), kbd: 'Ctrl++', disabled: scalePct >= 120 },
         { action: 'zoom-out', icon: 'minus', tone: 'slate', label: L('Уменьшить масштаб', 'Зменшити масштаб', 'Zoom Out'), kbd: 'Ctrl+-', disabled: scalePct <= 85 },
-        { action: 'zoom-reset', icon: 'refresh', tone: 'slate', label: L('Сбросить масштаб (100%)', 'Скинути масштаб (100%)', 'Actual Size (100%)'), kbd: 'Ctrl+0' },
         { type: 'sep' },
         ...THEME_OPTIONS.map((opt) => ({
           action: 'set-theme',
@@ -3767,7 +3771,9 @@
       { action: 'toggle-fullscreen', checked: isFullscreen, label: L('Во весь экран', 'На весь екран', 'Full Screen'), kbd: 'F11' },
       { type: 'sep' },
       { action: 'close-overlays', icon: 'close', tone: 'slate', label: L('Закрыть меню и окна', 'Закрити меню та вікна', 'Close Popovers & Modals'), kbd: 'Esc' },
-      { action: 'open-settings', icon: 'cog', tone: 'purple', label: L('Настройки профиля и вида', 'Налаштування профілю і вигляду', 'Preferences...'), kbd: 'Ctrl+,' }
+      { type: 'sep' },
+      { action: 'window-minimize', icon: 'minus', tone: 'slate', label: t('menu.minimizeWindow') },
+      { action: 'window-close', icon: 'close', tone: 'rose', label: t('menu.closeWindow') }
     ];
   }
 
@@ -3782,18 +3788,19 @@
     if (action === 'quick-search') { openQuickSearch(true); return; }
     if (action === 'open-settings') { openProfileModal('profile'); return; }
     if (action === 'reload-app') { window.location.reload(); return; }
-    if (action === 'auth-add-account') {
-      if (window.LaconioAuthUI && typeof window.LaconioAuthUI.openGate === 'function') {
-        window.LaconioAuthUI.openGate({ mode: 'add-account' });
-      }
+    if (action === 'app-exit') {
       renderDesktopMenubar();
+      triggerAppExit();
       return;
     }
-    if (action === 'auth-sign-out') {
+    if (action === 'window-minimize') {
       renderDesktopMenubar();
-      if (window.LaconioAuth && typeof window.LaconioAuth.signOut === 'function') {
-        window.LaconioAuth.signOut({ reason: 'user-click' });
-      }
+      setAppWindowMode('minimized');
+      return;
+    }
+    if (action === 'window-close') {
+      renderDesktopMenubar();
+      triggerAppWindowClose();
       return;
     }
 
@@ -3865,8 +3872,7 @@
       return;
     }
     if (action === 'open-special') {
-      state.specialView = val;
-      renderAll();
+      openSpecialView(val);
       return;
     }
     if (action === 'zoom-in' || action === 'zoom-out' || action === 'zoom-reset') {
@@ -3921,12 +3927,410 @@
       closeUserHoverCard();
       closeContextMenu();
       closeModal();
+      if (state.moduleWindow) closeModuleWindow();
       state.openPopover = null;
       state.openMenuBarId = null;
       renderAll();
       return;
     }
     renderDesktopMenubar();
+  }
+
+  // =========================================================================
+  // App Window State Overlay (Minimize / Close Window / Exit App) &
+  // Test Module Panels Wiring + Standalone Floating Window (v0.19.0)
+  // =========================================================================
+
+  function getAppWindowStateRoot() {
+    let el = document.getElementById('app-window-state-root');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'app-window-state-root';
+      el.className = 'app-win-overlay hidden';
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function renderAppWindowState() {
+    const root = getAppWindowStateRoot();
+    const appEl = document.getElementById('app');
+    const mode = state.appWindowMode;
+    const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
+    const L = (ru, uk, en) => (lang === 'en' ? en : lang === 'uk' ? uk : ru);
+
+    if (appEl) {
+      appEl.classList.toggle('is-app-minimized', mode === 'minimized');
+      appEl.classList.toggle('is-app-hidden-frame', mode === 'closed' || mode === 'exited');
+    }
+
+    if (!mode) {
+      root.className = 'app-win-overlay hidden';
+      root.innerHTML = '';
+      return;
+    }
+
+    if (mode === 'minimized') {
+      root.className = 'app-win-overlay is-minimized';
+      root.innerHTML = `
+        <button type="button" class="app-win-restore-pill" data-app-win-restore="1" title="${esc(L('Развернуть окно (Esc)', 'Розгорнути вікно (Esc)', 'Restore window (Esc)'))}">
+          <span class="app-win-pill-mark" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 1022 1021" fill="none">
+              <path fill="#ff9900" d="M441.7,0H28.15C12.6,0,0,12.6,0,28.15v334.04c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15h-171.68c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15H79.3c-15.55,0-28.15,12.6-28.15,28.15v50.46c0,15.55,12.6,28.15,28.15,28.15h252.86c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h171.68c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15H28.15c-15.55,0-28.15,12.6-28.15,28.15v334.6c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15Z"/>
+              <path fill="#ff9900" d="M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15Z"/>
+            </svg>
+          </span>
+          <span class="app-win-pill-text">${esc(L('CRM Laconio — Развернуть окно', 'CRM Laconio — Розгорнути вікно', 'CRM Laconio — Restore Window'))}</span>
+          <span class="app-win-pill-icon">${iconSvg('maximize', 13)}</span>
+        </button>
+      `;
+      return;
+    }
+
+    const isExit = mode === 'exited';
+    const title = isExit
+      ? L('Вы вышли из приложения', 'Ви вийшли із застосунку', 'You have exited the app')
+      : L('Окно закрыто', 'Вікно закрито', 'Window Closed');
+    const desc = isExit
+      ? L('Вы вышли из приложения. Эту вкладку можно закрыть.', 'Ви вийшли із застосунку. Цю вкладку можна закрити.', 'You have exited the application. You can safely close this tab.')
+      : L('Сессия рабочего пространства сохранена. Эту вкладку браузера можно закрыть.', 'Сесію робочого простору збережено. Цю вкладку браузера можна закрити.', 'Your workspace session is saved. You can safely close this browser tab.');
+    const btnLabel = isExit
+      ? L('Войти снова / Вернуться', 'Увійти знову / Повернутися', 'Sign In Again / Return')
+      : L('Вернуться в CRM Laconio', 'Повернутися в CRM Laconio', 'Return to CRM Laconio');
+
+    root.className = 'app-win-overlay is-card-screen';
+    root.innerHTML = `
+      <div class="app-win-card" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="app-win-card-logo" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 1022 1021" fill="none">
+            <path fill="#ff9900" d="M441.7,0H28.15C12.6,0,0,12.6,0,28.15v334.04c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15h-171.68c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15H79.3c-15.55,0-28.15,12.6-28.15,28.15v50.46c0,15.55,12.6,28.15,28.15,28.15h252.86c15.55,0,28.15,12.6,28.15,28.15v290.67c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-113.85c0-15.55,12.6-28.15,28.15-28.15h171.68c15.55,0,28.15-12.6,28.15-28.15v-54.36c0-15.55-12.6-28.15-28.15-28.15H28.15c-15.55,0-28.15,12.6-28.15,28.15v334.6c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15Z"/>
+            <path fill="#ff9900" d="M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15Z"/>
+          </svg>
+        </div>
+        <h2 class="app-win-card-title">${esc(title)}</h2>
+        <p class="app-win-card-desc">${esc(desc)}</p>
+        <div class="app-win-card-actions">
+          <button type="button" class="btn btn-primary" data-app-win-restore="1">${esc(btnLabel)}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function setAppWindowMode(mode) {
+    state.appWindowMode = mode || null;
+    if (mode) {
+      state.openMenuBarId = null;
+      state.openPopover = null;
+      closeUserHoverCard();
+      closeContextMenu();
+    }
+    renderAppWindowState();
+  }
+
+  function tryCloseBrowserTab() {
+    try { window.open('', '_self'); } catch (_) {}
+    try { window.close(); } catch (_) {}
+  }
+
+  function triggerAppWindowClose() {
+    if (typeof saveAccountWorkspaceSnapshot === 'function') {
+      try { saveAccountWorkspaceSnapshot(); } catch (_) {}
+    }
+    tryCloseBrowserTab();
+    setAppWindowMode('closed');
+  }
+
+  function triggerAppExit() {
+    if (typeof saveAccountWorkspaceSnapshot === 'function') {
+      try { saveAccountWorkspaceSnapshot(); } catch (_) {}
+    }
+    tryCloseBrowserTab();
+    setAppWindowMode('exited');
+  }
+
+  function getTestModuleMeta(moduleId) {
+    if (moduleId === 'tickets-hub') {
+      return {
+        id: 'tickets-hub',
+        title: t('nav.ticketsHubTitle'),
+        shortTitle: t('nav.ticketsHub'),
+        icon: 'ticket',
+        color: '#3b82f6',
+        globalName: 'LaconioTickets'
+      };
+    }
+    if (moduleId === 'finance-hub') {
+      return {
+        id: 'finance-hub',
+        title: t('nav.financeHub'),
+        shortTitle: t('nav.financeHub'),
+        icon: 'wallet',
+        color: '#10b981',
+        globalName: 'LaconioFinance'
+      };
+    }
+    return null;
+  }
+
+  function getTicketsUnreadCountSafe() {
+    try {
+      if (window.LaconioTickets && typeof window.LaconioTickets.getUnreadCount === 'function') {
+        const n = Number(window.LaconioTickets.getUnreadCount());
+        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  function refreshBadges() {
+    const unread = getTicketsUnreadCountSafe();
+    const sidebarBadge = document.getElementById('sidebar-tickets-unread-badge');
+    if (sidebarBadge) {
+      sidebarBadge.textContent = String(unread);
+      sidebarBadge.classList.toggle('hidden', unread <= 0);
+      sidebarBadge.title = `${t('nav.ticketsHubTitle')}: ${unread}`;
+    }
+    document.querySelectorAll('[data-tickets-unread-badge]').forEach((el) => {
+      el.textContent = String(unread);
+      el.classList.toggle('hidden', unread <= 0);
+    });
+  }
+
+  function buildLaconioContext() {
+    const prefs = typeof getActiveUserPrefs === 'function' ? getActiveUserPrefs() : {};
+    const effectiveTheme = getEffectiveTheme(state.theme);
+    return {
+      state,
+      currentServer: getActiveServer(),
+      servers: state.servers || [],
+      roles: state.roles || [],
+      members: (state.users || []).filter((u) => !u.isAI),
+      users: state.users || [],
+      activeServerId: state.activeServerId,
+      activeBranchId: state.activeBranchId,
+      expandedSpaceId: state.expandedSpaceId,
+      currentUser: getCurrentSimUser(),
+      userProfile: state.userProfile,
+      activeRoleId: state.activeRoleId,
+      currentRoleId: state.activeRoleId,
+      theme: effectiveTheme || (prefs && prefs.theme) || 'dark',
+      hasRolePerm: (roleId, permId) => hasRolePerm(roleId, permId),
+      statusMeta: USER_STATUS_META,
+      statusColumns: STATUS_COLUMNS,
+      priorityLabels: PRIORITY_LABELS
+    };
+  }
+
+  function unmountExternalModuleSafe(moduleId) {
+    const meta = getTestModuleMeta(moduleId);
+    if (!meta) return;
+    const mod = window[meta.globalName];
+    if (mod && typeof mod.destroy === 'function') {
+      try { mod.destroy(); } catch (_) {}
+    }
+  }
+
+  function mountExternalModule(moduleId, container) {
+    if (!container) return false;
+    const meta = getTestModuleMeta(moduleId);
+    if (!meta) return false;
+    const mod = window[meta.globalName];
+    if (mod && typeof mod.render === 'function') {
+      try {
+        container.innerHTML = '';
+        mod.render(container, buildLaconioContext());
+        refreshBadges();
+        return true;
+      } catch (err) {
+        console.error(`[CRM Laconio] Error rendering ${meta.globalName}:`, err);
+        container.innerHTML = `
+          <div class="cu-module-fallback">
+            <div class="cu-module-fallback-icon">${iconSvg(meta.icon, 22)}</div>
+            <h3>${esc(meta.title)}</h3>
+            <p>Не удалось отобразить модуль <code>${esc(meta.globalName)}</code>. Проверьте консоль браузера.</p>
+            <button type="button" class="btn btn-sm btn-primary" data-retry-module="${esc(moduleId)}">Повторить</button>
+          </div>
+        `;
+        return false;
+      }
+    }
+    container.innerHTML = `
+      <div class="cu-module-fallback">
+        <div class="cu-module-fallback-icon">${iconSvg(meta.icon, 22)}</div>
+        <h3>${esc(meta.title)} <span class="cu-test-tag">TEST</span></h3>
+        <p>Модуль <code>${esc(meta.globalName)}</code> ещё не загружен или недоступен. Обновите страницу или нажмите «Повторить».</p>
+        <button type="button" class="btn btn-sm btn-primary" data-retry-module="${esc(moduleId)}">Повторить загрузку</button>
+      </div>
+    `;
+    return false;
+  }
+
+  function openSpecialView(viewId) {
+    if (!viewId) return;
+    if (state.moduleWindow && state.moduleWindow.id === viewId) {
+      closeModuleWindow({ skipCanvasRerender: true });
+    }
+    state.specialView = viewId;
+    state.openPopover = null;
+    state.openMenuBarId = null;
+    if (window.innerWidth < 1024) state.mobileNavOpen = false;
+    renderAll();
+  }
+
+  function getModuleWindowRoot() {
+    let el = document.getElementById('module-window-root');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'module-window-root';
+      el.className = 'mw-overlay hidden';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function renderModuleWindow() {
+    const root = getModuleWindowRoot();
+    const mw = state.moduleWindow;
+    if (!mw) {
+      if (state._mountedWindowModule) {
+        if (state._mountedCanvasModule !== state._mountedWindowModule) {
+          unmountExternalModuleSafe(state._mountedWindowModule);
+        }
+        state._mountedWindowModule = null;
+      }
+      root.className = 'mw-overlay hidden';
+      root.innerHTML = '';
+      return;
+    }
+
+    const meta = getTestModuleMeta(mw.id);
+    if (!meta) {
+      state.moduleWindow = null;
+      root.className = 'mw-overlay hidden';
+      root.innerHTML = '';
+      return;
+    }
+
+    const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
+    const L = (ru, uk, en) => (lang === 'en' ? en : lang === 'uk' ? uk : ru);
+    const srv = getActiveServer();
+
+    if (mw.minimized) {
+      if (state._mountedWindowModule) {
+        if (state._mountedCanvasModule !== state._mountedWindowModule) {
+          unmountExternalModuleSafe(state._mountedWindowModule);
+        }
+        state._mountedWindowModule = null;
+      }
+      root.className = 'mw-overlay is-minimized';
+      root.innerHTML = `
+        <div class="mw-minimized-pill" role="region" aria-label="${esc(meta.title)}">
+          <button type="button" class="mw-minimized-restore" data-mw-action="restore" title="${esc(L('Развернуть окно', 'Розгорнути вікно', 'Restore window'))}">
+            <span class="mw-title-ico" style="color:${esc(meta.color)}">${iconSvg(meta.icon, 14)}</span>
+            <span class="mw-minimized-name">${esc(meta.title)}</span>
+            <span class="cu-test-tag">TEST</span>
+          </button>
+          <button type="button" class="mw-ctrl-btn" data-mw-action="expand" title="${esc(L('Открыть в рабочей области', 'Відкрити в робочій області', 'Open in workspace canvas'))}">
+            ${iconSvg('maximize', 13)}
+          </button>
+          <button type="button" class="mw-ctrl-btn is-danger" data-mw-action="close" title="${esc(L('Закрыть окно', 'Закрити вікно', 'Close window'))}">
+            ${iconSvg('close', 13)}
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    if (state._mountedWindowModule && state._mountedWindowModule !== mw.id) {
+      if (state._mountedCanvasModule !== state._mountedWindowModule) {
+        unmountExternalModuleSafe(state._mountedWindowModule);
+      }
+      state._mountedWindowModule = null;
+    }
+
+    root.className = 'mw-overlay is-open';
+    root.innerHTML = `
+      <div class="mw-window" data-mw-id="${esc(mw.id)}">
+        <header class="mw-titlebar">
+          <div class="mw-titlebar-left">
+            <span class="mw-title-ico" style="background:${esc(meta.color)}1a;color:${esc(meta.color)}">${iconSvg(meta.icon, 14)}</span>
+            <strong class="mw-title-text">${esc(meta.title)}</strong>
+            <span class="cu-test-tag">TEST</span>
+            <span class="mw-server-pill">${esc(srv.shortName)}</span>
+          </div>
+          <div class="mw-titlebar-actions">
+            <button type="button" class="mw-ctrl-btn" data-mw-action="minimize" title="${esc(L('Свернуть', 'Згорнути', 'Minimize'))}" aria-label="${esc(L('Свернуть', 'Згорнути', 'Minimize'))}">
+              ${iconSvg('minus', 14)}
+            </button>
+            <button type="button" class="mw-ctrl-btn" data-mw-action="expand" title="${esc(L('Развернуть в рабочую область', 'Розгорнути в робочу область', 'Expand to main canvas'))}" aria-label="${esc(L('Развернуть в рабочую область', 'Розгорнути в робочу область', 'Expand to main canvas'))}">
+              ${iconSvg('maximize', 13)}
+            </button>
+            <button type="button" class="mw-ctrl-btn is-danger" data-mw-action="close" title="${esc(L('Закрыть (Esc)', 'Закрити (Esc)', 'Close (Esc)'))}" aria-label="${esc(L('Закрыть', 'Закрити', 'Close'))}">
+              ${iconSvg('close', 14)}
+            </button>
+          </div>
+        </header>
+        <div class="mw-body" id="module-window-body"></div>
+      </div>
+    `;
+
+    const bodyEl = root.querySelector('#module-window-body');
+    if (bodyEl) {
+      state._mountedWindowModule = mw.id;
+      mountExternalModule(mw.id, bodyEl);
+    }
+  }
+
+  function openModuleWindow(moduleId) {
+    const meta = getTestModuleMeta(moduleId);
+    if (!meta) return;
+    state.openPopover = null;
+    state.openMenuBarId = null;
+    if (window.innerWidth < 1024) state.mobileNavOpen = false;
+    state.moduleWindow = { id: moduleId, minimized: false };
+    // If the same module is open in main canvas, update canvas placeholder first so only 1 live instance exists
+    if (state.specialView === moduleId) {
+      renderMainCanvas();
+    }
+    renderModuleWindow();
+  }
+
+  function minimizeModuleWindow() {
+    if (!state.moduleWindow) return;
+    const prevId = state.moduleWindow.id;
+    state.moduleWindow.minimized = true;
+    renderModuleWindow();
+    if (state.specialView === prevId) {
+      renderMainCanvas();
+    }
+  }
+
+  function restoreModuleWindow() {
+    if (!state.moduleWindow) return;
+    state.moduleWindow.minimized = false;
+    if (state.specialView === state.moduleWindow.id) {
+      renderMainCanvas();
+    }
+    renderModuleWindow();
+  }
+
+  function expandModuleWindowToCanvas() {
+    if (!state.moduleWindow) return;
+    const targetId = state.moduleWindow.id;
+    closeModuleWindow({ skipCanvasRerender: true });
+    openSpecialView(targetId);
+  }
+
+  function closeModuleWindow(opts) {
+    const prevId = state.moduleWindow ? state.moduleWindow.id : null;
+    state.moduleWindow = null;
+    renderModuleWindow();
+    if (!opts?.skipCanvasRerender && prevId && state.specialView === prevId) {
+      renderMainCanvas();
+    }
   }
 
   function renderDesktopMenubar() {
@@ -4722,6 +5126,7 @@
       const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
 
       const unreadChats = getUnreadChatsCount(srv);
+      const ticketsUnread = getTicketsUnreadCountSafe();
       quickEl.innerHTML = `
         <button type="button" class="cu-nav-item ${state.specialView === 'home' ? 'active' : ''}" data-open-special="home">
           ${iconSvg('home', 14)}
@@ -4757,6 +5162,31 @@
               </button>`
             : ''
         }
+        <div class="cu-test-panels-group">
+          <div class="cu-test-panels-header">
+            <span class="cu-section-label">${esc(t('nav.testPanels'))}</span>
+            <span class="cu-test-tag">TEST</span>
+          </div>
+          <div class="cu-nav-split-row ${state.specialView === 'tickets-hub' ? 'active' : ''}">
+            <button type="button" class="cu-nav-item cu-nav-split-main ${state.specialView === 'tickets-hub' ? 'active' : ''}" data-open-special="tickets-hub">
+              ${iconSvg('ticket', 14)}
+              <span class="tree-label">${esc(t('nav.ticketsHub'))}</span>
+              <span id="sidebar-tickets-unread-badge" class="cu-unread-badge ${ticketsUnread > 0 ? '' : 'hidden'}" title="${esc(t('nav.ticketsHubTitle'))}: ${ticketsUnread}">${ticketsUnread}</span>
+            </button>
+            <button type="button" class="cu-nav-popout-btn" data-open-module-window="tickets-hub" title="Открыть в отдельном окне" aria-label="Открыть «Тикеты и бот» в отдельном окне">
+              ${iconSvg('external-link', 12)}
+            </button>
+          </div>
+          <div class="cu-nav-split-row ${state.specialView === 'finance-hub' ? 'active' : ''}">
+            <button type="button" class="cu-nav-item cu-nav-split-main ${state.specialView === 'finance-hub' ? 'active' : ''}" data-open-special="finance-hub">
+              ${iconSvg('wallet', 14)}
+              <span class="tree-label">${esc(t('nav.financeHub'))}</span>
+            </button>
+            <button type="button" class="cu-nav-popout-btn" data-open-module-window="finance-hub" title="Открыть в отдельном окне" aria-label="Открыть «Финансовый отчёт» в отдельном окне">
+              ${iconSvg('external-link', 12)}
+            </button>
+          </div>
+        </div>
       `;
     }
 
@@ -4943,6 +5373,15 @@
       state.specialView === 'chat-hub' ||
       (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
     contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
+    const isModuleHubActive = state.specialView === 'tickets-hub' || state.specialView === 'finance-hub';
+    contentEl.classList.toggle('is-module-hub-mode', isModuleHubActive);
+
+    if (state._mountedCanvasModule && state._mountedCanvasModule !== state.specialView) {
+      if (state._mountedWindowModule !== state._mountedCanvasModule) {
+        unmountExternalModuleSafe(state._mountedCanvasModule);
+      }
+      state._mountedCanvasModule = null;
+    }
 
     // Special View -1: Home Navigation Hub (Главная)
     if (state.specialView === 'home') {
@@ -5048,6 +5487,46 @@
         </div>
       `;
       renderObsidianGraphView(contentEl);
+      return;
+    }
+
+    // Special View 3 & 4: Test Module Panels (Tickets & Telegram Bot / Financial Report)
+    if (state.specialView === 'tickets-hub' || state.specialView === 'finance-hub') {
+      const modId = state.specialView;
+      const meta = getTestModuleMeta(modId);
+      const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
+      const L = (ru, uk, en) => (lang === 'en' ? en : lang === 'uk' ? uk : ru);
+      const openInWindow = Boolean(state.moduleWindow && !state.moduleWindow.minimized && state.moduleWindow.id === modId);
+      headerEl.innerHTML = `
+        <div class="cu-breadcrumb-bar">
+          <div class="cu-breadcrumbs" style="overflow:hidden">
+            <span class="cu-space-avatar" style="background:${esc(meta.color)};width:18px;height:18px;flex-shrink:0">${iconSvg(meta.icon, 11)}</span>
+            <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
+            <span class="cu-crumb-sep">/</span>
+            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(meta.title)}</strong>
+            <span class="cu-test-tag">TEST</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <button type="button" class="btn btn-xs btn-ghost" data-open-module-window="${esc(modId)}" title="${esc(L('Открыть в отдельном тестовом окне', 'Відкрити в окремому тестовому вікні', 'Open in standalone floating window'))}">
+              ${iconSvg('external-link', 12)} <span>${esc(L('В окне', 'У вікні', 'Pop out'))}</span>
+            </button>
+          </div>
+        </div>
+      `;
+      if (openInWindow) {
+        if (state._mountedCanvasModule === modId) state._mountedCanvasModule = null;
+        contentEl.innerHTML = `
+          <div class="cu-module-fallback">
+            <div class="cu-module-fallback-icon">${iconSvg(meta.icon, 22)}</div>
+            <h3>${esc(meta.title)}</h3>
+            <p>${esc(L('Панель сейчас открыта в отдельном плавающем окне.', 'Панель зараз відкрита в окремому плаваючому вікні.', 'This panel is currently open in a floating window.'))}</p>
+            <button type="button" class="btn btn-sm btn-primary" data-mw-action="expand">${esc(L('Вернуть в рабочую область', 'Повернути в робочу область', 'Dock back to canvas'))}</button>
+          </div>
+        `;
+      } else {
+        state._mountedCanvasModule = modId;
+        mountExternalModule(modId, contentEl);
+      }
       return;
     }
 
@@ -5227,7 +5706,7 @@
     const srv = getActiveServer();
     const curUser = getCurrentSimUser();
     const role = getRole(state.activeRoleId);
-    const lang = typeof getEffectiveLanguage === 'function' ? getEffectiveLanguage() : 'ru';
+    const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
     const isEn = lang === 'en';
     const isUk = lang === 'uk';
     const L = (ru, uk, en) => (isEn ? en : isUk ? uk : ru);
@@ -5243,6 +5722,7 @@
     const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || (srv.serverStatus && srv.serverStatus.tps) || 20.0;
     const tpsColor = tpsVal >= 19.5 ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
     const unreadChats = getUnreadChatsCount(srv);
+    const ticketsUnread = getTicketsUnreadCountSafe();
 
     const cards = [
       {
@@ -5315,6 +5795,30 @@
         tone: 'amber',
         locked: Boolean(kbLocked),
         attrs: kbLoc ? `data-branch-id="${esc(kbLoc.branch.id)}"` : ''
+      },
+      {
+        title: t('nav.ticketsHubTitle'),
+        desc: L(
+          'Единый центр тикетов Discord и сообщений Telegram-бота с живым диалогом, заметками и симулятором входящих.',
+          'Єдиний центр тікетів Discord та повідомлень Telegram-бота з живим діалогом, нотатками та симулятором вхідних.',
+          'Unified Discord ticket inbox & Telegram bot feedback center with direct replies, staff notes, and incoming simulator.'
+        ),
+        icon: 'ticket',
+        tone: 'sky',
+        pill: `<span style="display:inline-flex;align-items:center;gap:4px"><span class="cu-test-tag">TEST</span><span class="cu-home-card-pill is-unread ${ticketsUnread > 0 ? '' : 'hidden'}" data-tickets-unread-badge="1">${ticketsUnread}</span></span>`,
+        attrs: 'data-open-special="tickets-hub"'
+      },
+      {
+        title: t('nav.financeHub'),
+        desc: L(
+          'Аналитика доходов и расходов, подписки и скины по SKU, папка игроков, операции по датам и настройка прав доступа.',
+          'Аналітика доходів і витрат, підписки та скіни по SKU, папка гравців, операції за датами та права доступу.',
+          'Revenue & expense analytics, SKU breakdown for subscriptions & skins, player folder, date ledger, and RBAC permissions.'
+        ),
+        icon: 'wallet',
+        tone: 'emerald',
+        pill: '<span class="cu-test-tag">TEST</span>',
+        attrs: 'data-open-special="finance-hub"'
       }
     ];
 
@@ -11413,6 +11917,14 @@
     renderSidebar();
     renderMainCanvas();
     renderRightPanel();
+    if (state.moduleWindow && !state.moduleWindow.minimized) {
+      renderModuleWindow();
+    } else if (state.moduleWindow && state.moduleWindow.minimized) {
+      renderModuleWindow();
+    }
+    if (state.appWindowMode) {
+      renderAppWindowState();
+    }
   }
 
   // =========================================================================
@@ -11877,13 +12389,48 @@
       return;
     }
 
-    // Special Views (Home / Server Analytics / Obsidian Graph / Chat Hub)
+    // App Window State Overlay (Restore from Minimized / Closed / Exited)
+    if (target.closest('[data-app-win-restore]')) {
+      setAppWindowMode(null);
+      return;
+    }
+
+    // Floating Test Module Window Controls & Popout Triggers
+    const popoutModBtn = target.closest('[data-open-module-window]');
+    if (popoutModBtn) {
+      e.stopPropagation();
+      openModuleWindow(popoutModBtn.dataset.openModuleWindow);
+      return;
+    }
+    const mwActionBtn = target.closest('[data-mw-action]');
+    if (mwActionBtn) {
+      e.stopPropagation();
+      const act = mwActionBtn.dataset.mwAction;
+      if (act === 'minimize') minimizeModuleWindow();
+      else if (act === 'restore') restoreModuleWindow();
+      else if (act === 'expand') expandModuleWindowToCanvas();
+      else if (act === 'close') closeModuleWindow();
+      return;
+    }
+    if (target.id === 'module-window-root' && state.moduleWindow && !state.moduleWindow.minimized) {
+      closeModuleWindow();
+      return;
+    }
+    const retryModBtn = target.closest('[data-retry-module]');
+    if (retryModBtn) {
+      const modId = retryModBtn.dataset.retryModule;
+      if (state.moduleWindow && !state.moduleWindow.minimized && state.moduleWindow.id === modId) {
+        renderModuleWindow();
+      } else if (state.specialView === modId) {
+        renderMainCanvas();
+      }
+      return;
+    }
+
+    // Special Views (Home / Server Analytics / Obsidian Graph / Chat Hub / Tickets / Finance)
     const specBtn = target.closest('[data-open-special]');
     if (specBtn) {
-      state.specialView = specBtn.dataset.openSpecial;
-      state.openPopover = null;
-      if (window.innerWidth < 1024) state.mobileNavOpen = false;
-      renderAll();
+      openSpecialView(specBtn.dataset.openSpecial);
       return;
     }
     if (target.closest('#exit-obsidian-btn')) {
@@ -14703,6 +15250,8 @@
       }
     }
     if (e.key === 'Escape') {
+      if (state.appWindowMode === 'minimized') { setAppWindowMode(null); return; }
+      if (state.moduleWindow && !state.moduleWindow.minimized) { closeModuleWindow(); return; }
       if (state.openMenuBarId) { state.openMenuBarId = null; renderDesktopMenubar(); }
       else if (userHoverState.open) closeUserHoverCard();
       else if (state.contextMenu) closeContextMenu();
@@ -14711,6 +15260,23 @@
       else if (state.mobileNavOpen || state.mobileSearchOpen) { state.mobileNavOpen = false; state.mobileSearchOpen = false; renderTopbar(); }
       else if (state.specialView === 'obsidian-graph' && (state.obsPinnedNodeId || state.obsPinnedEdge)) unpinObsidianNode();
       return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !state.appWindowMode) {
+      if (e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') {
+        e.preventDefault();
+        executeMenubarAction('zoom-reset');
+        return;
+      }
+      if (e.key === '+' || e.key === '=' || e.code === 'Equal' || e.code === 'NumpadAdd') {
+        e.preventDefault();
+        executeMenubarAction('zoom-in');
+        return;
+      }
+      if (e.key === '-' || e.key === '_' || e.code === 'Minus' || e.code === 'NumpadSubtract') {
+        e.preventDefault();
+        executeMenubarAction('zoom-out');
+        return;
+      }
     }
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft') {
       if (!document.activeElement || !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
@@ -14871,6 +15437,8 @@
     if (window.LaconioQuickTask && typeof window.LaconioQuickTask.close === 'function') {
       try { window.LaconioQuickTask.close(); } catch (_) {}
     }
+    if (state.moduleWindow) closeModuleWindow({ skipCanvasRerender: true });
+    if (state.appWindowMode) setAppWindowMode(null);
     state.openPopover = null;
     state.openMenuBarId = null;
     state.searchOpen = false;
@@ -14992,29 +15560,19 @@
     hydrateAsyncAssetsAndIdentity();
   }
 
-  // Public Contract Bridge for Auth Popout & ClickUp Quick Task Creator (v0.16.0)
+  // Public Contract Bridge for Auth Popout, Quick Task Creator & Test Modules (v0.19.0)
   window.LaconioApp = {
-    getContext() {
-      return {
-        servers: state.servers,
-        activeServerId: state.activeServerId,
-        activeBranchId: state.activeBranchId,
-        expandedSpaceId: state.expandedSpaceId,
-        users: state.users,
-        currentUser: getCurrentSimUser(),
-        userProfile: state.userProfile,
-        activeRoleId: state.activeRoleId,
-        statusMeta: USER_STATUS_META,
-        statusColumns: STATUS_COLUMNS,
-        priorityLabels: PRIORITY_LABELS
-      };
-    },
+    getContext: buildLaconioContext,
     setUserStatus,
     openProfileModal,
     createQuickTask,
     navigateToTask,
     openDirectMessage,
     openInviteUserModal,
+    openSpecialView,
+    openModuleWindow,
+    closeModuleWindow,
+    refreshBadges,
     saveWorkspaceSnapshot: () => saveAccountWorkspaceSnapshot(),
     renderAll,
     showToast,
