@@ -1299,7 +1299,7 @@
         studioState.dragMode = 'lasso';
         studioState.lassoClosed = false;
         studioState.lassoPoints = [{ x: p.nx, y: p.ny }];
-        canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+        try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch (_) {}
         renderPreview();
         return;
       }
@@ -1320,7 +1320,7 @@
         studioState.dragMode = dm;
         studioState.dragStart = p;
         studioState.cropStart = Object.assign({}, cr);
-        canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+        try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch (_) {}
       }
     });
 

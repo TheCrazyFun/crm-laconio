@@ -1290,7 +1290,9 @@
         return;
       }
 
-      canvas.setPointerCapture(e.pointerId);
+      try {
+        if (typeof canvas.setPointerCapture === 'function') canvas.setPointerCapture(e.pointerId);
+      } catch (_) {}
       if (st.annotTool === 'laser') {
         st.annotLaserPoints.push({ x: pt.x, y: pt.y, t: performance.now(), break: true });
         st.annotDrawing = { tool: 'laser' };
@@ -2093,7 +2095,9 @@
       box.style.top = startY + 'px';
       box.style.width = '0px';
       box.style.height = '0px';
-      overlay.setPointerCapture(e.pointerId);
+      try {
+        if (typeof overlay.setPointerCapture === 'function') overlay.setPointerCapture(e.pointerId);
+      } catch (_) {}
     });
 
     overlay.addEventListener('pointermove', (e) => {

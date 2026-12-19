@@ -83,22 +83,26 @@
    Top Board Bar (ClickUp 4.0 Crisp 44px Header)
    ========================================================================== */
 .lb-topbar {
-  height: 44px;
+  min-height: 44px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 12px;
+  flex-wrap: wrap;
+  row-gap: 5px;
+  column-gap: 8px;
+  padding: 5px 12px;
   background: var(--lb-surface);
   border-bottom: 1px solid var(--lb-border);
   z-index: 35;
 }
 
-.lb-shell.is-compact .lb-topbar {
-  height: 38px;
-  padding: 0 8px;
-  gap: 6px;
+.lb-shell.is-compact .lb-topbar,
+.lb-shell.is-embedded .lb-topbar {
+  min-height: 38px;
+  padding: 5px 8px;
+  row-gap: 5px;
+  column-gap: 6px;
 }
 
 .lb-topbar-left,
@@ -106,8 +110,10 @@
 .lb-topbar-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .lb-topbar-left {
@@ -115,7 +121,24 @@
 }
 
 .lb-topbar-right {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+.lb-shell.is-compact .lb-topbar-left,
+.lb-shell.is-compact .lb-topbar-right,
+.lb-shell.is-embedded .lb-topbar-left,
+.lb-shell.is-embedded .lb-topbar-right {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+}
+
+.lb-topbar-left > *,
+.lb-topbar-right > * {
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .lb-board-switcher {
@@ -123,6 +146,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .lb-board-title-btn {
@@ -140,6 +164,24 @@
   font-size: 12.5px;
   cursor: pointer;
   transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.lb-shell.is-compact .lb-board-title-btn {
+  max-width: 156px;
+  height: 26px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+.lb-shell.is-compact .lb-btn {
+  height: 26px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+
+.lb-shell.is-compact .lb-btn.lb-icon-only {
+  width: 26px;
+  padding: 0;
 }
 
 .lb-board-title-btn:hover {
@@ -1163,16 +1205,22 @@
   pointer-events: none;
 }
 
-/* Floating Paint Controls Bar (Top Center of Canvas when paint tool active) */
+/* Floating Paint Controls Bar (Clear of Left Dock & Responsive in Split View) */
 .lb-paint-bar {
   position: absolute;
   top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 64px;
+  right: 14px;
+  width: fit-content;
+  max-width: calc(100% - 78px);
+  margin: 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  column-gap: 8px;
+  padding: 6px 10px;
   border-radius: 11px;
   background: var(--lb-glass-strong);
   backdrop-filter: blur(14px);
@@ -1182,10 +1230,37 @@
   z-index: 30;
 }
 
+.lb-shell.is-compact .lb-paint-bar,
+.lb-shell.is-embedded .lb-paint-bar {
+  top: 10px;
+  left: 62px;
+  right: 14px;
+  max-width: calc(100% - 76px);
+  padding: 5px 8px;
+  gap: 4px;
+}
+
+.lb-shell.is-compact .lb-paint-bar .lb-sep {
+  display: none;
+}
+
+.lb-shell.is-compact .lb-paint-slider-wrap,
+.lb-shell.is-embedded .lb-paint-slider-wrap {
+  gap: 4px;
+  font-size: 10.5px;
+}
+
+.lb-shell.is-compact .lb-paint-slider-wrap input[type="range"],
+.lb-shell.is-embedded .lb-paint-slider-wrap input[type="range"] {
+  width: 52px;
+}
+
 .lb-swatch-strip {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
 }
 
 .lb-swatch {

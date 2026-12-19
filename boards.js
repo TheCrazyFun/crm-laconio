@@ -149,13 +149,15 @@
     // Sync live CRM charts on mount
     try { Core.Nodes.syncBoardLiveNodes(board, ctx); } catch (_) {}
 
+    var initialCompact = !!cfg.compactMode || (isEmbedded && container.clientWidth > 0 && container.clientWidth < 900);
+
     var state = {
       destroyed: false,
       tool: cfg.initialTool || (perms.canEditNodes ? 'select' : (perms.canDraw ? 'brush' : 'hand')),
       selectedNodeIds: [],
       selectedEdgeId: null,
       hoveredEdgeId: null,
-      inspectorOpen: !cfg.compactMode,
+      inspectorOpen: !initialCompact,
       inspectorTab: 'props', // props | layers | crm
       crmQuery: '',
       openMenu: null,        // boards | layout | save | shapes | null
@@ -173,7 +175,7 @@
 
     // Build Shell DOM
     var shell = document.createElement('div');
-    shell.className = 'lb-shell' + (isEmbedded ? ' is-embedded' : '') + (cfg.compactMode ? ' is-compact' : '');
+    shell.className = 'lb-shell' + (isEmbedded ? ' is-embedded' : '') + (initialCompact ? ' is-compact' : '');
     shell.setAttribute('data-lb-instance', instanceId);
     shell.setAttribute('tabindex', '0');
 
@@ -3000,6 +3002,10 @@
     if (typeof ResizeObserver === 'function') {
       ro = new ResizeObserver(function () {
         if (state.destroyed) return;
+        if (isEmbedded) {
+          var narrow = shell.clientWidth > 0 && shell.clientWidth < 860;
+          shell.classList.toggle('is-compact', narrow || !!cfg.compactMode);
+        }
         if (paintEngine) paintEngine.resize();
         renderMinimap();
       });
@@ -3022,6 +3028,10 @@
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('paste', onPaste);
+        ['lb-templates-modal', 'lb-snapshots-modal', 'lbs-image-studio-modal'].forEach(function (mid) {
+          var m = document.getElementById(mid);
+          if (m) m.remove();
+        });
         if (shell.parentNode) shell.parentNode.removeChild(shell);
       },
       openBoardById: switchBoardById,
