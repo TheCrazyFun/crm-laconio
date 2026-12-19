@@ -4358,6 +4358,121 @@
     };
   }
 
+  function buildServerVaultContext() {
+    return {
+      getServers: () => state.servers || [],
+      setServers: (nextServers) => {
+        if (Array.isArray(nextServers)) {
+          state.servers = nextServers;
+        }
+      },
+      getActiveServerId: () => state.activeServerId,
+      setActiveServerId: (nextId) => {
+        const targetSrv = (state.servers || []).find((s) => s.id === nextId) || (state.servers || [])[0] || null;
+        if (!targetSrv) {
+          state.activeServerId = nextId || null;
+          state.activeBranchId = null;
+          state.expandedSpaceId = null;
+          state.activeChatSpaceId = null;
+          state.activeChannelId = null;
+          if (voiceTimerHandle) { clearInterval(voiceTimerHandle); voiceTimerHandle = null; }
+          state.activeVoiceChannelId = null;
+          state.voiceSeconds = 0;
+          return;
+        }
+        state.activeServerId = targetSrv.id;
+        state.devFilter = 'all';
+        state.aiTopicFilter = 'all';
+        state.aiModelFilter = 'all';
+        state.kbCategoryFilter = 'all';
+        const firstDev = findFirstBranchByType('dev-board');
+        if (firstDev) {
+          state.activeBranchId = firstDev.branch.id;
+          state.expandedSpaceId = firstDev.space.id;
+        } else if (targetSrv.spaces && targetSrv.spaces[0]) {
+          state.expandedSpaceId = targetSrv.spaces[0].id;
+          const dl = targetSrv.spaces[0].lists && targetSrv.spaces[0].lists[0];
+          const fl = targetSrv.spaces[0].folders && targetSrv.spaces[0].folders[0];
+          const flList = getFolderLists(fl)[0];
+          if (dl) state.activeBranchId = dl.id;
+          else if (flList) state.activeBranchId = flList.id;
+        }
+        const firstKbArt = targetSrv.knowledgeBase && targetSrv.knowledgeBase.articles && targetSrv.knowledgeBase.articles[0];
+        if (firstKbArt) {
+          state.activeKbArticleId = firstKbArt.id;
+          state.obsSelectedNodeId = firstKbArt.id;
+        }
+        if (voiceTimerHandle) { clearInterval(voiceTimerHandle); voiceTimerHandle = null; }
+        state.activeVoiceChannelId = null;
+        state.voiceSeconds = 0;
+        state.activeChatSpaceId = null;
+        const firstCs = getActiveChatSpace(targetSrv);
+        const srvChannels = firstCs ? firstCs.channels || [] : [];
+        const firstText = srvChannels.find((c) => c.kind === 'text') || srvChannels[0];
+        state.activeChannelId = firstText ? firstText.id : null;
+      },
+      getActiveServer: () => getActiveServer(),
+      getRoles: () => state.roles || [],
+      setRoles: (nextRoles) => {
+        if (Array.isArray(nextRoles)) {
+          state.roles = nextRoles;
+        }
+      },
+      getUsers: () => state.users || [],
+      getActiveRoleId: () => state.activeRoleId,
+      getCurrentSimUser: () => getCurrentSimUser(),
+      getUserProfile: () => state.userProfile,
+      initServerRuntime: (srv) => initServerRuntime(srv),
+      normalizeServer: (raw) => {
+        const res = restoreServersFromSnapshot([raw]);
+        return res && res[0] ? res[0] : initServerRuntime(raw);
+      },
+      closeModal: () => closeModal(),
+      closePopover: () => {
+        state.openPopover = null;
+      },
+      openProfileModal: (tab, opts) => openProfileModal(tab, opts),
+      switchServer: (id) => switchServer(id),
+      renderAll: () => renderAll(),
+      renderTopbar: () => renderTopbar(),
+      renderModal: () => renderModal(),
+      persistWorkspace: () => {
+        if (activeLoadedAccountId) return saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+      },
+      showToast: (msg, type) => showToast(msg, type)
+    };
+  }
+
+  let serverVaultInitialized = false;
+  function initServerVaultSafe() {
+    if (serverVaultInitialized) return;
+    if (window.LaconioServerVault && typeof window.LaconioServerVault.init === 'function') {
+      serverVaultInitialized = true;
+      try {
+        window.LaconioServerVault.init(buildServerVaultContext);
+      } catch (err) {
+        console.warn('[CRM Laconio] ServerVault init error:', err);
+      }
+    }
+  }
+
+  function refreshServerVaultPopoverIndicator() {
+    if (state.openPopover !== 'server') return;
+    const btn = document.getElementById('open-server-vault-btn');
+    if (!btn || !window.LaconioServerVault || typeof window.LaconioServerVault.getSecuritySummary !== 'function') return;
+    try {
+      const sum = window.LaconioServerVault.getSecuritySummary() || {};
+      const badge = btn.querySelector('.cu-vault-count-badge');
+      if (badge) badge.textContent = String(Number(sum.totalBackups || 0));
+      const dot = btn.querySelector('.cu-vault-live-dot');
+      if (dot) dot.classList.toggle('is-active', Boolean(sum.autoBackupEnabled));
+    } catch (_) {}
+  }
+
+  window.addEventListener('laconio:vault-updated', () => {
+    refreshServerVaultPopoverIndicator();
+  });
+
   function unmountExternalModuleSafe(moduleId) {
     const meta = getTestModuleMeta(moduleId);
     if (!meta) return;
@@ -4657,45 +4772,89 @@
         : DEFAULT_LACONIO_LOGO_SVG;
     }
 
-    if (srvDot) srvDot.style.background = srv.color || '#22c55e';
-    if (srvLabel) srvLabel.textContent = `${srv.shortName} • MCP`;
+    const safeSrv = srv || {
+      shortName: 'Нет серверов',
+      color: '#64748b',
+      serverStatus: { host: '—', playersOnline: 0, maxPlayers: 0, tps: '—', repo: '—' }
+    };
+    if (srvDot) srvDot.style.background = safeSrv.color || '#22c55e';
+    if (srvLabel) srvLabel.textContent = srv ? `${safeSrv.shortName} • MCP` : safeSrv.shortName;
 
     const srvOpen = state.openPopover === 'server';
     if (srvBtn) srvBtn.setAttribute('aria-expanded', String(srvOpen));
     if (srvPop) {
       srvPop.classList.toggle('hidden', !srvOpen);
-      const ss = srv.serverStatus || {};
-      srvPop.innerHTML = `
-        <div class="cu-role-menu-title">${esc(t('topbar.serverMenuTitle'))}</div>
-        <div style="display:flex;flex-direction:column;gap:3px">
-          ${state.servers
+      const ss = safeSrv.serverStatus || {};
+      const vaultApi = window.LaconioServerVault || null;
+      const vaultCtx = vaultApi ? buildServerVaultContext() : null;
+      const canManageServers = Boolean(
+        vaultApi && typeof vaultApi.canManageServers === 'function' && vaultApi.canManageServers(vaultCtx)
+      );
+      let vaultSummary = null;
+      if (vaultApi && typeof vaultApi.getSecuritySummary === 'function') {
+        try {
+          vaultSummary = vaultApi.getSecuritySummary() || {};
+        } catch (_) {
+          vaultSummary = {};
+        }
+      }
+      const vaultBackupCount = vaultSummary ? Number(vaultSummary.totalBackups || 0) : 0;
+      const vaultAutoActive = Boolean(vaultSummary && vaultSummary.autoBackupEnabled);
+      const serversListHtml = (state.servers || []).length
+        ? state.servers
             .map((s) => {
               const active = s.id === state.activeServerId;
-              return `
+              const sStatus = s.serverStatus || {};
+              const itemBtnHtml = `
                 <button type="button" class="cu-server-item ${active ? 'active' : ''}" data-switch-server="${esc(s.id)}">
                   <span class="cu-server-dot" style="background:${esc(s.color)}"></span>
                   <div style="flex:1;min-width:0">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                      <span style="font-size:12.5px;font-weight:600;color:var(--text-primary)">${esc(s.name)}</span>
-                      ${active ? `<span style="color:var(--cu-purple-text)">${iconSvg('check', 13)}</span>` : `<span class="ag-model-tag">${esc(s.badge || 'Сервер')}</span>`}
+                      <span class="cu-server-name">${esc(s.name)}</span>
+                      ${active ? `<span style="color:var(--cu-purple-text);flex-shrink:0">${iconSvg('check', 13)}</span>` : `<span class="ag-model-tag" style="flex-shrink:0">${esc(s.badge || 'Сервер')}</span>`}
                     </div>
-                    <div class="mono" style="font-size:10.5px;color:var(--text-muted);margin-top:2px">
-                      ${esc(s.serverStatus.host)} · ${esc(s.serverStatus.playersOnline)} онлайн · ${esc(s.serverStatus.repo)}
+                    <div class="mono cu-server-meta">
+                      ${esc(sStatus.host || '—')} · ${esc(sStatus.playersOnline ?? 0)} онлайн · ${esc(sStatus.repo || '—')}
                     </div>
                   </div>
                 </button>
               `;
+              if (!canManageServers) return itemBtnHtml;
+              return `
+                <div class="cu-server-row ${active ? 'active' : ''}">
+                  ${itemBtnHtml}
+                  <div class="cu-server-row-actions">
+                    <button type="button" class="cu-server-act-btn" data-edit-server="${esc(s.id)}" title="${esc(t('topbar.editServer'))}" aria-label="${esc(t('topbar.editServer'))}">${iconSvg('edit', 12)}</button>
+                    <button type="button" class="cu-server-act-btn is-danger" data-delete-server="${esc(s.id)}" title="${esc(t('topbar.deleteServerProtected'))}" aria-label="${esc(t('topbar.deleteServerProtected'))}">${iconSvg('trash', 12)}</button>
+                  </div>
+                </div>
+              `;
             })
-            .join('')}
+            .join('')
+        : `<div class="cu-server-empty">Нет активных серверов — восстановите из «Копии» или создайте новый.</div>`;
+
+      srvPop.innerHTML = `
+        <div class="cu-role-menu-title">${esc(t('topbar.serverMenuTitle'))}</div>
+        <div class="cu-server-list">
+          ${serversListHtml}
         </div>
-        <div class="cu-server-telemetry">
-          <div class="popover-row"><span class="popover-label">Хост</span><span class="popover-val mono">${esc(ss.host)}</span></div>
-          <div class="popover-row"><span class="popover-label">Онлайн / TPS</span><span class="popover-val">${esc(ss.playersOnline)}/${esc(ss.maxPlayers || 150)} · ${esc(ss.tps)} TPS</span></div>
-          <div class="popover-row"><span class="popover-label">Репозиторий</span><span class="popover-val mono" style="font-size:10.5px">${esc(ss.repo)}</span></div>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button type="button" class="btn btn-xs" style="flex:1" data-open-special="server-analytics">${iconSvg('activity', 12)} ${esc(t('topbar.diagnostics'))}</button>
-          <button type="button" class="btn btn-primary btn-xs" id="open-new-server-btn" style="flex:1">${iconSvg('plus', 12)} ${esc(t('topbar.newServer'))}</button>
+        ${
+          srv
+            ? `<div class="cu-server-telemetry">
+                <div class="popover-row"><span class="popover-label">Хост</span><span class="popover-val mono">${esc(ss.host)}</span></div>
+                <div class="popover-row"><span class="popover-label">Онлайн / TPS</span><span class="popover-val">${esc(ss.playersOnline)}/${esc(ss.maxPlayers || 150)} · ${esc(ss.tps)} TPS</span></div>
+                <div class="popover-row"><span class="popover-label">Репозиторий</span><span class="popover-val mono" style="font-size:10.5px">${esc(ss.repo)}</span></div>
+              </div>`
+            : ''
+        }
+        <div class="cu-server-footer-actions">
+          <button type="button" class="btn btn-xs" data-open-special="server-analytics">${iconSvg('activity', 12)} <span>${esc(t('topbar.diagnostics'))}</span></button>
+          ${
+            vaultApi
+              ? `<button type="button" class="btn btn-xs cu-vault-trigger-btn" id="open-server-vault-btn" title="${esc(t('topbar.backupsTooltip'))}">${iconSvg('shield', 12)} <span>${esc(t('topbar.backups'))}</span><span class="cu-vault-live-dot ${vaultAutoActive ? 'is-active' : ''}" aria-hidden="true"></span><span class="cu-vault-count-badge">${vaultBackupCount}</span></button>`
+              : ''
+          }
+          <button type="button" class="btn btn-primary btn-xs" id="open-new-server-btn">${iconSvg('plus', 12)} <span>${esc(t('topbar.newServer'))}</span></button>
         </div>
       `;
     }
@@ -11405,6 +11564,8 @@
           </section>
         </div>
       `;
+    } else if (activeTab === 'security') {
+      tabBody = `<div id="prof-security-vault-pane" class="prof-security-vault-pane"></div>`;
     }
 
     root.innerHTML = `
@@ -11423,6 +11584,7 @@
               <button type="button" class="settings-tab-btn ${activeTab === 'appearance' ? 'active' : ''}" data-settings-tab="appearance">${colorIconSvg('globe', 13, 'sky')} <span>${esc(t('settings.tab.appearance'))}</span></button>
               <button type="button" class="settings-tab-btn ${activeTab === 'voice' ? 'active' : ''}" data-settings-tab="voice">${colorIconSvg('mic', 13, 'emerald')} <span>${esc(t('settings.tab.voice'))}</span></button>
               <button type="button" class="settings-tab-btn ${activeTab === 'chat' ? 'active' : ''}" data-settings-tab="chat">${colorIconSvg('message', 13, 'purple')} <span>${esc(t('settings.tab.chat'))}</span></button>
+              <button type="button" class="settings-tab-btn ${activeTab === 'security' ? 'active' : ''}" data-settings-tab="security" data-prof-tab="security" title="${esc(t('settings.tab.securityTooltip'))}">${colorIconSvg('shield', 13, 'amber')} <span>${esc(t('settings.tab.security'))}</span></button>
             </div>
             ${tabBody}
           </div>
@@ -11433,6 +11595,20 @@
         </form>
       </div>
     `;
+    if (activeTab === 'security') {
+      const secPane = root.querySelector('#prof-security-vault-pane');
+      if (secPane) {
+        if (window.LaconioServerVault && typeof window.LaconioServerVault.renderProfileSecurityTabHtml === 'function') {
+          const vaultCtx = buildServerVaultContext();
+          secPane.innerHTML = window.LaconioServerVault.renderProfileSecurityTabHtml(vaultCtx) || '';
+          if (typeof window.LaconioServerVault.bindProfileSecurityTab === 'function') {
+            window.LaconioServerVault.bindProfileSecurityTab(secPane, vaultCtx);
+          }
+        } else {
+          secPane.innerHTML = `<div class="cu-rbac-notice">Модуль безопасности серверов и резервного копирования не загружен.</div>`;
+        }
+      }
+    }
     if (window.LaconioAuthUI && typeof window.LaconioAuthUI.bindProfileSectionEvents === 'function') {
       window.LaconioAuthUI.bindProfileSectionEvents(root);
     }
@@ -11458,22 +11634,36 @@
 
   function renderNewServerModalHtml(root) {
     const draftColor = state.modal.draftColor || '#3b82f6';
+    const draftName = state.modal.draftName !== undefined ? state.modal.draftName : '';
+    const draftHost = state.modal.draftHost !== undefined ? state.modal.draftHost : 'localhost:25568';
+    const draftRepo = state.modal.draftRepo !== undefined ? state.modal.draftRepo : 'laconio-skyblock (main)';
     root.innerHTML = `
       <div class="modal-card">
-        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} Подключить новый сервер</h2><p class="modal-subtitle">Создаст полностью изолированное рабочее пространство</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
+        <div class="modal-header"><div><h2 class="modal-title">${iconSvg('plus', 16)} Подключить новый сервер</h2><p class="modal-subtitle">Создаст полностью изолированное рабочее пространство или восстановит его из резервной копии</p></div><button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button></div>
         <form id="new-server-form">
           <div class="modal-body">
-            <div class="form-field"><label for="ns-name">Название сервера</label><input id="ns-name" class="form-input" type="text" required placeholder="Например: Laconio SkyBlock (Сервер 4)" /></div>
+            <div class="form-field"><label for="ns-name">Название сервера</label><input id="ns-name" class="form-input" type="text" value="${esc(draftName)}" placeholder="Например: Laconio SkyBlock (Сервер 4)" /></div>
             <div class="form-grid-2">
-              <div class="form-field"><label for="ns-host">Локальный хост</label><input id="ns-host" class="form-input mono" type="text" value="localhost:25568" /></div>
-              <div class="form-field"><label for="ns-repo">Репозиторий</label><input id="ns-repo" class="form-input mono" type="text" value="laconio-skyblock (main)" /></div>
+              <div class="form-field"><label for="ns-host">Локальный хост</label><input id="ns-host" class="form-input mono" type="text" value="${esc(draftHost)}" /></div>
+              <div class="form-field"><label for="ns-repo">Репозиторий</label><input id="ns-repo" class="form-input mono" type="text" value="${esc(draftRepo)}" /></div>
             </div>
+            <div id="ns-vault-backup-picker"></div>
             <div class="form-field"><label>Цвет проекта</label><div class="color-swatch-row">${SWATCH_COLORS_6.map((c) => `<button type="button" class="color-swatch-btn ${draftColor === c ? 'active' : ''}" style="background:${c}" data-pick-swatch="${c}"></button>`).join('')}</div></div>
           </div>
           <div class="modal-footer"><button type="button" class="btn btn-ghost" data-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Подключить сервер</button></div>
         </form>
       </div>
     `;
+    if (window.LaconioServerVault && typeof window.LaconioServerVault.renderNewServerBackupPickerHtml === 'function') {
+      const pickerEl = root.querySelector('#ns-vault-backup-picker');
+      if (pickerEl) {
+        const vaultCtx = buildServerVaultContext();
+        pickerEl.innerHTML = window.LaconioServerVault.renderNewServerBackupPickerHtml(vaultCtx) || '';
+        if (typeof window.LaconioServerVault.bindNewServerBackupPicker === 'function') {
+          window.LaconioServerVault.bindNewServerBackupPicker(pickerEl, vaultCtx);
+        }
+      }
+    }
   }
 
   function renderNewBranchModalHtml(root) {
@@ -12809,6 +12999,7 @@
   });
 
   document.addEventListener('contextmenu', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#laconio-server-vault-modal')) return;
     const hoverUserEl = e.target.closest('[data-user-hover], [data-user-hover-select]');
     const ctxEl = e.target.closest('[data-ctx]');
     if (hoverUserEl && (!ctxEl || (ctxEl !== hoverUserEl && ctxEl.contains(hoverUserEl) && ctxEl.dataset.ctx !== 'member'))) {
@@ -12849,7 +13040,8 @@
       target.closest &&
       (target.closest('#laconio-auth-gate') ||
         target.closest('#laconio-footer-popout') ||
-        target.closest('#laconio-quick-task-root'))
+        target.closest('#laconio-quick-task-root') ||
+        target.closest('#laconio-server-vault-modal'))
     ) {
       return;
     }
@@ -13432,6 +13624,42 @@
       return;
     }
 
+    // Server Governance Actions (Edit / Delete / Backups Vault) — MUST run BEFORE [data-switch-server]
+    const editServerBtn = target.closest('[data-edit-server]');
+    if (editServerBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const srvId = editServerBtn.dataset.editServer;
+      state.openPopover = null;
+      renderTopbar();
+      if (window.LaconioServerVault && typeof window.LaconioServerVault.openEditServerModal === 'function') {
+        window.LaconioServerVault.openEditServerModal(srvId, buildServerVaultContext());
+      }
+      return;
+    }
+    const deleteServerBtn = target.closest('[data-delete-server]');
+    if (deleteServerBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const srvId = deleteServerBtn.dataset.deleteServer;
+      state.openPopover = null;
+      renderTopbar();
+      if (window.LaconioServerVault && typeof window.LaconioServerVault.openDeleteServerModal === 'function') {
+        window.LaconioServerVault.openDeleteServerModal(srvId, buildServerVaultContext());
+      }
+      return;
+    }
+    if (target.closest('#open-server-vault-btn')) {
+      e.preventDefault();
+      e.stopPropagation();
+      state.openPopover = null;
+      renderTopbar();
+      if (window.LaconioServerVault && typeof window.LaconioServerVault.openBackupsVaultModal === 'function') {
+        window.LaconioServerVault.openBackupsVaultModal(buildServerVaultContext());
+      }
+      return;
+    }
+
     // Server Switch
     const swServerBtn = target.closest('[data-switch-server]');
     if (swServerBtn) { switchServer(swServerBtn.dataset.switchServer); return; }
@@ -13511,6 +13739,13 @@
         if (nInp) state.modal.draftName = nInp.value;
         if (lInp) state.modal.draftLetter = lInp.value;
         if (dInp) state.modal.draftDesc = dInp.value;
+      } else if (state.modal.type === 'new-server') {
+        const nInp = document.getElementById('ns-name');
+        const hInp = document.getElementById('ns-host');
+        const rInp = document.getElementById('ns-repo');
+        if (nInp) state.modal.draftName = nInp.value;
+        if (hInp) state.modal.draftHost = hInp.value;
+        if (rInp) state.modal.draftRepo = rInp.value;
       } else if (state.modal.type === 'profile') {
         captureActiveProfileModalTabDrafts();
       }
@@ -13532,14 +13767,14 @@
     }
 
     // Profile & Audio Settings Modal Controls
-    const settingsTabBtn = target.closest('[data-settings-tab]');
+    const settingsTabBtn = target.closest('[data-settings-tab], [data-prof-tab]');
     if (settingsTabBtn && state.modal && state.modal.type === 'profile') {
       captureActiveProfileModalTabDrafts({ bakeCrop: true });
       stopMicTest();
       stopAvatarCameraStream();
       state.modal.cameraActive = false;
       state.pttListening = false;
-      state.modal.activeTab = settingsTabBtn.dataset.settingsTab;
+      state.modal.activeTab = settingsTabBtn.dataset.settingsTab || settingsTabBtn.dataset.profTab;
       renderModal();
       return;
     }
@@ -14588,7 +14823,13 @@
 
   // Change listeners
   document.addEventListener('change', (e) => {
-    if (e.target && e.target.closest && e.target.closest('#laconio-auth-gate')) return;
+    if (
+      e.target &&
+      e.target.closest &&
+      (e.target.closest('#laconio-auth-gate') || e.target.closest('#laconio-server-vault-modal'))
+    ) {
+      return;
+    }
     // Subtask Checkbox Toggle (works live in Obsidian Tree, Inspector, AND Task Detail Modal!)
     if (e.target.matches('[data-toggle-subtask]')) {
       if (isGraphStudioMounted() && e.target.closest('.obs-workspace')) return;
@@ -14808,7 +15049,8 @@
       e.target.closest &&
       (e.target.closest('#laconio-auth-gate') ||
         e.target.closest('#laconio-footer-popout') ||
-        e.target.closest('#laconio-quick-task-root'))
+        e.target.closest('#laconio-quick-task-root') ||
+        e.target.closest('#laconio-server-vault-modal'))
     ) {
       return;
     }
@@ -15011,7 +15253,8 @@
       e.target.closest &&
       (e.target.closest('#laconio-auth-gate') ||
         e.target.closest('#laconio-footer-popout') ||
-        e.target.closest('#laconio-quick-task-root'))
+        e.target.closest('#laconio-quick-task-root') ||
+        e.target.closest('#laconio-server-vault-modal'))
     ) {
       return;
     }
@@ -15093,6 +15336,7 @@
 
     if (e.target.id === 'profile-settings-form') {
       e.preventDefault();
+      if (e.submitter && e.submitter.closest && e.submitter.closest('#prof-security-vault-pane')) return;
       if (!state.modal || state.modal.type !== 'profile') return;
       captureActiveProfileModalTabDrafts({ bakeCrop: true });
       const m = state.modal;
@@ -15315,11 +15559,66 @@
 
     if (e.target.id === 'new-server-form') {
       e.preventDefault();
-      const name = document.getElementById('ns-name').value.trim();
-      const host = document.getElementById('ns-host').value.trim() || 'localhost:25568';
-      const repo = document.getElementById('ns-repo').value.trim() || 'laconio-new (main)';
+      const formEl = e.target;
+      const nameInp = document.getElementById('ns-name');
+      const hostInp = document.getElementById('ns-host');
+      const repoInp = document.getElementById('ns-repo');
+      const name = nameInp ? nameInp.value.trim() : '';
+      const hostRaw = hostInp ? hostInp.value.trim() : '';
+      const repoRaw = repoInp ? repoInp.value.trim() : '';
       const color = state.modal.draftColor || '#3b82f6';
-      if (!name) return;
+
+      const vaultApi = window.LaconioServerVault;
+      const selectedBackup =
+        vaultApi && typeof vaultApi.getSelectedNewServerBackup === 'function'
+          ? vaultApi.getSelectedNewServerBackup(formEl)
+          : null;
+
+      if (
+        selectedBackup &&
+        (typeof selectedBackup === 'string' || selectedBackup.backupId || selectedBackup.importedSnapshot) &&
+        typeof vaultApi.restoreBackupAsNewServer === 'function'
+      ) {
+        const sourceArg =
+          typeof selectedBackup === 'string'
+            ? selectedBackup
+            : selectedBackup.importedSnapshot || selectedBackup.backupId;
+        const overrides = {
+          name: name || undefined,
+          host: hostRaw || undefined,
+          repo: repoRaw || undefined,
+          color: color || undefined
+        };
+        const submitBtn = formEl.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        (async () => {
+          try {
+            const restored = await vaultApi.restoreBackupAsNewServer(sourceArg, overrides, buildServerVaultContext());
+            if (restored) {
+              closeModal();
+              if (restored.id && state.servers.some((s) => s.id === restored.id)) {
+                switchServer(restored.id);
+              } else {
+                renderAll();
+              }
+            }
+          } catch (err) {
+            console.error('[CRM Laconio] Failed to restore backup as new server:', err);
+            showToast('Не удалось восстановить сервер из резервной копии', 'warning');
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
+          }
+        })();
+        return;
+      }
+
+      if (!name) {
+        if (nameInp) nameInp.focus();
+        showToast('Введите название сервера', 'warning');
+        return;
+      }
+      const host = hostRaw || 'localhost:25568';
+      const repo = repoRaw || 'laconio-new (main)';
 
       const shortName = name.split('(')[0].trim();
       const id = `srv-${Date.now()}`;
@@ -15911,6 +16210,8 @@
   document.addEventListener('keydown', (e) => {
     if (window.LaconioAuthUI && typeof window.LaconioAuthUI.isGateOpen === 'function' && window.LaconioAuthUI.isGateOpen()) return;
     if (window.LaconioQuickTask && typeof window.LaconioQuickTask.isOpen === 'function' && window.LaconioQuickTask.isOpen()) return;
+    const vaultModalEl = document.getElementById('laconio-server-vault-modal');
+    if ((vaultModalEl && !vaultModalEl.classList.contains('hidden')) || (e.target && e.target.closest && e.target.closest('#laconio-server-vault-modal'))) return;
     // Mention autocomplete keyboard selection (Tab / Enter / Arrows / Esc)
     if (mentionState.open && document.activeElement && document.activeElement.id === mentionState.inputId) {
       if (e.key === 'ArrowDown') {
@@ -16303,12 +16604,14 @@
         } catch (_) {}
       } finally {
         document.documentElement.classList.remove('auth-boot-pending');
+        initServerVaultSafe();
       }
       return;
     }
 
     document.documentElement.classList.remove('auth-boot-pending');
     renderAll();
+    initServerVaultSafe();
     hydrateAsyncAssetsAndIdentity();
   }
 
@@ -16431,6 +16734,7 @@
   // Public Contract Bridge for Auth Popout, Quick Task Creator & Test Modules (v0.19.0)
   window.LaconioApp = {
     getContext: buildLaconioContext,
+    getServerVaultContext: buildServerVaultContext,
     setUserStatus,
     openProfileModal,
     createQuickTask,

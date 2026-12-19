@@ -404,6 +404,11 @@
       'topbar.serverMenuTitle': 'Серверы и проекты CRM Laconio',
       'topbar.diagnostics': 'Диагностика',
       'topbar.newServer': 'Новый сервер',
+      'topbar.backups': 'Копии',
+      'topbar.backupsTooltip': 'Хранилище резервных копий и откат серверов',
+      'topbar.editServer': 'Редактировать сервер',
+      'topbar.deleteServer': 'Удалить сервер',
+      'topbar.deleteServerProtected': 'Удалить сервер (с защитой)',
 
       // Sidebar
       'nav.home': 'Главная',
@@ -496,6 +501,8 @@
       'settings.tab.appearance': 'Язык и вид',
       'settings.tab.voice': 'Голос и видео',
       'settings.tab.chat': 'Текст и чат',
+      'settings.tab.security': 'Безопасность',
+      'settings.tab.securityTooltip': 'Безопасность серверов и резервные копии',
 
       // Card 1: Font Size & Interface Scale
       'settings.scale.title': 'Размер шрифта и интерфейса',
@@ -702,6 +709,11 @@
       'topbar.serverMenuTitle': 'Сервери та проєкти CRM Laconio',
       'topbar.diagnostics': 'Діагностика',
       'topbar.newServer': 'Новий сервер',
+      'topbar.backups': 'Копії',
+      'topbar.backupsTooltip': 'Сховище резервних копій і відкат серверів',
+      'topbar.editServer': 'Редагувати сервер',
+      'topbar.deleteServer': 'Видалити сервер',
+      'topbar.deleteServerProtected': 'Видалити сервер (із захистом)',
 
       // Sidebar
       'nav.home': 'Головна',
@@ -794,6 +806,8 @@
       'settings.tab.appearance': 'Мова і вигляд',
       'settings.tab.voice': 'Голос і відео',
       'settings.tab.chat': 'Текст і чат',
+      'settings.tab.security': 'Безпека',
+      'settings.tab.securityTooltip': 'Безпека серверів і резервні копії',
 
       // Card 1: Font Size & Interface Scale
       'settings.scale.title': 'Розмір шрифту та інтерфейсу',
@@ -1000,6 +1014,11 @@
       'topbar.serverMenuTitle': 'CRM Laconio Servers & Projects',
       'topbar.diagnostics': 'Diagnostics',
       'topbar.newServer': 'New server',
+      'topbar.backups': 'Backups',
+      'topbar.backupsTooltip': 'Server backup vault & point-in-time rollback',
+      'topbar.editServer': 'Edit server',
+      'topbar.deleteServer': 'Delete server',
+      'topbar.deleteServerProtected': 'Delete server (protected)',
 
       // Sidebar
       'nav.home': 'Home',
@@ -1092,6 +1111,8 @@
       'settings.tab.appearance': 'Language & View',
       'settings.tab.voice': 'Voice & Video',
       'settings.tab.chat': 'Text & Chat',
+      'settings.tab.security': 'Security',
+      'settings.tab.securityTooltip': 'Server security & backups',
 
       // Card 1: Font Size & Interface Scale
       'settings.scale.title': 'Font Size & Interface Scale',

@@ -1,6 +1,10 @@
 /* ==========================================================================
-   CRM Laconio — Discord Tickets & Telegram Bot Feedback Center (v0.19.0)
-   Exposes: window.LaconioTickets = { render(container, ctx), getUnreadCount(), destroy() }
+   CRM Laconio — Discord Tickets & Telegram Bot Feedback Center (v0.22.0)
+   Exposes: window.LaconioTickets = {
+     render(container, ctx), getUnreadCount(), getSummary(), destroy(),
+     exportServerSnapshot(serverId), importServerSnapshot(targetServerId, snapshot, opts),
+     deleteServerData(serverId), getServerStats(serverId)
+   }
    ========================================================================== */
 
 (function () {
@@ -216,6 +220,8 @@
   // =========================================================================
 
   let store = null;
+  let lastSavedStoreJson = null;
+  let storeStorageDirty = false;
   let activeContainer = null;
   let activeCtx = {};
   let simCursorDiscord = 0;
@@ -313,12 +319,20 @@
     return {};
   }
 
+  function deepClone(val) {
+    return val === undefined ? undefined : JSON.parse(JSON.stringify(val));
+  }
+
   function getServers() {
-    const raw = Array.isArray(activeCtx.servers) && activeCtx.servers.length
-      ? activeCtx.servers
-      : (activeCtx.state && Array.isArray(activeCtx.state.servers) && activeCtx.state.servers.length
-        ? activeCtx.state.servers
-        : DEFAULT_SERVERS);
+    const liveCtx = (window.LaconioApp && typeof window.LaconioApp.getContext === 'function')
+      ? (() => { try { return window.LaconioApp.getContext() || {}; } catch (_) { return {}; } })()
+      : {};
+    const raw =
+      (Array.isArray(liveCtx.servers) && liveCtx.servers.length ? liveCtx.servers : null) ||
+      (liveCtx.state && Array.isArray(liveCtx.state.servers) && liveCtx.state.servers.length ? liveCtx.state.servers : null) ||
+      (Array.isArray(activeCtx.servers) && activeCtx.servers.length ? activeCtx.servers : null) ||
+      (activeCtx.state && Array.isArray(activeCtx.state.servers) && activeCtx.state.servers.length ? activeCtx.state.servers : null) ||
+      DEFAULT_SERVERS;
     return raw.map((s) => ({
       id: s.id,
       name: s.shortName || s.name || s.id,
@@ -327,9 +341,19 @@
     }));
   }
 
-  function findServer(serverId) {
+  function findServer(serverId, fallbackName) {
     const list = getServers();
-    return list.find((s) => s.id === serverId) || DEFAULT_SERVERS.find((s) => s.id === serverId) || list[0] || DEFAULT_SERVERS[0];
+    const hit = list.find((s) => s.id === serverId) || DEFAULT_SERVERS.find((s) => s.id === serverId);
+    if (hit) return hit;
+    if (fallbackName) {
+      return {
+        id: serverId || '',
+        name: String(fallbackName),
+        fullName: String(fallbackName),
+        color: 'var(--cu-purple, #5f55ee)'
+      };
+    }
+    return list[0] || DEFAULT_SERVERS[0];
   }
 
   function getStaffMembers() {
@@ -906,7 +930,7 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.tickets) && parsed.tickets.length > 0) {
+        if (parsed && Array.isArray(parsed.tickets)) {
           const defCfg = createDefaultBotConfig();
           store = {
             version: 1,
@@ -917,6 +941,8 @@
               telegram: Object.assign({}, defCfg.telegram, (parsed.botConfig && parsed.botConfig.telegram) || {})
             }
           };
+          lastSavedStoreJson = raw;
+          storeStorageDirty = false;
           return store;
         }
       }
@@ -935,8 +961,13 @@
   function saveStore() {
     if (!store) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-    } catch (_) {}
+      const json = JSON.stringify(store);
+      localStorage.setItem(STORAGE_KEY, json);
+      lastSavedStoreJson = json;
+      storeStorageDirty = false;
+    } catch (_) {
+      storeStorageDirty = true;
+    }
   }
 
   function resetDemoData() {
@@ -1655,7 +1686,7 @@
   function exportTranscript(format) {
     const ticket = getActiveTicket();
     if (!ticket) return;
-    const srv = findServer(ticket.serverId);
+    const srv = findServer(ticket.serverId, ticket.serverName);
     const staffList = getStaffMembers();
     const assignee = staffList.find((u) => u.id === ticket.assigneeId);
 
@@ -1744,7 +1775,7 @@
     const ticket = getActiveTicket();
     if (!tpl || !ticket) return;
 
-    const srv = findServer(ticket.serverId);
+    const srv = findServer(ticket.serverId, ticket.serverName);
     const staff = getCurrentStaff();
     const resolved = tpl.text
       .replace(/\{player\}/g, (ticket.requester && ticket.requester.playerNick) || 'игрок')
@@ -1775,7 +1806,7 @@
     }
 
     return filtered.map((t) => {
-      const srv = findServer(t.serverId);
+      const srv = findServer(t.serverId, t.serverName);
       const isSelected = activeTicket && activeTicket.id === t.id;
       const stMeta = STATUS_META[t.status] || STATUS_META.open;
       const playerLabel = t.source === 'telegram' && t.requester.telegramHandle
@@ -1901,7 +1932,7 @@
       `;
     }
 
-    const srv = findServer(ticket.serverId);
+    const srv = findServer(ticket.serverId, ticket.serverName);
     const isClosed = ticket.status === 'closed';
     const isNote = ui.composerMode === 'note';
     const channelBadgeText = ticket.source === 'discord'
@@ -2061,7 +2092,7 @@
       return `<aside class="lt-inspector lt-scroll ${ui.inspectorOpen ? '' : 'is-collapsed'}"></aside>`;
     }
 
-    const srv = findServer(ticket.serverId);
+    const srv = findServer(ticket.serverId, ticket.serverName);
     const staffList = getStaffMembers();
     const currentStaff = getCurrentStaff();
     const req = ticket.requester || {};
@@ -3049,10 +3080,172 @@
     };
   }
 
+  // =========================================================================
+  // Server Backup Vault Hooks (v0.22.0)
+  // =========================================================================
+
+  function syncLatestStore() {
+    const s = loadStore();
+    if (storeStorageDirty) return s;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw && raw !== lastSavedStoreJson) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.tickets)) {
+          const defCfg = createDefaultBotConfig();
+          store = {
+            version: Number(parsed.version) || 1,
+            nextSeq: Math.max(Number(parsed.nextSeq) || 1049, Number(s.nextSeq) || 1049),
+            tickets: parsed.tickets,
+            botConfig: {
+              discord: Object.assign({}, defCfg.discord, (parsed.botConfig && parsed.botConfig.discord) || {}),
+              telegram: Object.assign({}, defCfg.telegram, (parsed.botConfig && parsed.botConfig.telegram) || {})
+            }
+          };
+          lastSavedStoreJson = raw;
+          return store;
+        }
+      }
+    } catch (_) {}
+    return s;
+  }
+
+  function exportServerSnapshot(serverId) {
+    const sid = String(serverId || '').trim();
+    const s = syncLatestStore();
+    const list = Array.isArray(s.tickets) ? s.tickets : [];
+    const matched = sid ? list.filter((t) => t && String(t.serverId || '').trim() === sid) : [];
+    return {
+      version: 1,
+      serverId: sid,
+      exportedAt: Date.now(),
+      tickets: deepClone(matched),
+      botConfig: deepClone(s.botConfig || createDefaultBotConfig())
+    };
+  }
+
+  function importServerSnapshot(targetServerId, snapshot, opts) {
+    const sid = String(targetServerId || '').trim();
+    const o = opts && typeof opts === 'object' ? opts : {};
+    if (!sid || !snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.tickets)) {
+      return { ok: false, restoredCount: 0, error: 'Invalid tickets snapshot' };
+    }
+
+    const s = syncLatestStore();
+    const merge = Boolean(o.merge);
+    const currentList = Array.isArray(s.tickets) ? s.tickets : [];
+    let baseTickets = merge
+      ? currentList.slice()
+      : currentList.filter((t) => !t || String(t.serverId || '').trim() !== sid);
+
+    const restoredTickets = [];
+    snapshot.tickets.forEach((raw) => {
+      if (!raw || typeof raw !== 'object') return;
+      const cloned = deepClone(raw);
+      cloned.serverId = sid;
+      if (o.serverName) {
+        cloned.serverName = String(o.serverName);
+      }
+      const matchNum = String(cloned.id || '').match(/(\d+)$/);
+      if (matchNum) {
+        const num = Number(matchNum[1]);
+        if (Number.isFinite(num) && num >= (Number(s.nextSeq) || 1049)) {
+          s.nextSeq = num + 1;
+        }
+      }
+      restoredTickets.push(cloned);
+    });
+
+    if (merge && restoredTickets.length) {
+      const incomingIds = new Set(restoredTickets.map((t) => String(t.id || '')).filter(Boolean));
+      baseTickets = baseTickets.filter((t) => !(t && String(t.serverId || '').trim() === sid && incomingIds.has(String(t.id || ''))));
+    }
+
+    s.tickets = restoredTickets.concat(baseTickets);
+
+    if (snapshot.botConfig && typeof snapshot.botConfig === 'object' && !o.skipBotConfig) {
+      const defCfg = createDefaultBotConfig();
+      const prevCfg = s.botConfig || defCfg;
+      s.botConfig = {
+        discord: Object.assign({}, defCfg.discord, prevCfg.discord || {}, snapshot.botConfig.discord || {}),
+        telegram: Object.assign({}, defCfg.telegram, prevCfg.telegram || {}, snapshot.botConfig.telegram || {})
+      };
+    }
+
+    store = s;
+    saveStore();
+    notifyBadges();
+
+    if (ui.selectedId && !s.tickets.some((t) => t && t.id === ui.selectedId)) {
+      ui.selectedId = s.tickets[0] ? s.tickets[0].id : null;
+    } else if (!ui.selectedId && s.tickets.length) {
+      ui.selectedId = s.tickets[0].id;
+    }
+
+    if (activeContainer) {
+      activeCtx = readAppContext();
+      renderAll();
+    }
+
+    return { ok: true, restoredCount: restoredTickets.length };
+  }
+
+  function deleteServerData(serverId) {
+    const sid = String(serverId || '').trim();
+    if (!sid) return { ok: false, deletedCount: 0 };
+
+    const s = syncLatestStore();
+    const list = Array.isArray(s.tickets) ? s.tickets : [];
+    const before = list.length;
+    s.tickets = list.filter((t) => !t || String(t.serverId || '').trim() !== sid);
+    const deletedCount = before - s.tickets.length;
+
+    if (ui.serverFilter === sid) {
+      ui.serverFilter = 'all';
+    }
+    if (ui.selectedId && !s.tickets.some((t) => t && t.id === ui.selectedId)) {
+      ui.selectedId = s.tickets[0] ? s.tickets[0].id : null;
+    }
+
+    store = s;
+    saveStore();
+    notifyBadges();
+
+    if (activeContainer) {
+      activeCtx = readAppContext();
+      renderAll();
+    }
+
+    return { ok: true, deletedCount };
+  }
+
+  function getServerStats(serverId) {
+    const sid = String(serverId || '').trim();
+    const s = syncLatestStore();
+    const list = Array.isArray(s.tickets) ? s.tickets : [];
+    let count = 0;
+    let openCount = 0;
+    let unreadCount = 0;
+
+    list.forEach((t) => {
+      if (!t || !sid || String(t.serverId || '').trim() !== sid) return;
+      count += 1;
+      const st = String(t.status || 'open');
+      if (st !== 'closed' && st !== 'resolved') openCount += 1;
+      if (t.unread) unreadCount += 1;
+    });
+
+    return { count, openCount, unreadCount };
+  }
+
   window.LaconioTickets = {
     render: render,
     getUnreadCount: getUnreadCount,
     getSummary: getSummary,
-    destroy: destroy
+    destroy: destroy,
+    exportServerSnapshot: exportServerSnapshot,
+    importServerSnapshot: importServerSnapshot,
+    deleteServerData: deleteServerData,
+    getServerStats: getServerStats
   };
 })();

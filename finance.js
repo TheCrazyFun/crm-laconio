@@ -1,6 +1,10 @@
 /* ==========================================================================
-   CRM Laconio — Financial Report, Analytics & Access Control Panel
-   Exposes window.LaconioFinance = { render(container, ctx), canAccess(ctx), destroy() }
+   CRM Laconio — Financial Report, Analytics & Access Control Panel (v0.22.0)
+   Exposes window.LaconioFinance = {
+     render(container, ctx), canAccess(ctx), getSummary(), destroy(),
+     exportServerSnapshot(serverId), importServerSnapshot(targetServerId, snapshot, opts),
+     deleteServerData(serverId), getServerStats(serverId)
+   }
    Persists ledger in localStorage ('laconio_finance_v1')
    Persists RBAC matrix in localStorage ('laconio_finance_perms_v1')
    ========================================================================== */
@@ -20,11 +24,17 @@
 
   const SERVERS = [
     { id: 'all', name: 'Все серверы', short: 'Все' },
-    { id: 'Laconio Paxmain', name: 'Laconio Paxmain', short: 'Paxmain' },
-    { id: 'Laconio Anarchy PvP', name: 'Laconio Anarchy PvP', short: 'Anarchy PvP' },
-    { id: 'Laconio Mini-Games', name: 'Laconio Mini-Games', short: 'Mini-Games' },
-    { id: 'Общая инфраструктура', name: 'Общая инфраструктура', short: 'Инфра' }
+    { id: 'Laconio Paxmain', name: 'Laconio Paxmain', short: 'Paxmain', serverId: 'srv-laconio-rpg' },
+    { id: 'Laconio Anarchy PvP', name: 'Laconio Anarchy PvP', short: 'Anarchy PvP', serverId: 'srv-laconio-anarchy' },
+    { id: 'Laconio Mini-Games', name: 'Laconio Mini-Games', short: 'Mini-Games', serverId: 'srv-laconio-creative' },
+    { id: 'Общая инфраструктура', name: 'Общая инфраструктура', short: 'Инфра', serverId: '' }
   ];
+
+  const KNOWN_SERVER_ALIASES = {
+    'srv-laconio-rpg': ['srv-laconio-rpg', 'Laconio Paxmain', 'Laconio Paxmain (Сервер 1)'],
+    'srv-laconio-anarchy': ['srv-laconio-anarchy', 'Laconio Anarchy PvP', 'Laconio Anarchy PvP (Сервер 2)', 'Laconio PvP'],
+    'srv-laconio-creative': ['srv-laconio-creative', 'Laconio Mini-Games', 'Laconio Mini-Games (Сервер 3)', 'Laconio Games']
+  };
 
   const INCOME_CATEGORIES = [
     { id: 'subscriptions', label: 'Подписки', color: '#5f55ee', badge: 'is-purple' },
@@ -429,6 +439,8 @@
       item: r.item,
       counterparty: r.party,
       server: r.srv,
+      serverId: inferServerId(r.srv),
+      serverName: r.srv,
       method: r.method,
       status: r.status,
       amount: r.amount,
@@ -437,15 +449,175 @@
   }
 
   // =========================================================================
+  // Server Identity Resolution & Dynamic Server List (v0.22.0)
+  // =========================================================================
+
+  function getWorkspaceServers() {
+    let liveCtx = null;
+    if (window.LaconioApp && typeof window.LaconioApp.getContext === 'function') {
+      try {
+        liveCtx = window.LaconioApp.getContext() || null;
+      } catch (_) {
+        liveCtx = null;
+      }
+    }
+    const ctx = liveCtx || S.ctx || {};
+    const raw =
+      (Array.isArray(ctx.servers) && ctx.servers.length ? ctx.servers : null) ||
+      (ctx.state && Array.isArray(ctx.state.servers) && ctx.state.servers.length ? ctx.state.servers : null) ||
+      (S.ctx && Array.isArray(S.ctx.servers) && S.ctx.servers.length ? S.ctx.servers : null) ||
+      (S.ctx && S.ctx.state && Array.isArray(S.ctx.state.servers) && S.ctx.state.servers.length ? S.ctx.state.servers : null) ||
+      [];
+    return raw
+      .filter((sv) => sv && (sv.id || sv.name || sv.shortName))
+      .map((sv) => ({
+        id: String(sv.id || '').trim(),
+        name: String(sv.name || sv.shortName || sv.id || '').trim(),
+        shortName: String(sv.shortName || sv.name || sv.id || '').trim()
+      }));
+  }
+
+  function inferServerId(serverNameOrId) {
+    const val = String(serverNameOrId || '').trim();
+    if (!val || val === 'all' || val === 'Общая инфраструктура') return '';
+    if (KNOWN_SERVER_ALIASES[val]) return val;
+
+    const ws = getWorkspaceServers();
+    for (let i = 0; i < ws.length; i++) {
+      if (ws[i].id === val || ws[i].name === val || ws[i].shortName === val) {
+        return ws[i].id;
+      }
+    }
+
+    const knownKeys = Object.keys(KNOWN_SERVER_ALIASES);
+    for (let i = 0; i < knownKeys.length; i++) {
+      const k = knownKeys[i];
+      if (KNOWN_SERVER_ALIASES[k].indexOf(val) >= 0) return k;
+    }
+    return '';
+  }
+
+  function resolveServerDisplayName(serverId, preferredName) {
+    if (preferredName && String(preferredName).trim()) return String(preferredName).trim();
+    const sid = String(serverId || '').trim();
+    if (!sid) return '';
+    const ws = getWorkspaceServers();
+    const hit = ws.find((sv) => sv.id === sid);
+    if (hit) return hit.shortName || hit.name || sid;
+    if (KNOWN_SERVER_ALIASES[sid] && KNOWN_SERVER_ALIASES[sid][1]) {
+      return KNOWN_SERVER_ALIASES[sid][1];
+    }
+    return sid;
+  }
+
+  function buildServerAliasSet(serverIdOrName) {
+    const target = String(serverIdOrName || '').trim();
+    const set = new Set();
+    if (!target) return set;
+    set.add(target);
+
+    const resolvedId = inferServerId(target);
+    if (resolvedId) set.add(resolvedId);
+
+    const lookupId = KNOWN_SERVER_ALIASES[target] ? target : resolvedId;
+    if (lookupId && KNOWN_SERVER_ALIASES[lookupId]) {
+      KNOWN_SERVER_ALIASES[lookupId].forEach((a) => set.add(a));
+    }
+
+    const ws = getWorkspaceServers();
+    ws.forEach((sv) => {
+      if (sv.id === target || sv.name === target || sv.shortName === target || (resolvedId && sv.id === resolvedId)) {
+        if (sv.id) set.add(sv.id);
+        if (sv.name) set.add(sv.name);
+        if (sv.shortName) set.add(sv.shortName);
+      }
+    });
+
+    return set;
+  }
+
+  function matchesServer(tx, serverIdOrName) {
+    if (!tx || typeof tx !== 'object') return false;
+    const target = String(serverIdOrName || '').trim();
+    if (!target) return false;
+
+    const txId = String(tx.serverId || '').trim();
+    if (txId) {
+      if (txId === target) return true;
+      // Allow UI filter by display name to match transactions tagged with that server's ID,
+      // while preventing cross-matching between two distinct serverIds.
+      const isTargetKnownServerId =
+        Boolean(KNOWN_SERVER_ALIASES[target]) ||
+        getWorkspaceServers().some((sv) => sv.id === target) ||
+        /^srv[-_]/i.test(target);
+      if (isTargetKnownServerId) return false;
+      const inferred = inferServerId(target);
+      if (inferred && inferred === txId) return true;
+      const txLabel = String(tx.server || tx.serverName || '').trim();
+      return Boolean(txLabel && txLabel === target);
+    }
+
+    const aliasSet = buildServerAliasSet(target);
+    const txSrv = String(tx.server || tx.serverName || '').trim();
+    return Boolean(txSrv && aliasSet.has(txSrv));
+  }
+
+  function getAvailableServers(includeAll) {
+    const list = [];
+    const seen = new Set();
+    const add = (id, name, short) => {
+      const k = String(id || '').trim();
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      list.push({ id: k, name: name || k, short: short || name || k });
+    };
+
+    if (includeAll) add('all', 'Все серверы', 'Все');
+
+    const ws = getWorkspaceServers();
+    if (ws.length) {
+      ws.forEach((sv) => {
+        const label = sv.shortName || sv.name || sv.id;
+        add(label, label, label);
+      });
+    } else {
+      SERVERS.forEach((sv) => {
+        if (sv.id !== 'all' && sv.id !== 'Общая инфраструктура') {
+          add(sv.id, sv.name, sv.short);
+        }
+      });
+    }
+
+    if (Array.isArray(S.transactions)) {
+      S.transactions.forEach((tx) => {
+        const lbl = tx && String(tx.server || tx.serverName || '').trim();
+        if (lbl && lbl !== 'Общая инфраструктура') add(lbl, lbl, lbl);
+      });
+    }
+
+    add('Общая инфраструктура', 'Общая инфраструктура', 'Инфра');
+    return list;
+  }
+
+  // =========================================================================
   // Persistent State & RBAC Storage
   // =========================================================================
+
+  let lastSavedTxJson = null;
+  let txStorageDirty = false;
+  let lastSavedPermsJson = null;
+  let permsStorageDirty = false;
 
   function loadTransactions() {
     try {
       const raw = localStorage.getItem(STORAGE_TX_KEY);
-      if (raw) {
+      if (raw !== null) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          lastSavedTxJson = raw;
+          txStorageDirty = false;
+          return parsed;
+        }
       }
     } catch (_) {}
     const seeded = buildSeedTransactions();
@@ -455,8 +627,32 @@
 
   function saveTransactions(list) {
     try {
-      localStorage.setItem(STORAGE_TX_KEY, JSON.stringify(list));
+      const json = JSON.stringify(list);
+      localStorage.setItem(STORAGE_TX_KEY, json);
+      lastSavedTxJson = json;
+      txStorageDirty = false;
+    } catch (_) {
+      txStorageDirty = true;
+    }
+  }
+
+  function syncLatestTransactions() {
+    if (!Array.isArray(S.transactions)) {
+      S.transactions = loadTransactions();
+      return S.transactions;
+    }
+    if (txStorageDirty) return S.transactions;
+    try {
+      const raw = localStorage.getItem(STORAGE_TX_KEY);
+      if (raw !== null && raw !== lastSavedTxJson) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          S.transactions = parsed;
+          lastSavedTxJson = raw;
+        }
+      }
     } catch (_) {}
+    return S.transactions;
   }
 
   function buildDefaultPermsStore() {
@@ -472,6 +668,8 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.roles) && parsed.roles.length > 0) {
+          lastSavedPermsJson = raw;
+          permsStorageDirty = false;
           return {
             roles: parsed.roles,
             memberOverrides: parsed.memberOverrides || {}
@@ -486,8 +684,35 @@
 
   function savePermsStore(store) {
     try {
-      localStorage.setItem(STORAGE_PERMS_KEY, JSON.stringify(store));
+      const json = JSON.stringify(store);
+      localStorage.setItem(STORAGE_PERMS_KEY, json);
+      lastSavedPermsJson = json;
+      permsStorageDirty = false;
+    } catch (_) {
+      permsStorageDirty = true;
+    }
+  }
+
+  function syncLatestPermsStore() {
+    if (!S.permsStore || !Array.isArray(S.permsStore.roles)) {
+      S.permsStore = loadPermsStore();
+      return S.permsStore;
+    }
+    if (permsStorageDirty) return S.permsStore;
+    try {
+      const raw = localStorage.getItem(STORAGE_PERMS_KEY);
+      if (raw && raw !== lastSavedPermsJson) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.roles) && parsed.roles.length > 0) {
+          S.permsStore = {
+            roles: parsed.roles,
+            memberOverrides: parsed.memberOverrides || {}
+          };
+          lastSavedPermsJson = raw;
+        }
+      }
     } catch (_) {}
+    return S.permsStore;
   }
 
   function loadUiPrefs() {
@@ -514,8 +739,8 @@
   const S = {
     container: null,
     ctx: null,
-    transactions: loadTransactions(),
-    permsStore: loadPermsStore(),
+    transactions: [],
+    permsStore: null,
 
     // Global toolbar filters
     period: uiPrefs.period || '30d', // '7d' | '30d' | '90d' | 'all' | 'custom'
@@ -571,6 +796,9 @@
     boundKeydown: null,
     boundDocClick: null
   };
+
+  S.transactions = loadTransactions();
+  S.permsStore = loadPermsStore();
 
   // =========================================================================
   // Role & Permission Resolution
@@ -687,7 +915,7 @@
 
     return list.filter((tx) => {
       if (tx.date < bounds.from || tx.date > bounds.to) return false;
-      if (server && server !== 'all' && tx.server !== server) return false;
+      if (server && server !== 'all' && !matchesServer(tx, server)) return false;
       if (o.respectPerms) {
         if (tx.type === 'income' && !hasPerm('view_revenue')) return false;
         if (tx.type === 'expense' && !hasPerm('view_expenses')) return false;
@@ -2436,7 +2664,7 @@
                 <label class="lf-field">
                   <span class="lf-field-label">Сервер</span>
                   <select name="server" class="lf-form-select">
-                    ${SERVERS.filter((sv) => sv.id !== 'all').map((sv) => `<option value="${esc(sv.id)}" ${sv.id === valServer ? 'selected' : ''}>${esc(sv.name)}</option>`).join('')}
+                    ${getAvailableServers(false).map((sv) => `<option value="${esc(sv.id)}" ${sv.id === valServer ? 'selected' : ''}>${esc(sv.name)}</option>`).join('')}
                   </select>
                 </label>
 
@@ -2570,7 +2798,7 @@
             <label class="lf-select-wrap" title="Фильтр по серверу">
               <span class="lf-select-icon">${icon('server', 13)}</span>
               <select class="lf-select" data-lf-select="server" aria-label="Сервер">
-                ${SERVERS.map((sv) => `<option value="${esc(sv.id)}" ${S.server === sv.id ? 'selected' : ''}>${esc(sv.name)}</option>`).join('')}
+                ${getAvailableServers(true).map((sv) => `<option value="${esc(sv.id)}" ${S.server === sv.id ? 'selected' : ''}>${esc(sv.name)}</option>`).join('')}
               </select>
               <span class="lf-select-caret">${icon('chevron-down', 12)}</span>
             </label>
@@ -3123,13 +3351,16 @@
         return;
       }
 
+      const selectedServerName = String(fd.get('server') || 'Laconio Paxmain');
       const payload = {
         date: String(fd.get('date') || daysAgoIso(0)),
         type: S.modalFormType,
         category: String(fd.get('category') || (S.modalFormType === 'income' ? 'subscriptions' : 'payroll')),
         item,
         counterparty,
-        server: String(fd.get('server') || 'Laconio Paxmain'),
+        server: selectedServerName,
+        serverId: inferServerId(selectedServerName),
+        serverName: selectedServerName,
         method: String(fd.get('method') || 'ЮKassa / СБП'),
         status: String(fd.get('status') || 'completed'),
         amount,
@@ -3254,7 +3485,7 @@
   }
 
   function getSummary() {
-    const txs = Array.isArray(S.transactions) && S.transactions.length ? S.transactions : loadTransactions();
+    const txs = syncLatestTransactions();
     const currencyCode = S.currency && CURRENCIES[S.currency] ? S.currency : 'RUB';
     const cur = CURRENCIES[currencyCode] || CURRENCIES.RUB;
     const conv = (rubVal) => {
@@ -3328,10 +3559,154 @@
     };
   }
 
+  // =========================================================================
+  // Server Backup Vault Hooks (v0.22.0)
+  // =========================================================================
+
+  function exportServerSnapshot(serverId) {
+    const sid = String(serverId || '').trim();
+    const txs = syncLatestTransactions();
+    const perms = syncLatestPermsStore();
+    const matched = sid ? txs.filter((tx) => matchesServer(tx, sid)) : [];
+    return {
+      version: 1,
+      serverId: sid,
+      exportedAt: Date.now(),
+      transactions: clone(matched),
+      perms: clone(perms)
+    };
+  }
+
+  function importServerSnapshot(targetServerId, snapshot, opts) {
+    const sid = String(targetServerId || '').trim();
+    const o = opts && typeof opts === 'object' ? opts : {};
+    if (!sid || !snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.transactions)) {
+      return { ok: false, restoredCount: 0, error: 'Invalid finance snapshot' };
+    }
+
+    const currentList = syncLatestTransactions();
+    const merge = Boolean(o.merge);
+    let remaining = merge
+      ? currentList.slice()
+      : currentList.filter((tx) => !matchesServer(tx, sid));
+
+    const explicitName = o.serverName ? String(o.serverName).trim() : '';
+    const resolvedTargetName = resolveServerDisplayName(sid, explicitName);
+    const isRemappedServer = Boolean(snapshot.serverId && String(snapshot.serverId).trim() !== sid);
+
+    const restoredTxs = [];
+    snapshot.transactions.forEach((raw) => {
+      if (!raw || typeof raw !== 'object') return;
+      const tx = clone(raw);
+      tx.serverId = sid;
+      if (explicitName) {
+        tx.serverName = explicitName;
+        tx.server = explicitName;
+      } else if (isRemappedServer && resolvedTargetName && resolvedTargetName !== sid) {
+        tx.serverName = resolvedTargetName;
+        tx.server = resolvedTargetName;
+      } else {
+        if (!tx.server) tx.server = resolvedTargetName || sid;
+        if (!tx.serverName) tx.serverName = tx.server;
+      }
+      restoredTxs.push(tx);
+    });
+
+    if (merge && restoredTxs.length) {
+      const incomingIds = new Set(restoredTxs.map((tx) => String(tx.id || '')).filter(Boolean));
+      remaining = remaining.filter((tx) => !(matchesServer(tx, sid) && incomingIds.has(String(tx.id || ''))));
+    }
+
+    S.transactions = restoredTxs.concat(remaining);
+    saveTransactions(S.transactions);
+
+    if (snapshot.perms && typeof snapshot.perms === 'object' && !o.skipPerms) {
+      const defPerms = buildDefaultPermsStore();
+      const nextRoles = Array.isArray(snapshot.perms.roles) && snapshot.perms.roles.length > 0
+        ? clone(snapshot.perms.roles)
+        : defPerms.roles;
+      const nextOverrides = snapshot.perms.memberOverrides && typeof snapshot.perms.memberOverrides === 'object'
+        ? clone(snapshot.perms.memberOverrides)
+        : {};
+      S.permsStore = {
+        roles: nextRoles,
+        memberOverrides: nextOverrides
+      };
+      savePermsStore(S.permsStore);
+    }
+
+    if (S.drawerTxId && !S.transactions.some((tx) => tx && tx.id === S.drawerTxId)) {
+      S.drawerTxId = null;
+    }
+
+    if (S.container) {
+      renderApp();
+    }
+
+    return { ok: true, restoredCount: restoredTxs.length };
+  }
+
+  function deleteServerData(serverId) {
+    const sid = String(serverId || '').trim();
+    if (!sid) return { ok: false, deletedCount: 0 };
+
+    const currentList = syncLatestTransactions();
+    const before = currentList.length;
+    S.transactions = currentList.filter((tx) => !matchesServer(tx, sid));
+    const deletedCount = before - S.transactions.length;
+
+    if (S.server && S.server !== 'all') {
+      const deletedAliases = buildServerAliasSet(sid);
+      if (deletedAliases.has(S.server)) {
+        S.server = 'all';
+        saveUiPrefs({ server: 'all' });
+      }
+    }
+
+    if (S.drawerTxId && !S.transactions.some((tx) => tx && tx.id === S.drawerTxId)) {
+      S.drawerTxId = null;
+    }
+
+    saveTransactions(S.transactions);
+
+    if (S.container) {
+      renderApp();
+    }
+
+    return { ok: true, deletedCount };
+  }
+
+  function getServerStats(serverId) {
+    const sid = String(serverId || '').trim();
+    const txs = syncLatestTransactions();
+    let count = 0;
+    let revenue = 0;
+    let expense = 0;
+
+    if (!sid) return { count, revenue, expense };
+
+    txs.forEach((tx) => {
+      if (!tx || !matchesServer(tx, sid)) return;
+      count += 1;
+      const amt = Number(tx.amount || 0);
+      if (tx.type === 'income' && tx.status === 'completed') {
+        revenue += amt;
+      } else if (tx.type === 'expense' && tx.status !== 'refunded') {
+        expense += amt;
+      }
+    });
+
+    return { count, revenue, expense };
+  }
+
   window.LaconioFinance = {
     render,
     canAccess,
     getSummary,
-    destroy
+    destroy,
+    exportServerSnapshot,
+    importServerSnapshot,
+    deleteServerData,
+    getServerStats
   };
 })();
