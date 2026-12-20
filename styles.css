@@ -10076,6 +10076,268 @@ body.compact-cards .ai-task-card {
 }
 
 /* ==========================================================================
+   v0.23.0 — ClickUp-style Expandable Global Rail + Dedicated Spaces Panel
+   ========================================================================== */
+
+.cu-global-rail {
+  transition: width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow: hidden;
+}
+
+/* Elements hidden when rail is collapsed */
+.cu-rail-label-full,
+.cu-rail-meta-pill,
+.cu-rail-tps,
+.cu-rail-chevron,
+.cu-rail-item-expanded-only,
+.cu-rail-group-header,
+.cu-rail-popout-btn,
+.cu-rail-util-label,
+.cu-rail-profile-meta,
+.cu-rail-settings-btn,
+.cu-rail-acc-count {
+  display: none;
+}
+
+.cu-rail-split-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.cu-rail-split-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cu-rail-profile-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+@media (min-width: 1024px) {
+  /* User profile always lives in the left rail on desktop (never duplicated in Spaces panel) */
+  .cu-sidebar .cu-sidebar-footer {
+    display: none;
+  }
+
+  .cu-rail-avatar-btn {
+    display: inline-flex;
+  }
+
+  .cu-sidebar-pane-spaces .cu-spaces-header {
+    padding-top: 10px;
+  }
+
+  /* Expanded Left Rail (ClickUp-style wide sidebar navigation) */
+  #app.rail-expanded .cu-global-rail,
+  .cu-global-rail.is-expanded {
+    width: var(--rail-expanded-w);
+    align-items: stretch;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-top {
+    align-items: stretch;
+    padding: 0 8px;
+    gap: 2px;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-item {
+    min-height: 32px;
+    padding: 4px 8px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 9px;
+    text-align: left;
+    border-radius: var(--r-xs);
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-item::before {
+    left: -8px;
+    height: 18px;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-ico {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    border-radius: 5px;
+    background: transparent !important;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-item:hover {
+    background: var(--rail-hover);
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-item.active,
+  .cu-global-rail.is-expanded .cu-rail-item.active:hover {
+    background: var(--rail-active-bg);
+    color: var(--rail-active-text);
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-label-short,
+  .cu-global-rail.is-expanded .cu-rail-badge-ico,
+  .cu-global-rail.is-expanded .cu-rail-dot {
+    display: none;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-label-full {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-item.active .cu-rail-label-full {
+    font-weight: 600;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-item-expanded-only {
+    display: flex;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-item-expanded-only.is-locked {
+    opacity: 0.48;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-meta-pill {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-meta-pill.hidden {
+    display: none;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-tps {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-chevron {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--text-muted);
+    transition: transform 0.16s ease, color 0.12s ease;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-item.is-panel-open .cu-rail-chevron {
+    transform: rotate(90deg);
+    color: var(--rail-active-text);
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 8px 4px;
+    margin-top: 6px;
+    border-top: 1px solid var(--border-rail);
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-split-row {
+    gap: 2px;
+    border-radius: var(--r-xs);
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-split-row:hover {
+    background: var(--rail-hover);
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-split-row.active {
+    background: var(--rail-active-bg);
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-split-row.active .cu-rail-split-main,
+  .cu-global-rail.is-expanded .cu-rail-split-row:hover .cu-rail-split-main {
+    background: transparent;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-popout-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    margin-right: 4px;
+  }
+
+  /* Expanded Rail Bottom Utilities + Full Profile Footer */
+  .cu-global-rail.is-expanded .cu-rail-bottom {
+    align-items: stretch;
+    padding: 8px 8px 4px;
+    gap: 4px;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-util-btn {
+    width: 100%;
+    height: 32px;
+    padding: 0 9px;
+    justify-content: flex-start;
+    gap: 9px;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-util-label {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-profile-row {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-rail);
+    justify-content: space-between;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-avatar-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    margin-top: 0;
+    padding: 4px 6px;
+    border-radius: var(--r-xs);
+    justify-content: flex-start;
+    gap: 8px;
+    text-align: left;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-profile-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 auto;
+    line-height: 1.2;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-acc-count {
+    display: inline-flex;
+  }
+
+  .cu-global-rail.is-expanded .cu-rail-settings-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+}
+
+/* ==========================================================================
    v0.21.0 — Secondary Sidebar 2-Tab Separation (Пространства | Навигация)
    ========================================================================== */
 

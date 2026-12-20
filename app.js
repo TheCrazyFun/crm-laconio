@@ -59,8 +59,8 @@
   );
 
   const THEME_STORAGE_KEY = 'crm_laconio_theme_v1';
-  const SIDEBAR_COLLAPSED_STORAGE_KEY = 'crm_laconio_sidebar_collapsed_v1';
-  const SIDEBAR_TAB_STORAGE_KEY = 'crm_laconio_sidebar_tab_v1';
+  const RAIL_EXPANDED_STORAGE_KEY = 'crm_laconio_rail_expanded_v1';
+  const SPACES_PANEL_STORAGE_KEY = 'crm_laconio_spaces_panel_open_v1';
   const CHAT_HUB_MODE_STORAGE_KEY = 'crm_laconio_chat_hub_mode_v1';
   const THEME_OPTIONS = [
     { id: 'light', label: 'Светлая', iconName: 'sun', tone: 'amber' },
@@ -93,31 +93,31 @@
     </svg>
   `;
 
-  function loadSidebarCollapsedPreference() {
+  function loadRailExpandedPreference() {
     try {
-      return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === '1';
+      return window.localStorage.getItem(RAIL_EXPANDED_STORAGE_KEY) === '1';
     } catch (_) {
       return false;
     }
   }
 
-  function saveSidebarCollapsedPreference(hidden) {
+  function saveRailExpandedPreference(expanded) {
     try {
-      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, hidden ? '1' : '0');
+      window.localStorage.setItem(RAIL_EXPANDED_STORAGE_KEY, expanded ? '1' : '0');
     } catch (_) {}
   }
 
-  function loadSidebarTabPreference() {
+  function loadSpacesPanelPreference() {
     try {
-      const saved = window.localStorage.getItem(SIDEBAR_TAB_STORAGE_KEY);
-      if (saved === 'spaces' || saved === 'nav') return saved;
-    } catch (_) {}
-    return 'spaces';
+      return window.localStorage.getItem(SPACES_PANEL_STORAGE_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
   }
 
-  function saveSidebarTabPreference(tab) {
+  function saveSpacesPanelPreference(open) {
     try {
-      window.localStorage.setItem(SIDEBAR_TAB_STORAGE_KEY, tab === 'nav' ? 'nav' : 'spaces');
+      window.localStorage.setItem(SPACES_PANEL_STORAGE_KEY, open ? '1' : '0');
     } catch (_) {}
   }
 
@@ -145,8 +145,8 @@
 
   function toggleDesktopSidebar() {
     if (window.innerWidth >= 1024) {
-      state.desktopSidebarHidden = !state.desktopSidebarHidden;
-      saveSidebarCollapsedPreference(state.desktopSidebarHidden);
+      state.railExpanded = !state.railExpanded;
+      saveRailExpandedPreference(state.railExpanded);
     } else {
       state.mobileNavOpen = !state.mobileNavOpen;
       if (state.mobileNavOpen) {
@@ -1714,8 +1714,8 @@
     // Popovers, Desktop Menu Bar, Navigation History & Quick Switcher
     openPopover: null,
     openMenuBarId: null,
-    desktopSidebarHidden: loadSidebarCollapsedPreference(),
-    sidebarTab: loadSidebarTabPreference(), // 'spaces' | 'nav'
+    railExpanded: loadRailExpandedPreference(),
+    spacesPanelOpen: loadSpacesPanelPreference(),
     navHistory: [],
     navHistoryIdx: -1,
     isRestoringHistory: false,
@@ -3883,7 +3883,7 @@
     const srv = getActiveServer();
     const prefs = typeof getActiveUserPrefs === 'function' ? getActiveUserPrefs() : { uiScale: 1 };
     const scalePct = Math.round((prefs.uiScale || 1) * 100);
-    const sidebarVisible = window.innerWidth >= 1024 ? !state.desktopSidebarHidden : state.mobileNavOpen;
+    const sidebarVisible = window.innerWidth >= 1024 ? Boolean(state.railExpanded) : state.mobileNavOpen;
     const isFullscreen = Boolean(document.fullscreenElement);
     const loc = findBranchLocation(state.activeBranchId);
     const onStandardBranch = !state.specialView && loc && loc.branch && loc.branch.type !== 'kb-view' && loc.branch.type !== 'chat';
@@ -4523,6 +4523,8 @@
       closeModuleWindow({ skipCanvasRerender: true });
     }
     state.specialView = viewId;
+    state.spacesPanelOpen = false;
+    saveSpacesPanelPreference(false);
     state.openPopover = null;
     state.openMenuBarId = null;
     if (window.innerWidth < 1024) state.mobileNavOpen = false;
@@ -4951,7 +4953,8 @@
     if (appEl) {
       appEl.classList.toggle('mobile-nav-open', Boolean(state.mobileNavOpen));
       appEl.classList.toggle('mobile-search-open', Boolean(state.mobileSearchOpen));
-      appEl.classList.toggle('desktop-sidebar-hidden', Boolean(state.desktopSidebarHidden));
+      appEl.classList.toggle('rail-expanded', Boolean(state.railExpanded));
+      appEl.classList.toggle('desktop-sidebar-hidden', !state.spacesPanelOpen);
     }
     if (navBtn) {
       navBtn.classList.toggle('active', Boolean(state.mobileNavOpen));
@@ -5506,7 +5509,7 @@
   }
 
   // =========================================================================
-  // ClickUp 4.0 Far-Left Global Navigation Rail (58px)
+  // ClickUp 4.0 Expandable Global Navigation Rail (58px collapsed / 236px expanded)
   // =========================================================================
 
   function renderGlobalNavRail() {
@@ -5515,19 +5518,27 @@
 
     const srv = getActiveServer();
     const curLoc = findBranchLocation(state.activeBranchId);
+    const chatLoc = findFirstBranchByType('chat');
+    const aiLoc = findFirstBranchByType('ai-board');
+    const kbLoc = findFirstBranchByType('kb');
     const unreadChats = getUnreadChatsCount(srv);
     const ticketsUnread = getTicketsUnreadCountSafe();
     const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || srv.serverStatus.tps || 20.0;
     const tpsHealthy = Number(tpsVal) >= 19.5;
+    const tpsColor = tpsHealthy ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
 
     const isHome = state.specialView === 'home';
     const isChat = state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat');
     const isServer = state.specialView === 'server-analytics';
     const isGraph = state.specialView === 'obsidian-graph';
     const isBoardsHub = state.specialView === 'boards-hub';
+    const isAiCorner = !state.specialView && curLoc.branch.type === 'ai-board';
+    const isKb = !state.specialView && curLoc.branch.type === 'kb';
     const isTickets = state.specialView === 'tickets-hub';
     const isFinance = state.specialView === 'finance-hub';
-    const isSpaces = !state.specialView && curLoc.branch.type !== 'chat';
+    const isSpaces = Boolean(state.spacesPanelOpen) || (!state.specialView && curLoc.branch.type !== 'chat' && !isAiCorner && !isKb);
+    const aiLocked = aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none';
+    const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
 
     const role = getRole(state.activeRoleId);
     const displayUser = getCurrentSimUser();
@@ -5537,184 +5548,149 @@
       : displayUser.status || state.userProfile.status || 'online';
     const statusMeta = USER_STATUS_META[activeStatusKey] || USER_STATUS_META.online;
     const avatarBg = isPrimaryProfile ? state.userProfile.avatarColor : displayUser.avatarColor || role.color;
+    const authAccountsCount =
+      window.LaconioAuthCore && typeof window.LaconioAuthCore.getAccounts === 'function'
+        ? window.LaconioAuthCore.getAccounts().length
+        : 0;
 
-    const sidebarToggleTitle = state.desktopSidebarHidden ? t('rail.expandSidebar') : t('rail.toggleSidebar');
+    const expanded = Boolean(state.railExpanded);
+    const sidebarToggleTitle = expanded ? t('rail.toggleSidebar') : t('rail.expandSidebar');
+    const sidebarToggleShort = expanded ? t('rail.toggleSidebar').split('(')[0].trim() : t('rail.expandSidebar').split('(')[0].trim();
+
+    railEl.classList.toggle('is-expanded', expanded);
 
     railEl.innerHTML = `
       <div class="cu-rail-top">
         <button type="button" class="cu-rail-item ${isHome ? 'active' : ''}" data-open-special="home" title="${esc(t('nav.home'))}">
           <span class="cu-rail-ico">${iconSvg('home', 16)}</span>
-          <span class="cu-rail-label">${esc(t('rail.home'))}</span>
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.home'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.home'))}</span>
         </button>
-        <button type="button" class="cu-rail-item ${isSpaces ? 'active' : ''}" data-rail-action="spaces" title="${esc(t('nav.spaces'))}">
+        <button type="button" class="cu-rail-item ${isSpaces ? 'active' : ''} ${state.spacesPanelOpen ? 'is-panel-open' : ''}" data-rail-action="spaces" title="${esc(t('nav.spaces'))}" aria-expanded="${String(Boolean(state.spacesPanelOpen))}">
           <span class="cu-rail-ico">${iconSvg('layers', 16)}</span>
-          <span class="cu-rail-label">${esc(t('rail.spaces'))}</span>
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.spaces'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.spaces'))}</span>
+          <span class="cu-rail-chevron" aria-hidden="true">${iconSvg('chevron-right', 13)}</span>
         </button>
         <button type="button" class="cu-rail-item ${isChat ? 'active' : ''}" data-open-special="chat-hub" title="${esc(t('nav.chatHub'))}">
           <span class="cu-rail-ico">
             ${iconSvg('message', 16)}
-            ${unreadChats > 0 ? `<span class="cu-rail-badge">${unreadChats > 99 ? '99+' : unreadChats}</span>` : ''}
+            ${unreadChats > 0 ? `<span class="cu-rail-badge cu-rail-badge-ico">${unreadChats > 99 ? '99+' : unreadChats}</span>` : ''}
           </span>
-          <span class="cu-rail-label">${esc(t('rail.chat'))}</span>
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.chat'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.chatHub'))}</span>
+          ${unreadChats > 0 ? `<span class="cu-unread-badge cu-rail-meta-pill">${unreadChats > 99 ? '99+' : unreadChats}</span>` : ''}
         </button>
         <button type="button" class="cu-rail-item ${isServer ? 'active' : ''}" data-open-special="server-analytics" title="${esc(t('nav.serverStatus'))} (${Number(tpsVal).toFixed(1)} TPS)">
           <span class="cu-rail-ico">
             ${iconSvg('activity', 16)}
             <span class="cu-rail-dot ${tpsHealthy ? 'is-ok' : 'is-warn'}" aria-hidden="true"></span>
           </span>
-          <span class="cu-rail-label">${esc(t('rail.server'))}</span>
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.server'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.serverStatus'))}</span>
+          <span class="cu-rail-tps mono" style="color:${tpsColor}">${Number(tpsVal).toFixed(1)} TPS</span>
         </button>
         <button type="button" class="cu-rail-item ${isGraph ? 'active' : ''}" data-open-special="obsidian-graph" title="${esc(t('nav.obsidianGraph'))}">
           <span class="cu-rail-ico">${iconSvg('network', 16)}</span>
-          <span class="cu-rail-label">${esc(t('rail.graph'))}</span>
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.graph'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.obsidianGraph'))}</span>
         </button>
         <button type="button" class="cu-rail-item ${isBoardsHub ? 'active' : ''}" data-open-special="boards-hub" title="${esc(t('nav.boardsHub'))}">
           <span class="cu-rail-ico">${iconSvg('boards', 16)}</span>
-          <span class="cu-rail-label">${esc(t('rail.boards'))}</span>
-        </button>
-        <button type="button" class="cu-rail-item ${isTickets ? 'active' : ''}" data-open-special="tickets-hub" title="${esc(t('nav.ticketsHubTitle'))}">
-          <span class="cu-rail-ico">
-            ${iconSvg('ticket', 16)}
-            <span class="cu-rail-badge ${ticketsUnread > 0 ? '' : 'hidden'}" data-tickets-unread-badge>${ticketsUnread > 99 ? '99+' : ticketsUnread}</span>
-          </span>
-          <span class="cu-rail-label">${esc(t('rail.tickets'))}</span>
-        </button>
-        <button type="button" class="cu-rail-item ${isFinance ? 'active' : ''}" data-open-special="finance-hub" title="${esc(t('nav.financeHub'))}">
-          <span class="cu-rail-ico">${iconSvg('wallet', 16)}</span>
-          <span class="cu-rail-label">${esc(t('rail.finance'))}</span>
-        </button>
-      </div>
-      <div class="cu-rail-bottom">
-        <button id="rail-quick-create-btn" type="button" class="cu-rail-util-btn cu-rail-create-btn" data-rail-action="quick-create" title="${esc(t('rail.quickCreate'))}" aria-label="${esc(t('rail.quickCreate'))}">
-          ${iconSvg('plus', 15)}
-        </button>
-        <button type="button" class="cu-rail-util-btn ${state.rightPanelOpen ? 'active' : ''}" data-rail-action="toggle-brain" title="${esc(t('topbar.aiAgent'))} (Ctrl + Shift + \\)" aria-label="${esc(t('topbar.aiAgent'))}">
-          <span class="cu-sparkle-grad" style="font-size:14px;line-height:1">✦</span>
-        </button>
-        <button id="rail-sidebar-toggle-btn" type="button" class="cu-rail-util-btn ${!state.desktopSidebarHidden ? 'active' : ''}" data-rail-action="toggle-sidebar" title="${esc(sidebarToggleTitle)}" aria-label="${esc(sidebarToggleTitle)}" aria-pressed="${String(!state.desktopSidebarHidden)}">
-          ${iconSvg('panel-left', 15)}
-        </button>
-        <button type="button" class="cu-rail-avatar-btn" data-footer-popout-toggle="1" title="${esc(displayUser.name)} (@${esc(displayUser.username || 'username1')}) · ${esc(statusMeta.label)}" aria-label="${esc(displayUser.name)}">
-          <span class="cu-footer-avatar-wrap">
-            ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
-            <span class="cu-user-status-dot ${statusMeta.cls}"></span>
-          </span>
-        </button>
-      </div>
-    `;
-  }
-
-  // =========================================================================
-  // Left Sidebar (Quick Links + Collapsible Spaces Tree + User Footer)
-  // =========================================================================
-
-  function syncSidebarTabsUi(unreadBadgeCount) {
-    const activeTab = state.sidebarTab === 'nav' ? 'nav' : 'spaces';
-    const spacesPane = document.getElementById('sidebar-pane-spaces');
-    const navPane = document.getElementById('sidebar-pane-nav');
-    if (spacesPane) spacesPane.classList.toggle('cu-sidebar-pane-hidden', activeTab !== 'spaces');
-    if (navPane) navPane.classList.toggle('cu-sidebar-pane-hidden', activeTab !== 'nav');
-
-    document.querySelectorAll('#sidebar-mode-tabs [data-sidebar-tab]').forEach((btn) => {
-      const isAct = btn.dataset.sidebarTab === activeTab;
-      btn.classList.toggle('active', isAct);
-      btn.setAttribute('aria-selected', String(isAct));
-    });
-
-    const navDot = document.getElementById('sidebar-nav-tab-dot');
-    if (navDot && typeof unreadBadgeCount === 'number') {
-      navDot.classList.toggle('hidden', !(unreadBadgeCount > 0 && activeTab !== 'nav'));
-    }
-  }
-
-  function renderSidebar() {
-    renderGlobalNavRail();
-    const srv = getActiveServer();
-    const quickEl = document.getElementById('sidebar-quick-links');
-    const noticeEl = document.getElementById('sidebar-rbac-notice');
-    const treeEl = document.getElementById('sidebar-spaces-tree');
-    const footerEl = document.getElementById('sidebar-user-footer');
-    const unreadChats = getUnreadChatsCount(srv);
-    const ticketsUnread = getTicketsUnreadCountSafe();
-    syncSidebarTabsUi(unreadChats + ticketsUnread);
-
-    if (quickEl) {
-      const chatLoc = findFirstBranchByType('chat');
-      const aiLoc = findFirstBranchByType('ai-board');
-      const kbLoc = findFirstBranchByType('kb');
-      const curLoc = findBranchLocation(state.activeBranchId);
-      const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || srv.serverStatus.tps || 20.0;
-      const tpsColor = tpsVal >= 19.5 ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
-
-      const chatLocked = chatLoc && getBranchEffectiveAccess(chatLoc, state.activeRoleId) === 'none';
-      const aiLocked = aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none';
-      const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
-      quickEl.innerHTML = `
-        <button type="button" class="cu-nav-item ${state.specialView === 'home' ? 'active' : ''}" data-open-special="home">
-          ${iconSvg('home', 14)}
-          <span class="tree-label">${esc(t('nav.home'))}</span>
-        </button>
-        <button type="button" class="cu-nav-item ${state.specialView === 'server-analytics' ? 'active' : ''}" data-open-special="server-analytics">
-          ${iconSvg('activity', 14)}
-          <span class="tree-label">${esc(t('nav.serverStatus'))}</span>
-          <span class="cu-nav-count mono" style="color:${tpsColor};font-weight:600">${Number(tpsVal).toFixed(1)} TPS</span>
-        </button>
-        <button type="button" class="cu-nav-item ${state.specialView === 'obsidian-graph' ? 'active' : ''}" data-open-special="obsidian-graph">
-          ${iconSvg('network', 14)}
-          <span class="tree-label">${esc(t('nav.obsidianGraph'))}</span>
-        </button>
-        <button type="button" class="cu-nav-item ${state.specialView === 'boards-hub' ? 'active' : ''}" data-open-special="boards-hub">
-          ${iconSvg('boards', 14)}
-          <span class="tree-label">${esc(t('nav.boardsHub'))}</span>
-        </button>
-        <button type="button" class="cu-nav-item ${state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat') ? 'active' : ''}" data-open-special="chat-hub">
-          ${iconSvg('message', 14)}
-          <span class="tree-label">${esc(t('nav.chatHub'))}</span>
-          ${unreadChats > 0 ? `<span class="cu-unread-badge" title="${esc(t('nav.chatHub'))}: ${unreadChats}">${unreadChats}</span>` : ''}
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.boards'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.boardsHub'))}</span>
         </button>
         ${
           aiLoc
-            ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'ai-board' ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}">
-                ${aiLocked ? iconSvg('lock', 14) : `<span class="cu-sparkle-grad" style="width:14px;text-align:center">✦</span>`}
-                <span class="tree-label">${esc(t('nav.aiCorner'))}</span>
+            ? `<button type="button" class="cu-rail-item cu-rail-item-expanded-only ${isAiCorner ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}" title="${esc(t('nav.aiCorner'))}">
+                <span class="cu-rail-ico">${aiLocked ? iconSvg('lock', 15) : `<span class="cu-sparkle-grad" style="font-size:14px;line-height:1">✦</span>`}</span>
+                <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.aiCorner'))}</span>
               </button>`
             : ''
         }
         ${
           kbLoc
-            ? `<button type="button" class="cu-nav-item ${!state.specialView && curLoc.branch.type === 'kb' ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}">
-                ${kbLocked ? iconSvg('lock', 14) : iconSvg('book', 14)}
-                <span class="tree-label">${esc(t('nav.knowledgeBase'))}</span>
+            ? `<button type="button" class="cu-rail-item cu-rail-item-expanded-only ${isKb ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}" title="${esc(t('nav.knowledgeBase'))}">
+                <span class="cu-rail-ico">${kbLocked ? iconSvg('lock', 15) : iconSvg('book', 15)}</span>
+                <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.knowledgeBase'))}</span>
               </button>`
             : ''
         }
-        <div class="cu-test-panels-group">
-          <div class="cu-test-panels-header">
-            <span class="cu-section-label">${esc(t('nav.testPanels'))}</span>
-            <span class="cu-test-tag">TEST</span>
-          </div>
-          <div class="cu-nav-split-row ${state.specialView === 'tickets-hub' ? 'active' : ''}">
-            <button type="button" class="cu-nav-item cu-nav-split-main ${state.specialView === 'tickets-hub' ? 'active' : ''}" data-open-special="tickets-hub">
-              ${iconSvg('ticket', 14)}
-              <span class="tree-label">${esc(t('nav.ticketsHub'))}</span>
-              <span id="sidebar-tickets-unread-badge" class="cu-unread-badge ${ticketsUnread > 0 ? '' : 'hidden'}" title="${esc(t('nav.ticketsHubTitle'))}: ${ticketsUnread}">${ticketsUnread}</span>
-            </button>
-            <button type="button" class="cu-nav-popout-btn" data-open-module-window="tickets-hub" title="Открыть в отдельном окне" aria-label="Открыть «Тикеты и бот» в отдельном окне">
-              ${iconSvg('external-link', 12)}
-            </button>
-          </div>
-          <div class="cu-nav-split-row ${state.specialView === 'finance-hub' ? 'active' : ''}">
-            <button type="button" class="cu-nav-item cu-nav-split-main ${state.specialView === 'finance-hub' ? 'active' : ''}" data-open-special="finance-hub">
-              ${iconSvg('wallet', 14)}
-              <span class="tree-label">${esc(t('nav.financeHub'))}</span>
-            </button>
-            <button type="button" class="cu-nav-popout-btn" data-open-module-window="finance-hub" title="Открыть в отдельном окне" aria-label="Открыть «Финансовый отчёт» в отдельном окне">
-              ${iconSvg('external-link', 12)}
-            </button>
-          </div>
+
+        <div class="cu-rail-group-header">
+          <span class="cu-section-label">${esc(t('nav.testPanels'))}</span>
+          <span class="cu-test-tag">TEST</span>
         </div>
-      `;
-    }
+
+        <div class="cu-rail-split-row ${isTickets ? 'active' : ''}">
+          <button type="button" class="cu-rail-item cu-rail-split-main ${isTickets ? 'active' : ''}" data-open-special="tickets-hub" title="${esc(t('nav.ticketsHubTitle'))}">
+            <span class="cu-rail-ico">
+              ${iconSvg('ticket', 16)}
+              <span class="cu-rail-badge cu-rail-badge-ico ${ticketsUnread > 0 ? '' : 'hidden'}" data-tickets-unread-badge>${ticketsUnread > 99 ? '99+' : ticketsUnread}</span>
+            </span>
+            <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.tickets'))}</span>
+            <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.ticketsHub'))}</span>
+            <span id="sidebar-tickets-unread-badge" class="cu-unread-badge cu-rail-meta-pill ${ticketsUnread > 0 ? '' : 'hidden'}" data-tickets-unread-badge>${ticketsUnread > 99 ? '99+' : ticketsUnread}</span>
+          </button>
+          <button type="button" class="cu-nav-popout-btn cu-rail-popout-btn" data-open-module-window="tickets-hub" title="Открыть в отдельном окне" aria-label="Открыть «Тикеты и бот» в отдельном окне">
+            ${iconSvg('external-link', 12)}
+          </button>
+        </div>
+
+        <div class="cu-rail-split-row ${isFinance ? 'active' : ''}">
+          <button type="button" class="cu-rail-item cu-rail-split-main ${isFinance ? 'active' : ''}" data-open-special="finance-hub" title="${esc(t('nav.financeHub'))}">
+            <span class="cu-rail-ico">${iconSvg('wallet', 16)}</span>
+            <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.finance'))}</span>
+            <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.financeHub'))}</span>
+          </button>
+          <button type="button" class="cu-nav-popout-btn cu-rail-popout-btn" data-open-module-window="finance-hub" title="Открыть в отдельном окне" aria-label="Открыть «Финансовый отчёт» в отдельном окне">
+            ${iconSvg('external-link', 12)}
+          </button>
+        </div>
+      </div>
+      <div class="cu-rail-bottom">
+        <button id="rail-quick-create-btn" type="button" class="cu-rail-util-btn cu-rail-create-btn" data-rail-action="quick-create" title="${esc(t('rail.quickCreate'))}" aria-label="${esc(t('rail.quickCreate'))}">
+          ${iconSvg('plus', 15)}
+          <span class="cu-rail-util-label">${esc(t('rail.quickCreate').split('(')[0].trim())}</span>
+        </button>
+        <button type="button" class="cu-rail-util-btn ${state.rightPanelOpen ? 'active' : ''}" data-rail-action="toggle-brain" title="${esc(t('topbar.aiAgent'))} (Ctrl + Shift + \\)" aria-label="${esc(t('topbar.aiAgent'))}">
+          <span class="cu-sparkle-grad" style="font-size:14px;line-height:1">✦</span>
+          <span class="cu-rail-util-label">${esc(t('topbar.aiAgent'))}</span>
+        </button>
+        <button id="rail-sidebar-toggle-btn" type="button" class="cu-rail-util-btn ${expanded ? 'active' : ''}" data-rail-action="toggle-sidebar" title="${esc(sidebarToggleTitle)}" aria-label="${esc(sidebarToggleTitle)}" aria-pressed="${String(expanded)}">
+          ${iconSvg('panel-left', 15)}
+          <span class="cu-rail-util-label">${esc(sidebarToggleShort)}</span>
+        </button>
+        <div class="cu-rail-profile-row">
+          <button type="button" class="cu-rail-avatar-btn" data-footer-popout-toggle="1" title="${esc(displayUser.name)} (@${esc(displayUser.username || 'username1')}) · ${esc(statusMeta.label)}" aria-label="${esc(displayUser.name)}">
+            <span class="cu-footer-avatar-wrap">
+              ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
+              <span class="cu-user-status-dot ${statusMeta.cls}"></span>
+            </span>
+            <span class="cu-rail-profile-meta">
+              <span class="cu-footer-profile-name">${esc(displayUser.name)}</span>
+              <span class="cu-footer-profile-sub"><span class="mono">@${esc(displayUser.username || 'username1')}</span> · ${esc(statusMeta.label)}</span>
+            </span>
+            ${authAccountsCount > 1 ? `<span class="cu-tab-badge cu-rail-acc-count" style="font-size:10px;padding:0 5px;flex-shrink:0" title="Аккаунтов на устройстве: ${authAccountsCount}">${authAccountsCount}</span>` : ''}
+          </button>
+          <button type="button" class="cu-footer-settings-btn cu-rail-settings-btn" data-open-user-settings="1" title="Настройки пользователя" aria-label="Настройки пользователя">
+            ${iconSvg('cog', 15)}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // Dedicated Left Spaces Panel (Collapsible Tree + Mobile User Footer)
+  // =========================================================================
+
+  function renderSidebar() {
+    renderGlobalNavRail();
+    const srv = getActiveServer();
+    const noticeEl = document.getElementById('sidebar-rbac-notice');
+    const treeEl = document.getElementById('sidebar-spaces-tree');
+    const footerEl = document.getElementById('sidebar-user-footer');
 
     if (treeEl) {
       let lockedBranches = 0;
@@ -13266,17 +13242,7 @@
       return;
     }
 
-    // Secondary Sidebar Segmented 2-Tab Bar (Пространства | Навигация)
-    const sidebarTabBtn = target.closest('[data-sidebar-tab]');
-    if (sidebarTabBtn) {
-      const nextTab = sidebarTabBtn.dataset.sidebarTab === 'nav' ? 'nav' : 'spaces';
-      state.sidebarTab = nextTab;
-      saveSidebarTabPreference(nextTab);
-      renderSidebar();
-      return;
-    }
-
-    // ClickUp 4.0 Global Navigation Rail & Topbar Quick-Action Hooks
+    // ClickUp 4.0 Expandable Global Navigation Rail & Spaces Panel Hooks
     const railActBtn = target.closest('[data-rail-action]');
     if (railActBtn) {
       const act = railActBtn.dataset.railAction;
@@ -13286,6 +13252,13 @@
       }
       if (act === 'toggle-sidebar') {
         toggleDesktopSidebar();
+        return;
+      }
+      if (act === 'close-spaces') {
+        state.spacesPanelOpen = false;
+        saveSpacesPanelPreference(false);
+        syncResponsiveShell();
+        renderGlobalNavRail();
         return;
       }
       if (act === 'toggle-brain') {
@@ -13300,13 +13273,27 @@
         return;
       }
       if (act === 'spaces') {
-        state.sidebarTab = 'spaces';
-        saveSidebarTabPreference('spaces');
+        const curLoc = findBranchLocation(state.activeBranchId);
+        const onSpaceView =
+          !state.specialView &&
+          curLoc &&
+          curLoc.branch &&
+          curLoc.branch.type !== 'chat' &&
+          curLoc.branch.type !== 'ai-board' &&
+          curLoc.branch.type !== 'kb';
+        if (onSpaceView) {
+          state.spacesPanelOpen = !state.spacesPanelOpen;
+          saveSpacesPanelPreference(state.spacesPanelOpen);
+          syncResponsiveShell();
+          renderGlobalNavRail();
+          return;
+        }
+        state.spacesPanelOpen = true;
+        saveSpacesPanelPreference(true);
         state.specialView = null;
         state.openPopover = null;
         state.openMenuBarId = null;
-        const curLoc = findBranchLocation(state.activeBranchId);
-        if (curLoc && curLoc.branch && curLoc.branch.type === 'chat') {
+        if (curLoc && curLoc.branch && (curLoc.branch.type === 'chat' || curLoc.branch.type === 'ai-board' || curLoc.branch.type === 'kb')) {
           const boardLoc = findFirstBranchByType('dev-board') || findFirstBranchByType('kb') || findFirstBranchByType('ai-board');
           if (boardLoc && boardLoc.branch) {
             state.activeBranchId = boardLoc.branch.id;
@@ -14731,7 +14718,14 @@
       return;
     }
     const branchEl = target.closest('[data-branch-id]');
-    if (branchEl && !target.closest('[data-open-perms]')) { selectBranch(branchEl.dataset.branchId); return; }
+    if (branchEl && !target.closest('[data-open-perms]')) {
+      if (branchEl.closest('#cu-global-rail')) {
+        state.spacesPanelOpen = false;
+        saveSpacesPanelPreference(false);
+      }
+      selectBranch(branchEl.dataset.branchId);
+      return;
+    }
 
     if (target.closest('[data-jump-accessible]')) {
       const srv = getActiveServer();
