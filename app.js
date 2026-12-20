@@ -1752,7 +1752,7 @@
     voiceMuted: false,
     voiceDeafened: false,
     voiceScreenShare: false,
-    chatMembersOpen: false,
+    chatMembersOpen: typeof window !== 'undefined' ? window.innerWidth >= 1180 : true,
 
     // Obsidian Graph state
     obsMode: 'graph', // 'graph' | 'focus' | 'tree'
@@ -2198,6 +2198,7 @@
       calendar: `<svg ${base}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
       chevron: `<svg ${base}><polyline points="6 9 12 15 18 9"/></svg>`,
       'chevron-left': `<svg ${base}><polyline points="15 18 9 12 15 6"/></svg>`,
+      'chevron-right': `<svg ${base}><polyline points="9 18 15 12 9 6"/></svg>`,
       volume: `<svg ${base}><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
       mic: `<svg ${base}><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>`,
       headphones: `<svg ${base}><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`,
@@ -3781,10 +3782,15 @@
       key += 'home';
       label = t('nav.home');
       sub = srv.shortName;
-    } else if (state.specialView === 'chat-hub') {
-      key += `chat|${cs ? cs.id : ''}|${ch ? ch.id : ''}`;
-      label = ch ? `${ch.kind === 'voice' ? '' : '#'}${ch.name}` : tr('Чат и связь');
-      sub = `${srv.shortName} · ${cs ? cs.name : tr('Чат и связь')}`;
+    } else if (state.specialView === 'dms-hub' || (state.specialView === 'chat-hub' && state.chatHubMode === 'dms')) {
+      const dmPeer = state.activeDmUserId ? getUser(state.activeDmUserId) : null;
+      key += `dms|${state.activeDmUserId || ''}`;
+      label = dmPeer ? dmPeer.name : t('nav.dmsHub');
+      sub = `${t('nav.dmsHub')} · Telegram`;
+    } else if (state.specialView === 'discord-hub' || state.specialView === 'chat-hub') {
+      key += `discord|${cs ? cs.id : ''}|${ch ? ch.id : ''}`;
+      label = ch ? `${ch.kind === 'voice' ? '' : '#'}${ch.name}` : t('nav.discordHub');
+      sub = `${cs ? cs.name : t('nav.discordHub')} · Discord`;
     } else if (state.specialView === 'obsidian-graph') {
       key += `graph`;
       label = t('nav.obsidianGraph');
@@ -3826,6 +3832,7 @@
       devViewMode: state.devViewMode || 'board',
       chatSpaceId: state.activeChatSpaceId,
       channelId: state.activeChannelId,
+      dmUserId: state.activeDmUserId,
       kbId: state.activeKbArticleId
     };
   }
@@ -3859,10 +3866,16 @@
         }
       }
       state.specialView = entry.specialView || null;
+      if (state.specialView === 'dms-hub') {
+        state.chatHubMode = 'dms';
+      } else if (state.specialView === 'discord-hub') {
+        state.chatHubMode = 'servers';
+      }
       if (entry.branchId) state.activeBranchId = entry.branchId;
       if (entry.devViewMode) state.devViewMode = entry.devViewMode;
       if (entry.chatSpaceId !== undefined) state.activeChatSpaceId = entry.chatSpaceId;
       if (entry.channelId !== undefined) state.activeChannelId = entry.channelId;
+      if (entry.dmUserId !== undefined) state.activeDmUserId = entry.dmUserId;
       if (entry.kbId) state.activeKbArticleId = entry.kbId;
       renderAll();
     } finally {
@@ -3942,7 +3955,8 @@
         { action: 'view-list', checked: onStandardBranch && state.devViewMode === 'list', label: t('view.list') },
         { action: 'open-special', val: 'obsidian-graph', checked: state.specialView === 'obsidian-graph', label: t('nav.obsidianGraph') },
         { action: 'open-special', val: 'boards-hub', checked: state.specialView === 'boards-hub', label: t('nav.boardsHub') },
-        { action: 'open-special', val: 'chat-hub', checked: state.specialView === 'chat-hub', label: t('nav.chatHub') },
+        { action: 'open-special', val: 'dms-hub', checked: state.specialView === 'dms-hub', label: t('nav.dmsHub') },
+        { action: 'open-special', val: 'discord-hub', checked: state.specialView === 'discord-hub', label: t('nav.discordHub') },
         { action: 'open-special', val: 'server-analytics', checked: state.specialView === 'server-analytics', label: t('nav.serverStatus') },
         { action: 'open-special', val: 'tickets-hub', checked: state.specialView === 'tickets-hub', label: t('nav.ticketsHubTitle') },
         { action: 'open-special', val: 'finance-hub', checked: state.specialView === 'finance-hub', label: t('nav.financeHub') },
@@ -5026,6 +5040,7 @@
     const srv = getActiveServer();
     const curLoc = findBranchLocation(state.activeBranchId);
     const isChat = isChatHubSpecialView(state.specialView) || (!state.specialView && curLoc.branch.type === 'chat');
+    const isObs = state.specialView === 'obsidian-graph';
     const isBoardsHub = state.specialView === 'boards-hub';
     const isAnalytics = state.specialView === 'server-analytics';
     const isAiDrawer = window.innerWidth < 1120 && state.rightPanelOpen;
@@ -5120,7 +5135,8 @@
         { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
         { group: 'Интерфейс', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, иерархии, CRM-карточки, схемы и студия рисования', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
-        { group: 'Интерфейс', icon: 'message', title: 'Чат и связь', sub: 'Текстовые каналы и голосовые комнаты', badge: 'Раздел', kind: 'special', value: 'chat-hub', keywords: 'chat voice чат голос каналы связь' },
+        { group: 'Интерфейс', icon: 'send', title: t('nav.dmsHub'), sub: 'Личные диалоги в стиле Telegram (1-на-1)', badge: 'Telegram', kind: 'special', value: 'dms-hub', keywords: 'dm direct telegram личные сообщения лс чат переписка' },
+        { group: 'Интерфейс', icon: 'server', title: t('nav.discordHub'), sub: 'Серверы в стиле Discord: текстовые и голосовые каналы, RBAC', badge: 'Discord', kind: 'special', value: 'discord-hub', keywords: 'discord servers chat voice дискорд серверы голос каналы связь' },
         { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
         { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? 'Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
         { group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с 48 иконками и Apple эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
@@ -5756,9 +5772,41 @@
   function renderSidebar() {
     renderGlobalNavRail();
     const srv = getActiveServer();
+    const mobileNavEl = document.getElementById('sidebar-mobile-quick-nav');
     const noticeEl = document.getElementById('sidebar-rbac-notice');
     const treeEl = document.getElementById('sidebar-spaces-tree');
     const footerEl = document.getElementById('sidebar-user-footer');
+
+    if (mobileNavEl) {
+      const unreadDms = getUnreadDmCount();
+      const unreadServers = getServerChatsUnreadCount(srv);
+      const ticketsUnread = getTicketsUnreadCountSafe();
+      mobileNavEl.innerHTML = `
+        <button type="button" class="cu-nav-item ${state.specialView === 'home' ? 'active' : ''}" data-open-special="home">
+          ${iconSvg('home', 14)}
+          <span class="tree-label">${esc(t('nav.home'))}</span>
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'dms-hub' ? 'active' : ''}" data-open-special="dms-hub">
+          ${iconSvg('send', 14)}
+          <span class="tree-label">${esc(t('nav.dmsHub'))}</span>
+          ${unreadDms > 0 ? `<span class="cu-unread-badge">${unreadDms > 99 ? '99+' : unreadDms}</span>` : ''}
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'discord-hub' ? 'active' : ''}" data-open-special="discord-hub">
+          ${iconSvg('server', 14)}
+          <span class="tree-label">${esc(t('nav.discordHub'))}</span>
+          ${unreadServers > 0 ? `<span class="cu-unread-badge">${unreadServers > 99 ? '99+' : unreadServers}</span>` : ''}
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'tickets-hub' ? 'active' : ''}" data-open-special="tickets-hub">
+          ${iconSvg('ticket', 14)}
+          <span class="tree-label">${esc(t('nav.ticketsHub'))}</span>
+          ${ticketsUnread > 0 ? `<span class="cu-unread-badge">${ticketsUnread > 99 ? '99+' : ticketsUnread}</span>` : ''}
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'finance-hub' ? 'active' : ''}" data-open-special="finance-hub">
+          ${iconSvg('wallet', 14)}
+          <span class="tree-label">${esc(t('nav.financeHub'))}</span>
+        </button>
+      `;
+    }
 
     if (treeEl) {
       let lockedBranches = 0;
@@ -6031,9 +6079,7 @@
           <div class="cu-chat-top-actions">
             ${
               isDmMode
-                ? dmPeer
-                  ? `<button type="button" class="btn btn-xs btn-ghost" data-open-user-profile="${esc(dmPeer.id)}" title="${esc(t('chat.profile'))}">${iconSvg('users', 12)} <span class="cu-hide-narrow">${esc(t('chat.profile'))}</span></button>`
-                  : ''
+                ? ''
                 : `
                   ${cs ? `<button type="button" class="btn btn-ghost btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">${colorIconSvg('clipboard', 12, 'slate')} <span>Журнал</span></button>` : ''}
                   ${cs ? `<button type="button" class="btn btn-ghost btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
@@ -6338,7 +6384,8 @@
 
     const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || (srv.serverStatus && srv.serverStatus.tps) || 20.0;
     const tpsColor = tpsVal >= 19.5 ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
-    const unreadChats = getUnreadChatsCount(srv);
+    const unreadDms = getUnreadDmCount();
+    const unreadServers = getServerChatsUnreadCount(srv);
     const ticketsUnread = getTicketsUnreadCountSafe();
 
     const cards = [
@@ -6365,16 +6412,28 @@
         attrs: 'data-open-special="obsidian-graph"'
       },
       {
-        title: t('nav.chatHub'),
+        title: t('nav.dmsHub'),
         desc: L(
-          'Серверы общения, текстовые и голосовые каналы команды, права по ролям и журнал действий.',
-          'Сервери спілкування, текстові й голосові канали команди, права за ролями та журнал дій.',
-          'Team communication servers, text and voice channels, role permissions, and audit log.'
+          'Личные сообщения 1-на-1 в стиле Telegram: поиск по @username, быстрые звонки и приглашения в каналы.',
+          'Особисті повідомлення 1-на-1 у стилі Telegram: пошук за @username, швидкі дзвінки та запрошення.',
+          'Telegram-style direct messages: @username search, quick calls, and direct channel invitations.'
         ),
-        icon: 'message',
+        icon: 'send',
         tone: 'sky',
-        pill: unreadChats > 0 ? `<span class="cu-home-card-pill is-unread">${unreadChats}</span>` : '',
-        attrs: 'data-open-special="chat-hub"'
+        pill: unreadDms > 0 ? `<span class="cu-home-card-pill is-unread">${unreadDms}</span>` : '',
+        attrs: 'data-open-special="dms-hub"'
+      },
+      {
+        title: t('nav.discordHub'),
+        desc: L(
+          'Серверы общения в стиле Discord: выбор серверов слева, свои настройки, текстовые и голосовые каналы, RBAC и журнал.',
+          'Сервери спілкування у стилі Discord: вибір серверів зліва, власні налаштування, текстові й голосові канали, RBAC.',
+          'Discord-style servers: far-left guild rail, per-server settings, text & voice channels, RBAC, and audit log.'
+        ),
+        icon: 'server',
+        tone: 'indigo',
+        pill: unreadServers > 0 ? `<span class="cu-home-card-pill is-unread">${unreadServers}</span>` : '',
+        attrs: 'data-open-special="discord-hub"'
       },
       {
         title: L('Борда разработчиков', 'Дошка розробників', 'Developer Board'),
@@ -8222,11 +8281,12 @@
           : 0;
       const hasUnread = unreadCount > 0;
       const lastMsg = thread && thread.messages && thread.messages.length ? thread.messages[thread.messages.length - 1] : null;
+      const peerRole = getRole(peer.roleId);
       const previewText = lastMsg
         ? lastMsg.invite
           ? `Приглашение: ${lastMsg.invite.targetName}`
           : String(lastMsg.text || '').replace(/\*\*/g, '')
-        : `@${peer.username || 'user'}`;
+        : `${st.label}${peerRole ? ` · ${tr(peerRole.name)}` : ''}`;
       return `
         <button type="button" class="ch-dm-row ${isActiveRow ? 'active' : ''} ${hasUnread ? 'is-unread' : ''}" data-open-dm="${esc(peer.id)}" title="${esc(peer.name)} (@${esc(peer.username || 'user')})">
           <span class="ch-dm-avatar">
@@ -9074,7 +9134,7 @@
           ${textChAccess === 'none' ? iconSvg('lock', 12) : iconSvg('hash', 12)}
           <span class="tree-label">${esc(activeTextCh.name)}</span>
         </span>
-        <button type="button" class="btn btn-xs btn-ghost" data-open-special="chat-hub" style="padding:1px 6px;font-size:11px">Все каналы →</button>
+        <button type="button" class="btn btn-xs btn-ghost" data-open-special="discord-hub" style="padding:1px 6px;font-size:11px">Все каналы →</button>
       `;
     }
 
@@ -9531,7 +9591,7 @@
   function openNewFolderModal(spaceId) { openModal({ type: 'new-folder', spaceId }); }
   function openUserProfileCardModal(userId, channelId) {
     const srv = getActiveServer();
-    const chId = channelId || (state.specialView === 'chat-hub' ? (getActiveChannel(srv) || {}).id : null);
+    const chId = channelId || (state.specialView === 'discord-hub' || state.specialView === 'chat-hub' ? (getActiveChannel(srv) || {}).id : null);
     openModal({ type: 'user-profile-card', userId, channelId: chId || null });
   }
   function openRegisterUserModal() {
@@ -13290,7 +13350,8 @@
       } else if (dest === 'boards-hub') {
         state.specialView = 'boards-hub';
       } else if (dest === 'chat') {
-        state.specialView = 'chat-hub';
+        openSpecialView(state.chatHubMode === 'dms' ? 'dms-hub' : 'discord-hub');
+        return;
       } else if (dest === 'obsidian') {
         state.specialView = 'obsidian-graph';
       } else if (dest === 'analytics') {
@@ -16405,6 +16466,7 @@
       else if (state.contextMenu) closeContextMenu();
       else if (state.modal) closeModal();
       else if (state.openPopover) { state.openPopover = null; renderAll(); }
+      else if (state.dmNewPickerOpen) { state.dmNewPickerOpen = false; renderMainCanvas(); }
       else if (state.mobileNavOpen || state.mobileSearchOpen) { state.mobileNavOpen = false; state.mobileSearchOpen = false; renderTopbar(); }
       else if (state.specialView === 'obsidian-graph' && !isGraphStudioMounted() && (state.obsPinnedNodeId || state.obsPinnedEdge)) unpinObsidianNode();
       return;

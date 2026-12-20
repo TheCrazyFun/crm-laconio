@@ -44,7 +44,7 @@
   --menubar-h: 24px;
   --topbar-h: calc(42px * var(--ui-scale));
   --rail-w: calc(58px * var(--ui-scale));
-  --rail-expanded-w: calc(236px * var(--ui-scale));
+  --rail-expanded-w: calc(252px * var(--ui-scale));
   --sidebar-w: calc(244px * var(--ui-scale));
   --brain-w: calc(336px * var(--ui-scale));
   --views-bar-h: 38px;

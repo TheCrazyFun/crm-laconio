@@ -10883,13 +10883,13 @@ body.compact-cards .ai-task-card {
 
 /* Discord-style Far-Left Server Icon Rail */
 .dc-server-rail {
-  width: 60px;
+  width: 68px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 10px 0;
+  padding: 12px 0;
   background: var(--bg-rail, var(--bg-surface-2, #181920));
   border-right: 1px solid var(--border-hairline);
   min-height: 0;
@@ -11064,6 +11064,21 @@ body.compact-cards .ai-task-card {
   box-shadow: 0 0 0 2px var(--bg-rail, #181920);
 }
 
+.cu-mobile-quick-nav {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .cu-mobile-quick-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 8px 6px;
+    border-bottom: 1px solid var(--border-sidebar);
+    flex-shrink: 0;
+  }
+}
+
 @media (max-width: 960px) {
   .tg-workspace .ch-sidebar {
     width: min(84vw, 280px);
@@ -11071,6 +11086,12 @@ body.compact-cards .ai-task-card {
   .dc-server-rail {
     width: 52px;
     padding: 8px 0;
+    z-index: 34;
+    position: relative;
+  }
+  .dc-workspace .dc-channel-sidebar {
+    left: 52px;
+    width: min(calc(84vw - 52px), 252px);
   }
   .dc-srv-btn {
     width: 36px;
