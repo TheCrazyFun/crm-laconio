@@ -3205,12 +3205,17 @@
     return candidates.length ? candidates[0].id : null;
   }
 
+  function isChatHubSpecialView(viewId) {
+    return viewId === 'chat-hub' || viewId === 'dms-hub' || viewId === 'discord-hub';
+  }
+
   function setChatHubMode(mode) {
     const nextMode = mode === 'dms' ? 'dms' : 'servers';
     const srv = getActiveServer();
     if (nextMode === 'dms') {
       if (state.activeChannelId) state.lastActiveServerChannelId = state.activeChannelId;
       state.chatHubMode = 'dms';
+      state.specialView = 'dms-hub';
       saveChatHubModePreference('dms');
       const targetPeerId = resolvePreferredDmPeerId();
       if (targetPeerId) {
@@ -3225,6 +3230,7 @@
     } else {
       if (state.activeDmUserId) state.lastActiveDmId = state.activeDmUserId;
       state.chatHubMode = 'servers';
+      state.specialView = 'discord-hub';
       saveChatHubModePreference('servers');
       state.activeDmUserId = null;
       state.dmNewPickerOpen = false;
@@ -3271,7 +3277,7 @@
     if (state.activeChannelId) state.lastActiveServerChannelId = state.activeChannelId;
     const thread = ensureDmThread(peerUserId);
     if (thread) thread.hasUnread = false;
-    state.specialView = 'chat-hub';
+    state.specialView = 'dms-hub';
     state.chatHubMode = 'dms';
     saveChatHubModePreference('dms');
     state.activeDmUserId = peerUserId;
@@ -3415,7 +3421,7 @@
     if (state.modal && state.modal.type === 'invite-user') {
       closeModal();
     }
-    if (state.specialView === 'chat-hub') {
+    if (isChatHubSpecialView(state.specialView)) {
       renderAll();
     }
     showToast(
@@ -3460,7 +3466,7 @@
     state.activeDmUserId = null;
 
     if (inv.kind === 'channel') {
-      state.specialView = 'chat-hub';
+      state.specialView = 'discord-hub';
       const srv = getActiveServer();
       const foundCh = findAnyChannel(srv, inv.targetId);
       if (foundCh) {
@@ -3477,7 +3483,7 @@
       state.specialView = null;
       selectBranch(inv.targetId);
     } else if (inv.kind === 'chatSpace') {
-      state.specialView = 'chat-hub';
+      state.specialView = 'discord-hub';
       switchChatSpace(inv.targetId);
     } else {
       renderAll();
@@ -3495,6 +3501,7 @@
     state.chatHubMode = 'servers';
     saveChatHubModePreference('servers');
     state.activeChatSpaceId = cs.id;
+    state.specialView = 'discord-hub';
     state.openPopover = null;
     const csAccess = getChatSpaceAccess(cs, state.activeRoleId);
     const firstOpenText =
@@ -3523,6 +3530,7 @@
     saveChatHubModePreference('servers');
     state.activeChatSpaceId = found.chatSpace.id;
     state.activeChannelId = found.channel.id;
+    state.specialView = 'discord-hub';
     state.lastActiveServerChannelId = found.channel.id;
     if (
       found.channel.kind === 'text' &&
@@ -4519,10 +4527,51 @@
 
   function openSpecialView(viewId) {
     if (!viewId) return;
-    if (state.moduleWindow && state.moduleWindow.id === viewId) {
+    let nextView = viewId;
+    if (nextView === 'chat-hub') {
+      nextView = state.chatHubMode === 'dms' ? 'dms-hub' : 'discord-hub';
+    }
+    if (nextView === 'dms-hub') {
+      const srv = getActiveServer();
+      if (state.activeChannelId) state.lastActiveServerChannelId = state.activeChannelId;
+      state.chatHubMode = 'dms';
+      saveChatHubModePreference('dms');
+      const targetPeerId = resolvePreferredDmPeerId();
+      if (targetPeerId) {
+        const th = ensureDmThread(targetPeerId);
+        if (th) th.hasUnread = false;
+        state.activeDmUserId = targetPeerId;
+        state.lastActiveDmId = targetPeerId;
+      } else {
+        state.activeDmUserId = null;
+      }
+      state.dmNewPickerOpen = false;
+    } else if (nextView === 'discord-hub') {
+      const srv = getActiveServer();
+      if (state.activeDmUserId) state.lastActiveDmId = state.activeDmUserId;
+      state.chatHubMode = 'servers';
+      saveChatHubModePreference('servers');
+      state.activeDmUserId = null;
+      state.dmNewPickerOpen = false;
+      if (state.lastActiveServerChannelId) {
+        const found = findAnyChannel(srv, state.lastActiveServerChannelId);
+        if (found) {
+          state.activeChatSpaceId = found.chatSpace.id;
+          state.activeChannelId = found.channel.id;
+        }
+      }
+      if (!state.activeChannelId) {
+        const fallbackCh = getActiveChannel(srv);
+        if (fallbackCh) {
+          state.activeChannelId = fallbackCh.id;
+          state.lastActiveServerChannelId = fallbackCh.id;
+        }
+      }
+    }
+    if (state.moduleWindow && state.moduleWindow.id === nextView) {
       closeModuleWindow({ skipCanvasRerender: true });
     }
-    state.specialView = viewId;
+    state.specialView = nextView;
     state.spacesPanelOpen = false;
     saveSpacesPanelPreference(false);
     state.openPopover = null;
@@ -4976,8 +5025,7 @@
     if (!navEl) return;
     const srv = getActiveServer();
     const curLoc = findBranchLocation(state.activeBranchId);
-    const isChat = state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat');
-    const isObs = state.specialView === 'obsidian-graph';
+    const isChat = isChatHubSpecialView(state.specialView) || (!state.specialView && curLoc.branch.type === 'chat');
     const isBoardsHub = state.specialView === 'boards-hub';
     const isAnalytics = state.specialView === 'server-analytics';
     const isAiDrawer = window.innerWidth < 1120 && state.rightPanelOpen;
@@ -5466,12 +5514,16 @@
       return;
     }
     if (item.kind === 'chat-space') {
-      state.specialView = 'chat-hub';
+      state.specialView = 'discord-hub';
+      state.chatHubMode = 'servers';
+      saveChatHubModePreference('servers');
       switchChatSpace(item.value);
       return;
     }
     if (item.kind === 'channel') {
-      state.specialView = 'chat-hub';
+      state.specialView = 'discord-hub';
+      state.chatHubMode = 'servers';
+      saveChatHubModePreference('servers');
       const found = findAnyChannel(getActiveServer(), item.value);
       if (found) state.activeChatSpaceId = found.chatSpace.id;
       if (item.channelKind === 'voice' && !item.locked) {
@@ -5521,14 +5573,19 @@
     const chatLoc = findFirstBranchByType('chat');
     const aiLoc = findFirstBranchByType('ai-board');
     const kbLoc = findFirstBranchByType('kb');
-    const unreadChats = getUnreadChatsCount(srv);
+    const unreadDms = getUnreadDmCount();
+    const unreadServers = getServerChatsUnreadCount(srv);
     const ticketsUnread = getTicketsUnreadCountSafe();
     const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || srv.serverStatus.tps || 20.0;
     const tpsHealthy = Number(tpsVal) >= 19.5;
     const tpsColor = tpsHealthy ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
 
     const isHome = state.specialView === 'home';
-    const isChat = state.specialView === 'chat-hub' || (!state.specialView && curLoc.branch.type === 'chat');
+    const isDms = state.specialView === 'dms-hub' || (state.specialView === 'chat-hub' && state.chatHubMode === 'dms');
+    const isDiscord =
+      state.specialView === 'discord-hub' ||
+      (state.specialView === 'chat-hub' && state.chatHubMode !== 'dms') ||
+      (!state.specialView && curLoc.branch.type === 'chat');
     const isServer = state.specialView === 'server-analytics';
     const isGraph = state.specialView === 'obsidian-graph';
     const isBoardsHub = state.specialView === 'boards-hub';
@@ -5572,15 +5629,26 @@
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.spaces'))}</span>
           <span class="cu-rail-chevron" aria-hidden="true">${iconSvg('chevron-right', 13)}</span>
         </button>
-        <button type="button" class="cu-rail-item ${isChat ? 'active' : ''}" data-open-special="chat-hub" title="${esc(t('nav.chatHub'))}">
+        <div class="cu-rail-divider" aria-hidden="true"></div>
+        <button type="button" class="cu-rail-item ${isDms ? 'active' : ''}" data-open-special="dms-hub" title="${esc(t('nav.dmsHub'))}">
           <span class="cu-rail-ico">
-            ${iconSvg('message', 16)}
-            ${unreadChats > 0 ? `<span class="cu-rail-badge cu-rail-badge-ico">${unreadChats > 99 ? '99+' : unreadChats}</span>` : ''}
+            ${iconSvg('send', 15)}
+            ${unreadDms > 0 ? `<span class="cu-rail-badge cu-rail-badge-ico">${unreadDms > 99 ? '99+' : unreadDms}</span>` : ''}
           </span>
-          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.chat'))}</span>
-          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.chatHub'))}</span>
-          ${unreadChats > 0 ? `<span class="cu-unread-badge cu-rail-meta-pill">${unreadChats > 99 ? '99+' : unreadChats}</span>` : ''}
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.dms'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.dmsHub'))}</span>
+          ${unreadDms > 0 ? `<span class="cu-unread-badge cu-rail-meta-pill">${unreadDms > 99 ? '99+' : unreadDms}</span>` : ''}
         </button>
+        <button type="button" class="cu-rail-item ${isDiscord ? 'active' : ''}" data-open-special="discord-hub" title="${esc(t('nav.discordHub'))}">
+          <span class="cu-rail-ico">
+            ${iconSvg('server', 16)}
+            ${unreadServers > 0 ? `<span class="cu-rail-badge cu-rail-badge-ico">${unreadServers > 99 ? '99+' : unreadServers}</span>` : ''}
+          </span>
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.discord'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.discordHub'))}</span>
+          ${unreadServers > 0 ? `<span class="cu-unread-badge cu-rail-meta-pill">${unreadServers > 99 ? '99+' : unreadServers}</span>` : ''}
+        </button>
+        <div class="cu-rail-divider" aria-hidden="true"></div>
         <button type="button" class="cu-rail-item ${isServer ? 'active' : ''}" data-open-special="server-analytics" title="${esc(t('nav.serverStatus'))} (${Number(tpsVal).toFixed(1)} TPS)">
           <span class="cu-rail-ico">
             ${iconSvg('activity', 16)}
@@ -5872,7 +5940,7 @@
 
     contentEl.classList.toggle('is-obsidian-mode', state.specialView === 'obsidian-graph');
     const isChatHubActive =
-      state.specialView === 'chat-hub' ||
+      isChatHubSpecialView(state.specialView) ||
       (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
     contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
     const isModuleHubActive =
@@ -5912,12 +5980,15 @@
       return;
     }
 
-    // Special View 0: Full Multi-Server Text & Voice Hub
-    if (state.specialView === 'chat-hub') {
+    // Special View 0: Separate Telegram-style DMs ('dms-hub') & Discord-style Servers ('discord-hub')
+    if (isChatHubSpecialView(state.specialView)) {
       const cs = getActiveChatSpace(srv);
       const ch = getActiveChannel(srv);
       const topCsOpen = state.openPopover === 'chat-space-top';
-      const isDmMode = state.chatHubMode === 'dms';
+      const isDmMode =
+        state.specialView === 'dms-hub' ||
+        (state.specialView === 'chat-hub' && state.chatHubMode === 'dms');
+      state.chatHubMode = isDmMode ? 'dms' : 'servers';
       if (isDmMode && !state.activeDmUserId) {
         const prefDm = resolvePreferredDmPeerId();
         if (prefDm) {
@@ -5929,7 +6000,7 @@
       headerEl.innerHTML = `
         <div class="cu-breadcrumb-bar cu-chat-crumb-bar">
           <div class="cu-breadcrumbs">
-            <span class="cu-space-avatar" style="background:${esc(isDmMode ? (dmPeer && dmPeer.avatarColor) || '#7b68ee' : srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('message', 11)}</span>
+            <span class="cu-space-avatar" style="background:${esc(isDmMode ? (dmPeer && dmPeer.avatarColor) || '#2aabee' : (cs && cs.color) || srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg(isDmMode ? 'send' : 'server', 10)}</span>
             ${
               isDmMode
                 ? `
@@ -5943,12 +6014,12 @@
                   }
                 `
                 : `
-                  <span class="cu-chat-srv-short">${esc(srv.shortName)}</span>
+                  <span class="cu-chat-srv-short">${esc(t('rail.discord'))}</span>
                   <span class="cu-crumb-sep cu-chat-srv-short">/</span>
                   <div class="popover-anchor">
                     <button type="button" class="cu-crumb-btn is-current ${topCsOpen ? 'open' : ''}" data-toggle-crumb="chat-space-top" data-ctx="chat-space" data-ctx-id="${esc(cs ? cs.id : '')}" title="Переключить сервер">
                       ${renderChatSpaceAvatarHtml(cs, 16)}
-                      <span class="crumb-text">${esc(cs ? cs.name : t('nav.chatHub'))}</span>
+                      <span class="crumb-text">${esc(cs ? cs.name : t('nav.discordHub'))}</span>
                       ${iconSvg('chevron', 11)}
                     </button>
                     ${topCsOpen ? renderChatSpaceDropdownMenuHtml(srv, cs, state.activeRoleId) : ''}
@@ -5960,7 +6031,9 @@
           <div class="cu-chat-top-actions">
             ${
               isDmMode
-                ? `<button type="button" class="btn btn-xs btn-ghost" data-chat-hub-mode="servers" title="${esc(t('chat.backToServers'))}">${iconSvg('server', 12)} <span>${esc(t('chat.tabServers'))}</span></button>`
+                ? dmPeer
+                  ? `<button type="button" class="btn btn-xs btn-ghost" data-open-user-profile="${esc(dmPeer.id)}" title="${esc(t('chat.profile'))}">${iconSvg('users', 12)} <span class="cu-hide-narrow">${esc(t('chat.profile'))}</span></button>`
+                  : ''
                 : `
                   ${cs ? `<button type="button" class="btn btn-ghost btn-xs" data-open-chat-space-audit="${esc(cs.id)}" title="Журнал действий сервера">${colorIconSvg('clipboard', 12, 'slate')} <span>Журнал</span></button>` : ''}
                   ${cs ? `<button type="button" class="btn btn-ghost btn-xs" data-open-chat-space-settings="${esc(cs.id)}" title="Настройка сервера">${iconSvg('cog', 12)} <span class="cu-hide-narrow">Настройки</span></button>` : ''}
@@ -8227,7 +8300,9 @@
     const sideCsOpen = state.openPopover === 'chat-space-side';
 
     const curUser = getCurrentSimUser();
-    const isDmMode = state.chatHubMode === 'dms';
+    const isDmMode =
+      state.specialView === 'dms-hub' ||
+      (state.specialView === 'chat-hub' && state.chatHubMode === 'dms');
     if (isDmMode && (!state.activeDmUserId || state.activeDmUserId === curUser.id)) {
       const prefDm = resolvePreferredDmPeerId();
       if (prefDm) {
@@ -8239,27 +8314,59 @@
     const activeDmPeer = isDmActive ? getUser(state.activeDmUserId) : null;
     const activeDmThread = isDmActive ? ensureDmThread(state.activeDmUserId) : null;
 
-    const dmUnreadCount = getUnreadDmCount();
-    const serverUnreadCount = getServerChatsUnreadCount(srv);
+    // Build Discord-style far-left vertical server icon rail (only in Discord Servers view)
+    let serverRailHtml = '';
+    if (!isDmMode) {
+      const allChatSpaces = getChatSpaces(srv);
+      const serverItemsHtml = allChatSpaces
+        .map((cs) => {
+          const acc = getChatSpaceAccess(cs, state.activeRoleId);
+          const locked = acc === 'none';
+          if (locked && !state.showLockedItems) return '';
+          const unread = locked ? 0 : getChatSpaceUnreadCount(cs);
+          const isActive = activeCs && activeCs.id === cs.id;
+          return `
+            <div class="dc-srv-item-wrap ${isActive ? 'active' : ''} ${unread > 0 ? 'has-unread' : ''} ${locked ? 'is-locked' : ''}">
+              <span class="dc-srv-pill" aria-hidden="true"></span>
+              <button type="button"
+                      class="dc-srv-btn ${isActive ? 'active' : ''} ${locked ? 'is-locked' : ''}"
+                      data-switch-chat-space="${esc(cs.id)}"
+                      data-ctx="chat-space"
+                      data-ctx-id="${esc(cs.id)}"
+                      title="${esc(cs.name)}${locked ? ' (Нет доступа)' : unread > 0 ? ` · ${unread} непрочит.` : ''}"
+                      aria-label="${esc(cs.name)}">
+                ${renderChatSpaceAvatarHtml(cs, 38)}
+                ${locked ? `<span class="dc-srv-lock-badge">${iconSvg('lock', 9)}</span>` : ''}
+                ${unread > 0 ? `<span class="dc-srv-unread-badge">${unread > 99 ? '99+' : unread}</span>` : ''}
+              </button>
+            </div>
+          `;
+        })
+        .join('');
 
-    // 0. Segmented 2-tab mode switcher at the top of .ch-sidebar (Личные | Серверы)
-    const modeTabsHtml = `
-      <div class="ch-mode-tabs-wrap">
-        <div class="ch-mode-tabs" role="tablist" aria-label="${esc(t('nav.chatHub'))}">
-          <button type="button" class="ch-mode-tab ${isDmMode ? 'active' : ''}" data-chat-hub-mode="dms" role="tab" aria-selected="${isDmMode ? 'true' : 'false'}">
-            ${iconSvg('message', 12)}
-            <span>${esc(t('chat.tabDms'))}</span>
-            ${dmUnreadCount > 0 ? `<span class="ch-mode-badge">${dmUnreadCount > 99 ? '99+' : dmUnreadCount}</span>` : ''}
-          </button>
-          <button type="button" class="ch-mode-tab ${!isDmMode ? 'active' : ''}" data-chat-hub-mode="servers" role="tab" aria-selected="${!isDmMode ? 'true' : 'false'}">
-            ${iconSvg('server', 12)}
-            <span>${esc(t('chat.tabServers'))}</span>
-            ${serverUnreadCount > 0 ? `<span class="ch-mode-badge">${serverUnreadCount > 99 ? '99+' : serverUnreadCount}</span>` : ''}
-          </button>
-        </div>
-        <button type="button" class="cu-icon-btn ch-mobile-only-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-mobile-channels-close-btn" title="Закрыть список">${iconSvg('close', 13)}</button>
-      </div>
-    `;
+      serverRailHtml = `
+        <nav class="dc-server-rail" aria-label="${esc(t('rail.discord'))}">
+          <div class="dc-server-rail-list">
+            ${serverItemsHtml}
+          </div>
+          <div class="dc-srv-divider" aria-hidden="true"></div>
+          <div class="dc-srv-item-wrap">
+            <button type="button" class="dc-srv-btn dc-srv-add-btn" data-create-chat-space="1" title="Создать сервер" aria-label="Создать сервер">
+              ${iconSvg('plus', 18)}
+            </button>
+          </div>
+          ${
+            activeCs
+              ? `<div class="dc-srv-rail-bottom">
+                   <button type="button" class="dc-srv-btn dc-srv-settings-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройки сервера «${esc(activeCs.name)}»" aria-label="Настройки сервера">
+                     ${iconSvg('cog', 16)}
+                   </button>
+                 </div>`
+              : ''
+          }
+        </nav>
+      `;
+    }
 
     // 1. Sidebar Content: EITHER Direct Messages ONLY OR Server Channels ONLY
     let sidebarInnerHtml = '';
@@ -8301,6 +8408,16 @@
         : '';
 
       sidebarInnerHtml = `
+        <div class="ch-sidebar-head tg-sidebar-head">
+          <div class="tg-sidebar-title-wrap">
+            <span class="tg-sidebar-ico">${iconSvg('send', 13)}</span>
+            <span class="tg-sidebar-title">${esc(t('chat.dmTitle'))}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px">
+            <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-new-dm-btn" title="${esc(t('chat.newDm'))}">${iconSvg('plus', 13)}</button>
+            <button type="button" class="cu-icon-btn ch-mobile-only-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-mobile-channels-close-btn" title="Закрыть список">${iconSvg('close', 13)}</button>
+          </div>
+        </div>
         <div class="ch-dm-toolbar">
           <div class="ch-dm-search-box">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -8309,10 +8426,6 @@
             </svg>
             <input id="ch-dm-search-input" type="search" value="${esc(state.chatDmSearch || '')}" placeholder="${esc(t('chat.dmSearchPlaceholder'))}" autocomplete="off" />
           </div>
-          <button type="button" class="ch-dm-new-btn ${state.dmNewPickerOpen ? 'active' : ''}" id="ch-new-dm-btn" title="${esc(t('chat.newDm'))}">
-            ${iconSvg('plus', 12)}
-            <span>${esc(t('chat.newDm'))}</span>
-          </button>
           ${pickerHtml}
         </div>
         <div class="ch-sidebar-scroll ch-dm-scroll" id="ch-dm-list-wrap">
@@ -8410,7 +8523,10 @@
             <span class="tree-label">${esc(activeCs ? activeCs.name : srv.shortName)}</span>
             ${iconSvg('chevron', 12)}
           </button>
-          <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+            <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
+            <button type="button" class="cu-icon-btn ch-mobile-only-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-mobile-channels-close-btn" title="Закрыть список">${iconSvg('close', 13)}</button>
+          </div>
           ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
         </div>
         <div class="ch-sidebar-scroll">
@@ -8675,9 +8791,9 @@
     const headerVoiceTarget = connectedVoiceCh || voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
 
     container.innerHTML = `
-      <div class="ch-workspace ${isDmMode ? 'is-dm-mode' : 'is-servers-mode'} ${isCompactChat ? 'chat-density-compact' : ''} ${state.mobileChatChannelsOpen ? 'mobile-ch-open' : ''} ${!isDmMode && state.chatMembersOpen ? 'mobile-members-open' : ''}">
-        <aside class="ch-sidebar">
-          ${modeTabsHtml}
+      <div class="ch-workspace ${isDmMode ? 'is-dm-mode tg-workspace' : 'is-servers-mode dc-workspace'} ${isCompactChat ? 'chat-density-compact' : ''} ${state.mobileChatChannelsOpen ? 'mobile-ch-open' : ''} ${!isDmMode && state.chatMembersOpen ? 'mobile-members-open' : ''}">
+        ${serverRailHtml}
+        <aside class="ch-sidebar ${isDmMode ? 'tg-sidebar' : 'dc-channel-sidebar'}">
           ${sidebarInnerHtml}
         </aside>
 
@@ -14235,7 +14351,7 @@
       openChatSpaceModal(openCsAuditBtn.dataset.openChatSpaceAudit, 'audit');
       return;
     }
-    if (target.closest('#create-chat-space-btn')) {
+    if (target.closest('#create-chat-space-btn') || target.closest('[data-create-chat-space]')) {
       openChatSpaceModal(null, 'overview');
       return;
     }
@@ -16681,7 +16797,7 @@
       saveAccountWorkspaceSnapshot();
     } catch (_) {}
     renderRightPanel();
-    if (state.specialView === 'chat-hub') {
+    if (isChatHubSpecialView(state.specialView)) {
       renderMainCanvas();
     }
     showToast(`Снимок отправлен в ${targetCh.kind === 'voice' ? '' : '#'}${targetCh.name}`, 'success');
@@ -16691,7 +16807,7 @@
   function refreshVoiceBarIfVisible() {
     const curLoc = findBranchLocation(state.activeBranchId);
     const onChat =
-      state.specialView === 'chat-hub' ||
+      isChatHubSpecialView(state.specialView) ||
       (!state.specialView && curLoc && curLoc.branch && curLoc.branch.type === 'chat');
     if (onChat) renderMainCanvas();
   }

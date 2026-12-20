@@ -10820,3 +10820,265 @@ body.compact-cards .ai-task-card {
 .chat-snapshot-dl:hover {
   text-decoration: underline;
 }
+
+/* ==========================================================================
+   v0.24.0 — Separate Global Rail Navigation, Discord Server Rail & Telegram DM
+   ========================================================================== */
+
+.cu-rail-divider {
+  width: 28px;
+  height: 1px;
+  margin: 4px auto;
+  background: var(--border-hairline);
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+
+.cu-global-rail.is-expanded .cu-rail-divider {
+  width: calc(100% - 16px);
+  margin: 5px 8px;
+}
+
+/* Telegram-style DM Sidebar Header */
+.tg-sidebar-head {
+  padding: 10px 10px 10px 12px;
+  min-height: 46px;
+}
+
+.tg-sidebar-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tg-sidebar-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(42, 171, 238, 0.14);
+  color: #2aabee;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tg-sidebar-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tg-sidebar .ch-dm-toolbar {
+  padding: 8px 8px 6px;
+}
+
+.tg-workspace .ch-sidebar {
+  width: 264px;
+}
+
+/* Discord-style Far-Left Server Icon Rail */
+.dc-server-rail {
+  width: 60px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  background: var(--bg-rail, var(--bg-surface-2, #181920));
+  border-right: 1px solid var(--border-hairline);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+[data-theme="light"] .dc-server-rail {
+  background: #eceef4;
+}
+
+.dc-server-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.dc-server-rail-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.dc-srv-item-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dc-srv-pill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--cu-purple, #7b68ee);
+  transition: height 0.16s ease, opacity 0.16s ease;
+  opacity: 0;
+}
+
+.dc-srv-item-wrap.has-unread .dc-srv-pill {
+  height: 8px;
+  opacity: 0.9;
+}
+
+.dc-srv-item-wrap:hover .dc-srv-pill {
+  height: 20px;
+  opacity: 1;
+}
+
+.dc-srv-item-wrap.active .dc-srv-pill {
+  height: 34px;
+  opacity: 1;
+}
+
+.dc-srv-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: visible;
+  transition: border-radius 0.16s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.dc-srv-btn .cu-space-avatar,
+.dc-srv-btn img {
+  border-radius: inherit !important;
+  width: 38px !important;
+  height: 38px !important;
+  transition: border-radius 0.16s ease;
+}
+
+.dc-srv-btn:hover,
+.dc-srv-btn.active {
+  border-radius: 13px;
+  border-color: rgba(123, 104, 238, 0.35);
+}
+
+.dc-srv-btn.active {
+  box-shadow: 0 0 0 2px rgba(123, 104, 238, 0.25);
+}
+
+.dc-srv-btn.is-locked {
+  opacity: 0.55;
+}
+
+.dc-srv-add-btn {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--cu-green-text, #10b981);
+  border: 1px dashed rgba(16, 185, 129, 0.35);
+}
+
+.dc-srv-add-btn:hover {
+  background: var(--cu-green, #10b981);
+  color: #fff;
+  border-style: solid;
+  border-color: var(--cu-green, #10b981);
+}
+
+.dc-srv-divider {
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border-hairline);
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+
+.dc-srv-rail-bottom {
+  margin-top: auto;
+  padding-top: 6px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.dc-srv-settings-btn {
+  width: 38px;
+  height: 38px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+
+.dc-srv-settings-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-active);
+  border-radius: 12px;
+}
+
+.dc-srv-unread-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--cu-purple, #7b68ee);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg-rail, #181920);
+}
+
+.dc-srv-lock-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--cu-red, #ef4444);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--bg-rail, #181920);
+}
+
+@media (max-width: 960px) {
+  .tg-workspace .ch-sidebar {
+    width: min(84vw, 280px);
+  }
+  .dc-server-rail {
+    width: 52px;
+    padding: 8px 0;
+  }
+  .dc-srv-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .dc-srv-btn .cu-space-avatar,
+  .dc-srv-btn img {
+    width: 32px !important;
+    height: 32px !important;
+  }
+}
