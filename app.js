@@ -1275,7 +1275,7 @@
     const freshServers = JSON.parse(JSON.stringify(RAW.servers || []));
     freshServers.forEach(initServerRuntime);
 
-    state.workspace = JSON.parse(JSON.stringify(RAW.workspace || { name: 'CRM Laconio' }));
+    state.workspace = JSON.parse(JSON.stringify(RAW.workspace || { name: 'Laconio Hub' }));
     state.roles = JSON.parse(JSON.stringify(RAW.roles || []));
     state.users = JSON.parse(JSON.stringify(RAW.users || []));
     state.servers = freshServers;
@@ -1524,7 +1524,7 @@
     const snapshot = {
       schemaVersion: 2,
       exportedAt: new Date().toISOString(),
-      app: 'CRM Laconio',
+      app: 'Laconio Hub',
       theme: state.theme,
       customLogoDataUrl: state.customLogoDataUrl || null,
       profileState: buildProfileStatePayload(Date.now()),
@@ -1562,7 +1562,7 @@
         parsed.regionalPrefs
       );
       if (!hasKnownData) {
-        showToast('В файле не найдены данные профиля или логотипа CRM Laconio', 'warning');
+        showToast('В файле не найдены данные профиля или логотипа Laconio Hub', 'warning');
         return false;
       }
 
@@ -1636,7 +1636,7 @@
   const initialLegacyAvatar = hasAuthSubsystem || initialSavedProfileState ? null : loadUserAvatarFromLocalStorage();
 
   const state = {
-    workspace: JSON.parse(JSON.stringify(RAW.workspace || { name: 'CRM Laconio' })),
+    workspace: JSON.parse(JSON.stringify(RAW.workspace || { name: 'Laconio Hub' })),
     roles: JSON.parse(JSON.stringify(RAW.roles || [])),
     users: JSON.parse(JSON.stringify(RAW.users || [])),
     servers: initialServers,
@@ -4229,7 +4229,7 @@
               <path fill="#ff9900" d="M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15Z"/>
             </svg>
           </span>
-          <span class="app-win-pill-text">${esc(L('CRM Laconio — Развернуть окно', 'CRM Laconio — Розгорнути вікно', 'CRM Laconio — Restore Window'))}</span>
+          <span class="app-win-pill-text">${esc(L('Laconio Hub — Развернуть окно', 'Laconio Hub — Розгорнути вікно', 'Laconio Hub — Restore Window'))}</span>
           <span class="app-win-pill-icon">${iconSvg('maximize', 13)}</span>
         </button>
       `;
@@ -4245,7 +4245,7 @@
       : L('Сессия рабочего пространства сохранена. Эту вкладку браузера можно закрыть.', 'Сесію робочого простору збережено. Цю вкладку браузера можна закрити.', 'Your workspace session is saved. You can safely close this browser tab.');
     const btnLabel = isExit
       ? L('Войти снова / Вернуться', 'Увійти знову / Повернутися', 'Sign In Again / Return')
-      : L('Вернуться в CRM Laconio', 'Повернутися в CRM Laconio', 'Return to CRM Laconio');
+      : L('Вернуться в Laconio Hub', 'Повернутися в Laconio Hub', 'Return to Laconio Hub');
 
     root.className = 'app-win-overlay is-card-screen';
     root.innerHTML = `
@@ -4473,7 +4473,7 @@
       try {
         window.LaconioServerVault.init(buildServerVaultContext);
       } catch (err) {
-        console.warn('[CRM Laconio] ServerVault init error:', err);
+        console.warn('[Laconio Hub] ServerVault init error:', err);
       }
     }
   }
@@ -4516,7 +4516,7 @@
         refreshBadges();
         return true;
       } catch (err) {
-        console.error(`[CRM Laconio] Error rendering ${meta.globalName}:`, err);
+        console.error(`[Laconio Hub] Error rendering ${meta.globalName}:`, err);
         container.innerHTML = `
           <div class="cu-module-fallback">
             <div class="cu-module-fallback-icon">${iconSvg(meta.icon, 22)}</div>
@@ -4825,7 +4825,7 @@
     const toggleRightBtn = document.getElementById('toggle-right-panel-btn');
     const rightPanel = document.getElementById('right-panel');
 
-    if (wsNameEl) wsNameEl.textContent = state.workspace.name || 'CRM Laconio';
+    if (wsNameEl) wsNameEl.textContent = state.workspace.name || 'Laconio Hub';
 
     if (logoBtn) {
       logoBtn.classList.toggle('has-image', Boolean(state.customLogoDataUrl));
@@ -5208,7 +5208,7 @@
         for (const s of state.servers) {
           if (matches([s.name, s.shortName, s.serverStatus && s.serverStatus.host, 'сервер', 'server'])) {
             items.push({
-              group: 'Серверы CRM Laconio',
+              group: 'Серверы Laconio Hub',
               icon: 'server',
               dotColor: s.color,
               title: `Сервер: ${s.name}`,
@@ -6536,7 +6536,7 @@
             ${colorIconSvg('sparkles', 22, 'purple')}
           </h1>
           <p class="cu-home-subtitle">
-            ${esc(L('Рабочая область', 'Робоча область', 'Workspace'))} <strong>${esc(state.workspace.name || 'CRM Laconio')} · ${esc(srv.shortName)}</strong>.
+            ${esc(L('Рабочая область', 'Робоча область', 'Workspace'))} <strong>${esc(state.workspace.name || 'Laconio Hub')} · ${esc(srv.shortName)}</strong>.
             ${esc(L('Ваша роль —', 'Ваша роль —', 'Your role is'))} <strong>${esc(tr(role.name).toLowerCase())}</strong>.<br/>
             ${esc(role.description || L('Выберите нужный раздел или пространство ниже для быстрого перехода.', 'Оберіть потрібний розділ або простір нижче для швидкого переходу.', 'Choose a section or space below to jump right in.'))}
           </p>
@@ -11131,7 +11131,7 @@
               </div>
             </div>
 
-            <!-- 4-Tab CRM-локонио Icon & Apple Emoji Picker -->
+            <!-- 4-Tab Laconio Hub Icon & Apple Emoji Picker -->
             <div>
               <div class="sp-picker-tabs">
                 <button type="button" class="sp-picker-tab ${m.draftIconTab === 'icon' ? 'active' : ''}" data-sp-icon-tab="icon">Иконки (${presets.length})</button>
@@ -12754,7 +12754,7 @@
       id: `dev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       code: `DEV-${nextNum}`,
       title,
-      description: String(p.description || '').trim() || `Создано в CRM Laconio (${targetSrv.shortName}).`,
+      description: String(p.description || '').trim() || `Создано в Laconio Hub (${targetSrv.shortName}).`,
       status,
       priority,
       branchId: resolvedBranchId,
@@ -15031,7 +15031,7 @@
           const saveRes = await persistCustomLogo(norm.dataUrl);
           renderTopbar();
           if (saveRes.ok) {
-            showToast('Логотип CRM Laconio сохранён', 'success');
+            showToast('Логотип Laconio Hub сохранён', 'success');
           } else {
             showToast('Логотип показан, но браузер заблокировал сохранение в хранилище', 'warning');
           }
@@ -15775,7 +15775,7 @@
               }
             }
           } catch (err) {
-            console.error('[CRM Laconio] Failed to restore backup as new server:', err);
+            console.error('[Laconio Hub] Failed to restore backup as new server:', err);
             showToast('Не удалось восстановить сервер из резервной копии', 'warning');
           } finally {
             if (submitBtn) submitBtn.disabled = false;
@@ -15863,7 +15863,7 @@
           categories: [{ id: 'mechanics', name: 'Механики сервера', icon: 'cog' }],
           articles: [{ id: artId, categoryId: 'mechanics', title: `Стартовая спецификация ${shortName}`, updatedAt: 'Только что', updatedBy: state.userProfile.name, repoPath: `${repo}/config.yml`, summary: `Изолированная база знаний для ${name}.`, sections: [], aiContextLinks: [], autoUpdateHistory: [{ commit: 'init001', agentModel: 'Gemini 4 Neon', date: 'Только что', summary: 'Создана стартовая страница.' }] }]
         },
-        teamChat: [{ id: `${id}-m1`, channelId: brChat, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к CRM Laconio (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }],
+        teamChat: [{ id: `${id}-m1`, channelId: brChat, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к Laconio Hub (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }],
         chatChannels: [
           {
             id: `${id}-v-general`,
@@ -15887,7 +15887,7 @@
             permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' },
             userOverrides: [],
             activeVoiceUserIds: [],
-            messages: [{ id: `${id}-m1`, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к CRM Laconio (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }]
+            messages: [{ id: `${id}-m1`, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к Laconio Hub (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }]
           }
         ],
         agentDemoScenarios: []
@@ -16258,7 +16258,7 @@
         id: `dev-${Date.now()}`,
         code: `DEV-${nextNum}`,
         title,
-        description: desc || `Создано в CRM Laconio (${srv.shortName}).`,
+        description: desc || `Создано в Laconio Hub (${srv.shortName}).`,
         status,
         priority,
         branchId: loc.branch.id,
@@ -16770,7 +16770,7 @@
           });
         }
       } catch (err) {
-        console.error('[CRM Laconio] Auth boot error:', err);
+        console.error('[Laconio Hub] Auth boot error:', err);
         renderAll();
         try {
           window.LaconioAuthUI.openGate({ reason: 'none' });

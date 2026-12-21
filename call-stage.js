@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Discord-Grade Call Stage, Screen Share & Collaborative Board
+   Laconio Hub — Discord-Grade Call Stage, Screen Share & Collaborative Board
    Module: window.LaconioCallStage (Classic Browser IIFE)
    ========================================================================== */
 (function () {
@@ -170,7 +170,7 @@
       fps: 60,
       audio: true,
       optimize: 'smooth', // 'smooth' | 'clarity'
-      title: 'Обзор CRM Laconio · Спринт Q2',
+      title: 'Обзор Laconio Hub · Спринт Q2',
       visibility: 'all', // 'all' | 'roles'
       allowedRoleIds: [],
       streamerName: '',
@@ -185,7 +185,7 @@
       fps: 60,
       audio: true,
       optimize: 'smooth',
-      title: 'Обзор CRM Laconio · Спринт Q2',
+      title: 'Обзор Laconio Hub · Спринт Q2',
       visibility: 'all',
       allowedRoleIds: []
     },
@@ -598,10 +598,10 @@
     ctx.font = '600 14px Inter, Segoe UI, sans-serif';
     const sceneTitle =
       scene === 'code'
-        ? 'CRM Laconio — Architecture & Live MCP Telemetry'
+        ? 'Laconio Hub — Architecture & Live MCP Telemetry'
         : scene === 'presentation'
-        ? 'CRM Laconio Q2 — Roadmap & Release Review'
-        : 'CRM Laconio — Live Executive Dashboard & Cashflow';
+        ? 'Laconio Hub Q2 — Roadmap & Release Review'
+        : 'Laconio Hub — Live Executive Dashboard & Cashflow';
     ctx.fillText(sceneTitle, 92, 28);
 
     // Live clock pill
@@ -857,7 +857,7 @@
 
       ctx.fillStyle = '#a78bfa';
       ctx.font = '700 13px Inter, sans-serif';
-      ctx.fillText('ПРЕЗЕНТАЦИЯ РЕЛИЗА • CRM LACONIO v0.21', 96, 126);
+      ctx.fillText('ПРЕЗЕНТАЦИЯ РЕЛИЗА • LACONIO HUB v0.21', 96, 126);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = '800 34px Inter, sans-serif';
@@ -1046,7 +1046,7 @@
       fps: Number(cfg.fps) || 60,
       audio: !!cfg.audio,
       optimize: cfg.optimize || 'smooth',
-      title: (cfg.title || '').trim() || 'Трансляция CRM Laconio',
+      title: (cfg.title || '').trim() || 'Трансляция Laconio Hub',
       visibility: cfg.visibility || 'all',
       allowedRoleIds: Array.isArray(cfg.allowedRoleIds) ? cfg.allowedRoleIds.slice() : [],
       streamerName: cfg.streamerName || me.name || 'Ведущий',
@@ -3275,7 +3275,7 @@
             demoScene: 'dashboard',
             resolution: '1080p',
             fps: 60,
-            title: 'Демо-трансляция CRM Laconio'
+            title: 'Демо-трансляция Laconio Hub'
           });
           break;
         case 'stop-stream':

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Discord Tickets & Telegram Bot Feedback Center (v0.22.0)
+   Laconio Hub — Discord Tickets & Telegram Bot Feedback Center (v0.22.0)
    Exposes: window.LaconioTickets = {
      render(container, ctx), getUnreadCount(), getSummary(), destroy(),
      exportServerSnapshot(serverId), importServerSnapshot(targetServerId, snapshot, opts),
@@ -1714,7 +1714,7 @@
       }, null, 2);
     } else {
       const lines = [
-        `CRM Laconio — Экспорт тикета #${ticket.id}`,
+        `Laconio Hub — Экспорт тикета #${ticket.id}`,
         `==================================================`,
         `Тема: ${ticket.subject}`,
         `Источник: ${ticket.source === 'discord' ? 'Discord' : 'Telegram'} (${ticket.channelLabel})`,

@@ -4321,7 +4321,7 @@
       efforts: ["Medium", "High"],
       defaultEffort: "High",
       features: ["Swarm", "MCP", "Локальный сервер", "Live Diff"],
-      description: "Полноценный встроенный агент Antigravity прямо внутри CRM Laconio (доступ по Google-почте)."
+      description: "Полноценный встроенный агент Antigravity прямо внутри Laconio Hub (доступ по Google-почте)."
     },
     {
       id: "gemini-4-neon",
@@ -4423,7 +4423,7 @@
 
   window.ORGANIZER_DATA = {
     workspace: {
-      name: "CRM Laconio",
+      name: "Laconio Hub",
       subtitle: "Laconio Multi-Server Ops & AI Hub",
       serverStatus: srvLaconioRpg.serverStatus
     },

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Financial Report, Analytics & Access Control Panel (v0.22.0)
+   Laconio Hub — Financial Report, Analytics & Access Control Panel (v0.22.0)
    Exposes window.LaconioFinance = {
      render(container, ctx), canAccess(ctx), getSummary(), destroy(),
      exportServerSnapshot(serverId), importServerSnapshot(targetServerId, snapshot, opts),
@@ -1582,7 +1582,7 @@
       <div class="lf-view-header">
         <div>
           <h2 class="lf-view-title">Обзор и аналитика</h2>
-          <p class="lf-view-sub">Сводные финансовые показатели CRM Laconio за выбранный период</p>
+          <p class="lf-view-sub">Сводные финансовые показатели Laconio Hub за выбранный период</p>
         </div>
       </div>
       ${kpiHtml}
@@ -2461,7 +2461,7 @@
         <div class="lf-card-head">
           <div>
             <h3 class="lf-card-title">${icon('users', 14)} Персональный доступ сотрудников</h3>
-            <div class="lf-card-sub">Индивидуальные права для участников команды CRM Laconio поверх их базовой роли</div>
+            <div class="lf-card-sub">Индивидуальные права для участников команды Laconio Hub поверх их базовой роли</div>
           </div>
         </div>
         <div class="lf-table-wrap">

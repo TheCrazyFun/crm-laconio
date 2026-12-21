@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>CRM Laconio</title>
+  <title>Laconio Hub</title>
   <script>
     (function () {
       try {
@@ -33,16 +33,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./tokens.css?v=0.24.3" />
-  <link rel="stylesheet" href="./styles.css?v=0.24.3" />
-  <link rel="stylesheet" href="./auth.css?v=0.24.3" />
-  <link rel="stylesheet" href="./quick-task.css?v=0.24.3" />
-  <link rel="stylesheet" href="./tickets.css?v=0.24.3" />
-  <link rel="stylesheet" href="./finance.css?v=0.24.3" />
-  <link rel="stylesheet" href="./boards.css?v=0.24.3" />
-  <link rel="stylesheet" href="./call-stage.css?v=0.24.3" />
-  <link rel="stylesheet" href="./graph-studio.css?v=0.24.3" />
-  <link rel="stylesheet" href="./server-vault.css?v=0.24.3" />
+  <link rel="stylesheet" href="./tokens.css?v=0.25.0" />
+  <link rel="stylesheet" href="./styles.css?v=0.25.0" />
+  <link rel="stylesheet" href="./discord-ui.css?v=0.25.0" />
+  <link rel="stylesheet" href="./auth.css?v=0.25.0" />
+  <link rel="stylesheet" href="./quick-task.css?v=0.25.0" />
+  <link rel="stylesheet" href="./tickets.css?v=0.25.0" />
+  <link rel="stylesheet" href="./finance.css?v=0.25.0" />
+  <link rel="stylesheet" href="./boards.css?v=0.25.0" />
+  <link rel="stylesheet" href="./call-stage.css?v=0.25.0" />
+  <link rel="stylesheet" href="./graph-studio.css?v=0.25.0" />
+  <link rel="stylesheet" href="./server-vault.css?v=0.25.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -70,7 +71,7 @@
           </button>
           <input id="laconio-logo-file" type="file" accept="image/*,.svg,.ico,.webp" class="hidden" />
           <input id="workspace-snapshot-import-file" type="file" accept=".json,application/json" class="hidden" />
-          <span id="workspace-name" class="cu-workspace-name">CRM Laconio</span>
+          <span id="workspace-name" class="cu-workspace-name">Laconio Hub</span>
         </div>
 
         <!-- Multi-Server Project Switcher Dropdown -->
@@ -97,7 +98,7 @@
             <input id="global-search-input" type="search" data-i18n-placeholder="topbar.searchPlaceholder" placeholder="Поиск: каналы #, задачи, вики, интерфейс..." autocomplete="off" />
             <kbd id="global-search-kbd" class="cu-kbd" title="Открыть быстрый поиск и переходы (Ctrl + K)">Ctrl + K</kbd>
           </div>
-          <div id="global-search-popover" class="cu-popover cu-search-popover hidden" role="listbox" aria-label="Быстрый поиск CRM Laconio"></div>
+          <div id="global-search-popover" class="cu-popover cu-search-popover hidden" role="listbox" aria-label="Быстрый поиск Laconio Hub"></div>
         </div>
 
         <div class="cu-theme-anchor">
@@ -276,7 +277,7 @@
   </div>
 
   <!-- Full-Screen Auth Gate Overlay (Login, Register, OAuth Providers, Saved Accounts) -->
-  <div id="laconio-auth-gate" class="auth-gate hidden" role="dialog" aria-modal="true" aria-label="Авторизация CRM Laconio"></div>
+  <div id="laconio-auth-gate" class="auth-gate hidden" role="dialog" aria-modal="true" aria-label="Авторизация Laconio Hub"></div>
 
   <!-- Dynamic Modals (Share & Permissions, Task Detail, New Task, Create/Edit Space, New Server, Profile Settings) -->
   <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
@@ -296,22 +297,22 @@
   <!-- Toast Notifications (capped to max 2) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="./emojis.js?v=0.24.3"></script>
-  <script src="./i18n.js?v=0.24.3"></script>
-  <script src="./data.js?v=0.24.3"></script>
-  <script src="./auth-core.js?v=0.24.3"></script>
-  <script src="./auth-ui.js?v=0.24.3"></script>
-  <script src="./quick-task.js?v=0.24.3"></script>
-  <script src="./tickets.js?v=0.24.3"></script>
-  <script src="./finance.js?v=0.24.3"></script>
-  <script src="./boards-core.js?v=0.24.3"></script>
-  <script src="./boards-nodes.js?v=0.24.3"></script>
-  <script src="./boards-edges.js?v=0.24.3"></script>
-  <script src="./boards-studio.js?v=0.24.3"></script>
-  <script src="./boards.js?v=0.24.3"></script>
-  <script src="./call-stage.js?v=0.24.3"></script>
-  <script src="./graph-studio.js?v=0.24.3"></script>
-  <script src="./server-vault.js?v=0.24.3"></script>
-  <script src="./app.js?v=0.24.3"></script>
+  <script src="./emojis.js?v=0.25.0"></script>
+  <script src="./i18n.js?v=0.25.0"></script>
+  <script src="./data.js?v=0.25.0"></script>
+  <script src="./auth-core.js?v=0.25.0"></script>
+  <script src="./auth-ui.js?v=0.25.0"></script>
+  <script src="./quick-task.js?v=0.25.0"></script>
+  <script src="./tickets.js?v=0.25.0"></script>
+  <script src="./finance.js?v=0.25.0"></script>
+  <script src="./boards-core.js?v=0.25.0"></script>
+  <script src="./boards-nodes.js?v=0.25.0"></script>
+  <script src="./boards-edges.js?v=0.25.0"></script>
+  <script src="./boards-studio.js?v=0.25.0"></script>
+  <script src="./boards.js?v=0.25.0"></script>
+  <script src="./call-stage.js?v=0.25.0"></script>
+  <script src="./graph-studio.js?v=0.25.0"></script>
+  <script src="./server-vault.js?v=0.25.0"></script>
+  <script src="./app.js?v=0.25.0"></script>
 </body>
 </html>
