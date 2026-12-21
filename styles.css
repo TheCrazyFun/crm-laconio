@@ -10205,7 +10205,7 @@ body.compact-cards .ai-task-card {
     display: flex;
   }
 
-  .cu-global-rail.is-expanded .cu-rail-item-expanded-only.is-locked {
+  .cu-rail-item.is-locked {
     opacity: 0.48;
   }
 

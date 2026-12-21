@@ -2485,7 +2485,7 @@
             <span class="lt-brand-icon">${icon('inbox', 16)}</span>
             <div class="lt-title-group">
               <div class="lt-title-row">
-                <h2 class="lt-title">Тикеты и Telegram-бот</h2>
+                <h2 class="lt-title">Тикеты</h2>
                 <div class="lt-stats-pills">
                   <span class="lt-stat-chip">Активных: ${openCount}</span>
                   ${unreadAll > 0 ? `<span class="lt-stat-chip is-accent">Новых: ${unreadAll}</span>` : ''}

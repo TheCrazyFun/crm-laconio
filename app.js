@@ -5694,8 +5694,9 @@
         }
         ${
           kbLoc
-            ? `<button type="button" class="cu-rail-item cu-rail-item-expanded-only ${isKb ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}" title="${esc(t('nav.knowledgeBase'))}">
-                <span class="cu-rail-ico">${kbLocked ? iconSvg('lock', 15) : iconSvg('book', 15)}</span>
+            ? `<button type="button" class="cu-rail-item ${isKb ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}" title="${esc(t('nav.knowledgeBase'))}">
+                <span class="cu-rail-ico">${kbLocked ? iconSvg('lock', 15) : iconSvg('book', 16)}</span>
+                <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.kb'))}</span>
                 <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.knowledgeBase'))}</span>
               </button>`
             : ''
@@ -5716,7 +5717,7 @@
             <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.ticketsHub'))}</span>
             <span id="sidebar-tickets-unread-badge" class="cu-unread-badge cu-rail-meta-pill ${ticketsUnread > 0 ? '' : 'hidden'}" data-tickets-unread-badge>${ticketsUnread > 99 ? '99+' : ticketsUnread}</span>
           </button>
-          <button type="button" class="cu-nav-popout-btn cu-rail-popout-btn" data-open-module-window="tickets-hub" title="Открыть в отдельном окне" aria-label="Открыть «Тикеты и бот» в отдельном окне">
+          <button type="button" class="cu-nav-popout-btn cu-rail-popout-btn" data-open-module-window="tickets-hub" title="Открыть в отдельном окне" aria-label="Открыть «Тикеты» в отдельном окне">
             ${iconSvg('external-link', 12)}
           </button>
         </div>
