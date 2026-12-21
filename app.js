@@ -1753,6 +1753,7 @@
     voiceDeafened: false,
     voiceScreenShare: false,
     chatMembersOpen: typeof window !== 'undefined' ? window.innerWidth >= 1180 : true,
+    collapsedChannelCategories: {},
 
     // Obsidian Graph state
     obsMode: 'graph', // 'graph' | 'focus' | 'tree'
@@ -3680,8 +3681,6 @@
       state.mobileChatChannelsOpen = false;
     }
     state.activeChannelId = targetCh.id;
-    state.voiceMuted = false;
-    state.voiceDeafened = false;
     state.voiceScreenShare = false;
     startVoiceTimer();
     showToast(`Подключено к голосу: ${targetCh.name}`, 'success');
@@ -4974,7 +4973,7 @@
         <button type="button" class="ch-srv-menu-item" style="font-weight:600" id="open-roles-studio-btn">
           ${iconSvg('cog', 13)} <span>Настроить и создать роли</span>
         </button>
-        <button type="button" class="ch-srv-menu-item" style="color:var(--cu-purple-text);font-weight:600" id="open-register-user-btn">
+        <button type="button" class="ch-srv-menu-item" style="color:var(--cu-purple-text);font-weight:600" data-open-register-user="1">
           ${iconSvg('plus', 13)} <span>Новый пользователь · @${esc(getNextFreeUsername(state.users))}</span>
         </button>
       `;
@@ -8190,7 +8189,8 @@
     return 'ПРИГЛАШЕНИЕ В ПРОСТРАНСТВО / ДОСКУ';
   }
 
-  function renderChatMessageHtml(msg, ch, dmPeerId) {
+  function renderChatMessageHtml(msg, ch, dmPeerId, opts) {
+    const o = opts || {};
     const author = getUser(msg.authorId);
     const displayName = getChannelDisplayName(author, ch);
     const hasChNick = Boolean(ch && ch.memberNicknames && ch.memberNicknames[author.id] && ch.memberNicknames[author.id] !== author.name);
@@ -8211,6 +8211,54 @@
         </div>
       `
       : '';
+    const snapshotHtml = msg.imageDataUrl
+      ? `<div class="chat-snapshot-card">
+           <a href="${esc(msg.imageDataUrl)}" target="_blank" rel="noopener noreferrer" title="Открыть снимок в полном размере">
+             <img class="chat-snapshot-img" src="${esc(msg.imageDataUrl)}" alt="${esc(msg.imageCaption || 'Снимок доски')}" loading="lazy" />
+           </a>
+           <div class="chat-snapshot-meta">
+             <span>${esc(msg.imageCaption || 'Снимок доски')}</span>
+             <a class="chat-snapshot-dl" href="${esc(msg.imageDataUrl)}" download="laconio-board-snapshot.png">Скачать PNG</a>
+           </div>
+         </div>`
+      : '';
+    const linkedEmbedsHtml =
+      showEmbeds && (msg.linkedTaskCode || msg.linkedKbId)
+        ? `<div class="chat-msg-links" style="display:flex;gap:10px;margin-top:4px">${msg.linkedTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>` : ''}${msg.linkedKbId ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>` : ''}</div>`
+        : '';
+
+    if (o.discordMode) {
+      const isGrouped = Boolean(o.grouped);
+      const authorRole = getRole(author.roleId);
+      const roleColorStyle = !author.isAI && authorRole && authorRole.color ? ` style="color:${esc(authorRole.color)}"` : '';
+      const timeLabel = formatDisplayTime(msg.time, msg.isoTimestamp);
+      return `
+        <div class="chat-msg chat-msg-card dc-msg ${isGrouped ? 'dc-msg-grouped' : ''}" data-ctx="message" data-ctx-id="${esc(msg.id || '')}" data-ctx-author="${esc(displayName)}" data-ctx-author-id="${esc(author.id)}" data-ctx-channel-id="${esc(ch ? ch.id : '')}">
+          ${
+            isGrouped
+              ? `<span class="dc-msg-gutter"><span class="dc-msg-gutter-time" aria-hidden="true">${esc(timeLabel)}</span></span>`
+              : `<span class="dc-msg-avatar">${renderAvatarCircleHtml(author, { sizePx: 40, fontSizePx: 14, styleExtra: 'cursor:pointer', attrs: `data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${esc(author.name)} (@${esc(author.username)})"` })}</span>`
+          }
+          <div class="chat-msg-body">
+            ${
+              isGrouped
+                ? ''
+                : `<div class="chat-msg-meta">
+                     <button type="button" class="chat-author-btn"${roleColorStyle} data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${hasChNick ? `Ник в канале · Основной: ${esc(author.name)} (@${esc(author.username)})` : `@${esc(author.username)}`}">${esc(displayName)}</button>
+                     ${hasChNick ? `<span class="ch-nick-tag" title="Основной ник: ${esc(author.name)}">ник канала</span>` : ''}
+                     ${author.isAI ? `<span class="dc-bot-tag" title="${esc(msg.modelTag || author.name)}">BOT</span>` : ''}
+                     <span class="chat-time">${esc(timeLabel)}</span>
+                   </div>`
+            }
+            ${msg.text ? `<div class="chat-text">${formatInlineMd(msg.text)}</div>` : ''}
+            ${snapshotHtml}
+            ${inviteCardHtml}
+            ${linkedEmbedsHtml}
+          </div>
+        </div>
+      `;
+    }
+
     return `
       <div class="chat-msg chat-msg-card" data-ctx="message" data-ctx-id="${esc(msg.id || '')}" data-ctx-author="${esc(displayName)}" data-ctx-author-id="${esc(author.id)}" data-ctx-channel-id="${esc(ch ? ch.id : '')}">
         ${renderAvatarCircleHtml(author, { sm: true, styleExtra: 'margin-top:2px;cursor:pointer', attrs: `data-open-user-profile="${esc(author.id)}" data-profile-channel-id="${esc(ch ? ch.id : '')}" data-user-hover="${esc(author.id)}" data-hover-channel-id="${esc(ch ? ch.id : '')}" title="${esc(author.name)} (@${esc(author.username)})"` })}
@@ -8222,21 +8270,9 @@
             <span class="chat-time">${esc(formatDisplayTime(msg.time, msg.isoTimestamp))}</span>
           </div>
           ${msg.text ? `<div class="chat-text">${formatInlineMd(msg.text)}</div>` : ''}
-          ${
-            msg.imageDataUrl
-              ? `<div class="chat-snapshot-card">
-                   <a href="${esc(msg.imageDataUrl)}" target="_blank" rel="noopener noreferrer" title="Открыть снимок в полном размере">
-                     <img class="chat-snapshot-img" src="${esc(msg.imageDataUrl)}" alt="${esc(msg.imageCaption || 'Снимок доски')}" loading="lazy" />
-                   </a>
-                   <div class="chat-snapshot-meta">
-                     <span>${esc(msg.imageCaption || 'Снимок доски')}</span>
-                     <a class="chat-snapshot-dl" href="${esc(msg.imageDataUrl)}" download="laconio-board-snapshot.png">Скачать PNG</a>
-                   </div>
-                 </div>`
-              : ''
-          }
+          ${snapshotHtml}
           ${inviteCardHtml}
-          ${showEmbeds && (msg.linkedTaskCode || msg.linkedKbId) ? `<div style="display:flex;gap:10px;margin-top:4px">${msg.linkedTaskCode ? `<button type="button" class="kb-link-quiet" style="color:var(--cu-purple-text);font-weight:600" data-jump-task-code="${esc(msg.linkedTaskCode)}">→ ${esc(msg.linkedTaskCode)}</button>` : ''}${msg.linkedKbId ? `<button type="button" class="kb-link-quiet" data-open-kb="${esc(msg.linkedKbId)}">${iconSvg('book', 11)} Статья БЗ</button>` : ''}</div>` : ''}
+          ${linkedEmbedsHtml}
         </div>
       </div>
     `;
@@ -8375,6 +8411,13 @@
     const activeDmPeer = isDmActive ? getUser(state.activeDmUserId) : null;
     const activeDmThread = isDmActive ? ensureDmThread(state.activeDmUserId) : null;
 
+    const getDcStatusCls = (statusKey) => {
+      if (statusKey === 'dnd') return 'dnd st-dnd';
+      if (statusKey === 'offline') return 'offline st-offline';
+      if (statusKey === 'dev' || statusKey === 'idle') return 'idle st-dev';
+      return 'online st-online';
+    };
+
     // Build Discord-style far-left vertical server icon rail (only in Discord Servers view)
     let serverRailHtml = '';
     if (!isDmMode) {
@@ -8394,9 +8437,10 @@
                       data-switch-chat-space="${esc(cs.id)}"
                       data-ctx="chat-space"
                       data-ctx-id="${esc(cs.id)}"
+                      data-tooltip="${esc(cs.name)}"
                       title="${esc(cs.name)}${locked ? ' (Нет доступа)' : unread > 0 ? ` · ${unread} непрочит.` : ''}"
                       aria-label="${esc(cs.name)}">
-                ${renderChatSpaceAvatarHtml(cs, 38)}
+                ${renderChatSpaceAvatarHtml(cs, 48)}
                 ${locked ? `<span class="dc-srv-lock-badge">${iconSvg('lock', 9)}</span>` : ''}
                 ${unread > 0 ? `<span class="dc-srv-unread-badge">${unread > 99 ? '99+' : unread}</span>` : ''}
               </button>
@@ -8412,19 +8456,11 @@
           </div>
           <div class="dc-srv-divider" aria-hidden="true"></div>
           <div class="dc-srv-item-wrap">
-            <button type="button" class="dc-srv-btn dc-srv-add-btn" data-create-chat-space="1" title="Создать сервер" aria-label="Создать сервер">
-              ${iconSvg('plus', 18)}
+            <span class="dc-srv-pill" aria-hidden="true"></span>
+            <button type="button" class="dc-srv-btn dc-srv-add-btn" data-create-chat-space="1" data-tooltip="Создать сервер" title="Создать сервер" aria-label="Создать сервер">
+              ${iconSvg('plus', 20)}
             </button>
           </div>
-          ${
-            activeCs
-              ? `<div class="dc-srv-rail-bottom">
-                   <button type="button" class="dc-srv-btn dc-srv-settings-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройки сервера «${esc(activeCs.name)}»" aria-label="Настройки сервера">
-                     ${iconSvg('cog', 16)}
-                   </button>
-                 </div>`
-              : ''
-          }
         </nav>
       `;
     }
@@ -8494,233 +8530,261 @@
         </div>
       `;
     } else {
-      // Server Mode: Left Channel List (System + Voice + Text ONLY — zero DMs)
-      const voiceListHtml = voiceChannels
-        .map((vc) => {
-          const vAccess = getChannelAccess(vc, state.activeRoleId);
-          const locked = vAccess === 'none';
-          if (locked && !state.showLockedItems) return '';
-          const isConnected = state.activeVoiceChannelId === vc.id;
-          const isSelected = activeCh && activeCh.id === vc.id;
-          const participants = (vc.activeVoiceUserIds || []).map((uid) => getUser(uid));
+      // Classic Discord (2015-2018) Channel Sidebar: Guild Header + Collapsible Categories + Bottom Voice/User/Server Dock
+      const catScopeId = activeCs ? activeCs.id : srv.id;
+      const collapsedMap = state.collapsedChannelCategories || {};
+      const isCatCollapsed = (catKey) => Boolean(collapsedMap[`${catScopeId}:${catKey}`]);
 
-          return `
-            <div>
-              <div class="ch-item ${isConnected ? 'is-voice-connected' : isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
-                   data-join-voice="${esc(vc.id)}"
-                   data-ctx="channel"
-                   data-ctx-id="${esc(vc.id)}"
-                   title="${esc(vc.topic || vc.name)} (${ACCESS_LABELS[vAccess]}) · ПКМ — меню">
-                <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isConnected ? 'var(--cu-green)' : 'var(--text-muted)'}">
-                  ${locked ? iconSvg('lock', 13) : iconSvg('volume', 13)}
-                </span>
-                <span class="tree-label">${esc(vc.name)}</span>
-                ${vc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
-                <div class="ch-item-actions" data-stop-card-click="1">
-                  <button type="button" class="space-action-btn" data-edit-channel="${esc(vc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
-                  <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(vc.id)}" title="Права канала (RBAC)">${iconSvg('shield', 11)}</button>
-                </div>
-              </div>
-              ${
-                participants.length && !locked
-                  ? `<div class="ch-voice-users">
-                      ${participants
-                        .map((u) => {
-                          const sMuted = modState.mutedUserIds.includes(u.id);
-                          const sDeaf = modState.deafenedUserIds.includes(u.id);
-                          return `
-                            <div class="ch-voice-user-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(vc.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(vc.id)}" style="cursor:pointer" title="${esc(u.name)} · ПКМ — действия и роли">
-                              <span class="ch-speaking-dot" style="${sMuted || sDeaf ? 'background:var(--cu-red);box-shadow:none' : ''}"></span>
-                              ${renderAvatarCircleHtml(u, { sm: true, sizePx: 17, fontSizePx: 8 })}
-                              <span class="tree-label">${esc(getChannelDisplayName(u, vc))}</span>
-                              ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">${colorIconSvg('mic-off', 11, 'rose')}</span>` : ''}
-                              ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">${colorIconSvg('headphones-off', 11, 'rose')}</span>` : ''}
-                            </div>
-                          `;
-                        })
-                        .join('')}
-                    </div>`
-                  : ''
-              }
-            </div>
-          `;
-        })
-        .join('');
-
-      const renderTextChannelRow = (tc) => {
+      const renderTextChannelRow = (tc, collapsed) => {
         const tAccess = csAccess === 'none' ? 'none' : getChannelAccess(tc, state.activeRoleId);
         const locked = tAccess === 'none';
         if (locked && !state.showLockedItems) return '';
         const isSelected = activeCh && activeCh.id === tc.id;
         const isUnread = Boolean(tc.hasUnread && !locked);
+        if (collapsed && !isSelected && !isUnread) return '';
         const isSys = Boolean(tc.isSystemDefault || tc.category === 'СИСТЕМНЫЕ');
 
         return `
-          <div class="ch-item ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''} ${isUnread ? 'is-unread' : ''}"
+          <div class="dc-ch-row ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''} ${isUnread ? 'is-unread' : ''}"
                data-select-channel="${esc(tc.id)}"
                data-ctx="channel"
                data-ctx-id="${esc(tc.id)}"
                title="${esc(tc.topic || tc.name)} (${ACCESS_LABELS[tAccess]}) · ПКМ — меню">
-            <span style="display:inline-flex;flex-shrink:0;color:${locked ? 'var(--cu-red)' : isSelected ? 'var(--cu-purple)' : isSys ? 'var(--cu-amber)' : 'var(--text-muted)'}">
-              ${locked ? iconSvg('lock', 13) : isSys ? iconSvg('bell', 13) : iconSvg('hash', 13)}
-            </span>
-            <span class="tree-label">${esc(tc.name)}</span>
-            ${isUnread ? `<span class="ch-unread-dot" title="Есть непрочитанные сообщения"></span>` : ''}
-            ${tc.isPrivate && !locked ? `<span style="color:var(--text-muted);display:inline-flex">${iconSvg('lock', 10)}</span>` : ''}
-            <div class="ch-item-actions" data-stop-card-click="1">
-              <button type="button" class="space-action-btn" data-edit-channel="${esc(tc.id)}" title="Редактировать канал">${iconSvg('edit', 11)}</button>
-              <button type="button" class="space-action-btn" data-open-perms="channel" data-channel-id="${esc(tc.id)}" title="Права канала (RBAC)">${iconSvg('shield', 11)}</button>
+            ${isUnread ? `<span class="dc-ch-unread-pill" aria-hidden="true"></span>` : ''}
+            <span class="dc-ch-ico">${locked ? iconSvg('lock', 15) : isSys ? iconSvg('bell', 15) : iconSvg('hash', 16)}</span>
+            <span class="dc-ch-name">${esc(tc.name)}</span>
+            ${tc.isPrivate && !locked ? `<span class="dc-ch-private-ico" title="Приватный канал">${iconSvg('lock', 11)}</span>` : ''}
+            <div class="dc-ch-actions" data-stop-card-click="1">
+              <button type="button" class="dc-ch-act-btn" data-edit-channel="${esc(tc.id)}" title="Настроить канал" aria-label="Настроить канал">${iconSvg('cog', 13)}</button>
+              <button type="button" class="dc-ch-act-btn" data-open-perms="channel" data-channel-id="${esc(tc.id)}" title="Права канала (RBAC)" aria-label="Права канала">${iconSvg('shield', 13)}</button>
             </div>
           </div>
         `;
       };
-      const systemListHtml = systemChannels.map(renderTextChannelRow).join('');
-      const textListHtml = textChannels.map(renderTextChannelRow).join('');
 
-      sidebarInnerHtml = `
-        <div class="ch-sidebar-head popover-anchor">
-          <button type="button" class="ch-srv-trigger" data-toggle-crumb="chat-space-side" data-ctx="chat-space" data-ctx-id="${esc(activeCs ? activeCs.id : '')}" title="Переключить сервер · ПКМ — настройка">
-            ${renderChatSpaceAvatarHtml(activeCs, 20)}
-            <span class="tree-label">${esc(activeCs ? activeCs.name : srv.shortName)}</span>
-            ${iconSvg('chevron', 12)}
-          </button>
-          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-            <button type="button" class="cu-icon-btn" style="width:24px;height:24px;flex-shrink:0" id="create-channel-btn" title="Создать текстовый или голосовой канал">${iconSvg('plus', 13)}</button>
-            <button type="button" class="cu-icon-btn ch-mobile-only-btn" style="width:24px;height:24px;flex-shrink:0" id="ch-mobile-channels-close-btn" title="Закрыть список">${iconSvg('close', 13)}</button>
-          </div>
-          ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
-        </div>
-        <div class="ch-sidebar-scroll">
-          ${
-            systemListHtml
-              ? `<div>
-                   <div class="ch-cat-head"><span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('cog', 11, 'slate')} Системные</span></div>
-                   <div class="ch-list">${systemListHtml}</div>
-                 </div>`
-              : ''
-          }
-          <div>
-            <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="voice">
-              <span style="display:inline-flex;align-items:center;gap:4px">${colorIconSvg('volume', 11, 'emerald')} Голосовые</span>
-              <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="voice" title="Новый голосовой канал">${iconSvg('plus', 11)}</button>
-            </div>
-            <div class="ch-list">${voiceListHtml}</div>
-          </div>
-          <div>
-            <div class="ch-cat-head" data-ctx="chat-category" data-ctx-kind="text">
-              <span># Текстовые</span>
-              <button type="button" class="cu-icon-btn" style="width:18px;height:18px" data-create-channel="text" title="Новый текстовый канал">${iconSvg('plus', 11)}</button>
-            </div>
-            <div class="ch-list">${textListHtml}</div>
-          </div>
-        </div>
-        ${
-          activeCs
-            ? `<div class="ch-sidebar-footer">
-                 <button type="button" class="ch-sidebar-footer-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройка и переименование сервера">
-                   ${renderChatSpaceAvatarHtml(activeCs, 18)}
-                   <span class="tree-label">${esc(activeCs.name)}</span>
-                   ${iconSvg('cog', 13)}
-                 </button>
-               </div>`
-            : ''
-        }
-      `;
-    }
+      const renderVoiceChannelRow = (vc, collapsed) => {
+        const vAccess = csAccess === 'none' ? 'none' : getChannelAccess(vc, state.activeRoleId);
+        const locked = vAccess === 'none';
+        if (locked && !state.showLockedItems) return '';
+        const isConnected = state.activeVoiceChannelId === vc.id;
+        const isSelected = activeCh && activeCh.id === vc.id;
+        const participants = (vc.activeVoiceUserIds || []).map((uid) => getUser(uid)).filter(Boolean);
+        if (collapsed && !isConnected && !isSelected && !participants.length) return '';
 
-    // 2. Top Voice Stage Bar (Connected Stage vs Quick-Join Strip) — ONLY in Servers mode
-    let voiceTopBarHtml = '';
-    if (isDmMode) {
-      voiceTopBarHtml = '';
-    } else if (connectedVoiceCh) {
-      const voiceUsers = (connectedVoiceCh.activeVoiceUserIds || []).map((uid) => getUser(uid));
-      const canStream = hasChannelPerm(connectedVoiceCh, 'streamScreen');
-      voiceTopBarHtml = `
-        <div class="ch-voice-stage">
-          <div class="ch-voice-stage-top">
-            <div style="display:flex;align-items:center;gap:8px">
-              <span class="ch-speaking-dot"></span>
-              <strong style="font-size:12.5px;color:var(--cu-green-text)">В голосе: ${esc(connectedVoiceCh.name)}</strong>
-              <span id="ch-voice-timer" class="mono" style="font-size:11.5px;color:var(--text-muted)">${formatVoiceTimer(state.voiceSeconds)}</span>
+        return `
+          <div class="dc-voice-group">
+            <div class="dc-ch-row is-voice ${isConnected ? 'is-voice-connected' : ''} ${isSelected ? 'active' : ''} ${locked ? 'is-locked' : ''}"
+                 data-join-voice="${esc(vc.id)}"
+                 data-ctx="channel"
+                 data-ctx-id="${esc(vc.id)}"
+                 title="${esc(vc.topic || vc.name)} (${ACCESS_LABELS[vAccess]}) · ПКМ — меню">
+              <span class="dc-ch-ico">${locked ? iconSvg('lock', 15) : iconSvg('volume', 16)}</span>
+              <span class="dc-ch-name">${esc(vc.name)}</span>
+              ${participants.length && !locked ? `<span class="dc-ch-vcount" title="${participants.length} в голосе">${participants.length}</span>` : ''}
+              ${vc.isPrivate && !locked ? `<span class="dc-ch-private-ico" title="Приватный канал">${iconSvg('lock', 11)}</span>` : ''}
+              <div class="dc-ch-actions" data-stop-card-click="1">
+                <button type="button" class="dc-ch-act-btn" data-edit-channel="${esc(vc.id)}" title="Настроить канал" aria-label="Настроить канал">${iconSvg('cog', 13)}</button>
+                <button type="button" class="dc-ch-act-btn" data-open-perms="channel" data-channel-id="${esc(vc.id)}" title="Права канала (RBAC)" aria-label="Права канала">${iconSvg('shield', 13)}</button>
+              </div>
             </div>
-            <div class="ch-voice-avatars">
-              ${voiceUsers
-                .map((u, idx) => {
-                  const sMuted = modState.mutedUserIds.includes(u.id);
-                  const sDeaf = modState.deafenedUserIds.includes(u.id);
-                  const canMute = canModerateVoiceTarget(connectedVoiceCh, u.id, 'muteMembers');
-                  const canDeaf = canModerateVoiceTarget(connectedVoiceCh, u.id, 'deafenMembers');
-                  const canKick = canModerateVoiceTarget(connectedVoiceCh, u.id, 'kickMembers');
-                  const modBtns =
-                    canMute || canDeaf || canKick
-                      ? `<span class="ch-voice-pill-mod" data-stop-card-click="1">
-                          ${canMute ? `<button type="button" class="${sMuted ? 'is-active' : ''}" data-voice-mod="mute" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Server Mute">${colorIconSvg(sMuted ? 'mic-off' : 'mic', 11, sMuted ? 'rose' : 'emerald')}</button>` : ''}
-                          ${canDeaf ? `<button type="button" class="${sDeaf ? 'is-active' : ''}" data-voice-mod="deafen" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Server Deafen">${colorIconSvg(sDeaf ? 'headphones-off' : 'headphones', 11, sDeaf ? 'rose' : 'purple')}</button>` : ''}
-                          ${canKick ? `<button type="button" data-voice-mod="kick" data-user-id="${esc(u.id)}" data-channel-id="${esc(connectedVoiceCh.id)}" title="Выгнать из голоса">✕</button>` : ''}
-                        </span>`
-                      : '';
-                  return `
-                    <span class="ch-voice-pill ${idx === 0 && !state.voiceMuted && !sMuted ? 'is-speaking' : ''}" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(connectedVoiceCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(connectedVoiceCh.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(connectedVoiceCh.id)}" style="cursor:pointer">
-                      ${renderAvatarCircleHtml(u, { sm: true })}
-                      <span>${esc(getChannelDisplayName(u, connectedVoiceCh))}</span>
-                      ${sMuted ? `<span class="ch-mod-flag">Mute</span>` : ''}
-                      ${sDeaf ? `<span class="ch-mod-flag">Deaf</span>` : ''}
-                      ${modBtns}
-                    </span>
-                  `;
-                })
-                .join('')}
-            </div>
+            ${
+              participants.length && !locked
+                ? `<div class="dc-voice-members">
+                    ${participants
+                      .map((u) => {
+                        const isSelf = u.id === curUser.id;
+                        const sMuted = modState.mutedUserIds.includes(u.id);
+                        const sDeaf = modState.deafenedUserIds.includes(u.id);
+                        const uMuted = (isSelf && state.voiceMuted) || sMuted;
+                        const uDeaf = (isSelf && state.voiceDeafened) || sDeaf;
+                        const isSpeaking = !uMuted && !uDeaf;
+                        return `
+                          <div class="dc-voice-member" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(vc.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(vc.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(vc.id)}" title="${esc(u.name)} · ПКМ — действия и роли">
+                            <span class="dc-vm-avatar ${isSpeaking ? 'is-speaking' : ''}">
+                              ${renderAvatarCircleHtml(u, { sm: true, sizePx: 24, fontSizePx: 10 })}
+                            </span>
+                            <span class="dc-vm-name">${esc(getChannelDisplayName(u, vc))}</span>
+                            ${
+                              uMuted || uDeaf
+                                ? `<span class="dc-vm-flags">
+                                     ${uMuted ? `<span class="dc-vm-flag" title="${sMuted ? 'Server Muted' : 'Микрофон выключен'}">${iconSvg('mic-off', 13)}</span>` : ''}
+                                     ${uDeaf ? `<span class="dc-vm-flag" title="${sDeaf ? 'Server Deafened' : 'Звук выключен'}">${iconSvg('headphones-off', 13)}</span>` : ''}
+                                   </span>`
+                                : ''
+                            }
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>`
+                : ''
+            }
           </div>
-          <div class="ch-voice-controls">
-            <button type="button" class="ch-vbtn ${state.voiceMuted ? 'is-off' : ''}" id="voice-mute-btn">
-              ${iconSvg('mic', 12)} <span>${state.voiceMuted ? 'Микрофон выкл.' : 'Микрофон'}</span>
-            </button>
-            <button type="button" class="ch-vbtn ${state.voiceDeafened ? 'is-off' : ''}" id="voice-deafen-btn">
-              ${iconSvg('headphones', 12)} <span>${state.voiceDeafened ? 'Звук выкл.' : 'Звук'}</span>
-            </button>
-            <button type="button" class="ch-vbtn ${state.voiceScreenShare ? 'is-on' : ''}" id="voice-screen-btn" ${canStream ? '' : 'disabled title="Нет права Демонстрация экрана"'}>
-              ${iconSvg('monitor', 12)} <span>${state.voiceScreenShare ? esc(t('callStage.liveActive')) : esc(t('callStage.goLive'))}</span>
-            </button>
-            <button type="button" class="ch-vbtn is-stage" id="voice-stage-open-btn" title="${esc(t('callStage.openStage'))}">
-              ${iconSvg('video', 12)} <span>${esc(t('callStage.openStage'))}</span>
-            </button>
-            <button type="button" class="ch-vbtn is-board" id="voice-board-open-btn" title="${esc(t('callStage.openBoard'))}">
-              ${iconSvg('boards', 12)} <span>${esc(t('callStage.openBoard'))}</span>
-            </button>
-            <button type="button" class="ch-vbtn" id="voice-ai-summary-btn">
-              <span class="cu-sparkle-grad">✦</span> <span>ИИ-конспект</span>
-            </button>
-            <button type="button" class="ch-vbtn" id="voice-audio-settings-btn" title="Настройки микрофона, наушников и голоса">
-              ${iconSvg('cog', 12)} <span>Звук</span>
-            </button>
-            <button type="button" class="ch-vbtn is-hangup" id="voice-leave-btn">Отключиться</button>
-          </div>
-        </div>
-      `;
-    } else {
+        `;
+      };
+
+      const sysCollapsed = isCatCollapsed('system');
+      const textCollapsed = isCatCollapsed('text');
+      const voiceCollapsed = isCatCollapsed('voice');
+
+      const hasVisibleSystem = systemChannels.some((tc) => {
+        const acc = csAccess === 'none' ? 'none' : getChannelAccess(tc, state.activeRoleId);
+        return acc !== 'none' || state.showLockedItems;
+      });
+      const systemListHtml = systemChannels.map((tc) => renderTextChannelRow(tc, sysCollapsed)).join('');
+      const textListHtml = textChannels.map((tc) => renderTextChannelRow(tc, textCollapsed)).join('');
+      const voiceListHtml = voiceChannels.map((vc) => renderVoiceChannelRow(vc, voiceCollapsed)).join('');
+
       const openVoice =
         voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none' && (v.activeVoiceUserIds || []).length > 0) ||
         voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
-      if (openVoice) {
-        const cnt = (openVoice.activeVoiceUserIds || []).length;
-        voiceTopBarHtml = `
-          <div class="ch-voice-quickbar">
-            <div class="ch-voice-quick-left">
-              <span style="color:var(--cu-green);display:inline-flex;flex-shrink:0">${iconSvg('volume', 14)}</span>
-              <span class="ch-voice-quick-name" title="${esc(openVoice.name)}">${esc(openVoice.name)}</span>
-              <span class="ch-voice-quick-meta">${cnt > 0 ? `${cnt} в голосе` : 'Свободна'}</span>
-            </div>
-            <div class="ch-voice-quick-actions">
-              <button type="button" class="btn btn-xs btn-ghost" data-join-voice-board="${esc(openVoice.id)}" title="${esc(t('callStage.joinWithBoard'))}">
-                ${iconSvg('boards', 12)} <span>${esc(t('callStage.joinWithBoard'))}</span>
+
+      let voiceDockHtml = '';
+      if (connectedVoiceCh) {
+        const canStream = hasChannelPerm(connectedVoiceCh, 'streamScreen');
+        voiceDockHtml = `
+          <div class="dc-voice-panel">
+            <div class="dc-voice-conn-row">
+              <button type="button" class="dc-voice-conn-info" data-select-channel="${esc(connectedVoiceCh.id)}" title="Перейти в голосовой канал «${esc(connectedVoiceCh.name)}»">
+                <div class="dc-voice-status-line">
+                  <span class="dc-voice-signal" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="14" width="4" height="8" rx="1"/><rect x="10" y="9" width="4" height="13" rx="1"/><rect x="18" y="3" width="4" height="19" rx="1"/></svg>
+                  </span>
+                  <span class="dc-voice-status-text">Голосовая связь подключена</span>
+                </div>
+                <div class="dc-voice-sub-row">
+                  <span class="dc-voice-channel-sub">${esc(connectedVoiceCh.name)} / ${esc(activeCs ? activeCs.name : srv.shortName)}</span>
+                  <span id="ch-voice-timer" class="dc-voice-timer mono">${formatVoiceTimer(state.voiceSeconds)}</span>
+                </div>
               </button>
-              <button type="button" class="btn btn-xs btn-success-soft" data-join-voice="${esc(openVoice.id)}">Войти в голос</button>
+              <div class="dc-voice-conn-actions">
+                <button type="button" class="dc-dock-icon-btn is-disconnect" id="voice-leave-btn" title="Отключиться" aria-label="Отключиться">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="dc-voice-action-grid">
+              <button type="button" class="dc-voice-act-btn" id="voice-stage-open-btn" title="${esc(t('callStage.openStage'))}">
+                ${iconSvg('video', 14)}<span>Видео</span>
+              </button>
+              <button type="button" class="dc-voice-act-btn ${state.voiceScreenShare ? 'is-on' : ''}" id="voice-screen-btn" ${canStream ? '' : 'disabled'} title="${canStream ? (state.voiceScreenShare ? esc(t('callStage.liveActive')) : esc(t('callStage.goLive'))) : 'Нет права Демонстрация экрана'}">
+                ${iconSvg('monitor', 14)}<span>Экран</span>
+              </button>
+              <button type="button" class="dc-voice-act-btn" id="voice-board-open-btn" title="${esc(t('callStage.openBoard'))}">
+                ${iconSvg('boards', 14)}<span>Доска</span>
+              </button>
+              <button type="button" class="dc-voice-act-btn" id="voice-ai-summary-btn" title="ИИ-конспект звонка">
+                <span class="cu-sparkle-grad">✦</span><span>ИИ</span>
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (openVoice) {
+        const openVoiceCnt = (openVoice.activeVoiceUserIds || []).length;
+        voiceDockHtml = `
+          <div class="dc-voice-idle-bar">
+            <div class="dc-voice-idle-info" data-join-voice="${esc(openVoice.id)}" style="cursor:pointer" title="Войти в голосовой канал «${esc(openVoice.name)}»">
+              <span class="dc-voice-idle-ico" style="display:inline-flex;flex-shrink:0">${iconSvg('volume', 14)}</span>
+              <span class="dc-voice-idle-name">${esc(openVoice.name)}</span>
+              ${openVoiceCnt > 0 ? `<span class="dc-voice-idle-count">${openVoiceCnt}</span>` : ''}
+            </div>
+            <div class="dc-voice-idle-actions">
+              <button type="button" class="dc-dock-icon-btn dc-voice-idle-board-btn" data-join-voice-board="${esc(openVoice.id)}" title="${esc(t('callStage.joinWithBoard'))}" aria-label="${esc(t('callStage.joinWithBoard'))}">
+                ${iconSvg('boards', 14)}
+              </button>
+              <button type="button" class="dc-dock-icon-btn dc-voice-idle-join-btn" data-join-voice="${esc(openVoice.id)}" title="Войти в голосовой канал" aria-label="Войти в голосовой канал">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              </button>
             </div>
           </div>
         `;
       }
+
+      const curStatusCls = getDcStatusCls(curUser.status);
+      const userPanelHtml = `
+        <div class="dc-user-panel">
+          <button type="button" class="dc-user-self" data-open-user-profile="${esc(curUser.id)}" title="Профиль и статус">
+            <span class="dc-avatar-wrap">
+              ${renderAvatarCircleHtml(curUser, { sm: true, sizePx: 32, fontSizePx: 12 })}
+              <span class="dc-status-dot ${curStatusCls}"></span>
+            </span>
+            <span class="dc-user-meta">
+              <span class="dc-user-name">${esc(curUser.name)}</span>
+              <span class="dc-user-tag mono">@${esc(curUser.username || 'user')}</span>
+            </span>
+          </button>
+          <div class="dc-user-controls">
+            <button type="button" class="dc-dock-icon-btn ${state.voiceMuted ? 'is-off' : ''}" id="voice-mute-btn" title="${state.voiceMuted ? 'Включить микрофон' : 'Выключить микрофон'}" aria-label="${state.voiceMuted ? 'Включить микрофон' : 'Выключить микрофон'}" aria-pressed="${state.voiceMuted ? 'true' : 'false'}">
+              ${iconSvg(state.voiceMuted ? 'mic-off' : 'mic', 17)}
+            </button>
+            <button type="button" class="dc-dock-icon-btn ${state.voiceDeafened ? 'is-off' : ''}" id="voice-deafen-btn" title="${state.voiceDeafened ? 'Включить звук' : 'Выключить звук'}" aria-label="${state.voiceDeafened ? 'Включить звук' : 'Выключить звук'}" aria-pressed="${state.voiceDeafened ? 'true' : 'false'}">
+              ${iconSvg(state.voiceDeafened ? 'headphones-off' : 'headphones', 17)}
+            </button>
+            <button type="button" class="dc-dock-icon-btn" id="voice-audio-settings-btn" title="Настройки голоса и звука" aria-label="Настройки голоса и звука">
+              ${iconSvg('cog', 17)}
+            </button>
+          </div>
+        </div>
+      `;
+
+      const serverFooterHtml = activeCs
+        ? `<div class="dc-server-footer">
+             <button type="button" class="dc-server-footer-btn" data-open-chat-space-settings="${esc(activeCs.id)}" title="Настройка и переименование сервера">
+               ${renderChatSpaceAvatarHtml(activeCs, 16)}
+               <span class="dc-server-footer-name">${esc(activeCs.name)}</span>
+               <span class="dc-server-footer-ico">${iconSvg('cog', 13)}</span>
+             </button>
+           </div>`
+        : '';
+
+      sidebarInnerHtml = `
+        <div class="dc-guild-header popover-anchor">
+          <button type="button" class="dc-guild-title-btn" data-toggle-crumb="chat-space-side" data-ctx="chat-space" data-ctx-id="${esc(activeCs ? activeCs.id : '')}" title="Меню сервера · ПКМ — настройка">
+            <span class="dc-guild-name">${esc(activeCs ? activeCs.name : srv.shortName)}</span>
+            <span class="dc-guild-chevron">${iconSvg('chevron', 15)}</span>
+          </button>
+          <button type="button" class="dc-dock-icon-btn ch-mobile-only-btn" id="ch-mobile-channels-close-btn" title="Закрыть список" aria-label="Закрыть список">${iconSvg('close', 15)}</button>
+          ${sideCsOpen ? renderChatSpaceDropdownMenuHtml(srv, activeCs, state.activeRoleId) : ''}
+        </div>
+        <div class="dc-channels-scroll">
+          ${
+            hasVisibleSystem
+              ? `<div class="dc-category ${sysCollapsed ? 'is-collapsed' : ''}">
+                   <div class="dc-cat-header" data-toggle-ch-cat="${esc(`${catScopeId}:system`)}">
+                     <span class="dc-cat-arrow">${iconSvg('chevron', 11)}</span>
+                     <span class="dc-cat-label">СИСТЕМНЫЕ</span>
+                   </div>
+                   <div class="dc-cat-list">${systemListHtml}</div>
+                 </div>`
+              : ''
+          }
+          <div class="dc-category ${textCollapsed ? 'is-collapsed' : ''}">
+            <div class="dc-cat-header" data-toggle-ch-cat="${esc(`${catScopeId}:text`)}" data-ctx="chat-category" data-ctx-kind="text">
+              <span class="dc-cat-arrow">${iconSvg('chevron', 11)}</span>
+              <span class="dc-cat-label">ТЕКСТОВЫЕ КАНАЛЫ</span>
+              <button type="button" class="dc-cat-add-btn" data-create-channel="text" data-stop-card-click="1" title="Создать текстовый канал" aria-label="Создать текстовый канал">${iconSvg('plus', 13)}</button>
+            </div>
+            <div class="dc-cat-list">${textListHtml}</div>
+          </div>
+          <div class="dc-category ${voiceCollapsed ? 'is-collapsed' : ''}">
+            <div class="dc-cat-header" data-toggle-ch-cat="${esc(`${catScopeId}:voice`)}" data-ctx="chat-category" data-ctx-kind="voice">
+              <span class="dc-cat-arrow">${iconSvg('chevron', 11)}</span>
+              <span class="dc-cat-label">ГОЛОСОВЫЕ КАНАЛЫ</span>
+              <button type="button" class="dc-cat-add-btn" data-create-channel="voice" data-stop-card-click="1" title="Создать голосовой канал" aria-label="Создать голосовой канал">${iconSvg('plus', 13)}</button>
+            </div>
+            <div class="dc-cat-list">${voiceListHtml}</div>
+          </div>
+        </div>
+        <div class="dc-sidebar-dock">
+          ${voiceDockHtml}
+          ${userPanelHtml}
+          ${serverFooterHtml}
+        </div>
+      `;
     }
+
+    // 2. Top Voice Stage Bar — COMPLETELY REMOVED (all voice controls live in bottom-left .dc-sidebar-dock!)
+    const voiceTopBarHtml = '';
 
     // 3. Center Messages: Direct Message Thread OR Server Channel (with RBAC)
     let bodyHtml = '';
@@ -8789,67 +8853,237 @@
       `;
     } else {
       const msgs = activeCh.messages || [];
-      bodyHtml = `
-        <div class="chat-messages-scroll" id="hub-messages-scroll">
-          ${msgs.length ? msgs.map((m) => renderChatMessageHtml(m, activeCh)).join('') : `<div style="padding:28px 10px;text-align:center;color:var(--text-muted);font-size:12.5px">В канале ${activeCh.kind === 'voice' ? '' : '# '}${esc(activeCh.name)} пока нет сообщений. Напишите первым!</div>`}
+      const welcomeHtml = `
+        <div class="dc-channel-welcome">
+          <div class="dc-welcome-icon">${activeCh.kind === 'voice' ? iconSvg('volume', 34) : iconSvg('hash', 34)}</div>
+          <h3>Добро пожаловать в ${activeCh.kind === 'voice' ? '' : '#'}${esc(activeCh.name)}!</h3>
+          <p>Это начало канала ${activeCh.kind === 'voice' ? `«${esc(activeCh.name)}»` : `#${esc(activeCh.name)}`}.${activeCh.topic ? ` ${esc(activeCh.topic)}` : ''}</p>
         </div>
-        <div class="cu-brain-dock">
+      `;
+      const messagesHtml = msgs
+        .map((m, idx) => {
+          const prev = idx > 0 ? msgs[idx - 1] : null;
+          const isGrouped = Boolean(
+            prev &&
+              prev.authorId === m.authorId &&
+              !m.invite &&
+              !prev.invite &&
+              !m.imageDataUrl &&
+              !prev.imageDataUrl &&
+              !m.replyTo
+          );
+          return renderChatMessageHtml(m, activeCh, '', { discordMode: true, grouped: isGrouped });
+        })
+        .join('');
+
+      bodyHtml = `
+        <div class="chat-messages-scroll dc-messages-scroll" id="hub-messages-scroll">
+          ${welcomeHtml}
+          ${messagesHtml}
+        </div>
+        <div class="dc-composer-dock">
           <div id="main-mention-popup" class="mention-popup hidden" role="listbox"></div>
-          <form class="cu-composer-form" id="main-chat-form">
-            <div class="cu-composer-wrap">
+          <form class="cu-composer-form dc-composer-form" id="main-chat-form">
+            <div class="dc-composer-box ${canWrite ? '' : 'is-disabled'}">
+              <button type="button" class="dc-composer-plus-btn" data-dc-composer-mention="1" title="Упомянуть участника (@)" aria-label="Упомянуть участника" ${canWrite ? '' : 'disabled'}>
+                ${iconSvg('plus', 15)}
+              </button>
               <input id="main-chat-input" type="text" autocomplete="off" placeholder="${
                 canWrite
-                  ? `Написать в ${activeCh.kind === 'voice' ? '' : '#'}${activeCh.name} (@username для упоминания)...`
+                  ? `Написать в ${activeCh.kind === 'voice' ? '' : '#'}${esc(activeCh.name)}`
                   : 'Только чтение — отправка сообщений отключена для вашей роли'
               }" ${canWrite ? '' : 'disabled'} />
-              <button type="submit" class="btn btn-primary btn-sm" ${canWrite ? '' : 'disabled'}>${esc(t('panel.send'))}</button>
+              <button type="submit" class="dc-composer-send-btn" title="${esc(t('panel.send'))}" aria-label="${esc(t('panel.send'))}" ${canWrite ? '' : 'disabled'}>
+                ${iconSvg('send', 16)}
+              </button>
             </div>
           </form>
         </div>
       `;
     }
 
-    // 4. Collapsible Right Member List (ONLY in Servers mode; completely hidden in DM mode)
+    // 4. Collapsible Right Member List (Classic Discord Grouping — ONLY in Servers mode; completely hidden in DM mode)
     let membersHtml = '';
     if (!isDmMode && state.chatMembersOpen && activeCh) {
-      const activeVoiceIds = new Set((connectedVoiceCh && connectedVoiceCh.activeVoiceUserIds) || []);
+      const activeVoiceIds = new Set();
+      voiceChannels.forEach((vc) => {
+        if (getChannelAccess(vc, state.activeRoleId) !== 'none') {
+          (vc.activeVoiceUserIds || []).forEach((uid) => activeVoiceIds.add(uid));
+        }
+      });
+      if (connectedVoiceCh && connectedVoiceCh.activeVoiceUserIds) {
+        connectedVoiceCh.activeVoiceUserIds.forEach((uid) => activeVoiceIds.add(uid));
+      }
       const allowedHumans = state.users.filter((u) => {
         if (u.isAI) return false;
         return hasChannelPerm(activeCh, 'viewChannel', u.roleId, u.id);
       });
       const aiBots = state.users.filter((u) => u.isAI);
       const inVoice = allowedHumans.filter((u) => activeVoiceIds.has(u.id));
-      const inText = allowedHumans.filter((u) => !activeVoiceIds.has(u.id));
+      const onlineHumans = allowedHumans.filter((u) => !activeVoiceIds.has(u.id) && u.status !== 'offline');
+      const offlineHumans = allowedHumans.filter((u) => !activeVoiceIds.has(u.id) && u.status === 'offline');
 
-      const renderMember = (u) => {
+      const renderMember = (u, isOffline) => {
         const displayU = u.id === 'u-alexey' ? getUser('u-alexey') : u;
         const chName = getChannelDisplayName(displayU, activeCh);
+        const uRole = getRole(displayU.roleId);
+        const uStatusCls = u.isAI ? 'online st-online' : getDcStatusCls(displayU.status);
         const sMuted = modState.mutedUserIds.includes(u.id);
         const sDeaf = modState.deafenedUserIds.includes(u.id);
+        const roleColorStyle = !u.isAI && uRole && uRole.color ? ` style="color:${esc(uRole.color)}"` : '';
         return `
-          <div class="ch-member-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(activeCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(activeCh.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(activeCh.id)}" style="cursor:pointer" title="${esc(displayU.name)} · Наведите или ПКМ для ролей">
-            ${renderAvatarCircleHtml(displayU, { sm: true })}
-            <div style="min-width:0;flex:1">
-              <div class="tree-label" style="font-weight:550;color:var(--text-primary)">${esc(chName)}</div>
-              <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="mono">@${esc(displayU.username || 'user')}</span></div>
+          <div class="dc-member-row ${isOffline ? 'is-offline' : ''}" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(activeCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(activeCh.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(activeCh.id)}" title="${esc(displayU.name)} · Наведите или ПКМ для ролей">
+            <span class="dc-avatar-wrap">
+              ${renderAvatarCircleHtml(displayU, { sm: true, sizePx: 32, fontSizePx: 12 })}
+              <span class="dc-status-dot ${uStatusCls}"></span>
+            </span>
+            <div class="dc-member-info">
+              <div class="dc-member-name-row">
+                <span class="dc-member-name"${roleColorStyle}>${esc(chName)}</span>
+                ${u.isAI ? `<span class="dc-bot-tag">BOT</span>` : ''}
+              </div>
+              <div class="dc-member-sub">${esc(u.isAI ? (u.roleLabel || 'ИИ-агент') : (uRole ? tr(uRole.name) : `@${displayU.username || 'user'}`))}</div>
             </div>
-            ${sMuted ? `<span class="ch-mod-flag" title="Server Muted">${colorIconSvg('mic-off', 11, 'rose')}</span>` : ''}
-            ${sDeaf ? `<span class="ch-mod-flag" title="Server Deafened">${colorIconSvg('headphones-off', 11, 'rose')}</span>` : ''}
+            ${
+              sMuted || sDeaf
+                ? `<span class="dc-vm-flags">
+                     ${sMuted ? `<span class="dc-vm-flag" title="Server Muted">${iconSvg('mic-off', 12)}</span>` : ''}
+                     ${sDeaf ? `<span class="dc-vm-flag" title="Server Deafened">${iconSvg('headphones-off', 12)}</span>` : ''}
+                   </span>`
+                : ''
+            }
           </div>
         `;
       };
 
       membersHtml = `
-        <aside class="ch-members">
-          <button type="button" class="btn btn-xs" id="open-register-user-btn" style="width:100%" title="Зарегистрировать нового пользователя (${esc(getNextFreeUsername(state.users))})">+ Новый пользователь</button>
-          ${inVoice.length ? `<div><div class="ch-cat-head"><span>В голосе — ${inVoice.length}</span></div>${inVoice.map(renderMember).join('')}</div>` : ''}
-          <div><div class="ch-cat-head"><span>Команда — ${inText.length}</span></div>${inText.map(renderMember).join('')}</div>
-          <div><div class="ch-cat-head"><span>ИИ-агенты — ${aiBots.length}</span></div>${aiBots.map(renderMember).join('')}</div>
+        <aside class="ch-members dc-members-sidebar">
+          <div class="dc-members-scroll">
+            ${inVoice.length ? `<div class="dc-members-group"><div class="dc-members-group-title">В ГОЛОСЕ — ${inVoice.length}</div>${inVoice.map((u) => renderMember(u, false)).join('')}</div>` : ''}
+            ${onlineHumans.length ? `<div class="dc-members-group"><div class="dc-members-group-title">В СЕТИ — ${onlineHumans.length}</div>${onlineHumans.map((u) => renderMember(u, false)).join('')}</div>` : ''}
+            ${aiBots.length ? `<div class="dc-members-group"><div class="dc-members-group-title">БОТЫ И ИИ — ${aiBots.length}</div>${aiBots.map((u) => renderMember(u, false)).join('')}</div>` : ''}
+            ${offlineHumans.length ? `<div class="dc-members-group"><div class="dc-members-group-title">НЕ В СЕТИ — ${offlineHumans.length}</div>${offlineHumans.map((u) => renderMember(u, true)).join('')}</div>` : ''}
+          </div>
+          <div class="dc-members-footer">
+            <button type="button" class="dc-register-user-btn" id="open-register-user-btn" title="Зарегистрировать нового пользователя (${esc(getNextFreeUsername(state.users))})">${iconSvg('user-plus', 14)}<span>Новый пользователь</span></button>
+          </div>
         </aside>
       `;
     }
 
-    const headerVoiceTarget = connectedVoiceCh || voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
+    const activePopulatedVoiceCh = voiceChannels.find(
+      (v) => getChannelAccess(v, state.activeRoleId) !== 'none' && (v.activeVoiceUserIds || []).length > 0
+    );
+    const headerVoiceTarget = connectedVoiceCh || activePopulatedVoiceCh || voiceChannels.find((v) => getChannelAccess(v, state.activeRoleId) !== 'none');
+    const displayVoiceCh =
+      connectedVoiceCh ||
+      (activeCh && activeCh.kind === 'voice' && (activeCh.activeVoiceUserIds || []).length > 0 ? activeCh : null) ||
+      activePopulatedVoiceCh ||
+      headerVoiceTarget;
+    const headerVoiceUsers = (displayVoiceCh && displayVoiceCh.activeVoiceUserIds ? displayVoiceCh.activeVoiceUserIds : [])
+      .map((uid) => getUser(uid))
+      .filter(Boolean);
+    const MAX_VISIBLE_VOICE_AVATARS = 3;
+
+    const headerVoiceWidgetHtml = headerVoiceTarget
+      ? (() => {
+          const isConn = Boolean(connectedVoiceCh);
+          const hasUsers = headerVoiceUsers.length > 0;
+          const visibleUsers = headerVoiceUsers.slice(0, MAX_VISIBLE_VOICE_AVATARS);
+          const extraCount = Math.max(0, headerVoiceUsers.length - MAX_VISIBLE_VOICE_AVATARS);
+
+          const stackHtml = hasUsers
+            ? `<div class="dc-hv-stack">
+                ${visibleUsers
+                  .map((u) => {
+                    const isSelf = u.id === curUser.id;
+                    const sMuted = modState.mutedUserIds.includes(u.id);
+                    const sDeaf = modState.deafenedUserIds.includes(u.id);
+                    const isSpeaking = !((isSelf && (state.voiceMuted || state.voiceDeafened)) || sMuted || sDeaf);
+                    return `<span class="dc-hv-avatar-item ${isSpeaking ? 'is-speaking' : ''}" title="${esc(getChannelDisplayName(u, displayVoiceCh))}">${renderAvatarCircleHtml(u, { sm: true, sizePx: 20, fontSizePx: 9 })}</span>`;
+                  })
+                  .join('')}
+                ${extraCount > 0 ? `<span class="dc-hv-more" tabindex="0" aria-label="Ещё ${extraCount} в голосе">+${extraCount}</span>` : ''}
+              </div>`
+            : '';
+
+          const dropdownHtml =
+            hasUsers && displayVoiceCh
+              ? `<div class="dc-hv-dropdown" role="region" aria-label="Участники голосового канала">
+                  <div class="dc-hv-dd-card">
+                    <div class="dc-hv-dd-head">
+                      <span class="dc-hv-dd-head-left">
+                        ${iconSvg('volume', 14)}
+                        <span class="dc-hv-dd-head-title">${esc(displayVoiceCh.name)}</span>
+                      </span>
+                      <span class="dc-hv-dd-count">${headerVoiceUsers.length}</span>
+                    </div>
+                    <div class="dc-hv-dd-list">
+                      ${headerVoiceUsers
+                        .map((u) => {
+                          const uRole = getRole(u.roleId);
+                          const isSelf = u.id === curUser.id;
+                          const sMuted = modState.mutedUserIds.includes(u.id);
+                          const sDeaf = modState.deafenedUserIds.includes(u.id);
+                          const uMuted = (isSelf && state.voiceMuted) || sMuted;
+                          const uDeaf = (isSelf && state.voiceDeafened) || sDeaf;
+                          const isSpeaking = !uMuted && !uDeaf;
+                          const canMute = canModerateVoiceTarget(displayVoiceCh, u.id, 'muteMembers');
+                          const canDeaf = canModerateVoiceTarget(displayVoiceCh, u.id, 'deafenMembers');
+                          const canKick = canModerateVoiceTarget(displayVoiceCh, u.id, 'kickMembers');
+                          const modBtns =
+                            canMute || canDeaf || canKick
+                              ? `<span class="dc-hv-dd-mod" data-stop-card-click="1">
+                                  ${canMute ? `<button type="button" class="dc-hv-mod-btn ${sMuted ? 'is-active' : ''}" data-voice-mod="mute" data-user-id="${esc(u.id)}" data-channel-id="${esc(displayVoiceCh.id)}" title="Server Mute">${iconSvg(sMuted ? 'mic-off' : 'mic', 12)}</button>` : ''}
+                                  ${canDeaf ? `<button type="button" class="dc-hv-mod-btn ${sDeaf ? 'is-active' : ''}" data-voice-mod="deafen" data-user-id="${esc(u.id)}" data-channel-id="${esc(displayVoiceCh.id)}" title="Server Deafen">${iconSvg(sDeaf ? 'headphones-off' : 'headphones', 12)}</button>` : ''}
+                                  ${canKick ? `<button type="button" class="dc-hv-mod-btn is-kick" data-voice-mod="kick" data-user-id="${esc(u.id)}" data-channel-id="${esc(displayVoiceCh.id)}" title="Выгнать из голоса">${iconSvg('close', 12)}</button>` : ''}
+                                </span>`
+                              : '';
+                          return `
+                            <div class="dc-hv-dd-row" data-ctx="member" data-ctx-id="${esc(u.id)}" data-ctx-channel-id="${esc(displayVoiceCh.id)}" data-open-user-profile="${esc(u.id)}" data-profile-channel-id="${esc(displayVoiceCh.id)}" data-user-hover="${esc(u.id)}" data-hover-channel-id="${esc(displayVoiceCh.id)}">
+                              <span class="dc-vm-avatar ${isSpeaking ? 'is-speaking' : ''}">
+                                ${renderAvatarCircleHtml(u, { sm: true, sizePx: 24, fontSizePx: 10 })}
+                              </span>
+                              <span class="dc-hv-dd-name"${!u.isAI && uRole && uRole.color ? ` style="color:${esc(uRole.color)}"` : ''}>${esc(getChannelDisplayName(u, displayVoiceCh))}</span>
+                              ${
+                                uMuted || uDeaf
+                                  ? `<span class="dc-vm-flags">
+                                       ${uMuted ? `<span class="dc-vm-flag" title="${sMuted ? 'Server Muted' : 'Микрофон выключен'}">${iconSvg('mic-off', 12)}</span>` : ''}
+                                       ${uDeaf ? `<span class="dc-vm-flag" title="${sDeaf ? 'Server Deafened' : 'Звук выключен'}">${iconSvg('headphones-off', 12)}</span>` : ''}
+                                     </span>`
+                                  : ''
+                              }
+                              ${modBtns}
+                            </div>
+                          `;
+                        })
+                        .join('')}
+                    </div>
+                    <div class="dc-hv-dd-foot">
+                      ${
+                        connectedVoiceCh && connectedVoiceCh.id === displayVoiceCh.id
+                          ? `<button type="button" class="dc-hv-dd-btn" data-voice-action="stage">${iconSvg('video', 13)}<span>Открыть сцену</span></button>
+                             <button type="button" class="dc-hv-dd-btn is-danger" data-voice-action="leave">${iconSvg('log-out', 13)}<span>Отключиться</span></button>`
+                          : `<button type="button" class="dc-hv-dd-btn is-primary" data-join-voice="${esc(displayVoiceCh.id)}">${iconSvg('volume', 13)}<span>Войти в канал</span></button>`
+                      }
+                    </div>
+                  </div>
+                </div>`
+              : '';
+
+          return `
+            <div class="dc-header-voice-widget ${isConn ? 'is-connected' : ''} ${hasUsers ? 'has-users' : ''}">
+              ${
+                isConn
+                  ? `<button type="button" class="dc-header-voice-btn is-connected ${hasUsers ? 'has-users' : ''}" data-select-channel="${esc(connectedVoiceCh.id)}" title="В голосе: ${esc(connectedVoiceCh.name)}" aria-label="В голосе: ${esc(connectedVoiceCh.name)}">${iconSvg('volume', 18)}</button>`
+                  : `<button type="button" class="dc-header-voice-btn ${hasUsers ? 'has-users' : ''}" data-join-voice="${esc(headerVoiceTarget.id)}" title="Войти в голос: ${esc(headerVoiceTarget.name)}" aria-label="Войти в голос: ${esc(headerVoiceTarget.name)}">${iconSvg('volume', 18)}</button>`
+              }
+              ${stackHtml}
+              ${dropdownHtml}
+            </div>
+          `;
+        })()
+      : '';
 
     container.innerHTML = `
       <div class="ch-workspace ${isDmMode ? 'is-dm-mode tg-workspace' : 'is-servers-mode dc-workspace'} ${isCompactChat ? 'chat-density-compact' : ''} ${state.mobileChatChannelsOpen ? 'mobile-ch-open' : ''} ${!isDmMode && state.chatMembersOpen ? 'mobile-members-open' : ''}">
@@ -8859,7 +9093,7 @@
         </aside>
 
         <section class="ch-main">
-          <div class="ch-header">
+          <div class="ch-header ${isDmMode ? '' : 'dc-chat-header'}">
             ${
               isDmMode
                 ? activeDmPeer
@@ -8895,23 +9129,17 @@
                     </div>
                   `
                 : `
-                  <div class="ch-header-left">
-                    <button type="button" id="ch-mobile-channels-btn" class="btn btn-xs ch-mobile-only-btn" title="Каналы и серверы">${iconSvg('list', 13)} <span>Каналы</span></button>
-                    <span style="color:var(--text-muted);display:inline-flex">${activeCh && activeCh.kind === 'voice' ? iconSvg('volume', 15) : iconSvg('hash', 15)}</span>
-                    <span class="ch-header-title">${esc(activeCh ? activeCh.name : 'Чат')}</span>
-                    ${activeCh && activeCh.topic ? `<span class="ch-header-topic" title="${esc(activeCh.topic)}">${esc(activeCh.topic)}</span>` : ''}
-                    ${chAccess !== 'edit' ? `<span class="access-pill access-${chAccess}" style="flex-shrink:0">${ACCESS_LABELS[chAccess]}</span>` : ''}
+                  <div class="dc-header-left">
+                    <button type="button" id="ch-mobile-channels-btn" class="dc-header-icon-btn ch-mobile-only-btn" title="Каналы и серверы" aria-label="Каналы и серверы">${iconSvg('list', 18)}</button>
+                    <span class="dc-header-hash">${activeCh && activeCh.kind === 'voice' ? iconSvg('volume', 20) : iconSvg('hash', 20)}</span>
+                    <span class="dc-header-title">${esc(activeCh ? activeCh.name : 'Чат')}</span>
+                    ${activeCh && activeCh.topic ? `<span class="dc-header-divider" aria-hidden="true"></span><span class="dc-header-topic" title="${esc(activeCh.topic)}">${esc(activeCh.topic)}</span>` : ''}
+                    ${chAccess !== 'edit' ? `<span class="dc-header-access-pill access-pill access-${chAccess}" style="flex-shrink:0">${ACCESS_LABELS[chAccess]}</span>` : ''}
                   </div>
-                  <div class="ch-header-actions">
-                    ${
-                      connectedVoiceCh
-                        ? `<button type="button" class="btn btn-xs btn-success-soft" data-select-channel="${esc(connectedVoiceCh.id)}">${colorIconSvg('mic', 12, 'emerald')} <span>В голосе</span></button>`
-                        : headerVoiceTarget
-                        ? `<button type="button" class="btn btn-ghost btn-xs" data-join-voice="${esc(headerVoiceTarget.id)}">${colorIconSvg('volume', 12, 'emerald')} <span>Голос</span></button>`
-                        : ''
-                    }
-                    ${activeCh ? `<button type="button" class="btn btn-ghost btn-xs" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}" title="Права доступа к каналу">${iconSvg('shield', 12)} Права</button>` : ''}
-                    <button type="button" class="btn btn-ghost btn-xs" id="toggle-chat-members-btn" aria-pressed="${state.chatMembersOpen ? 'true' : 'false'}" style="${state.chatMembersOpen ? 'background:var(--bg-active);color:var(--cu-purple-text)' : ''}" title="Участники канала">${iconSvg('users', 12)}</button>
+                  <div class="dc-header-toolbar">
+                    ${headerVoiceWidgetHtml}
+                    ${activeCh ? `<button type="button" class="dc-header-icon-btn" data-open-perms="channel" data-channel-id="${esc(activeCh.id)}" title="Права доступа к каналу" aria-label="Права доступа к каналу">${iconSvg('shield', 18)}</button>` : ''}
+                    <button type="button" class="dc-header-icon-btn ${state.chatMembersOpen ? 'active' : ''}" id="toggle-chat-members-btn" aria-pressed="${state.chatMembersOpen ? 'true' : 'false'}" title="Список участников" aria-label="Список участников">${iconSvg('users', 18)}</button>
                   </div>
                 `
             }
@@ -14169,7 +14397,7 @@
       renderAll();
       return;
     }
-    if (target.closest('#open-register-user-btn')) {
+    if (target.closest('#open-register-user-btn') || target.closest('[data-open-register-user]')) {
       openRegisterUserModal();
       return;
     }
@@ -14548,6 +14776,41 @@
     }
 
     // Chat & Voice Hub Controls
+    const toggleChCatEl = target.closest('[data-toggle-ch-cat]');
+    if (toggleChCatEl && !target.closest('[data-stop-card-click]')) {
+      const catKey = toggleChCatEl.dataset.toggleChCat;
+      if (catKey) {
+        state.collapsedChannelCategories = state.collapsedChannelCategories || {};
+        state.collapsedChannelCategories[catKey] = !state.collapsedChannelCategories[catKey];
+        renderMainCanvas();
+      }
+      return;
+    }
+    const voiceActionEl = target.closest('[data-voice-action]');
+    if (voiceActionEl) {
+      e.stopPropagation();
+      const act = voiceActionEl.dataset.voiceAction;
+      if (act === 'stage') {
+        openCallStage('stage');
+      } else if (act === 'leave') {
+        if (state.userProfile.voiceSettings && state.userProfile.voiceSettings.confirmDisconnect) {
+          if (!window.confirm('Отключиться от голосового канала?')) return;
+        }
+        leaveVoiceChannel();
+      }
+      return;
+    }
+    if (target.closest('[data-dc-composer-mention]')) {
+      const inp = document.getElementById('main-chat-input');
+      if (inp && !inp.disabled) {
+        const val = inp.value || '';
+        const prefix = val && !/\s$/.test(val) ? ' @' : '@';
+        inp.value = `${val}${prefix}`;
+        inp.focus();
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
     if (target.closest('#create-channel-btn') || target.closest('#create-channel-btn-top')) {
       openChannelModal(null, 'text');
       return;

@@ -1,0 +1,2291 @@
+/* ==========================================================================
+   CRM Laconio — Classic Discord (2015–2018) Server UI Redesign
+   Strictly scoped under `.dc-workspace` so DM mode (`.tg-workspace`) and
+   all other CRM views remain 100% untouched.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Classic Discord (2015–2018) Theme Tokens
+   -------------------------------------------------------------------------- */
+
+.dc-workspace {
+  /* Dark Theme (Default / Classic Discord 2015–2018) */
+  --dc-bg-tertiary: #202225;
+  --dc-bg-secondary: #2f3136;
+  --dc-bg-secondary-alt: #292b2f;
+  --dc-bg-primary: #36393f;
+  --dc-bg-floating: #18191c;
+  --dc-bg-composer: #40444b;
+  --dc-bg-button: #36393f;
+  --dc-bg-button-hover: #40444b;
+  --dc-bg-hover: rgba(79, 84, 92, 0.32);
+  --dc-bg-active: rgba(79, 84, 92, 0.48);
+  --dc-bg-msg-hover: rgba(4, 4, 5, 0.07);
+
+  --dc-text-normal: #dcddde;
+  --dc-text-bright: #ffffff;
+  --dc-text-muted: #8e9297;
+  --dc-text-channel: #8e9297;
+  --dc-text-faint: #72767d;
+
+  --dc-blurple: #7289da;
+  --dc-blurple-hover: #677bc4;
+  --dc-blurple-soft: rgba(114, 137, 218, 0.18);
+  --dc-blurple-mention: #dee0fc;
+
+  --dc-green: #43b581;
+  --dc-green-text: #43b581;
+  --dc-green-soft: rgba(67, 181, 129, 0.16);
+  --dc-amber: #faa61a;
+  --dc-red: #f04747;
+  --dc-red-soft: rgba(240, 71, 71, 0.16);
+  --dc-offline: #747f8d;
+
+  --dc-hairline: rgba(4, 4, 5, 0.24);
+  --dc-hairline-subtle: rgba(255, 255, 255, 0.06);
+  --dc-divider: rgba(255, 255, 255, 0.08);
+  --dc-header-shadow: 0 1px 0 rgba(4, 4, 5, 0.2), 0 1.5px 0 rgba(6, 6, 7, 0.05), 0 2px 0 rgba(4, 4, 5, 0.05);
+  --dc-floating-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(4, 4, 5, 0.36);
+
+  --dc-scrollbar-thumb: #202225;
+  --dc-scrollbar-track: transparent;
+  --dc-welcome-icon-bg: rgba(79, 84, 92, 0.55);
+  --dc-welcome-icon-color: #ffffff;
+  --dc-embed-bg: #2f3136;
+  --dc-code-bg: #2f3136;
+  --dc-code-border: rgba(4, 4, 5, 0.3);
+
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: var(--dc-bg-primary);
+  color: var(--dc-text-normal);
+  font-family: 'Inter', 'Whitney', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-theme="light"] .dc-workspace {
+  /* Classic Discord Light Theme */
+  --dc-bg-tertiary: #e3e5e8;
+  --dc-bg-secondary: #f2f3f5;
+  --dc-bg-secondary-alt: #ebedef;
+  --dc-bg-primary: #ffffff;
+  --dc-bg-floating: #ffffff;
+  --dc-bg-composer: #ebedef;
+  --dc-bg-button: #ffffff;
+  --dc-bg-button-hover: #e3e5e8;
+  --dc-bg-hover: rgba(116, 127, 141, 0.12);
+  --dc-bg-active: rgba(116, 127, 141, 0.2);
+  --dc-bg-msg-hover: rgba(6, 6, 7, 0.03);
+
+  --dc-text-normal: #2e3338;
+  --dc-text-bright: #060607;
+  --dc-text-muted: #747f8d;
+  --dc-text-channel: #6a7480;
+  --dc-text-faint: #747f8d;
+
+  --dc-blurple: #7289da;
+  --dc-blurple-hover: #677bc4;
+  --dc-blurple-soft: rgba(114, 137, 218, 0.14);
+  --dc-blurple-mention: #5567b5;
+
+  --dc-green: #43b581;
+  --dc-green-text: #2d8a5e;
+  --dc-green-soft: rgba(67, 181, 129, 0.14);
+  --dc-amber: #e69514;
+  --dc-red: #f04747;
+  --dc-red-soft: rgba(240, 71, 71, 0.12);
+  --dc-offline: #747f8d;
+
+  --dc-hairline: rgba(6, 6, 7, 0.08);
+  --dc-hairline-subtle: rgba(6, 6, 7, 0.07);
+  --dc-divider: rgba(6, 6, 7, 0.12);
+  --dc-header-shadow: 0 1px 0 rgba(6, 6, 7, 0.08), 0 1.5px 0 rgba(6, 6, 7, 0.025), 0 2px 0 rgba(6, 6, 7, 0.025);
+  --dc-floating-shadow: 0 8px 24px rgba(6, 6, 7, 0.14), 0 0 0 1px rgba(6, 6, 7, 0.12);
+
+  --dc-scrollbar-thumb: #c7ccd1;
+  --dc-scrollbar-track: transparent;
+  --dc-welcome-icon-bg: #e3e5e8;
+  --dc-welcome-icon-color: #4f5660;
+  --dc-embed-bg: #f2f3f5;
+  --dc-code-bg: #f2f3f5;
+  --dc-code-border: rgba(6, 6, 7, 0.08);
+}
+
+/* Defense-in-depth: legacy top voice bars never appear in Classic Discord Server Mode */
+.dc-workspace .ch-voice-stage,
+.dc-workspace .ch-voice-quickbar {
+  display: none !important;
+}
+
+/* Thin Classic Discord Scrollbars */
+.dc-workspace .dc-channels-scroll,
+.dc-workspace .chat-messages-scroll,
+.dc-workspace .dc-members-sidebar,
+.dc-workspace .dc-members-scroll,
+.dc-workspace .dc-hv-dd-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--dc-scrollbar-thumb) var(--dc-scrollbar-track);
+}
+
+.dc-workspace .dc-channels-scroll::-webkit-scrollbar,
+.dc-workspace .chat-messages-scroll::-webkit-scrollbar,
+.dc-workspace .dc-members-sidebar::-webkit-scrollbar,
+.dc-workspace .dc-members-scroll::-webkit-scrollbar,
+.dc-workspace .dc-hv-dd-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.dc-workspace .dc-channels-scroll::-webkit-scrollbar-track,
+.dc-workspace .chat-messages-scroll::-webkit-scrollbar-track,
+.dc-workspace .dc-members-sidebar::-webkit-scrollbar-track,
+.dc-workspace .dc-members-scroll::-webkit-scrollbar-track,
+.dc-workspace .dc-hv-dd-list::-webkit-scrollbar-track {
+  background: var(--dc-scrollbar-track);
+}
+
+.dc-workspace .dc-channels-scroll::-webkit-scrollbar-thumb,
+.dc-workspace .chat-messages-scroll::-webkit-scrollbar-thumb,
+.dc-workspace .dc-members-sidebar::-webkit-scrollbar-thumb,
+.dc-workspace .dc-members-scroll::-webkit-scrollbar-thumb,
+.dc-workspace .dc-hv-dd-list::-webkit-scrollbar-thumb {
+  background: var(--dc-scrollbar-thumb);
+  border-radius: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Far-Left Server Rail (.dc-server-rail)
+   -------------------------------------------------------------------------- */
+
+.dc-workspace .dc-server-rail,
+[data-theme="light"] .dc-workspace .dc-server-rail {
+  width: 72px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  background: var(--dc-bg-tertiary);
+  border-right: none;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.dc-workspace .dc-server-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.dc-workspace .dc-server-rail-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.dc-workspace .dc-srv-item-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dc-workspace .dc-srv-pill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--dc-text-bright);
+  opacity: 0;
+  pointer-events: none;
+  transition: height 0.16s ease, opacity 0.16s ease;
+}
+
+.dc-workspace .dc-srv-item-wrap.has-unread .dc-srv-pill {
+  height: 8px;
+  opacity: 1;
+}
+
+.dc-workspace .dc-srv-item-wrap:hover .dc-srv-pill {
+  height: 20px;
+  opacity: 1;
+}
+
+.dc-workspace .dc-srv-item-wrap.active .dc-srv-pill {
+  height: 40px;
+  opacity: 1;
+}
+
+.dc-workspace .dc-srv-btn {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--dc-bg-primary);
+  color: var(--dc-text-normal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: visible;
+  box-shadow: none;
+  transition: border-radius 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+}
+
+.dc-workspace .dc-srv-btn .cu-space-avatar,
+.dc-workspace .dc-srv-btn img {
+  border-radius: inherit !important;
+  width: 48px !important;
+  height: 48px !important;
+  object-fit: cover;
+  transition: border-radius 0.16s ease;
+}
+
+.dc-workspace .dc-srv-btn:hover,
+.dc-workspace .dc-srv-btn.active {
+  border-radius: 16px;
+  background: var(--dc-blurple);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.dc-workspace .dc-srv-btn:active {
+  transform: translateY(1px);
+}
+
+.dc-workspace .dc-srv-btn.is-locked {
+  opacity: 0.5;
+}
+
+.dc-workspace .dc-srv-divider {
+  width: 32px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--dc-divider);
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-srv-add-btn {
+  background: var(--dc-bg-primary);
+  color: var(--dc-green);
+  border: none;
+}
+
+.dc-workspace .dc-srv-add-btn:hover {
+  background: var(--dc-green);
+  color: #ffffff;
+  border-radius: 16px;
+  border: none;
+}
+
+.dc-workspace .dc-srv-unread-badge {
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--dc-red);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 3px solid var(--dc-bg-tertiary);
+  box-shadow: none;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.dc-workspace .dc-srv-lock-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--dc-red);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--dc-bg-tertiary);
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.dc-workspace .dc-srv-rail-bottom {
+  margin-top: auto;
+  padding-top: 6px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.dc-workspace .dc-srv-settings-btn {
+  width: 44px;
+  height: 44px;
+  background: var(--dc-bg-primary);
+  color: var(--dc-text-muted);
+}
+
+.dc-workspace .dc-srv-settings-btn:hover {
+  background: var(--dc-blurple);
+  color: #ffffff;
+  border-radius: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   3. Channel Sidebar (.dc-channel-sidebar)
+   -------------------------------------------------------------------------- */
+
+.dc-workspace .dc-channel-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--dc-bg-secondary);
+  border-right: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
+
+.dc-workspace .dc-guild-header {
+  height: 48px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  background: var(--dc-bg-secondary);
+  border-bottom: none;
+  box-shadow: var(--dc-header-shadow);
+  position: relative;
+  z-index: 16;
+  transition: background-color 0.12s ease;
+}
+
+.dc-workspace .dc-guild-header:hover {
+  background: var(--dc-bg-hover);
+}
+
+.dc-workspace .dc-guild-title-btn {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--dc-text-bright);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dc-workspace .dc-guild-title-btn > span,
+.dc-workspace .dc-guild-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-guild-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-guild-title-btn svg {
+  flex-shrink: 0;
+  color: var(--dc-text-muted);
+  transition: color 0.12s ease;
+}
+
+.dc-workspace .dc-guild-header:hover .dc-guild-title-btn svg {
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-guild-header .ch-srv-menu {
+  top: calc(100% + 6px);
+  left: 8px;
+  width: 224px !important;
+  background: var(--dc-bg-floating);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 5px;
+  box-shadow: var(--dc-floating-shadow);
+  color: var(--dc-text-normal);
+  padding: 6px !important;
+}
+
+.dc-workspace .dc-guild-header .ch-srv-menu-item {
+  color: var(--dc-text-normal);
+  border-radius: 3px;
+}
+
+.dc-workspace .dc-guild-header .ch-srv-menu-item:hover {
+  background: var(--dc-blurple);
+  color: #ffffff;
+}
+
+.dc-workspace .dc-guild-header .ch-srv-menu-item.active {
+  background: var(--dc-bg-active);
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-channels-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Collapsible Channel Categories */
+.dc-workspace .dc-category {
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-workspace .dc-cat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 16px 8px 4px 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dc-text-muted);
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.12s ease;
+}
+
+.dc-workspace .dc-category:first-child .dc-cat-header {
+  padding-top: 8px;
+}
+
+.dc-workspace .dc-cat-header:hover {
+  color: var(--dc-text-normal);
+}
+
+.dc-workspace .dc-cat-toggle-btn {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.dc-workspace .dc-cat-arrow {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease;
+}
+
+.dc-workspace .dc-category.is-collapsed .dc-cat-arrow {
+  transform: rotate(-90deg);
+}
+
+.dc-workspace .dc-cat-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-cat-add-btn {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.12s ease;
+}
+
+.dc-workspace .dc-cat-add-btn:hover {
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* Channel Rows */
+.dc-workspace .dc-ch-row {
+  position: relative;
+  margin: 1px 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dc-text-channel);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.dc-workspace .dc-ch-unread-pill {
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--dc-text-bright);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.dc-workspace .dc-ch-row.is-unread .dc-ch-unread-pill {
+  opacity: 1;
+}
+
+.dc-workspace .dc-ch-row:hover {
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-normal);
+}
+
+.dc-workspace .dc-ch-row.is-unread {
+  color: var(--dc-text-bright);
+  font-weight: 600;
+}
+
+.dc-workspace .dc-ch-row.active,
+.dc-workspace .dc-ch-row.active:hover {
+  background: var(--dc-bg-active);
+  color: var(--dc-text-bright);
+  font-weight: 600;
+}
+
+.dc-workspace .dc-ch-row.is-voice.is-voice-connected {
+  color: var(--dc-text-bright);
+  font-weight: 600;
+}
+
+.dc-workspace .dc-ch-row.is-locked {
+  opacity: 0.45;
+}
+
+.dc-workspace .dc-ch-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dc-text-muted);
+}
+
+.dc-workspace .dc-ch-row:hover .dc-ch-ico,
+.dc-workspace .dc-ch-row.active .dc-ch-ico,
+.dc-workspace .dc-ch-row.is-unread .dc-ch-ico {
+  color: var(--dc-text-normal);
+}
+
+.dc-workspace .dc-ch-row.is-voice.is-voice-connected .dc-ch-ico {
+  color: var(--dc-green);
+}
+
+.dc-workspace .dc-ch-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-ch-vcount {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dc-text-muted);
+  background: var(--dc-bg-tertiary);
+  padding: 1px 6px;
+  border-radius: 10px;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-ch-private-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dc-text-muted);
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-ch-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  flex-shrink: 0;
+  transition: opacity 0.1s ease;
+}
+
+.dc-workspace .dc-ch-row:hover .dc-ch-actions,
+.dc-workspace .dc-ch-row.active .dc-ch-actions,
+.dc-workspace .dc-ch-row:focus-within .dc-ch-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.dc-workspace .dc-ch-actions button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.1s ease;
+}
+
+.dc-workspace .dc-ch-actions button:hover {
+  color: var(--dc-text-bright);
+}
+
+/* Voice Channel Indented Participants */
+.dc-workspace .dc-voice-members {
+  padding: 2px 8px 6px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dc-workspace .dc-voice-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.1s ease;
+}
+
+.dc-workspace .dc-voice-member:hover {
+  background: var(--dc-bg-hover);
+}
+
+.dc-workspace .dc-vm-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: box-shadow 0.12s ease;
+}
+
+.dc-workspace .dc-vm-avatar.is-speaking {
+  box-shadow: 0 0 0 2px var(--dc-green);
+}
+
+.dc-workspace .dc-vm-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dc-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-voice-member:hover .dc-vm-name {
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-vm-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--dc-red);
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-vm-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --------------------------------------------------------------------------
+   4. Bottom-Left Voice + User Control Dock (.dc-sidebar-dock)
+   -------------------------------------------------------------------------- */
+
+.dc-workspace .dc-sidebar-dock {
+  flex-shrink: 0;
+  background: var(--dc-bg-secondary-alt);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Connected Voice Panel */
+.dc-workspace .dc-voice-panel {
+  padding: 8px 8px 8px 10px;
+  border-top: 1px solid var(--dc-hairline);
+  border-bottom: 1px solid var(--dc-hairline);
+  background: var(--dc-bg-secondary-alt);
+}
+
+.dc-workspace .dc-voice-conn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.dc-workspace .dc-voice-conn-info {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dc-workspace .dc-voice-status-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dc-workspace .dc-voice-signal {
+  color: var(--dc-green);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-voice-signal svg {
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-voice-status-text {
+  font-size: 11.2px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--dc-green-text);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-voice-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dc-workspace .dc-voice-timer {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--dc-text-muted);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-workspace .dc-voice-channel-sub {
+  font-size: 11.5px;
+  color: var(--dc-text-muted);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.dc-workspace .dc-voice-conn-info:hover .dc-voice-channel-sub {
+  color: var(--dc-text-normal);
+  text-decoration: underline;
+}
+
+.dc-workspace .dc-voice-conn-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-voice-conn-actions .dc-dock-icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.dc-workspace .dc-voice-action-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dc-workspace .dc-voice-action-grid button {
+  height: auto;
+  min-height: 40px;
+  padding: 5px 2px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--dc-bg-button);
+  color: var(--dc-text-normal);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.dc-workspace .dc-voice-action-grid button svg {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+}
+
+.dc-workspace .dc-voice-action-grid button .cu-sparkle-grad {
+  font-size: 14px;
+  line-height: 15px;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .dc-workspace .dc-voice-action-grid button {
+  border-color: var(--dc-hairline);
+}
+
+.dc-workspace .dc-voice-action-grid button:hover:not(:disabled) {
+  background: var(--dc-bg-button-hover);
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-voice-action-grid button.is-on {
+  background: var(--dc-green);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.dc-workspace .dc-voice-action-grid button.is-on:hover:not(:disabled) {
+  filter: brightness(0.94);
+  color: #ffffff;
+}
+
+.dc-workspace .dc-voice-action-grid button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Compact Idle Quick-Join Voice Bar */
+.dc-workspace .dc-voice-idle-bar {
+  padding: 6px 8px 6px 10px;
+  border-top: 1px solid var(--dc-hairline);
+  border-bottom: 1px solid var(--dc-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--dc-text-muted);
+  font-size: 12px;
+}
+
+.dc-workspace .dc-voice-idle-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dc-workspace .dc-voice-idle-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dc-text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-voice-idle-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 10px;
+  background: var(--dc-green-soft);
+  color: var(--dc-green-text);
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-voice-idle-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-voice-idle-bar .dc-dock-icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+.dc-workspace .dc-voice-idle-bar [data-join-voice]:hover {
+  color: var(--dc-green);
+  background: var(--dc-green-soft);
+}
+
+/* User Control Bar (.dc-user-panel) */
+.dc-workspace .dc-user-panel {
+  height: 52px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  background: var(--dc-bg-secondary-alt);
+}
+
+.dc-workspace .dc-user-self {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  margin-left: -4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.dc-workspace .dc-user-self:hover {
+  background: var(--dc-bg-hover);
+}
+
+.dc-workspace .dc-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dc-workspace .dc-status-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--dc-bg-secondary-alt);
+  background: var(--dc-offline);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.dc-workspace .dc-status-dot.online,
+.dc-workspace .dc-status-dot.st-online {
+  background: var(--dc-green);
+}
+
+.dc-workspace .dc-status-dot.idle,
+.dc-workspace .dc-status-dot.st-idle,
+.dc-workspace .dc-status-dot.st-dev {
+  background: var(--dc-amber);
+}
+
+.dc-workspace .dc-status-dot.dnd,
+.dc-workspace .dc-status-dot.st-dnd {
+  background: var(--dc-red);
+}
+
+.dc-workspace .dc-status-dot.offline,
+.dc-workspace .dc-status-dot.st-offline {
+  background: var(--dc-offline);
+}
+
+.dc-workspace .dc-user-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+}
+
+.dc-workspace .dc-user-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dc-text-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-user-tag {
+  font-size: 11px;
+  color: var(--dc-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-user-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-dock-icon-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.dc-workspace .dc-dock-icon-btn:hover {
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-dock-icon-btn.is-off {
+  color: var(--dc-red);
+  background: var(--dc-red-soft);
+}
+
+.dc-workspace .dc-dock-icon-btn.is-off:hover {
+  color: var(--dc-red);
+  background: rgba(240, 71, 71, 0.24);
+}
+
+.dc-workspace .dc-dock-icon-btn.is-disconnect:hover {
+  color: var(--dc-red);
+  background: var(--dc-red-soft);
+}
+
+/* Slim Server Settings Footer below User Panel */
+.dc-workspace .dc-server-footer {
+  height: 34px;
+  padding: 0 8px;
+  border-top: 1px solid var(--dc-hairline);
+  background: var(--dc-bg-secondary-alt);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-server-footer-btn,
+.dc-workspace .dc-server-footer > button {
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dc-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.dc-workspace .dc-server-footer-btn:hover,
+.dc-workspace .dc-server-footer > button:hover {
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-server-footer-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-server-footer-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   5. Top Channel Header (.dc-chat-header) & Voice Avatar Stack + Hover Dropdown
+   -------------------------------------------------------------------------- */
+
+.dc-workspace .ch-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dc-bg-primary);
+  color: var(--dc-text-normal);
+  overflow: hidden;
+}
+
+.dc-workspace .dc-chat-header {
+  height: 48px;
+  padding: 0 16px;
+  background: var(--dc-bg-primary);
+  border-bottom: none;
+  box-shadow: var(--dc-header-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  min-width: 0;
+  position: relative;
+  z-index: 30;
+  overflow: visible;
+}
+
+.dc-workspace .dc-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+
+.dc-workspace .dc-header-hash {
+  color: var(--dc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-header-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--dc-text-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex-shrink: 0;
+  max-width: 45%;
+}
+
+.dc-workspace .dc-header-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--dc-divider);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-header-topic {
+  font-size: 13px;
+  color: var(--dc-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-left: 0;
+  border-left: none;
+}
+
+.dc-workspace .dc-header-access-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-header-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Header Voice Widget: Icon-only + Avatar Stack + +N Hover Dropdown */
+.dc-workspace .dc-header-voice-widget {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  transition: background-color 0.12s ease;
+}
+
+.dc-workspace .dc-header-voice-widget:hover,
+.dc-workspace .dc-header-voice-widget:focus-within {
+  background: var(--dc-bg-hover);
+}
+
+.dc-workspace .dc-header-voice-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.dc-workspace .dc-header-voice-btn:hover {
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-header-voice-btn.is-connected,
+.dc-workspace .dc-header-voice-btn.has-users {
+  color: var(--dc-green);
+}
+
+.dc-workspace .dc-hv-stack {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.dc-workspace .dc-hv-avatar-item {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--dc-bg-primary);
+  background: var(--dc-bg-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: transform 0.12s ease;
+}
+
+.dc-workspace .dc-hv-avatar-item + .dc-hv-avatar-item {
+  margin-left: -4px;
+}
+
+.dc-workspace .dc-hv-avatar-item.is-speaking {
+  box-shadow: 0 0 0 2px var(--dc-green);
+  z-index: 2;
+}
+
+.dc-workspace .dc-hv-more {
+  position: relative;
+  z-index: 3;
+  height: 22px;
+  min-width: 24px;
+  padding: 0 5px;
+  margin-left: -3px;
+  border-radius: 11px;
+  background: var(--dc-bg-composer);
+  border: 2px solid var(--dc-bg-primary);
+  color: var(--dc-text-bright);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+/* Hover Dropdown with seamless invisible top bridge (padding-top: 8px) */
+.dc-workspace .dc-hv-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding-top: 8px;
+  width: 300px;
+  z-index: 90;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+}
+
+.dc-workspace .dc-header-voice-widget:hover .dc-hv-dropdown,
+.dc-workspace .dc-header-voice-widget:focus-within .dc-hv-dropdown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.dc-workspace .dc-hv-dd-card {
+  background: var(--dc-bg-floating);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 6px;
+  box-shadow: var(--dc-floating-shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.dc-workspace .dc-hv-dd-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--dc-hairline-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-hv-dd-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dc-green-text);
+}
+
+.dc-workspace .dc-hv-dd-head-title {
+  color: var(--dc-text-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-hv-dd-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-muted);
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-hv-dd-list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dc-workspace .dc-hv-dd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.dc-workspace .dc-hv-dd-row:hover {
+  background: var(--dc-bg-hover);
+}
+
+.dc-workspace .dc-hv-dd-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dc-text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-hv-dd-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dc-red);
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-hv-dd-mod {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-hv-dd-mod button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dc-workspace .dc-hv-dd-mod button:hover {
+  background: var(--dc-bg-active);
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-hv-dd-mod button.is-active {
+  color: var(--dc-red);
+  background: var(--dc-red-soft);
+}
+
+.dc-workspace .dc-hv-dd-mod button.is-kick:hover {
+  color: #ffffff;
+  background: var(--dc-red);
+}
+
+.dc-workspace .dc-hv-dd-foot {
+  padding: 8px 10px;
+  border-top: 1px solid var(--dc-hairline-subtle);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dc-workspace .dc-hv-dd-btn {
+  flex: 1 1 auto;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-bright);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.dc-workspace .dc-hv-dd-btn svg {
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-hv-dd-btn:hover {
+  background: var(--dc-bg-active);
+}
+
+.dc-workspace .dc-hv-dd-btn.is-primary {
+  background: var(--dc-green);
+  color: #ffffff;
+}
+
+.dc-workspace .dc-hv-dd-btn.is-primary:hover {
+  filter: brightness(0.94);
+}
+
+.dc-workspace .dc-hv-dd-btn.is-danger {
+  background: var(--dc-red-soft);
+  color: var(--dc-red);
+}
+
+.dc-workspace .dc-hv-dd-btn.is-danger:hover {
+  background: var(--dc-red);
+  color: #ffffff;
+}
+
+/* Header Right Icon Buttons */
+.dc-workspace .dc-header-icon-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dc-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.dc-workspace .dc-header-icon-btn:hover {
+  color: var(--dc-text-bright);
+  background: var(--dc-bg-hover);
+}
+
+.dc-workspace .dc-header-icon-btn.active {
+  color: var(--dc-text-bright);
+}
+
+/* --------------------------------------------------------------------------
+   6. Chat Stream, Welcome Banner, Classic Discord Messages & Composer
+   -------------------------------------------------------------------------- */
+
+.dc-workspace .ch-main .chat-messages-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0 24px;
+  gap: 0;
+  background: var(--dc-bg-primary);
+}
+
+/* Classic Discord Channel Welcome Banner */
+.dc-workspace .dc-channel-welcome {
+  padding: 24px 0 16px;
+  margin: 0 16px 12px;
+  border-bottom: 1px solid var(--dc-hairline-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.dc-workspace .dc-welcome-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--dc-welcome-icon-bg);
+  color: var(--dc-welcome-icon-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.dc-workspace .dc-channel-welcome h3 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-channel-welcome p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--dc-text-muted);
+  max-width: 640px;
+}
+
+/* Discord Message Rows */
+.dc-workspace .ch-main .chat-msg-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 3px 16px;
+  margin-top: 14px;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  transition: background-color 0.08s ease;
+}
+
+.dc-workspace .ch-main .chat-msg-card:hover {
+  background: var(--dc-bg-msg-hover);
+}
+
+/* Grouped Consecutive Message Continuation */
+.dc-workspace .ch-main .chat-msg-card.dc-msg-grouped {
+  margin-top: 1px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.dc-workspace .dc-msg-avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dc-workspace .dc-msg-gutter {
+  width: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 3px;
+}
+
+.dc-workspace .dc-msg-gutter-time {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--dc-text-faint);
+  opacity: 0;
+  white-space: nowrap;
+  user-select: none;
+  transition: opacity 0.08s ease;
+}
+
+.dc-workspace .ch-main .chat-msg-card.dc-msg-grouped:hover .dc-msg-gutter-time {
+  opacity: 1;
+}
+
+.dc-workspace .chat-msg-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.dc-workspace .chat-msg-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.dc-workspace .chat-author-btn {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .chat-author-btn:hover {
+  text-decoration: underline;
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-bot-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--dc-blurple);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.dc-workspace .ch-nick-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-muted);
+}
+
+.dc-workspace .chat-time {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dc-text-faint);
+}
+
+.dc-workspace .chat-text {
+  font-size: 14.5px;
+  line-height: 1.42;
+  color: var(--dc-text-normal);
+  word-break: break-word;
+}
+
+.dc-workspace .chat-text code {
+  background: var(--dc-code-bg);
+  border: 1px solid var(--dc-code-border);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 0.88em;
+}
+
+.dc-workspace .mention-chip {
+  background: var(--dc-blurple-soft);
+  color: var(--dc-blurple-mention);
+  border-radius: 3px;
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.dc-workspace .mention-chip:hover {
+  background: var(--dc-blurple);
+  color: #ffffff;
+}
+
+.dc-workspace .chat-invite-card {
+  background: var(--dc-embed-bg);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 4px;
+}
+
+.dc-workspace .chat-invite-title {
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .chat-invite-sub,
+.dc-workspace .chat-invite-kicker {
+  color: var(--dc-text-muted);
+}
+
+.dc-workspace .chat-invite-card [data-accept-invite] {
+  background: var(--dc-green);
+  color: #ffffff;
+  border: none;
+  border-radius: 3px;
+}
+
+.dc-workspace .chat-invite-card [data-accept-invite]:hover {
+  filter: brightness(0.92);
+}
+
+.dc-workspace .kb-link-quiet {
+  color: var(--dc-blurple-mention);
+}
+
+/* Compact Chat Density Compatibility inside Discord Mode */
+.dc-workspace.chat-density-compact .ch-main .chat-msg-card {
+  margin-top: 6px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  gap: 10px;
+}
+
+.dc-workspace.chat-density-compact .chat-text {
+  font-size: 13px;
+  line-height: 1.36;
+}
+
+/* Classic Discord Bottom Composer (.dc-composer-dock) */
+.dc-workspace .dc-composer-dock,
+.dc-workspace .ch-main .cu-brain-dock.dc-composer-dock {
+  position: relative;
+  padding: 0 16px 20px;
+  background: var(--dc-bg-primary);
+  border-top: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-composer-dock .cu-composer-form {
+  margin: 0;
+  width: 100%;
+}
+
+.dc-workspace .dc-composer-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 10px 4px 12px;
+  border-radius: 8px;
+  background: var(--dc-bg-composer);
+  border: none;
+  box-shadow: none;
+}
+
+.dc-workspace .dc-composer-box.is-disabled {
+  opacity: 0.65;
+}
+
+.dc-workspace .dc-composer-plus-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--dc-text-muted);
+  color: var(--dc-bg-composer);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease, transform 0.1s ease;
+}
+
+.dc-workspace .dc-composer-plus-btn:hover {
+  background: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-composer-box input,
+.dc-workspace .dc-composer-box textarea {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  border: none;
+  background: transparent;
+  padding: 6px 0;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--dc-text-normal);
+  outline: none;
+  box-shadow: none;
+  resize: none;
+}
+
+.dc-workspace .dc-composer-box input::placeholder,
+.dc-workspace .dc-composer-box textarea::placeholder {
+  color: var(--dc-text-muted);
+}
+
+.dc-workspace .dc-composer-box input:focus,
+.dc-workspace .dc-composer-box textarea:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.dc-workspace .dc-composer-send-btn {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: var(--dc-blurple);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease;
+}
+
+.dc-workspace .dc-composer-send-btn:hover:not(:disabled) {
+  background: var(--dc-blurple-hover);
+}
+
+.dc-workspace .dc-composer-send-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dc-workspace .dc-composer-readonly {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--dc-bg-composer);
+  color: var(--dc-text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Mention Autocomplete Popup inside Discord Mode */
+.dc-workspace .mention-popup {
+  background: var(--dc-bg-floating);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 6px;
+  box-shadow: var(--dc-floating-shadow);
+  color: var(--dc-text-normal);
+  left: 16px;
+  right: 16px;
+}
+
+.dc-workspace .mention-opt {
+  color: var(--dc-text-normal);
+  border-radius: 4px;
+}
+
+.dc-workspace .mention-opt:hover,
+.dc-workspace .mention-opt.active {
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-bright);
+}
+
+/* --------------------------------------------------------------------------
+   7. Right Members Sidebar (.dc-members-sidebar)
+   -------------------------------------------------------------------------- */
+
+.dc-workspace .dc-members-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--dc-bg-secondary);
+  border-left: none;
+  padding: 8px 8px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+}
+
+.dc-workspace .dc-members-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dc-workspace .dc-members-group-title {
+  padding: 16px 8px 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dc-text-muted);
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-members-group-title:first-child {
+  padding-top: 8px;
+}
+
+.dc-workspace .dc-member-row {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 5px 8px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  text-align: left;
+  transition: background-color 0.1s ease, opacity 0.12s ease;
+}
+
+.dc-workspace .dc-member-row:hover {
+  background: var(--dc-bg-hover);
+}
+
+.dc-workspace .dc-member-row.is-offline {
+  opacity: 0.42;
+}
+
+.dc-workspace .dc-member-row.is-offline:hover {
+  opacity: 0.85;
+}
+
+.dc-workspace .dc-members-sidebar .dc-status-dot {
+  border-color: var(--dc-bg-secondary);
+}
+
+.dc-workspace .dc-member-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+}
+
+.dc-workspace .dc-member-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dc-workspace .dc-member-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--dc-text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-member-row:hover .dc-member-name {
+  color: var(--dc-text-bright);
+}
+
+.dc-workspace .dc-member-sub {
+  font-size: 11px;
+  color: var(--dc-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dc-workspace .dc-members-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--dc-hairline-subtle);
+  flex-shrink: 0;
+}
+
+.dc-workspace .dc-members-footer #open-register-user-btn,
+.dc-workspace .dc-members-footer > button {
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 4px;
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-normal);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.dc-workspace .dc-members-footer #open-register-user-btn:hover,
+.dc-workspace .dc-members-footer > button:hover {
+  background: var(--dc-blurple);
+  color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   8. Responsive Breakpoints (Laptop, Tablet & Mobile Drawers)
+   -------------------------------------------------------------------------- */
+
+/* Keep mobile drawer buttons hidden on desktop (wins over .dc-header-icon-btn / .dc-dock-icon-btn) */
+.dc-workspace .ch-mobile-only-btn,
+.dc-workspace .dc-header-icon-btn.ch-mobile-only-btn,
+.dc-workspace .dc-dock-icon-btn.ch-mobile-only-btn,
+.dc-workspace #ch-mobile-channels-close-btn {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .dc-workspace .dc-channel-sidebar {
+    width: 220px;
+  }
+
+  .dc-workspace .dc-members-sidebar {
+    width: 204px;
+  }
+
+  .dc-workspace .dc-chat-header {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .dc-workspace .dc-header-divider,
+  .dc-workspace .dc-header-topic {
+    display: none;
+  }
+
+  .dc-workspace .dc-composer-dock,
+  .dc-workspace .ch-main .cu-brain-dock.dc-composer-dock {
+    padding: 0 12px 14px;
+  }
+}
+
+@media (max-width: 960px) {
+  .dc-workspace {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .dc-workspace .ch-mobile-only-btn,
+  .dc-workspace .dc-header-icon-btn.ch-mobile-only-btn,
+  .dc-workspace .dc-dock-icon-btn.ch-mobile-only-btn,
+  .dc-workspace #ch-mobile-channels-close-btn {
+    display: inline-flex;
+  }
+
+  .dc-workspace .dc-server-rail,
+  [data-theme="light"] .dc-workspace .dc-server-rail {
+    width: 58px;
+    padding: 10px 0;
+    z-index: 36;
+    position: relative;
+  }
+
+  .dc-workspace .dc-srv-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .dc-workspace .dc-srv-btn .cu-space-avatar,
+  .dc-workspace .dc-srv-btn img {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  .dc-workspace .dc-channel-sidebar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 58px;
+    width: min(calc(86vw - 58px), 252px);
+    z-index: 34;
+    transform: translateX(-115%);
+    box-shadow: var(--dc-floating-shadow);
+    transition: transform 0.2s ease;
+  }
+
+  .dc-workspace.mobile-ch-open .dc-channel-sidebar {
+    transform: translateX(0);
+  }
+
+  .dc-workspace .dc-members-sidebar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: min(256px, 82vw);
+    z-index: 34;
+    transform: translateX(108%);
+    box-shadow: var(--dc-floating-shadow);
+    transition: transform 0.2s ease;
+  }
+
+  .dc-workspace.mobile-members-open .dc-members-sidebar {
+    transform: translateX(0);
+  }
+
+  .dc-workspace .dc-header-title {
+    max-width: none;
+  }
+
+  .dc-workspace .dc-hv-dropdown {
+    width: min(268px, calc(100vw - 74px));
+    right: -36px;
+  }
+
+  .dc-workspace .dc-channel-welcome h3 {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  .dc-workspace .dc-hv-stack .dc-hv-avatar-item:nth-child(n+3) {
+    display: none;
+  }
+
+  .dc-workspace .dc-chat-header {
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .dc-workspace .ch-main .chat-msg-card {
+    padding: 3px 10px;
+    gap: 10px;
+  }
+
+  .dc-workspace .dc-composer-dock,
+  .dc-workspace .ch-main .cu-brain-dock.dc-composer-dock {
+    padding: 0 10px 12px;
+  }
+}
