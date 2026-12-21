@@ -1258,6 +1258,10 @@
         devViewMode: state.devViewMode || 'board',
         dmThreads: serializeDmThreadsForSnapshot(state.dmThreads),
         activeDmUserId: state.activeDmUserId || null,
+        telegramSnapshot:
+          window.LaconioTelegramCore && typeof window.LaconioTelegramCore.exportSnapshot === 'function'
+            ? window.LaconioTelegramCore.exportSnapshot()
+            : null,
         servers: serializeServersForSnapshot(state.servers)
       };
       await saveAssetToIndexedDb(keys.idbWorkspaceKey, snapshot);
@@ -1413,6 +1417,21 @@
         state.lastActiveDmId = wsSnapshot.activeDmUserId;
         state.chatHubMode = 'dms';
       }
+      ensureTelegramCoreInit();
+      if (
+        wsSnapshot.telegramSnapshot &&
+        typeof wsSnapshot.telegramSnapshot === 'object' &&
+        window.LaconioTelegramCore &&
+        typeof window.LaconioTelegramCore.importSnapshot === 'function'
+      ) {
+        try {
+          window.LaconioTelegramCore.importSnapshot(wsSnapshot.telegramSnapshot);
+        } catch (err) {
+          console.warn('[Laconio Hub] Telegram snapshot restore error:', err);
+        }
+      }
+    } else {
+      ensureTelegramCoreInit();
     }
 
     // 2. Load account-scoped custom logo (localStorage + IndexedDB updatedAt reconciliation)
@@ -1529,6 +1548,10 @@
       customLogoDataUrl: state.customLogoDataUrl || null,
       profileState: buildProfileStatePayload(Date.now()),
       regionalPrefs: collectAllRegionalPrefs(),
+      telegramSnapshot:
+        window.LaconioTelegramCore && typeof window.LaconioTelegramCore.exportSnapshot === 'function'
+          ? window.LaconioTelegramCore.exportSnapshot()
+          : null,
       server: srv
     };
     const payload = JSON.stringify(snapshot, null, 2);
@@ -1559,7 +1582,8 @@
         parsed.userProfile ||
         Object.prototype.hasOwnProperty.call(parsed, 'customLogoDataUrl') ||
         parsed.theme ||
-        parsed.regionalPrefs
+        parsed.regionalPrefs ||
+        parsed.telegramSnapshot
       );
       if (!hasKnownData) {
         showToast('В файле не найдены данные профиля или логотипа Laconio Hub', 'warning');
@@ -1583,6 +1607,20 @@
           if (uid && prefs && typeof prefs === 'object') {
             saveUserRegionalPrefs(uid, prefs);
           }
+        }
+      }
+
+      if (
+        parsed.telegramSnapshot &&
+        typeof parsed.telegramSnapshot === 'object' &&
+        window.LaconioTelegramCore &&
+        typeof window.LaconioTelegramCore.importSnapshot === 'function'
+      ) {
+        ensureTelegramCoreInit();
+        try {
+          window.LaconioTelegramCore.importSnapshot(parsed.telegramSnapshot);
+        } catch (err) {
+          console.warn('[Laconio Hub] Telegram snapshot import error:', err);
         }
       }
 
@@ -3173,7 +3211,165 @@
     return total;
   }
 
+  // =========================================================================
+  // Classic Telegram Desktop Messenger Bridge (v0.25.0)
+  // =========================================================================
+
+  function startTelegramDirectCall(peerUserId, opts) {
+    const o = opts || {};
+    const peer = peerUserId ? getUser(peerUserId) : null;
+    const participantIds =
+      Array.isArray(o.participantIds) && o.participantIds.length
+        ? o.participantIds.slice()
+        : peer && peer.id
+          ? [peer.id]
+          : [];
+    const callTitle = o.chatTitle || (peer ? peer.name : 'Личный звонок');
+    const dmCallChannel = {
+      id:
+        Array.isArray(o.participantIds) && o.participantIds.length > 1
+          ? `tg-group-call-${Date.now()}`
+          : `tg-dm-call-${peerUserId || 'direct'}`,
+      name: `${o.video ? 'Видеозвонок' : 'Звонок'} · ${callTitle}`,
+      kind: 'voice',
+      activeVoiceUserIds: participantIds
+    };
+    if (window.LaconioCallStage && typeof window.LaconioCallStage.openStage === 'function') {
+      try {
+        window.LaconioCallStage.openStage({
+          channel: dmCallChannel,
+          ctx: buildLaconioContext(),
+          initialTab: 'stage'
+        });
+        showToast(`${o.video ? 'Видеозвонок' : 'Аудиозвонок'}: ${callTitle}`, 'info');
+        return true;
+      } catch (err) {
+        console.warn('[Laconio Hub] Telegram CallStage open error:', err);
+      }
+    }
+    showToast(`${o.video ? 'Видеозвонок' : 'Звонок'}: ${callTitle}`, 'info');
+    return false;
+  }
+
+  function buildTelegramBridge() {
+    return {
+      getCurrentUser: () => getCurrentSimUser(),
+      getUsers: () => (state.users || []).map((u) => (u && u.id === 'u-alexey' ? getUser('u-alexey') : u)),
+      getUser: (userId) => getUser(userId),
+      getRole: (roleId) => getRole(roleId),
+      getTheme: () => getEffectiveTheme(state.theme),
+      setTheme: (nextTheme) => {
+        const normalized = nextTheme === 'dark' ? 'dark' : 'light';
+        state.theme = normalized;
+        saveThemePreference(normalized);
+        if (state.modal && state.modal.type === 'profile') state.modal.draftTheme = normalized;
+        renderTopbar();
+        renderDesktopMenubar();
+        if (
+          window.LaconioTelegramUI &&
+          typeof window.LaconioTelegramUI.setTheme === 'function' &&
+          typeof window.LaconioTelegramUI.isMounted === 'function' &&
+          window.LaconioTelegramUI.isMounted()
+        ) {
+          window.LaconioTelegramUI.setTheme(normalized);
+        }
+      },
+      startDirectCall: (peerUserId, opts) => startTelegramDirectCall(peerUserId, opts),
+      notifyUnreadChanged: () => {
+        if (_tgInitializing || _tgNotifyingUnread) {
+          if (_tgInitializing && !_tgDeferredUnreadQueued) {
+            _tgDeferredUnreadQueued = true;
+            setTimeout(() => {
+              _tgDeferredUnreadQueued = false;
+              refreshTelegramUnreadBadgesSafe();
+            }, 0);
+          }
+          return;
+        }
+        refreshTelegramUnreadBadgesSafe();
+      },
+      showToast: (msg, type) => showToast(msg, type),
+      openUserProfile: (userId) => {
+        if (userId) openUserProfileCardModal(userId, null);
+      },
+      persistWorkspace: () => {
+        if (activeLoadedAccountId) return saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+      },
+      renderAvatarHtml: (user, opts) => renderAvatarCircleHtml(user, opts),
+      getLegacyDmThreads: () => serializeDmThreadsForSnapshot(state.dmThreads),
+      getAccountId: () =>
+        activeLoadedAccountId ||
+        (window.LaconioAuth && typeof window.LaconioAuth.getCurrentAccountId === 'function'
+          ? window.LaconioAuth.getCurrentAccountId()
+          : 'default')
+    };
+  }
+
+  let _tgInitializing = false;
+  let _tgNotifyingUnread = false;
+  let _tgDeferredUnreadQueued = false;
+
+  function refreshTelegramUnreadBadgesSafe() {
+    if (_tgNotifyingUnread || _tgInitializing) return;
+    _tgNotifyingUnread = true;
+    try {
+      renderGlobalNavRail();
+      renderMobileBottomNav();
+      if (document.getElementById('sidebar-mobile-quick-nav')) {
+        renderSidebar();
+      }
+    } catch (_) {
+    } finally {
+      _tgNotifyingUnread = false;
+    }
+  }
+
+  function ensureTelegramCoreInit() {
+    const core = window.LaconioTelegramCore;
+    if (!core || typeof core.init !== 'function') return false;
+    if (typeof core.isInitialized === 'function' && core.isInitialized()) return true;
+    if (_tgInitializing) return false;
+    _tgInitializing = true;
+    try {
+      core.init(buildTelegramBridge());
+      return true;
+    } catch (err) {
+      console.warn('[Laconio Hub] TelegramCore init error:', err);
+      return false;
+    } finally {
+      _tgInitializing = false;
+    }
+  }
+
+  function isTelegramUiMounted() {
+    return Boolean(
+      window.LaconioTelegramUI &&
+        typeof window.LaconioTelegramUI.isMounted === 'function' &&
+        window.LaconioTelegramUI.isMounted()
+    );
+  }
+
+  function unmountTelegramUiSafe() {
+    if (isTelegramUiMounted() && typeof window.LaconioTelegramUI.unmount === 'function') {
+      try {
+        window.LaconioTelegramUI.unmount();
+      } catch (err) {
+        console.warn('[Laconio Hub] TelegramUI unmount error:', err);
+      }
+    }
+  }
+
   function getUnreadDmCount() {
+    const core = window.LaconioTelegramCore;
+    if (core && typeof core.getTotalUnreadCount === 'function') {
+      if (_tgInitializing) return 0;
+      if (typeof core.isInitialized !== 'function' || !core.isInitialized()) {
+        ensureTelegramCoreInit();
+      }
+      try {
+        return Number(core.getTotalUnreadCount()) || 0;
+      } catch (_) {}
+    }
     let cnt = 0;
     const threads = state.dmThreads || {};
     for (const k of Object.keys(threads)) {
@@ -3277,6 +3473,12 @@
     const curUser = getCurrentSimUser();
     if (peerUserId === curUser.id) return;
     if (state.activeChannelId) state.lastActiveServerChannelId = state.activeChannelId;
+    ensureTelegramCoreInit();
+    if (window.LaconioTelegramCore && typeof window.LaconioTelegramCore.openOrCreateDmByUserId === 'function') {
+      try {
+        window.LaconioTelegramCore.openOrCreateDmByUserId(peerUserId);
+      } catch (_) {}
+    }
     const thread = ensureDmThread(peerUserId);
     if (thread) thread.hasUnread = false;
     state.specialView = 'dms-hub';
@@ -3284,6 +3486,7 @@
     saveChatHubModePreference('dms');
     state.activeDmUserId = peerUserId;
     state.lastActiveDmId = peerUserId;
+    state._pendingTgPeerUserId = peerUserId;
     state.dmNewPickerOpen = false;
     state.openPopover = null;
     if (window.innerWidth <= 960) {
@@ -3295,7 +3498,7 @@
     const shouldFocus = !opts || opts.focusInput !== false;
     if (shouldFocus) {
       requestAnimationFrame(() => {
-        const inp = document.getElementById('main-chat-input');
+        const inp = document.querySelector('.tgm-composer-input') || document.getElementById('main-chat-input');
         if (inp && !inp.disabled) inp.focus();
       });
     }
@@ -3419,6 +3622,26 @@
       }
     });
     thread.updatedAt = Date.now();
+    ensureTelegramCoreInit();
+    if (window.LaconioTelegramCore && typeof window.LaconioTelegramCore.addInviteMessage === 'function') {
+      try {
+        window.LaconioTelegramCore.addInviteMessage(
+          peerUserId,
+          {
+            kind: invitePayload.kind,
+            serverId: invitePayload.serverId,
+            serverName: invitePayload.serverName,
+            spaceId: invitePayload.spaceId || '',
+            spaceName: invitePayload.spaceName || '',
+            targetId: invitePayload.targetId,
+            targetName: invitePayload.targetName,
+            targetType: invitePayload.targetType || 'text',
+            color: invitePayload.color || '#7b68ee'
+          },
+          `Приглашение в **${invitePayload.targetName}** (${invitePayload.serverName}${invitePayload.spaceName ? ` · ${invitePayload.spaceName}` : ''})`
+        );
+      } catch (_) {}
+    }
     saveAccountWorkspaceSnapshot();
     if (state.modal && state.modal.type === 'invite-user') {
       closeModal();
@@ -4545,19 +4768,10 @@
       nextView = state.chatHubMode === 'dms' ? 'dms-hub' : 'discord-hub';
     }
     if (nextView === 'dms-hub') {
-      const srv = getActiveServer();
       if (state.activeChannelId) state.lastActiveServerChannelId = state.activeChannelId;
       state.chatHubMode = 'dms';
       saveChatHubModePreference('dms');
-      const targetPeerId = resolvePreferredDmPeerId();
-      if (targetPeerId) {
-        const th = ensureDmThread(targetPeerId);
-        if (th) th.hasUnread = false;
-        state.activeDmUserId = targetPeerId;
-        state.lastActiveDmId = targetPeerId;
-      } else {
-        state.activeDmUserId = null;
-      }
+      ensureTelegramCoreInit();
       state.dmNewPickerOpen = false;
     } else if (nextView === 'discord-hub') {
       const srv = getActiveServer();
@@ -4805,6 +5019,14 @@
     renderDesktopMenubar();
     const effTheme = getEffectiveTheme(state.theme);
     document.documentElement.setAttribute('data-theme', effTheme);
+    if (
+      window.LaconioTelegramUI &&
+      typeof window.LaconioTelegramUI.setTheme === 'function' &&
+      typeof window.LaconioTelegramUI.isMounted === 'function' &&
+      window.LaconioTelegramUI.isMounted()
+    ) {
+      window.LaconioTelegramUI.setTheme(effTheme);
+    }
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) metaThemeColor.setAttribute('content', effTheme === 'dark' ? '#141519' : '#ffffff');
     document.body.classList.toggle('compact-cards', Boolean(state.userProfile.prefs && state.userProfile.prefs.compactCards));
@@ -5987,16 +6209,25 @@
     if (!headerEl || !contentEl) return;
 
     contentEl.classList.toggle('is-obsidian-mode', state.specialView === 'obsidian-graph');
+    const isTelegramDmMode =
+      state.specialView === 'dms-hub' ||
+      (state.specialView === 'chat-hub' && state.chatHubMode === 'dms');
     const isChatHubActive =
       isChatHubSpecialView(state.specialView) ||
       (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
     contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
+    contentEl.classList.toggle('is-telegram-mode', isTelegramDmMode);
     const isModuleHubActive =
       state.specialView === 'tickets-hub' ||
       state.specialView === 'finance-hub' ||
       state.specialView === 'boards-hub';
     contentEl.classList.toggle('is-module-hub-mode', isModuleHubActive);
     contentEl.classList.toggle('is-boards-hub-mode', state.specialView === 'boards-hub');
+
+    if (!isTelegramDmMode) {
+      headerEl.classList.remove('hidden');
+      unmountTelegramUiSafe();
+    }
 
     if (state.specialView !== 'obsidian-graph' && isGraphStudioMounted()) {
       window.LaconioGraphStudio.destroy();
@@ -6028,7 +6259,7 @@
       return;
     }
 
-    // Special View 0: Separate Telegram-style DMs ('dms-hub') & Discord-style Servers ('discord-hub')
+    // Special View 0: Separate Telegram Desktop DMs ('dms-hub') & Discord-style Servers ('discord-hub')
     if (isChatHubSpecialView(state.specialView)) {
       const cs = getActiveChatSpace(srv);
       const ch = getActiveChannel(srv);
@@ -6037,6 +6268,41 @@
         state.specialView === 'dms-hub' ||
         (state.specialView === 'chat-hub' && state.chatHubMode === 'dms');
       state.chatHubMode = isDmMode ? 'dms' : 'servers';
+
+      if (isDmMode && window.LaconioTelegramUI && typeof window.LaconioTelegramUI.mount === 'function') {
+        headerEl.classList.add('hidden');
+        headerEl.innerHTML = '';
+        ensureTelegramCoreInit();
+        const curSim = getCurrentSimUser();
+        const tgUserSig = `${curSim.id}|${curSim.name}|${curSim.username}|${curSim.avatarType || ''}|${curSim.avatarColor || ''}|${curSim.avatarImageUrl ? 'img' : ''}`;
+        const alreadyMountedHere = isTelegramUiMounted() && Boolean(contentEl.querySelector('.tgm-shell'));
+        const pendingPeer = state._pendingTgPeerUserId || null;
+        state._pendingTgPeerUserId = null;
+        if (!alreadyMountedHere) {
+          state._lastTgProfileSig = tgUserSig;
+          window.LaconioTelegramUI.mount(
+            contentEl,
+            buildTelegramBridge(),
+            pendingPeer ? { initialPeerUserId: pendingPeer } : undefined
+          );
+        } else {
+          if (typeof window.LaconioTelegramUI.setTheme === 'function') {
+            window.LaconioTelegramUI.setTheme(getEffectiveTheme(state.theme));
+          }
+          if (pendingPeer && typeof window.LaconioTelegramUI.selectPeerUser === 'function') {
+            window.LaconioTelegramUI.selectPeerUser(pendingPeer);
+          }
+          if (state._lastTgProfileSig !== tgUserSig) {
+            state._lastTgProfileSig = tgUserSig;
+            if (typeof window.LaconioTelegramUI.refresh === 'function') {
+              window.LaconioTelegramUI.refresh();
+            }
+          }
+        }
+        return;
+      }
+
+      headerEl.classList.remove('hidden');
       if (isDmMode && !state.activeDmUserId) {
         const prefDm = resolvePreferredDmPeerId();
         if (prefDm) {
@@ -13381,6 +13647,10 @@
 
   document.addEventListener('contextmenu', (e) => {
     if (e.target && e.target.closest && e.target.closest('#laconio-server-vault-modal')) return;
+    if (e.target && e.target.closest && e.target.closest('.tgm-shell')) {
+      closeContextMenu();
+      return;
+    }
     const hoverUserEl = e.target.closest('[data-user-hover], [data-user-hover-select]');
     const ctxEl = e.target.closest('[data-ctx]');
     if (hoverUserEl && (!ctxEl || (ctxEl !== hoverUserEl && ctxEl.contains(hoverUserEl) && ctxEl.dataset.ctx !== 'member'))) {
@@ -13424,6 +13694,15 @@
         target.closest('#laconio-quick-task-root') ||
         target.closest('#laconio-server-vault-modal'))
     ) {
+      return;
+    }
+    if (target && target.closest && target.closest('.tgm-shell')) {
+      if (state.contextMenu) closeContextMenu();
+      if (state.openMenuBarId || state.openPopover) {
+        state.openMenuBarId = null;
+        state.openPopover = null;
+        renderTopbar();
+      }
       return;
     }
 
@@ -16922,6 +17201,7 @@
     }
     if (state.moduleWindow) closeModuleWindow({ skipCanvasRerender: true });
     if (state.appWindowMode) setAppWindowMode(null);
+    unmountTelegramUiSafe();
     state.openPopover = null;
     state.openMenuBarId = null;
     state.searchOpen = false;

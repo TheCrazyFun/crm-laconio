@@ -474,6 +474,12 @@
       'chat.profile': 'Профиль',
       'chat.call': 'Позвонить',
       'chat.backToServers': 'К серверам',
+      'chat.savedMessages': 'Избранное',
+      'chat.newGroup': 'Новая группа',
+      'chat.contacts': 'Контакты',
+      'chat.calls': 'Звонки',
+      'chat.nightMode': 'Ночной режим',
+      'chat.telegramSubtitle': 'Личные чаты, группы и Избранное (Telegram Desktop)',
 
       // Views & Board
       'view.board': 'Доска',
@@ -785,6 +791,12 @@
       'chat.profile': 'Профіль',
       'chat.call': 'Подзвонити',
       'chat.backToServers': 'До серверів',
+      'chat.savedMessages': 'Збережене',
+      'chat.newGroup': 'Нова група',
+      'chat.contacts': 'Контакти',
+      'chat.calls': 'Дзвінки',
+      'chat.nightMode': 'Нічний режим',
+      'chat.telegramSubtitle': 'Особисті чати, групи та Збережене (Telegram Desktop)',
 
       // Views & Board
       'view.board': 'Дошка',
@@ -1096,6 +1108,12 @@
       'chat.profile': 'Profile',
       'chat.call': 'Call',
       'chat.backToServers': 'To servers',
+      'chat.savedMessages': 'Saved Messages',
+      'chat.newGroup': 'New Group',
+      'chat.contacts': 'Contacts',
+      'chat.calls': 'Calls',
+      'chat.nightMode': 'Night Mode',
+      'chat.telegramSubtitle': 'Direct chats, groups & Saved Messages (Telegram Desktop)',
 
       // Views & Board
       'view.board': 'Board',
