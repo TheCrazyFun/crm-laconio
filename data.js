@@ -223,7 +223,7 @@
             lists: [
               {
                 id: "b-dev-board",
-                name: "Борда разработчиков",
+                name: "Задачи",
                 type: "dev-board",
                 icon: "kanban",
                 badge: "Люди + MCP",

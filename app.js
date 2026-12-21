@@ -5152,9 +5152,9 @@
         uiEntries.splice(3, 0, {
           group: 'Интерфейс',
           icon: 'kanban',
-          title: 'Борда разработчиков',
+          title: 'Задачи',
           sub: `${devLoc.space.name} · Доска и Список задач`,
-          badge: dAcc === 'none' ? 'Закрыто' : 'Борда',
+          badge: dAcc === 'none' ? 'Закрыто' : 'Задачи',
           locked: dAcc === 'none',
           kind: 'branch',
           value: devLoc.branch.id,
@@ -5639,10 +5639,10 @@
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.home'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.home'))}</span>
         </button>
-        <button type="button" class="cu-rail-item ${isSpaces ? 'active' : ''} ${state.spacesPanelOpen ? 'is-panel-open' : ''}" data-rail-action="spaces" title="${esc(t('nav.spaces'))}" aria-expanded="${String(Boolean(state.spacesPanelOpen))}">
-          <span class="cu-rail-ico">${iconSvg('layers', 16)}</span>
+        <button type="button" class="cu-rail-item ${isSpaces ? 'active' : ''} ${state.spacesPanelOpen ? 'is-panel-open' : ''}" data-rail-action="spaces" title="${esc(t('nav.tasks'))}" aria-expanded="${String(Boolean(state.spacesPanelOpen))}">
+          <span class="cu-rail-ico">${iconSvg('kanban', 16)}</span>
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.spaces'))}</span>
-          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.spaces'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.tasks'))}</span>
           <span class="cu-rail-chevron" aria-hidden="true">${iconSvg('chevron-right', 13)}</span>
         </button>
         <div class="cu-rail-divider" aria-hidden="true"></div>
@@ -6437,7 +6437,7 @@
         attrs: 'data-open-special="discord-hub"'
       },
       {
-        title: L('Борда разработчиков', 'Дошка розробників', 'Developer Board'),
+        title: t('nav.tasks'),
         desc: L(
           'Задачи команды и MCP-входящие, спринты, колонка проверки задач от ИИ и переключение Доска / Список.',
           'Завдання команди та MCP-вхідні, спринти, колонка перевірки задач від ШІ та Дошка / Список.',
@@ -15827,7 +15827,7 @@
                 permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' },
                 userOverrides: [],
                 branches: [
-                  { id: brBoard, name: 'Борда разработчиков', type: 'dev-board', icon: 'kanban', spaceFilter: spDev, permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' }, userOverrides: [] },
+                  { id: brBoard, name: 'Задачи', type: 'dev-board', icon: 'kanban', spaceFilter: spDev, permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' }, userOverrides: [] },
                   { id: brAi, name: 'Уголок нейросетей (AI)', type: 'ai-board', icon: 'sparkles', permissions: { owner: 'edit', partner: 'view', coder: 'edit', designer: 'none', moderator: 'none' }, userOverrides: [] },
                   { id: brChat, name: 'Чат проекта', type: 'chat', icon: 'message', permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' }, userOverrides: [] }
                 ]
