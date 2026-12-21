@@ -1262,6 +1262,10 @@
           window.LaconioTelegramCore && typeof window.LaconioTelegramCore.exportSnapshot === 'function'
             ? window.LaconioTelegramCore.exportSnapshot()
             : null,
+        studioSnapshot:
+          window.LaconioStudioData && typeof window.LaconioStudioData.exportSnapshot === 'function'
+            ? window.LaconioStudioData.exportSnapshot()
+            : null,
         servers: serializeServersForSnapshot(state.servers)
       };
       await saveAssetToIndexedDb(keys.idbWorkspaceKey, snapshot);
@@ -1430,8 +1434,22 @@
           console.warn('[Laconio Hub] Telegram snapshot restore error:', err);
         }
       }
+      if (
+        wsSnapshot.studioSnapshot &&
+        typeof wsSnapshot.studioSnapshot === 'object' &&
+        window.LaconioStudioData &&
+        typeof window.LaconioStudioData.importSnapshot === 'function'
+      ) {
+        try {
+          window.LaconioStudioData.importSnapshot(wsSnapshot.studioSnapshot);
+        } catch (err) {
+          console.warn('[Laconio Hub] Studio snapshot restore error:', err);
+        }
+      }
+      applyStudioLabsFlagsSafe();
     } else {
       ensureTelegramCoreInit();
+      applyStudioLabsFlagsSafe();
     }
 
     // 2. Load account-scoped custom logo (localStorage + IndexedDB updatedAt reconciliation)
@@ -1552,6 +1570,10 @@
         window.LaconioTelegramCore && typeof window.LaconioTelegramCore.exportSnapshot === 'function'
           ? window.LaconioTelegramCore.exportSnapshot()
           : null,
+      studioSnapshot:
+        window.LaconioStudioData && typeof window.LaconioStudioData.exportSnapshot === 'function'
+          ? window.LaconioStudioData.exportSnapshot()
+          : null,
       server: srv
     };
     const payload = JSON.stringify(snapshot, null, 2);
@@ -1583,7 +1605,8 @@
         Object.prototype.hasOwnProperty.call(parsed, 'customLogoDataUrl') ||
         parsed.theme ||
         parsed.regionalPrefs ||
-        parsed.telegramSnapshot
+        parsed.telegramSnapshot ||
+        parsed.studioSnapshot
       );
       if (!hasKnownData) {
         showToast('В файле не найдены данные профиля или логотипа Laconio Hub', 'warning');
@@ -1621,6 +1644,20 @@
           window.LaconioTelegramCore.importSnapshot(parsed.telegramSnapshot);
         } catch (err) {
           console.warn('[Laconio Hub] Telegram snapshot import error:', err);
+        }
+      }
+
+      if (
+        parsed.studioSnapshot &&
+        typeof parsed.studioSnapshot === 'object' &&
+        window.LaconioStudioData &&
+        typeof window.LaconioStudioData.importSnapshot === 'function'
+      ) {
+        try {
+          window.LaconioStudioData.importSnapshot(parsed.studioSnapshot);
+          applyStudioLabsFlagsSafe();
+        } catch (err) {
+          console.warn('[Laconio Hub] Studio snapshot import error:', err);
         }
       }
 
@@ -1735,7 +1772,7 @@
     theme: loadThemePreference(),
     activeRoleId: 'owner',
     activeUserId: null, // Optional specific simulated user override (e.g. newly registered user)
-    specialView: 'home', // 'home' | null | 'server-analytics' | 'obsidian-graph' | 'boards-hub' | 'chat-hub' | 'tickets-hub' | 'finance-hub'
+    specialView: 'home', // 'home' | null | 'server-analytics' | 'obsidian-graph' | 'boards-hub' | 'studio-hub' | 'chat-hub' | 'tickets-hub' | 'finance-hub'
     activeBranchId: 'b-dev-board',
     expandedSpaceId: 'dev',
     collapsedFolders: new Set(),
@@ -2229,6 +2266,7 @@
       activity: `<svg ${base}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
       network: `<svg ${base}><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><line x1="10.7" y1="7.2" x2="6.3" y2="15.8"/><line x1="13.3" y1="7.2" x2="17.7" y2="15.8"/><line x1="7.5" y1="18" x2="16.5" y2="18"/></svg>`,
       boards: `<svg ${base}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="8.5" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4"/><path d="M6.5 10v1.5A2.5 2.5 0 0 0 9 14h.5"/><path d="M17.5 10v1.5A2.5 2.5 0 0 1 15 14h-.5"/></svg>`,
+      studio: `<svg ${base}><path d="M12 2 3 7l9 5 9-5-9-5Z"/><path d="M3 7v10l9 5 9-5V7"/><path d="M12 12v10"/></svg>`,
       kanban: `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>`,
       list: `<svg ${base}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
       plug: `<svg ${base}><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>`,
@@ -4021,6 +4059,10 @@
       key += `boards-hub`;
       label = t('nav.boardsHub');
       sub = srv.shortName;
+    } else if (state.specialView === 'studio-hub') {
+      key += `studio-hub`;
+      label = t('nav.studioHub');
+      sub = srv.shortName;
     } else if (state.specialView === 'server-analytics') {
       key += `analytics`;
       label = t('nav.serverStatus');
@@ -4177,6 +4219,7 @@
         { action: 'view-list', checked: onStandardBranch && state.devViewMode === 'list', label: t('view.list') },
         { action: 'open-special', val: 'obsidian-graph', checked: state.specialView === 'obsidian-graph', label: t('nav.obsidianGraph') },
         { action: 'open-special', val: 'boards-hub', checked: state.specialView === 'boards-hub', label: t('nav.boardsHub') },
+        { action: 'open-special', val: 'studio-hub', checked: state.specialView === 'studio-hub', label: t('nav.studioHub') },
         { action: 'open-special', val: 'dms-hub', checked: state.specialView === 'dms-hub', label: t('nav.dmsHub') },
         { action: 'open-special', val: 'discord-hub', checked: state.specialView === 'discord-hub', label: t('nav.discordHub') },
         { action: 'open-special', val: 'server-analytics', checked: state.specialView === 'server-analytics', label: t('nav.serverStatus') },
@@ -4550,6 +4593,16 @@
         globalName: 'LaconioBoards'
       };
     }
+    if (moduleId === 'studio-hub') {
+      return {
+        id: 'studio-hub',
+        title: t('nav.studioHub'),
+        shortTitle: t('rail.studio'),
+        icon: 'studio',
+        color: '#7b68ee',
+        globalName: 'LaconioStudio'
+      };
+    }
     return null;
   }
 
@@ -4598,7 +4651,25 @@
       hasRolePerm: (roleId, permId) => hasRolePerm(roleId, permId),
       statusMeta: USER_STATUS_META,
       statusColumns: STATUS_COLUMNS,
-      priorityLabels: PRIORITY_LABELS
+      priorityLabels: PRIORITY_LABELS,
+      openRightAiPanel: (promptText, autoRun) => {
+        state.rightPanelOpen = true;
+        state.rightTab = 'agent';
+        renderTopbar();
+        renderRightPanel();
+        if (promptText && autoRun) {
+          runCustomAgentPrompt(String(promptText));
+        } else {
+          const inp = document.getElementById('agent-input');
+          if (inp) {
+            if (promptText) inp.value = String(promptText);
+            inp.focus();
+          }
+        }
+      },
+      openKbArticle: (articleId) => openKbArticle(articleId),
+      renderKbArticleHtml: (art) => renderKbArticleHtml(art),
+      showToast: (msg, type) => showToast(msg, type)
     };
   }
 
@@ -5263,9 +5334,10 @@
     const isChat = isChatHubSpecialView(state.specialView) || (!state.specialView && curLoc.branch.type === 'chat');
     const isObs = state.specialView === 'obsidian-graph';
     const isBoardsHub = state.specialView === 'boards-hub';
+    const isStudioHub = state.specialView === 'studio-hub';
     const isAnalytics = state.specialView === 'server-analytics';
     const isAiDrawer = window.innerWidth < 1120 && state.rightPanelOpen;
-    const isBoards = !isChat && !isObs && !isBoardsHub && !isAnalytics && !isAiDrawer;
+    const isBoards = !isChat && !isObs && !isBoardsHub && !isStudioHub && !isAnalytics && !isAiDrawer;
     const unreadChats = getUnreadChatsCount(srv);
 
     navEl.innerHTML = `
@@ -5356,6 +5428,8 @@
         { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
         { group: 'Интерфейс', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, иерархии, CRM-карточки, схемы и студия рисования', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
+        { group: 'Интерфейс', icon: 'studio', title: t('nav.studioHub'), sub: 'Мастерская ресурсов, исходников, промптов, интеграций программ и Labs', badge: 'Студия', kind: 'special', value: 'studio-hub', keywords: 'studio студия fab assets 3d sprites textures tools prompts ai мастерская ресурсы ассеты код' },
+        { group: 'Интерфейс', icon: 'flask', title: `${t('nav.studioHub')} → Labs`, sub: 'Экспериментальные функции Beta/Alpha, фиче-флаги и идеи Laconio', badge: 'Labs', kind: 'studio-tab', value: 'labs', keywords: 'labs лабс эксперименты beta alpha feature flags фиче флаги студия studio' },
         { group: 'Интерфейс', icon: 'send', title: t('nav.dmsHub'), sub: 'Личные диалоги в стиле Telegram (1-на-1)', badge: 'Telegram', kind: 'special', value: 'dms-hub', keywords: 'dm direct telegram личные сообщения лс чат переписка' },
         { group: 'Интерфейс', icon: 'server', title: t('nav.discordHub'), sub: 'Серверы в стиле Discord: текстовые и голосовые каналы, RBAC', badge: 'Discord', kind: 'special', value: 'discord-hub', keywords: 'discord servers chat voice дискорд серверы голос каналы связь' },
         { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
@@ -5713,6 +5787,14 @@
       renderAll();
       return;
     }
+    if (item.kind === 'studio-tab') {
+      state.specialView = 'studio-hub';
+      renderAll();
+      if (window.LaconioStudio && typeof window.LaconioStudio.openTab === 'function') {
+        window.LaconioStudio.openTab(item.value || 'labs');
+      }
+      return;
+    }
     if (item.kind === 'action') {
       if (item.value === 'create-space') openSpaceModal(null);
       else if (item.value === 'create-task') openNewTaskModal('backlog');
@@ -5826,6 +5908,7 @@
     const isServer = state.specialView === 'server-analytics';
     const isGraph = state.specialView === 'obsidian-graph';
     const isBoardsHub = state.specialView === 'boards-hub';
+    const isStudioHub = state.specialView === 'studio-hub';
     const isAiCorner = !state.specialView && curLoc.branch.type === 'ai-board';
     const isKb = !state.specialView && curLoc.branch.type === 'kb';
     const isTickets = state.specialView === 'tickets-hub';
@@ -5904,6 +5987,11 @@
           <span class="cu-rail-ico">${iconSvg('boards', 16)}</span>
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.boards'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.boardsHub'))}</span>
+        </button>
+        <button type="button" class="cu-rail-item ${isStudioHub ? 'active' : ''}" data-open-special="studio-hub" title="${esc(t('nav.studioHub'))}">
+          <span class="cu-rail-ico">${iconSvg('studio', 16)}</span>
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.studio'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.studioHub'))}</span>
         </button>
         ${
           aiLoc
@@ -6007,6 +6095,10 @@
         <button type="button" class="cu-nav-item ${state.specialView === 'home' ? 'active' : ''}" data-open-special="home">
           ${iconSvg('home', 14)}
           <span class="tree-label">${esc(t('nav.home'))}</span>
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'studio-hub' ? 'active' : ''}" data-open-special="studio-hub">
+          ${iconSvg('studio', 14)}
+          <span class="tree-label">${esc(t('nav.studioHub'))}</span>
         </button>
         <button type="button" class="cu-nav-item ${state.specialView === 'dms-hub' ? 'active' : ''}" data-open-special="dms-hub">
           ${iconSvg('send', 14)}
@@ -6220,9 +6312,11 @@
     const isModuleHubActive =
       state.specialView === 'tickets-hub' ||
       state.specialView === 'finance-hub' ||
-      state.specialView === 'boards-hub';
+      state.specialView === 'boards-hub' ||
+      state.specialView === 'studio-hub';
     contentEl.classList.toggle('is-module-hub-mode', isModuleHubActive);
     contentEl.classList.toggle('is-boards-hub-mode', state.specialView === 'boards-hub');
+    contentEl.classList.toggle('is-studio-hub-mode', state.specialView === 'studio-hub');
 
     if (!isTelegramDmMode) {
       headerEl.classList.remove('hidden');
@@ -6416,6 +6510,34 @@
       `;
       state._mountedCanvasModule = 'boards-hub';
       mountExternalModule('boards-hub', contentEl);
+      return;
+    }
+
+    // Special View 2.6: Laconio Studio & Labs (studio-hub)
+    if (state.specialView === 'studio-hub') {
+      const meta = getTestModuleMeta('studio-hub');
+      const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
+      const L = (ru, uk, en) => (lang === 'en' ? en : lang === 'uk' ? uk : ru);
+      headerEl.innerHTML = `
+        <div class="cu-breadcrumb-bar">
+          <div class="cu-breadcrumbs" style="overflow:hidden">
+            <span class="cu-space-avatar" style="background:${esc(meta.color)};width:18px;height:18px;flex-shrink:0">${iconSvg(meta.icon, 11)}</span>
+            <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
+            <span class="cu-crumb-sep">/</span>
+            <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(meta.title)}</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <button type="button" class="btn btn-xs btn-ghost" id="studio-hub-labs-btn" title="${esc(L('Открыть вкладку Labs и экспериментальные фиче-флаги', 'Відкрити вкладку Labs та експериментальні фіче-прапорці', 'Open Labs & experimental feature flags'))}">
+              ${iconSvg('flask', 12)} <span>${esc(t('studio.labs'))}</span>
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost" id="studio-hub-export-btn" title="${esc(L('Настройки экспорта Студии', 'Налаштування експорту Студії', 'Studio Export Settings'))}">
+              ${iconSvg('cog', 12)} <span>${esc(L('Экспорт', 'Експорт', 'Export'))}</span>
+            </button>
+          </div>
+        </div>
+      `;
+      state._mountedCanvasModule = 'studio-hub';
+      mountExternalModule('studio-hub', contentEl);
       return;
     }
 
@@ -6665,6 +6787,18 @@
         icon: 'boards',
         tone: 'purple',
         attrs: 'data-open-special="boards-hub"'
+      },
+      {
+        title: t('nav.studioHub'),
+        desc: L(
+          'Мастерская ресурсов, исходного кода, промптов/ИИ, интеграций программ, зеркала Базы знаний и раздела Labs.',
+          'Майстерня ресурсів, вихідного коду, промптів/ШІ, інтеграцій програм, дзеркала Бази знань та розділу Labs.',
+          'Developer workshop for server assets, source templates, AI prompts, external tools, live KB mirror, and Labs.'
+        ),
+        icon: 'studio',
+        tone: 'purple',
+        pill: '<span class="cu-home-card-pill">Labs</span>',
+        attrs: 'data-open-special="studio-hub"'
       },
       {
         title: t('nav.obsidianGraph'),
@@ -15110,6 +15244,18 @@
       openCallStage('stage');
       return;
     }
+    if (target.closest('#studio-hub-labs-btn')) {
+      if (window.LaconioStudio && typeof window.LaconioStudio.openTab === 'function') {
+        window.LaconioStudio.openTab('labs');
+      }
+      return;
+    }
+    if (target.closest('#studio-hub-export-btn')) {
+      if (window.LaconioStudio && typeof window.LaconioStudio.openExportModal === 'function') {
+        window.LaconioStudio.openExportModal();
+      }
+      return;
+    }
     const joinVoiceBoardEl = target.closest('[data-join-voice-board]');
     if (joinVoiceBoardEl && !target.closest('[data-stop-card-click]')) {
       const chId = joinVoiceBoardEl.dataset.joinVoiceBoard;
@@ -17209,7 +17355,18 @@
     state.mobileSearchOpen = false;
   }
 
+  function applyStudioLabsFlagsSafe() {
+    try {
+      if (window.LaconioStudioData && typeof window.LaconioStudioData.applyLabsFlags === 'function') {
+        window.LaconioStudioData.applyLabsFlags();
+      }
+    } catch (err) {
+      console.warn('[Laconio Hub] Studio Labs flags apply error:', err);
+    }
+  }
+
   async function bootLaconioApp() {
+    applyStudioLabsFlagsSafe();
     if (window.LaconioAuth && window.LaconioAuthUI) {
       try {
         window.LaconioAuthUI.init();
