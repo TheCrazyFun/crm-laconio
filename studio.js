@@ -127,6 +127,8 @@
 
   const LAB_GRID_PRESETS = [3, 4, 6, 8, 10];
 
+  const LAB_COMMENT_REACTIONS = ['👍', '🔥', '❤️', '👀'];
+
   const MODELS_LIST = [
     'Gemini 4 Neon',
     'Gemini 3.5 Pro',
@@ -229,6 +231,7 @@
     labLayout: initialLabsView.layout, // 'list-1' | 'list-2' | 'grid'
     labGridCols: initialLabsView.cols, // 3..10
     labReplyToId: null,
+    labEditingCommentId: null,
     labCommentDraft: '',
     labModInlineId: null, // inline moderation note target in queue
     labModInlineDecision: null, // 'changes_requested' | 'rejected'
@@ -347,11 +350,14 @@
       user = currentCtx.currentUser;
     }
 
-    // Safe read-only fallback from window.LaconioAuth
+    // Safe read-only fallback from window.LaconioAuth / LaconioAuthCore
     let authUser = null;
     try {
-      if (window.LaconioAuth && typeof window.LaconioAuth.getActiveAccount === 'function') {
-        authUser = window.LaconioAuth.getActiveAccount();
+      const authApi = window.LaconioAuth || window.LaconioAuthCore || null;
+      if (authApi && typeof authApi.getCurrentAccount === 'function') {
+        authUser = authApi.getCurrentAccount();
+      } else if (authApi && typeof authApi.getActiveAccount === 'function') {
+        authUser = authApi.getActiveAccount();
       }
     } catch (_e) { /* noop */ }
 
@@ -363,14 +369,22 @@
     ).toLowerCase();
 
     const roleMeta = findRoleMeta(effectiveRole);
-    const name = (user && user.name) || (authUser && (authUser.displayName || authUser.name || authUser.username)) || roleMeta.name || 'Участник Laconio';
+    const name =
+      (user && user.name) ||
+      (authUser && (authUser.displayName || authUser.name || authUser.username)) ||
+      (currentCtx && currentCtx.userProfile && currentCtx.userProfile.name) ||
+      roleMeta.name ||
+      'Участник Laconio';
     const id = (user && user.id) || (authUser && authUser.id) || `role-${effectiveRole}`;
+    const extraRoleIds = (user && Array.isArray(user.extraRoleIds)) ? user.extraRoleIds : [];
 
     return {
       id,
+      accountId: (authUser && authUser.id) || id,
       name,
       role: effectiveRole,
       roleId: effectiveRole,
+      extraRoleIds,
       roleName: roleMeta.name,
       roleColor: roleMeta.color,
       roleBadge: roleMeta.badge,
@@ -2457,6 +2471,11 @@
                 <button type="button" class="st-btn st-btn-danger st-btn-sm" data-st-delete-asset="${esc(asset.id)}">${icon('trash', 14)} Удалить</button>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
+                ${safeUrl(asset.externalUrl) ? `
+                  <a class="st-btn st-btn-outline st-btn-sm" href="${esc(safeUrl(asset.externalUrl))}" target="_blank" rel="noopener noreferrer">
+                    ${icon('external', 14)} Открыть ссылку
+                  </a>
+                ` : ''}
                 <button type="button" class="st-btn st-btn-outline st-btn-sm ${asset.pinned ? 'is-active' : ''}" data-st-toggle-pin="${esc(asset.id)}">
                   ${icon('pin', 14)} ${asset.pinned ? 'Закреплено' : 'Закрепить'}
                 </button>
@@ -2857,6 +2876,28 @@
                 </section>
               ` : ''}
 
+              ${Array.isArray(item.attachments) && item.attachments.length ? `
+                <section class="st-lab-detail-section">
+                  <h4 class="st-lab-detail-sec-title">Вложения и файлы (${item.attachments.length})</h4>
+                  <div class="st-lab-links-list">
+                    ${item.attachments.map((att) => {
+                      const href = safeUrl(att.url);
+                      const sizeLabel = att.size ? ` · ${esc(att.size)}` : '';
+                      if (href) {
+                        return `
+                          <a class="st-lab-link-chip" href="${esc(href)}" target="_blank" rel="noopener noreferrer">
+                            <span class="st-lab-link-kind">${esc(att.kind || 'Файл')}</span>
+                            <span class="st-lab-link-label">${esc(att.name || href)}${sizeLabel}</span>
+                            ${icon('download', 12)}
+                          </a>
+                        `;
+                      }
+                      return `<span class="st-lab-link-chip"><span class="st-lab-link-kind">${esc(att.kind || 'Файл')}</span><span class="st-lab-link-label">${esc(att.name || 'Файл')}${sizeLabel}</span></span>`;
+                    }).join('')}
+                  </div>
+                </section>
+              ` : ''}
+
               ${Array.isArray(item.tags) && item.tags.length ? `
                 <div class="st-card-tags" style="margin-bottom:18px">
                   ${item.tags.map((t) => `<span class="st-tag">#${esc(t)}</span>`).join('')}
@@ -2872,7 +2913,15 @@
                   ${comments.length ? comments.map((cmt) => {
                     const cRole = findRoleMeta(cmt.authorRole);
                     const quoted = cmt.replyToId ? comments.find((x) => x.id === cmt.replyToId) : null;
-                    const canDelCmt = isMod || (cmt.authorId && cmt.authorId === actor.id);
+                    const api = getDataApi();
+                    const canEditCmt = (api && typeof api.canEditLabComment === 'function')
+                      ? api.canEditLabComment(item, cmt, actor)
+                      : !!(cmt.authorId && cmt.authorId === actor.id);
+                    const canDelCmt = (api && typeof api.canDeleteLabComment === 'function')
+                      ? api.canDeleteLabComment(item, cmt, actor)
+                      : (isMod || !!(cmt.authorId && cmt.authorId === actor.id));
+                    const isEditingThis = ui.labEditingCommentId === cmt.id;
+                    const reactions = (cmt.reactions && typeof cmt.reactions === 'object') ? cmt.reactions : {};
                     return `
                       <div class="st-lab-comment" data-st-comment-id="${esc(cmt.id)}">
                         <div class="st-lab-cmt-avatar" style="background:${esc(cRole.color)}22;color:${esc(cRole.color)};border-color:${esc(cRole.color)}44">
@@ -2882,9 +2931,10 @@
                           <div class="st-lab-cmt-head">
                             <strong>${esc(cmt.authorName || 'Участник')}</strong>
                             <span class="st-role-chip" style="--st-role-color:${esc(cRole.color)}">${esc(cRole.name)}</span>
-                            <span class="st-lab-cmt-time">${esc(formatDateTime(cmt.createdAt))}</span>
+                            <span class="st-lab-cmt-time">${esc(formatDateTime(cmt.createdAt))}${cmt.editedAt ? ' · ред.' : ''}</span>
                             <div class="st-lab-cmt-actions">
                               <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-st-reply-comment="${esc(cmt.id)}" title="Ответить с цитатой">${icon('reply', 12)} Ответить</button>
+                              ${canEditCmt ? `<button type="button" class="st-btn st-btn-ghost st-btn-icon st-btn-sm" data-st-edit-comment="${esc(cmt.id)}" title="Редактировать комментарий">${icon('edit', 12)}</button>` : ''}
                               ${canDelCmt ? `<button type="button" class="st-btn st-btn-ghost st-btn-icon st-btn-sm" data-st-delete-comment="${esc(cmt.id)}" data-st-lab-id="${esc(item.id)}" title="Удалить комментарий">${icon('trash', 12)}</button>` : ''}
                             </div>
                           </div>
@@ -2894,7 +2944,30 @@
                               <span class="st-lab-cmt-quote-text">${esc(String(quoted.text || '').slice(0, 140))}${String(quoted.text || '').length > 140 ? '…' : ''}</span>
                             </div>
                           ` : ''}
-                          <div class="st-lab-cmt-text">${esc(cmt.text || '').replace(/\n/g, '<br/>')}</div>
+                          ${isEditingThis ? `
+                            <form class="st-lab-cmt-edit-form" data-st-form="lab-comment-edit">
+                              <input type="hidden" name="labId" value="${esc(item.id)}" />
+                              <input type="hidden" name="commentId" value="${esc(cmt.id)}" />
+                              <textarea class="st-textarea" name="text" rows="2" required>${esc(cmt.text || '')}</textarea>
+                              <div style="display:flex;gap:6px;justify-content:flex-end">
+                                <button type="button" class="st-btn st-btn-ghost st-btn-sm" data-st-action="cancel-edit-comment">Отмена</button>
+                                <button type="submit" class="st-btn st-btn-primary st-btn-sm">Сохранить</button>
+                              </div>
+                            </form>
+                          ` : `
+                            <div class="st-lab-cmt-text">${esc(cmt.text || '').replace(/\n/g, '<br/>')}</div>
+                          `}
+                          <div class="st-lab-cmt-reactions">
+                            ${LAB_COMMENT_REACTIONS.map((emoji) => {
+                              const users = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+                              const active = users.includes(actor.id) || users.includes(actor.accountId);
+                              return `
+                                <button type="button" class="st-react-btn ${active ? 'is-active' : ''}" data-st-react-comment="${esc(cmt.id)}" data-st-lab-id="${esc(item.id)}" data-st-emoji="${esc(emoji)}" title="Реакция ${esc(emoji)}">
+                                  <span>${emoji}</span>${users.length > 0 ? `<span class="st-react-cnt">${users.length}</span>` : ''}
+                                </button>
+                              `;
+                            }).join('')}
+                          </div>
                         </div>
                       </div>
                     `;
@@ -3080,9 +3153,21 @@
       const chosenAccent = m.draftAccent !== undefined ? m.draftAccent : (existing ? existing.accentColor : '#7b68ee');
       const isPublic = m.draftIsPublic !== undefined ? m.draftIsPublic : (existing ? !!existing.isPublic : false);
       const allowDirect = m.draftAllowDirect !== undefined ? m.draftAllowDirect : (existing ? !!existing.allowMemberDirectPublish : true);
-      const selectedRoles = new Set(existing && Array.isArray(existing.memberRoles) ? existing.memberRoles : ['owner', 'partner', 'coder']);
-      const selectedMembers = new Set(existing && Array.isArray(existing.memberIds) ? existing.memberIds : []);
-      const publishRoles = new Set(existing && Array.isArray(existing.allowedPublishRoles) ? existing.allowedPublishRoles : ['owner', 'partner', 'coder']);
+      const selectedRoles = new Set(
+        Array.isArray(m.draftMemberRoles)
+          ? m.draftMemberRoles
+          : (existing && Array.isArray(existing.memberRoles) ? existing.memberRoles : ['owner', 'partner', 'coder'])
+      );
+      const selectedMembers = new Set(
+        Array.isArray(m.draftMemberIds)
+          ? m.draftMemberIds
+          : (existing && Array.isArray(existing.memberIds) ? existing.memberIds : [])
+      );
+      const publishRoles = new Set(
+        Array.isArray(m.draftPublishRoles)
+          ? m.draftPublishRoles
+          : (existing && Array.isArray(existing.allowedPublishRoles) ? existing.allowedPublishRoles : ['owner', 'partner', 'coder'])
+      );
 
       return `
         <div class="st-modal-backdrop" data-st-close-backdrop>
@@ -3313,8 +3398,13 @@
     }
   }
 
-  function renderAll() {
+  function renderAll(opts) {
     if (!rootContainer) return;
+    const preserveModalScroll = !!(opts && opts.preserveModalScroll);
+    const scrollModalToBottom = !!(opts && opts.scrollModalToBottom);
+    const prevModalBody = preserveModalScroll ? rootContainer.querySelector('.st-modal-body') : null;
+    const prevScrollTop = prevModalBody ? prevModalBody.scrollTop : 0;
+
     const state = getStateSafe();
     const rootHtml = `
       <div class="st-root" data-st-active-tab="${esc(ui.activeTab)}">
@@ -3326,6 +3416,13 @@
       </div>
     `;
     rootContainer.innerHTML = rootHtml;
+
+    if (preserveModalScroll || scrollModalToBottom) {
+      const nextModalBody = rootContainer.querySelector('.st-modal-body');
+      if (nextModalBody) {
+        nextModalBody.scrollTop = scrollModalToBottom ? nextModalBody.scrollHeight : prevScrollTop;
+      }
+    }
   }
 
   function renderBodyOnly() {
@@ -3923,9 +4020,29 @@
     const replyCmtBtn = target.closest('[data-st-reply-comment]');
     if (replyCmtBtn) {
       ui.labReplyToId = replyCmtBtn.getAttribute('data-st-reply-comment');
-      renderAll();
+      renderAll({ scrollModalToBottom: true });
       const ta = rootContainer && rootContainer.querySelector('[data-st-lab-comment-input]');
       if (ta) ta.focus();
+      return;
+    }
+    const editCmtBtn = target.closest('[data-st-edit-comment]');
+    if (editCmtBtn) {
+      ui.labEditingCommentId = editCmtBtn.getAttribute('data-st-edit-comment');
+      renderAll({ preserveModalScroll: true });
+      const ta = rootContainer && rootContainer.querySelector('.st-lab-cmt-edit-form textarea');
+      if (ta) ta.focus();
+      return;
+    }
+    const reactCmtBtn = target.closest('[data-st-react-comment]');
+    if (reactCmtBtn) {
+      const cmtId = reactCmtBtn.getAttribute('data-st-react-comment');
+      const labId = reactCmtBtn.getAttribute('data-st-lab-id');
+      const emoji = reactCmtBtn.getAttribute('data-st-emoji');
+      const api = getDataApi();
+      if (api && typeof api.toggleLabCommentReaction === 'function') {
+        api.toggleLabCommentReaction(labId, cmtId, emoji, getActorContext());
+        renderAll({ preserveModalScroll: true });
+      }
       return;
     }
     const delCmtBtn = target.closest('[data-st-delete-comment]');
@@ -3934,10 +4051,11 @@
       const labId = delCmtBtn.getAttribute('data-st-lab-id');
       const api = getDataApi();
       if (api && typeof api.deleteLabComment === 'function') {
-        api.deleteLabComment(labId, cmtId);
+        api.deleteLabComment(labId, cmtId, getActorContext());
         if (ui.labReplyToId === cmtId) ui.labReplyToId = null;
+        if (ui.labEditingCommentId === cmtId) ui.labEditingCommentId = null;
         notify('Комментарий удалён', 'info');
-        renderAll();
+        renderAll({ preserveModalScroll: true });
       }
       return;
     }
@@ -4068,7 +4186,11 @@
         break;
       case 'cancel-reply':
         ui.labReplyToId = null;
-        renderAll();
+        renderAll({ preserveModalScroll: true });
+        break;
+      case 'cancel-edit-comment':
+        ui.labEditingCommentId = null;
+        renderAll({ preserveModalScroll: true });
         break;
       case 'cancel-inline-mod':
         ui.labModInlineId = null;
@@ -4345,13 +4467,25 @@
       return;
     }
 
-    // Lab Space Form access toggles (re-render modal keeping entered text values)
+    // Lab Space Form access toggles (re-render modal keeping entered text values & checked access lists)
     if (target.hasAttribute('data-st-space-toggle') && ui.modal && ui.modal.type === 'lab-space-form') {
       const which = target.getAttribute('data-st-space-toggle');
+      const form = target.closest('form');
+      if (form) {
+        const fd = new FormData(form);
+        if (form.querySelector('input[name="memberRoles"]')) {
+          ui.modal.draftMemberRoles = Array.from(new Set(['owner', ...fd.getAll('memberRoles').map(String)]));
+        }
+        if (form.querySelector('input[name="memberIds"]')) {
+          ui.modal.draftMemberIds = fd.getAll('memberIds').map(String);
+        }
+        if (form.querySelector('input[name="allowedPublishRoles"]')) {
+          ui.modal.draftPublishRoles = Array.from(new Set(['owner', ...fd.getAll('allowedPublishRoles').map(String)]));
+        }
+      }
       if (which === 'isPublic') ui.modal.draftIsPublic = target.checked;
       if (which === 'allowDirect') ui.modal.draftAllowDirect = target.checked;
       // Preserve text fields before re-render
-      const form = target.closest('form');
       const snapshotVals = form ? {
         name: (form.querySelector('input[name="name"]') || {}).value || '',
         shortName: (form.querySelector('input[name="shortName"]') || {}).value || '',
@@ -4359,7 +4493,7 @@
         accentColor: (form.querySelector('input[name="accentColor"]') || {}).value || '#7b68ee'
       } : null;
       if (snapshotVals) ui.modal.draftAccent = snapshotVals.accentColor;
-      renderAll();
+      renderAll({ preserveModalScroll: true });
       if (snapshotVals && rootContainer) {
         const f2 = rootContainer.querySelector('[data-st-form="lab-space"]');
         if (f2) {
@@ -4677,6 +4811,18 @@
       return;
     }
 
+    if (kind === 'lab-comment-edit' && api && typeof api.editLabComment === 'function') {
+      const labId = String(fd.get('labId') || '');
+      const commentId = String(fd.get('commentId') || '');
+      const text = String(fd.get('text') || '').trim();
+      if (!text) return;
+      api.editLabComment(labId, commentId, text, actor);
+      ui.labEditingCommentId = null;
+      notify('Комментарий обновлён', 'success');
+      renderAll({ preserveModalScroll: true });
+      return;
+    }
+
     if (kind === 'lab-comment' && api && typeof api.addLabComment === 'function') {
       const labId = String(fd.get('labId') || '');
       const text = String(fd.get('text') || '').trim();
@@ -4691,7 +4837,7 @@
       ui.labReplyToId = null;
       ui.labCommentDraft = '';
       notify('Комментарий опубликован', 'success');
-      renderAll();
+      renderAll({ scrollModalToBottom: true });
       return;
     }
 

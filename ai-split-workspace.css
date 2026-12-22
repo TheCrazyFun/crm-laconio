@@ -143,7 +143,7 @@ html.ai-split-left .cu-role-prefix {
   display: inline-block;
 }
 
-/* Shift launcher cleanly when global rail is expanded or split-left is open */
+/* Shift launcher cleanly when global rail / spaces sidebar / split-left is open */
 #app.rail-expanded ~ .aisw-launcher {
   left: calc(var(--rail-expanded-w, 252px) + 12px);
 }
@@ -154,6 +154,33 @@ html.ai-split-left .aisw-launcher {
 
 html.ai-split-left #app.rail-expanded ~ .aisw-launcher {
   left: calc(var(--aisw-pane-w, 44vw) + var(--rail-expanded-w, 252px) + 12px);
+}
+
+@media (min-width: 1024px) {
+  #app:not(.desktop-sidebar-hidden) ~ .aisw-launcher {
+    left: calc(var(--rail-w, 58px) + var(--sidebar-w, 244px) + 12px);
+  }
+
+  #app.rail-expanded:not(.desktop-sidebar-hidden) ~ .aisw-launcher {
+    left: calc(var(--rail-expanded-w, 252px) + var(--sidebar-w, 244px) + 12px);
+  }
+
+  html.ai-split-left #app:not(.desktop-sidebar-hidden) ~ .aisw-launcher {
+    left: calc(var(--aisw-pane-w, 44vw) + var(--rail-w, 58px) + var(--sidebar-w, 244px) + 12px);
+  }
+
+  html.ai-split-left #app.rail-expanded:not(.desktop-sidebar-hidden) ~ .aisw-launcher {
+    left: calc(var(--aisw-pane-w, 44vw) + var(--rail-expanded-w, 252px) + var(--sidebar-w, 244px) + 12px);
+  }
+}
+
+.aisw-drawer-expand-btn {
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.aisw-drawer-expand-btn:hover {
+  color: var(--cu-purple-text);
 }
 
 /* Hide launcher during fullscreen workspace or auth gate */

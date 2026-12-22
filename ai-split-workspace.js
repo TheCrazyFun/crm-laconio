@@ -185,6 +185,7 @@
     agentOriginNextSibling: null,
     dockedPlaceholder: null,
     agentHosted: false,
+    drawerExpandBtn: null,
   };
 
   // --------------------------------------------------------------------------
@@ -250,6 +251,21 @@
     parent.insertBefore(dom.dockedPlaceholder, agentPane);
     dom.nativeHost.appendChild(agentPane);
     dom.agentHosted = true;
+
+    // Auto-collapse #right-panel when it is currently showing the AI tab
+    // so Split-Screen gives the main Hub canvas full width without a redundant drawer.
+    const rightPanel = document.getElementById('right-panel');
+    const chatPane = document.getElementById('right-tab-chat');
+    const closeRightBtn = document.getElementById('close-right-panel-btn');
+    if (
+      rightPanel &&
+      !rightPanel.classList.contains('collapsed') &&
+      (!chatPane || !chatPane.classList.contains('active')) &&
+      closeRightBtn
+    ) {
+      closeRightBtn.click();
+    }
+
     return true;
   }
 
@@ -585,6 +601,9 @@
     // Watch auth gate visibility so floating launcher stays hidden during login
     observeAuthGate();
 
+    // Add a compact Split/Full-Screen expand trigger to the standard #right-panel header
+    injectRightDrawerExpandBtn();
+
     // Escape key closes fullscreen workspace (when not typing inside an input/textarea)
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !state.open || state.mode !== 'fullscreen') return;
@@ -600,6 +619,27 @@
 
     applySplitWidthVar();
     render();
+  }
+
+  function injectRightDrawerExpandBtn() {
+    if (dom.drawerExpandBtn) return;
+    const closeBtn = document.getElementById('close-right-panel-btn');
+    if (!closeBtn || !closeBtn.parentNode) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'aisw-drawer-expand-btn';
+    btn.type = 'button';
+    btn.className = 'cu-icon-btn aisw-drawer-expand-btn';
+    btn.title = 'Развернуть Antigravity AI (Split-Screen / Full-Screen)';
+    btn.setAttribute('aria-label', 'Развернуть Antigravity AI');
+    btn.innerHTML = ICONS.fullscreen;
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openAntigravity(state.lastMode || 'split-right');
+    });
+    closeBtn.parentNode.insertBefore(btn, closeBtn);
+    dom.drawerExpandBtn = btn;
   }
 
   function observeAuthGate() {

@@ -4653,10 +4653,18 @@
       statusColumns: STATUS_COLUMNS,
       priorityLabels: PRIORITY_LABELS,
       openRightAiPanel: (promptText, autoRun) => {
-        state.rightPanelOpen = true;
-        state.rightTab = 'agent';
-        renderTopbar();
-        renderRightPanel();
+        const aiSplit = window.LaconioAISplit && typeof window.LaconioAISplit.getState === 'function'
+          ? window.LaconioAISplit.getState()
+          : null;
+        if (aiSplit && aiSplit.open && aiSplit.isAI) {
+          state.rightTab = 'agent';
+          renderRightPanel();
+        } else {
+          state.rightPanelOpen = true;
+          state.rightTab = 'agent';
+          renderTopbar();
+          renderRightPanel();
+        }
         if (promptText && autoRun) {
           runCustomAgentPrompt(String(promptText));
         } else {
@@ -5428,8 +5436,8 @@
         { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
         { group: 'Интерфейс', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, иерархии, CRM-карточки, схемы и студия рисования', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
-        { group: 'Интерфейс', icon: 'studio', title: t('nav.studioHub'), sub: 'Мастерская ресурсов, исходников, промптов, интеграций программ и Labs', badge: 'Студия', kind: 'special', value: 'studio-hub', keywords: 'studio студия fab assets 3d sprites textures tools prompts ai мастерская ресурсы ассеты код' },
-        { group: 'Интерфейс', icon: 'flask', title: `${t('nav.studioHub')} → Labs`, sub: 'Экспериментальные функции Beta/Alpha, фиче-флаги и идеи Laconio', badge: 'Labs', kind: 'studio-tab', value: 'labs', keywords: 'labs лабс эксперименты beta alpha feature flags фиче флаги студия studio' },
+        { group: 'Интерфейс', icon: 'studio', title: t('nav.studioHub'), sub: 'Склад ресурсов, исходники, промпты/ИИ, встроенные инструменты и Labs R&D', badge: 'Студия', kind: 'special', value: 'studio-hub', keywords: 'studio студия склад warehouse assets 3d sprites textures tools prompts ai мастерская ресурсы ассеты код' },
+        { group: 'Интерфейс', icon: 'flask', title: `${t('nav.studioHub')} → Labs`, sub: 'R&D лаборатория: тестовые серверы, плагины, мини-игры, боты и механики', badge: 'Labs', kind: 'studio-tab', value: 'labs', keywords: 'labs лабс эксперименты r&d beta alpha плагины серверы мини-игры боты механики студия studio' },
         { group: 'Интерфейс', icon: 'send', title: t('nav.dmsHub'), sub: 'Личные диалоги в стиле Telegram (1-на-1)', badge: 'Telegram', kind: 'special', value: 'dms-hub', keywords: 'dm direct telegram личные сообщения лс чат переписка' },
         { group: 'Интерфейс', icon: 'server', title: t('nav.discordHub'), sub: 'Серверы в стиле Discord: текстовые и голосовые каналы, RBAC', badge: 'Discord', kind: 'special', value: 'discord-hub', keywords: 'discord servers chat voice дискорд серверы голос каналы связь' },
         { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
@@ -5439,7 +5447,9 @@
         { group: 'Быстрые действия', icon: 'hash', title: 'Создать канал (текст / голос)', sub: 'Добавить текстовый или голосовой канал с RBAC', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат' },
         { group: 'Быстрые действия', icon: 'cog', title: 'Настройки профиля', sub: `${state.userProfile.name} · Google Antigravity, аватар, тема`, badge: 'Профиль', kind: 'action', value: 'open-profile', keywords: 'profile settings профиль аккаунт google' },
         { group: 'Быстрые действия', icon: 'sparkles', title: 'Переключить тему интерфейса', sub: 'Светлая или Тёмная', badge: getThemeMeta(state.theme).label, kind: 'action', value: 'toggle-theme', keywords: 'theme dark light тема светлая тёмная' },
-        { group: 'Быстрые действия', icon: 'bot', title: state.rightPanelOpen ? 'Скрыть панель ИИ-агента' : 'Открыть панель ИИ-агента', sub: 'Боковая панель Antigravity и быстрого чата', badge: 'Панель', kind: 'action', value: 'toggle-right-panel', keywords: 'panel drawer agent панель ии агент' }
+        { group: 'Быстрые действия', icon: 'bot', title: state.rightPanelOpen ? 'Скрыть панель ИИ-агента' : 'Открыть панель ИИ-агента', sub: 'Боковая панель Antigravity и быстрого чата', badge: 'Панель', kind: 'action', value: 'toggle-right-panel', keywords: 'panel drawer agent панель ии агент' },
+        { group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — Разделить экран (Split-Screen)', sub: 'Открыть Antigravity AI рядом с Laconio Hub', badge: 'AI Split', kind: 'action', value: 'open-ai-split-right', keywords: 'antigravity ai split screen разделить экран ии' },
+        { group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — На весь экран (Full-Screen)', sub: 'Полноэкранное рабочее пространство Antigravity AI внутри Hub', badge: 'AI Full', kind: 'action', value: 'open-ai-split-fullscreen', keywords: 'antigravity ai fullscreen полный экран ии' }
       ];
 
       if (devLoc) {
@@ -5811,6 +5821,14 @@
       } else if (item.value === 'toggle-right-panel') {
         state.rightPanelOpen = !state.rightPanelOpen;
         renderTopbar();
+      } else if (item.value === 'open-ai-split-right') {
+        if (window.LaconioAISplit && typeof window.LaconioAISplit.openAntigravity === 'function') {
+          window.LaconioAISplit.openAntigravity('split-right');
+        }
+      } else if (item.value === 'open-ai-split-fullscreen') {
+        if (window.LaconioAISplit && typeof window.LaconioAISplit.openAntigravity === 'function') {
+          window.LaconioAISplit.openAntigravity('fullscreen');
+        }
       }
       return;
     }
@@ -6527,7 +6545,7 @@
             <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(meta.title)}</strong>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-            <button type="button" class="btn btn-xs btn-ghost" id="studio-hub-labs-btn" title="${esc(L('Открыть вкладку Labs и экспериментальные фиче-флаги', 'Відкрити вкладку Labs та експериментальні фіче-прапорці', 'Open Labs & experimental feature flags'))}">
+            <button type="button" class="btn btn-xs btn-ghost" id="studio-hub-labs-btn" title="${esc(L('Открыть вкладку Labs — R&D лаборатория фич, серверов, плагинов и ботов', 'Відкрити вкладку Labs — R&D лабораторія фіч, серверів, плагінів та ботів', 'Open Labs — R&D feature, server, plugin & bot lab'))}">
               ${iconSvg('flask', 12)} <span>${esc(t('studio.labs'))}</span>
             </button>
             <button type="button" class="btn btn-xs btn-ghost" id="studio-hub-export-btn" title="${esc(L('Настройки экспорта Студии', 'Налаштування експорту Студії', 'Studio Export Settings'))}">
@@ -17353,6 +17371,9 @@
     state.searchOpen = false;
     state.mobileNavOpen = false;
     state.mobileSearchOpen = false;
+    if (window.LaconioAISplit && typeof window.LaconioAISplit.close === 'function') {
+      try { window.LaconioAISplit.close(); } catch (_) {}
+    }
   }
 
   function applyStudioLabsFlagsSafe() {

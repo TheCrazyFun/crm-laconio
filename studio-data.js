@@ -108,7 +108,7 @@
       shortLabel: 'Моды',
       icon: 'blocks',
       color: '#06b6d4',
-      description: 'Клиентские/серверные моды Fabric/NeoForge, прототипы и патч-наработки'
+      description: 'Клиентские/серверные моды Fabric/NeoForge, сторонние Minecraft-моды и наработки (WIP)'
     },
     {
       id: 'file',
@@ -445,6 +445,37 @@
     'quick-dock': true,
     'batch-export': true,
     'neon-accent': true
+  };
+
+  var LEGACY_HUB_FLAG_TITLES = {
+    'компактная плотная сетка (4 кол.)': true,
+    'живой просмотрщик кода и json': true,
+    'генератор конфигов сервера yaml/json': true,
+    'закреплённый док программ': true,
+    'пакетный экспорт ассетов': true,
+    'неоновые акценты steam labs': true
+  };
+
+  var STOREFRONT_BADGES = {
+    'выбор редакции': true,
+    'новинка': true,
+    'новинки': true,
+    'подборка': true,
+    'хит': true,
+    'топ': true,
+    'рекомендуем': true,
+    'популярное': true,
+    'бесплатно': true,
+    'бестселлер': true
+  };
+
+  var LEGACY_TIER_TO_STAGE = {
+    experimental: 'concept',
+    concept: 'concept',
+    alpha: 'in_dev',
+    beta: 'beta_test',
+    rc: 'ready_test',
+    stable: 'released'
   };
 
   /* ------------------------------------------------------------------------
@@ -1304,7 +1335,7 @@
           '        { "name": "Онлайн", "value": "148 / 200", "inline": true },\n' +
           '        { "name": "TPS", "value": "19.94", "inline": true }\n' +
           '      ],\n' +
-          '      "footer": { "text": "Laconio Hub Studio · v0.28.0" }\n' +
+          '      "footer": { "text": "Laconio Hub Studio" }\n' +
           '    }\n' +
           '  ]\n' +
           '}',
@@ -1572,6 +1603,44 @@
         updatedAt: '2026-12-20',
         featured: false,
         badge: 'Fabric'
+      },
+      {
+        id: 'ast-thirdparty-perf-mods',
+        title: 'Подборка сторонних модов Fabric (Sodium / Lithium / Spark)',
+        type: 'mod',
+        channel: 'minecraft',
+        author: 'Иван Морозов · Core',
+        version: '1.21.4-r2',
+        tags: ['Fabric', 'Сторонние моды', 'Оптимизация', 'Spark', 'Modrinth'],
+        format: '.mrpack / .jar',
+        style: 'Технический',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'mod',
+          c1: '#06b6d4',
+          c2: '#10b981',
+          bg1: '#0a1824',
+          bg2: '#112a30',
+          tag: 'MODS · 3RD-PARTY',
+          sub: 'Sodium · Lithium · Spark'
+        }),
+        description:
+          'Проверенный список сторонних Minecraft-модов и профилировщиков с Modrinth, совместимых со сборкой Paxmain 1.21.4: Sodium, Lithium, FerriteCore и Spark.',
+        codeSnippet:
+          '# Проверенные сторонние моды (Minecraft 1.21.4 / Fabric)\n' +
+          'sodium: 0.6.5+mc1.21.4        # рендер FPS\n' +
+          'lithium: 0.14.7+mc1.21.4      # сервер/клиент физика и тики\n' +
+          'ferritecore: 7.1.1-fabric     # оптимизация RAM\n' +
+          'spark: 1.10.119-fabric        # профайлер MSPT/TPS',
+        externalUrl: 'https://modrinth.com/mods',
+        saved: false,
+        onDisk: true,
+        collection: 'Paxmain Релиз',
+        updatedAt: '2026-12-20',
+        featured: false,
+        badge: 'Modrinth'
       },
       {
         id: 'ast-brand-logo-png',
@@ -2620,10 +2689,29 @@
     return LAB_TYPES[LAB_TYPES.length - 1];
   }
 
-  function mapLegacyAssetType(type, format) {
+  function defaultFormatForAssetType(type) {
+    switch (type) {
+      case 'texture': return '.png';
+      case 'model': return '.bbmodel';
+      case 'sprite': return '.png / .svg';
+      case 'code': return '.js';
+      case 'plugin': return '.jar';
+      case 'resourcepack': return '.zip';
+      case 'mod': return '.jar';
+      case 'file': return '.png / .zip';
+      case 'prompt': return '.md';
+      case 'web': return '.html / .js';
+      case 'link': return 'URL';
+      case 'audio': return '.ogg';
+      case 'config': return '.yml';
+      default: return '.json';
+    }
+  }
+
+  function mapLegacyAssetType(type, format, isLegacyMigration) {
     var raw = String(type || '').trim();
     if (LEGACY_ASSET_TYPE_MAP[raw]) return LEGACY_ASSET_TYPE_MAP[raw];
-    if (raw === 'code') {
+    if (raw === 'code' && isLegacyMigration) {
       var fmt = String(format || '').toLowerCase();
       if (fmt.indexOf('.yml') >= 0 || fmt.indexOf('.yaml') >= 0 || fmt.indexOf('.json') >= 0) {
         return 'config';
@@ -2634,9 +2722,14 @@
     return 'file';
   }
 
-  function normalizeAsset(a) {
+  function isStorefrontBadge(badge) {
+    var key = String(badge || '').toLowerCase().trim();
+    return Boolean(key && STOREFRONT_BADGES[key]);
+  }
+
+  function normalizeAsset(a, isLegacyMigration) {
     var src = a && typeof a === 'object' ? a : {};
-    var type = mapLegacyAssetType(src.type, src.format);
+    var type = mapLegacyAssetType(src.type, src.format, Boolean(isLegacyMigration));
     var channel = src.channel || 'minecraft';
     var tags = normalizeStringList(src.tags);
     var status = isValidInList(ASSET_STATUSES, src.status) ? src.status : 'ready';
@@ -2644,6 +2737,7 @@
     var onDisk = Boolean(src.onDisk);
     var hasSource = src.hasSource === undefined ? Boolean(onDisk || codeSnippet.trim()) : Boolean(src.hasSource);
     var pinned = src.pinned === undefined ? Boolean(src.featured) : Boolean(src.pinned);
+    var formatStr = String(src.format || defaultFormatForAssetType(type)).trim();
 
     var previewUrl = typeof src.previewUrl === 'string' ? src.previewUrl.trim() : '';
     if (!previewUrl) {
@@ -2652,13 +2746,13 @@
         c1: defaultColorForAssetType(type),
         c2: '#38bdf8',
         tag: String(type).toUpperCase() + ' · ' + String(channel).toUpperCase(),
-        sub: src.format || 'RESOURCE'
+        sub: formatStr || 'RESOURCE'
       });
     }
 
     var badge = typeof src.badge === 'string' ? src.badge.trim() : '';
-    if (badge === 'Выбор редакции' || badge === 'Новинка') {
-      badge = String(src.format || type).split('/')[0].trim();
+    if (isStorefrontBadge(badge)) {
+      badge = String(formatStr || type).split('/')[0].trim();
     }
 
     return {
@@ -2669,7 +2763,7 @@
       author: String(src.author || 'Команда Laconio').trim(),
       version: String(src.version || '1.0.0').trim(),
       tags: tags,
-      format: String(src.format || '.json').trim(),
+      format: formatStr,
       style: String(src.style || 'Технический').trim(),
       status: status,
       hasSource: hasSource,
@@ -2767,7 +2861,7 @@
     var src = sp && typeof sp === 'object' ? sp : {};
     var id = String(src.id || slugifyId(src.name, 'space')).trim();
     var isDefault = id === 'general' || Boolean(src.isDefault);
-    var memberRoles = normalizeStringList(src.memberRoles);
+    var memberRoles = normalizeStringList(src.memberRoles).map(function (r) { return r.toLowerCase(); });
     if (!memberRoles.length) {
       memberRoles = isDefault ? ['*'] : ['owner', 'admin', 'partner', 'lead_dev'];
     }
@@ -2776,13 +2870,13 @@
       : src.allowMemberDirectPublish === undefined
         ? !Boolean(src.requireModeration)
         : Boolean(src.allowMemberDirectPublish);
-    var allowedPublishRoles = normalizeStringList(src.allowedPublishRoles);
-    if (!allowedPublishRoles.length) {
-      allowedPublishRoles = allowDirect
-        ? memberRoles.slice()
-        : LAB_ADMIN_ROLES.slice();
+    var allowedPublishRoles = normalizeStringList(src.allowedPublishRoles).map(function (r) { return r.toLowerCase(); });
+    if (isDefault || !allowDirect) {
+      allowedPublishRoles = LAB_ADMIN_ROLES.slice();
+    } else if (!allowedPublishRoles.length) {
+      allowedPublishRoles = memberRoles.slice();
     }
-    var moderatorRoles = normalizeStringList(src.moderatorRoles);
+    var moderatorRoles = normalizeStringList(src.moderatorRoles).map(function (r) { return r.toLowerCase(); });
     if (!moderatorRoles.length) {
       moderatorRoles = LAB_ADMIN_ROLES.slice();
     }
@@ -2819,6 +2913,42 @@
     };
   }
 
+  function normalizeLabAttachment(att) {
+    if (!att || typeof att !== 'object') return null;
+    var name = String(att.name || att.filename || att.label || '').trim();
+    var url = String(att.url || att.dataUrl || '').trim();
+    if (!name && !url) return null;
+    return {
+      id: String(att.id || makeId('att')).trim(),
+      name: name || 'Файл',
+      url: url,
+      size: typeof att.size === 'number' && Number.isFinite(att.size) ? att.size : (String(att.size || '').trim() || 0),
+      mime: String(att.mime || att.type || '').trim(),
+      kind: String(att.kind || 'file').trim()
+    };
+  }
+
+  function normalizeCommentReactions(rawReactions) {
+    if (!rawReactions || typeof rawReactions !== 'object' || Array.isArray(rawReactions)) {
+      return {};
+    }
+    var out = {};
+    var keys = Object.keys(rawReactions);
+    for (var i = 0; i < keys.length; i++) {
+      var emoji = String(keys[i] || '').trim();
+      if (!emoji) continue;
+      var users = normalizeStringList(rawReactions[keys[i]]);
+      if (users.length) {
+        var dedup = [];
+        for (var j = 0; j < users.length; j++) {
+          if (dedup.indexOf(users[j]) < 0) dedup.push(users[j]);
+        }
+        out[emoji] = dedup;
+      }
+    }
+    return out;
+  }
+
   function normalizeLabComment(c) {
     var src = c && typeof c === 'object' ? c : {};
     var text = String(src.text || '').trim();
@@ -2827,10 +2957,14 @@
       id: src.id || makeId('cmt'),
       authorId: String(src.authorId || 'u-unknown').trim(),
       authorName: String(src.authorName || 'Участник').trim(),
-      authorRole: String(src.authorRole || 'member').trim(),
+      authorRole: String(src.authorRole || 'member').toLowerCase().trim(),
       text: text,
-      createdAt: src.createdAt || nowIso()
+      createdAt: src.createdAt || nowIso(),
+      reactions: normalizeCommentReactions(src.reactions)
     };
+    if (src.editedAt) {
+      out.editedAt = String(src.editedAt).trim();
+    }
     if (src.replyToId) {
       out.replyToId = String(src.replyToId).trim();
     }
@@ -2839,12 +2973,15 @@
 
   function isLegacyHubFlagItem(item) {
     if (!item || typeof item !== 'object') return false;
-    if (item.flagKey && LEGACY_HUB_FLAG_KEYS[item.flagKey]) return true;
+    var fk = String(item.flagKey || '').toLowerCase().trim();
+    if (fk && LEGACY_HUB_FLAG_KEYS[fk]) return true;
+    var id = String(item.id || '').toLowerCase().trim();
+    if (id && (LEGACY_HUB_FLAG_KEYS[id] || LEGACY_HUB_FLAG_KEYS[id.replace(/^lab-/, '')])) return true;
+    var titleKey = String(item.title || '').toLowerCase().trim();
+    if (titleKey && LEGACY_HUB_FLAG_TITLES[titleKey]) return true;
     if (
-      typeof item.id === 'string' &&
-      /^lab-00[1-6]$/.test(item.id) &&
-      !item.spaceId &&
-      !item.stage
+      /^lab-00[1-6]$/.test(id) &&
+      (!item.spaceId || !item.stage || !isValidInList(LAB_TYPES, item.type))
     ) {
       return true;
     }
@@ -2855,7 +2992,9 @@
     var src = item && typeof item === 'object' ? item : {};
     var type = isValidInList(LAB_TYPES, src.type) ? src.type : 'other';
     var typeMeta = defaultMetaForLabType(type);
-    var stage = isValidInList(LAB_STAGES, src.stage) ? src.stage : 'concept';
+    var stage = isValidInList(LAB_STAGES, src.stage)
+      ? src.stage
+      : (src.tier && LEGACY_TIER_TO_STAGE[String(src.tier).toLowerCase().trim()]) || 'concept';
     var moderationStatus = isValidInList(LAB_MODERATION_STATUSES, src.moderationStatus)
       ? src.moderationStatus
       : 'approved';
@@ -2864,9 +3003,13 @@
     var links = Array.isArray(src.links)
       ? src.links.map(normalizeLabLink).filter(Boolean)
       : [];
+    var attachments = Array.isArray(src.attachments)
+      ? src.attachments.map(normalizeLabAttachment).filter(Boolean)
+      : [];
     var comments = Array.isArray(src.comments)
       ? src.comments.map(normalizeLabComment).filter(Boolean)
       : [];
+    var coverGradient = typeof src.coverGradient === 'string' ? src.coverGradient.trim() : '';
     var coverUrl = typeof src.coverUrl === 'string' ? src.coverUrl.trim() : '';
     if (!coverUrl) {
       coverUrl = makePreviewSvg({
@@ -2879,12 +3022,21 @@
     }
 
     var summary = String(src.summary || '').trim();
-    var description = String(src.description || src.details || '').trim();
+    var rawDesc = String(src.description || '').trim();
+    var rawDetails = String(src.details || '').trim();
+    var description = rawDesc;
+    if (!summary && rawDesc && rawDetails && rawDesc !== rawDetails) {
+      // Preserve both v0.27.0 custom lab description (short) and details (long) without data loss
+      summary = rawDesc;
+      description = rawDetails;
+    } else if (!description && rawDetails) {
+      description = rawDetails;
+    }
     if (!summary && description) {
       summary = description.length > 140 ? description.slice(0, 137) + '...' : description;
     }
 
-    return {
+    var out = {
       id: src.id || makeId('lab'),
       spaceId: String(src.spaceId || 'general').trim() || 'general',
       title: String(src.title || 'Новый эксперимент').trim(),
@@ -2897,17 +3049,22 @@
       howToLaunch: String(src.howToLaunch || '').trim(),
       testServer: String(src.testServer || '').trim(),
       links: links,
+      attachments: attachments,
       coverUrl: coverUrl,
+      coverGradient: coverGradient,
       icon: icon,
       accentColor: accentColor,
       authorId: String(src.authorId || 'u-alexey').trim(),
       authorName: String(src.authorName || 'Команда Laconio').trim(),
-      authorRole: String(src.authorRole || 'owner').trim(),
+      authorRole: String(src.authorRole || 'owner').toLowerCase().trim(),
       createdAt: src.createdAt || nowIso(),
       updatedAt: src.updatedAt || nowIso(),
       tags: normalizeStringList(src.tags),
       comments: comments
     };
+    if (src.moderatedBy) out.moderatedBy = String(src.moderatedBy).trim();
+    if (src.moderatedAt) out.moderatedAt = String(src.moderatedAt).trim();
+    return out;
   }
 
   function mergeSeedToolsOnMigration(rawTools, defaultTools) {
@@ -2932,6 +3089,7 @@
           })
         : t;
       var normalized = normalizeTool(merged);
+      if (seen[normalized.id]) continue;
       seen[normalized.id] = true;
       result.push(normalized);
     }
@@ -2948,16 +3106,55 @@
     var seen = {};
     var result = [];
     for (var i = 0; i < list.length; i++) {
-      var normalized = normalizeAsset(list[i]);
+      if (!list[i] || typeof list[i] !== 'object') continue;
+      var normalized = normalizeAsset(list[i], true);
+      if (seen[normalized.id]) continue;
       seen[normalized.id] = true;
       result.push(normalized);
     }
     for (var j = 0; j < defaultAssets.length; j++) {
       if (!seen[defaultAssets[j].id]) {
-        result.push(normalizeAsset(defaultAssets[j]));
+        result.push(normalizeAsset(defaultAssets[j], false));
       }
     }
     return result;
+  }
+
+  function mergeLabItemsDedup(primaryList, extraList) {
+    var seen = {};
+    var out = [];
+    var lists = [primaryList || [], extraList || []];
+    for (var li = 0; li < lists.length; li++) {
+      var arr = lists[li];
+      for (var i = 0; i < arr.length; i++) {
+        var item = normalizeLabItem(arr[i]);
+        if (seen[item.id]) continue;
+        seen[item.id] = true;
+        out.push(item);
+      }
+    }
+    return out;
+  }
+
+  function needsStateMigrationOrRepair(raw) {
+    if (!raw || typeof raw !== 'object') return true;
+    if (!raw.version || Number(raw.version) < SCHEMA_VERSION) return true;
+    if (!Array.isArray(raw.labSpaces) || !raw.labSpaces.length) return true;
+    if (!raw.labSpaces.some(function (s) { return s && s.id === 'general'; })) return true;
+    if (Array.isArray(raw.labs) && raw.labs.some(isLegacyHubFlagItem)) return true;
+    if (Array.isArray(raw.assets)) {
+      for (var i = 0; i < raw.assets.length; i++) {
+        var a = raw.assets[i];
+        if (!a || typeof a !== 'object') return true;
+        if (LEGACY_ASSET_TYPE_MAP[a.type] || isStorefrontBadge(a.badge)) return true;
+      }
+    }
+    if (Array.isArray(raw.tools)) {
+      for (var j = 0; j < raw.tools.length; j++) {
+        if (raw.tools[j] && !raw.tools[j].embedMode) return true;
+      }
+    }
+    return false;
   }
 
   function normalizeState(raw) {
@@ -2965,35 +3162,67 @@
     if (!raw || typeof raw !== 'object') return defaults;
 
     var isLegacyV1 = !raw.version || Number(raw.version) < SCHEMA_VERSION;
+    var hasLegacyAssets = Array.isArray(raw.assets) && raw.assets.some(function (a) {
+      return a && (LEGACY_ASSET_TYPE_MAP[a.type] || isStorefrontBadge(a.badge));
+    });
+    var hasLegacyTools = Array.isArray(raw.tools) && raw.tools.some(function (t) {
+      return t && !t.embedMode;
+    });
 
-    var assets = isLegacyV1
+    var assets = (isLegacyV1 || hasLegacyAssets)
       ? mergeSeedAssetsOnMigration(raw.assets, defaults.assets)
-      : normalizeArray(raw.assets, defaults.assets).map(normalizeAsset);
+      : normalizeArray(raw.assets, defaults.assets).map(function (a) { return normalizeAsset(a, false); });
 
-    var tools = isLegacyV1
+    var tools = (isLegacyV1 || hasLegacyTools)
       ? mergeSeedToolsOnMigration(raw.tools, defaults.tools)
       : normalizeArray(raw.tools, defaults.tools).map(normalizeTool);
 
-    var rawSpaces = Array.isArray(raw.labSpaces) && raw.labSpaces.length
+    var incomingSpaces = Array.isArray(raw.labSpaces) && raw.labSpaces.length
       ? raw.labSpaces.map(normalizeLabSpace)
       : defaults.labSpaces.map(normalizeLabSpace);
 
-    // Ensure default "general" space always exists at index 0
-    var hasGeneral = rawSpaces.some(function (s) { return s.id === 'general'; });
-    if (!hasGeneral) {
+    // Deduplicate spaces by id and ensure default "general" space always exists at index 0
+    var seenSpaces = {};
+    var rawSpaces = [];
+    for (var si = 0; si < incomingSpaces.length; si++) {
+      var sp = incomingSpaces[si];
+      if (seenSpaces[sp.id]) continue;
+      seenSpaces[sp.id] = true;
+      rawSpaces.push(sp);
+    }
+    var generalIdx = -1;
+    for (var gi = 0; gi < rawSpaces.length; gi++) {
+      if (rawSpaces[gi].id === 'general') {
+        generalIdx = gi;
+        break;
+      }
+    }
+    if (generalIdx < 0) {
       rawSpaces.unshift(normalizeLabSpace(LAB_SPACES[0]));
+      seenSpaces.general = true;
+    } else if (generalIdx > 0) {
+      var gen = rawSpaces.splice(generalIdx, 1)[0];
+      rawSpaces.unshift(gen);
     }
 
     var rawLabs = Array.isArray(raw.labs) ? raw.labs : [];
-    var nonLegacyLabs = rawLabs.filter(function (l) { return !isLegacyHubFlagItem(l); });
+    var hadLegacyHubFlags = rawLabs.some(isLegacyHubFlagItem);
+    var nonLegacyLabs = rawLabs.filter(function (l) { return l && typeof l === 'object' && !isLegacyHubFlagItem(l); });
     var labs;
-    if (isLegacyV1 || (rawLabs.length > 0 && nonLegacyLabs.length === 0)) {
-      var migratedCustom = nonLegacyLabs.map(normalizeLabItem);
-      labs = defaults.labs.map(normalizeLabItem).concat(migratedCustom);
+    if (isLegacyV1 || hadLegacyHubFlags) {
+      // Cleanly replace legacy Hub-UI flag seeds with R&D Labs defaults while preserving any custom user-created entries
+      labs = mergeLabItemsDedup(defaults.labs, nonLegacyLabs);
     } else if (!Array.isArray(raw.labs)) {
       labs = defaults.labs.map(normalizeLabItem);
     } else {
-      labs = nonLegacyLabs.map(normalizeLabItem);
+      labs = mergeLabItemsDedup(nonLegacyLabs, []);
+    }
+
+    // Re-home any lab items referencing a non-existent space into 'general'
+    for (var li = 0; li < labs.length; li++) {
+      if (!seenSpaces[labs[li].spaceId]) {
+        labs[li].spaceId = 'general';
+      }
     }
 
     return {
@@ -3037,14 +3266,16 @@
         return seed;
       }
       var parsed = JSON.parse(raw);
-      var needsWrite = !parsed || Number(parsed.version) < SCHEMA_VERSION;
+      var needsWrite = needsStateMigrationOrRepair(parsed);
       var normalized = normalizeState(parsed);
       if (needsWrite) {
         writeToStorage(normalized);
       }
       return normalized;
     } catch (_) {
-      return createDefaultState();
+      var fallback = createDefaultState();
+      writeToStorage(fallback);
+      return fallback;
     }
   }
 
@@ -3081,28 +3312,48 @@
   }
 
   /* ------------------------------------------------------------------------
-     Role & Space Permission Helpers
+     Role & Space Permission Helpers (aligned with Laconio Hub data.js & auth-core.js)
      ------------------------------------------------------------------------ */
+  function hasAnyRole(userRoles, allowedRoles) {
+    if (!Array.isArray(allowedRoles) || !allowedRoles.length) return false;
+    if (allowedRoles.indexOf('*') >= 0) return true;
+    var uRoles = Array.isArray(userRoles) ? userRoles : [];
+    for (var i = 0; i < uRoles.length; i++) {
+      if (allowedRoles.indexOf(uRoles[i]) >= 0) return true;
+    }
+    return false;
+  }
+
   function normalizeUserContext(userOrRole) {
     if (!userOrRole) {
-      return { id: '', name: 'Участник', role: 'guest', isOwner: false, perms: {} };
+      return { id: '', name: 'Участник', role: 'guest', roles: ['guest'], isOwner: false, perms: {} };
     }
     if (typeof userOrRole === 'string') {
-      var r = userOrRole.toLowerCase().trim();
+      var r = userOrRole.toLowerCase().trim() || 'guest';
       return {
         id: '',
         name: r,
         role: r,
+        roles: [r],
         isOwner: r === 'owner',
         perms: {}
       };
     }
-    var role = String(userOrRole.roleId || userOrRole.role || 'member').toLowerCase().trim();
+    var primaryRole = String(userOrRole.roleId || userOrRole.role || 'member').toLowerCase().trim() || 'member';
+    var rolesSet = [primaryRole];
+    var extras = [];
+    if (Array.isArray(userOrRole.extraRoleIds)) extras = extras.concat(userOrRole.extraRoleIds);
+    if (Array.isArray(userOrRole.roles)) extras = extras.concat(userOrRole.roles);
+    for (var i = 0; i < extras.length; i++) {
+      var er = String(extras[i] || '').toLowerCase().trim();
+      if (er && rolesSet.indexOf(er) < 0) rolesSet.push(er);
+    }
     return {
-      id: String(userOrRole.id || userOrRole.userId || '').trim(),
+      id: String(userOrRole.id || userOrRole.userId || userOrRole.accountId || '').trim(),
       name: String(userOrRole.name || userOrRole.displayName || userOrRole.username || 'Участник').trim(),
-      role: role,
-      isOwner: Boolean(userOrRole.isOwner || role === 'owner'),
+      role: primaryRole,
+      roles: rolesSet,
+      isOwner: Boolean(userOrRole.isOwner || rolesSet.indexOf('owner') >= 0),
       perms: userOrRole.perms && typeof userOrRole.perms === 'object' ? userOrRole.perms : {}
     };
   }
@@ -3121,7 +3372,7 @@
     var u = normalizeUserContext(userOrRole);
     if (u.isOwner) return true;
     if (u.perms && (u.perms.admin || (u.perms.manageServer && u.perms.manageWorkspace))) return true;
-    return LAB_ADMIN_ROLES.indexOf(u.role) >= 0;
+    return hasAnyRole(u.roles, LAB_ADMIN_ROLES);
   }
 
   function canCreateLabSpace(userOrRole) {
@@ -3135,8 +3386,7 @@
     var u = normalizeUserContext(userOrRole);
     if (isLabsAdmin(u)) return true;
     if (sp.ownerId && u.id && sp.ownerId === u.id) return true;
-    var roles = Array.isArray(sp.memberRoles) ? sp.memberRoles : [];
-    if (roles.indexOf('*') >= 0 || roles.indexOf(u.role) >= 0) return true;
+    if (hasAnyRole(u.roles, sp.memberRoles)) return true;
     var ids = Array.isArray(sp.memberIds) ? sp.memberIds : [];
     if (u.id && ids.indexOf(u.id) >= 0) return true;
     return false;
@@ -3149,7 +3399,7 @@
     if (isLabsAdmin(u)) return true;
     if (sp.ownerId && u.id && sp.ownerId === u.id) return true;
     var modRoles = Array.isArray(sp.moderatorRoles) ? sp.moderatorRoles : LAB_ADMIN_ROLES;
-    return modRoles.indexOf(u.role) >= 0;
+    return hasAnyRole(u.roles, modRoles);
   }
 
   function canPublishInLabSpace(spaceOrId, userOrRole) {
@@ -3162,8 +3412,7 @@
       return false;
     }
     if (!canAccessLabSpace(sp, u)) return false;
-    var pubRoles = Array.isArray(sp.allowedPublishRoles) ? sp.allowedPublishRoles : [];
-    if (pubRoles.indexOf('*') >= 0 || pubRoles.indexOf(u.role) >= 0) return true;
+    if (hasAnyRole(u.roles, sp.allowedPublishRoles)) return true;
     var ids = Array.isArray(sp.memberIds) ? sp.memberIds : [];
     if (u.id && ids.indexOf(u.id) >= 0) return true;
     return false;
@@ -3175,6 +3424,19 @@
     if (canModerateLabSpace(item.spaceId || 'general', u)) return true;
     if (u.id && item.authorId && item.authorId === u.id) return true;
     return false;
+  }
+
+  function canEditLabComment(labOrId, comment, userOrRole) {
+    if (!comment || typeof comment !== 'object') return false;
+    var u = normalizeUserContext(userOrRole);
+    if (u.id && comment.authorId && comment.authorId === u.id) return true;
+    var item = typeof labOrId === 'object' ? labOrId : getLabItem(labOrId);
+    if (item && canModerateLabSpace(item.spaceId || 'general', u)) return true;
+    return false;
+  }
+
+  function canDeleteLabComment(labOrId, comment, userOrRole) {
+    return canEditLabComment(labOrId, comment, userOrRole);
   }
 
   function getAccessibleLabSpaces(userOrRole) {
@@ -3220,6 +3482,72 @@
   }
 
   /* --- Warehouse Assets --- */
+  function sortAssets(list, sortBy) {
+    var arr = Array.isArray(list) ? list.slice() : [];
+    var mode = String(sortBy || 'newest').toLowerCase().trim();
+    var typeOrder = {};
+    for (var i = 0; i < ASSET_TYPES.length; i++) {
+      typeOrder[ASSET_TYPES[i].id] = i;
+    }
+    arr.sort(function (a, b) {
+      if (mode === 'title') {
+        return String(a.title || '').localeCompare(String(b.title || ''), 'ru');
+      }
+      if (mode === 'type') {
+        var ta = typeOrder[a.type] === undefined ? 99 : typeOrder[a.type];
+        var tb = typeOrder[b.type] === undefined ? 99 : typeOrder[b.type];
+        if (ta !== tb) return ta - tb;
+        return String(a.title || '').localeCompare(String(b.title || ''), 'ru');
+      }
+      if (mode === 'pinned') {
+        var pa = a.pinned ? 1 : 0;
+        var pb = b.pinned ? 1 : 0;
+        if (pa !== pb) return pb - pa;
+      }
+      // Default / tie-breaker: newest updatedAt descending, then title ascending
+      var da = String(a.updatedAt || '');
+      var db = String(b.updatedAt || '');
+      if (da !== db) return db.localeCompare(da);
+      return String(a.title || '').localeCompare(String(b.title || ''), 'ru');
+    });
+    return arr;
+  }
+
+  function getAssets(filters) {
+    var st = ensureState();
+    var f = filters && typeof filters === 'object' ? filters : {};
+    var q = f.search ? String(f.search).toLowerCase().trim() : '';
+    var scope = String(f.scope || 'all').toLowerCase().trim();
+    var filtered = st.assets.filter(function (a) {
+      if (scope === 'ready' && a.status !== 'ready') return false;
+      if (scope === 'with_source' && !a.hasSource && !a.onDisk && !String(a.codeSnippet || '').trim()) return false;
+      if (scope === 'pinned' && !a.pinned) return false;
+      if (scope === 'saved' && !a.saved) return false;
+      if (scope === 'disk' && !a.onDisk) return false;
+      if (f.type && f.type !== 'all' && a.type !== f.type) return false;
+      if (f.channel && f.channel !== 'all' && a.channel !== f.channel) return false;
+      if (f.status && f.status !== 'all' && a.status !== f.status) return false;
+      if (f.collection && f.collection !== 'all' && a.collection !== f.collection) return false;
+      if (f.style && f.style !== 'all' && a.style !== f.style) return false;
+      if (f.format && f.format !== 'all' && String(a.format || '').toLowerCase().indexOf(String(f.format).toLowerCase()) < 0) return false;
+      if (q) {
+        var hay = (
+          a.title + ' ' +
+          a.description + ' ' +
+          a.author + ' ' +
+          a.format + ' ' +
+          a.collection + ' ' +
+          a.type + ' ' +
+          a.channel + ' ' +
+          (a.tags || []).join(' ')
+        ).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    return clone(sortAssets(filtered, f.sort || 'newest'));
+  }
+
   function upsertAsset(asset) {
     var st = ensureState();
     var incoming = asset && typeof asset === 'object' ? asset : {};
@@ -3234,10 +3562,10 @@
     }
     var merged;
     if (idx >= 0) {
-      merged = normalizeAsset(Object.assign({}, st.assets[idx], incoming, { updatedAt: todayIso() }));
+      merged = normalizeAsset(Object.assign({}, st.assets[idx], incoming, { updatedAt: todayIso() }), false);
       st.assets[idx] = merged;
     } else {
-      merged = normalizeAsset(Object.assign({}, incoming, { updatedAt: incoming.updatedAt || todayIso() }));
+      merged = normalizeAsset(Object.assign({}, incoming, { updatedAt: incoming.updatedAt || todayIso() }), false);
       st.assets.unshift(merged);
     }
     writeToStorage(st);
@@ -3363,7 +3691,7 @@
     return sp ? clone(sp) : null;
   }
 
-  function upsertLabSpace(space) {
+  function upsertLabSpace(space, actor) {
     var st = ensureState();
     var incoming = space && typeof space === 'object' ? space : {};
     var idx = -1;
@@ -3375,9 +3703,21 @@
         }
       }
     }
+    var actorCtx = actor ? normalizeUserContext(actor) : null;
     var merged;
     if (idx >= 0) {
-      merged = normalizeLabSpace(Object.assign({}, st.labSpaces[idx], incoming));
+      var prev = st.labSpaces[idx];
+      var patch = Object.assign({}, prev, incoming);
+      // Preserve existing space owner unless explicitly changed
+      if (!incoming.ownerId) {
+        patch.ownerId = prev.ownerId;
+        patch.ownerName = prev.ownerName;
+      }
+      // If toggling direct publish ON without explicitly specifying allowedPublishRoles, sync with memberRoles
+      if (incoming.allowMemberDirectPublish === true && incoming.allowedPublishRoles === undefined) {
+        patch.allowedPublishRoles = normalizeStringList(patch.memberRoles);
+      }
+      merged = normalizeLabSpace(patch);
       st.labSpaces[idx] = merged;
     } else {
       var candidateId = incoming.id ? String(incoming.id).trim() : slugifyId(incoming.name, 'space');
@@ -3387,7 +3727,14 @@
         candidateId = baseId + '-' + suffix;
         suffix += 1;
       }
-      merged = normalizeLabSpace(Object.assign({}, incoming, { id: candidateId, createdAt: incoming.createdAt || todayIso() }));
+      merged = normalizeLabSpace(
+        Object.assign({}, incoming, {
+          id: candidateId,
+          ownerId: incoming.ownerId || (actorCtx && actorCtx.id) || 'u-alexey',
+          ownerName: incoming.ownerName || (actorCtx && actorCtx.name) || 'Команда Laconio',
+          createdAt: incoming.createdAt || todayIso()
+        })
+      );
       st.labSpaces.push(merged);
     }
     writeToStorage(st);
@@ -3462,25 +3809,46 @@
     }
 
     var targetSpaceId = incoming.spaceId || (idx >= 0 ? st.labs[idx].spaceId : 'general') || 'general';
+    if (!resolveSpaceObj(targetSpaceId)) {
+      targetSpaceId = 'general';
+    }
     var merged;
 
     if (idx >= 0) {
+      var existing = st.labs[idx];
+      var nextModStatus = incoming.moderationStatus !== undefined ? incoming.moderationStatus : existing.moderationStatus;
+      if (actor && !canPublishInLabSpace(targetSpaceId, actor)) {
+        // Non-publisher moving item to another space or trying to self-approve must go through moderation
+        if (targetSpaceId !== existing.spaceId) {
+          nextModStatus = 'pending_review';
+        } else if (nextModStatus === 'approved' && existing.moderationStatus !== 'approved') {
+          nextModStatus = 'pending_review';
+        }
+      }
       merged = normalizeLabItem(
-        Object.assign({}, st.labs[idx], incoming, {
+        Object.assign({}, existing, incoming, {
           spaceId: targetSpaceId,
+          moderationStatus: nextModStatus,
           updatedAt: nowIso()
         })
       );
       st.labs[idx] = merged;
     } else {
-      var modStatus = incoming.moderationStatus;
-      if (!modStatus) {
-        if (actor) {
-          modStatus = canPublishInLabSpace(targetSpaceId, actor) ? 'approved' : 'pending_review';
+      var modStatus;
+      if (actor) {
+        if (canPublishInLabSpace(targetSpaceId, actor)) {
+          modStatus = isValidInList(LAB_MODERATION_STATUSES, incoming.moderationStatus)
+            ? incoming.moderationStatus
+            : 'approved';
         } else {
-          var sp = resolveSpaceObj(targetSpaceId);
-          modStatus = sp && sp.allowMemberDirectPublish ? 'approved' : 'pending_review';
+          // Enforce moderation queue for non-publishers (e.g. regular members in General space)
+          modStatus = 'pending_review';
         }
+      } else if (isValidInList(LAB_MODERATION_STATUSES, incoming.moderationStatus)) {
+        modStatus = incoming.moderationStatus;
+      } else {
+        var sp = resolveSpaceObj(targetSpaceId);
+        modStatus = sp && !sp.isDefault && sp.allowMemberDirectPublish ? 'approved' : 'pending_review';
       }
       var actorCtx = actor ? normalizeUserContext(actor) : null;
       merged = normalizeLabItem(
@@ -3524,6 +3892,9 @@
     var st = ensureState();
     for (var i = 0; i < st.labs.length; i++) {
       if (st.labs[i].id === labId) {
+        if (moderator && !canModerateLabSpace(st.labs[i].spaceId || 'general', moderator)) {
+          return null;
+        }
         st.labs[i].moderationStatus = decision;
         if (note !== undefined) {
           st.labs[i].moderationNote = String(note || '').trim();
@@ -3575,17 +3946,84 @@
     return null;
   }
 
-  function deleteLabComment(labId, commentId) {
+  function editLabComment(labId, commentId, newText, actor) {
+    var text = String(newText || '').trim();
+    if (!text) return null;
     var st = ensureState();
     for (var i = 0; i < st.labs.length; i++) {
       if (st.labs[i].id === labId && Array.isArray(st.labs[i].comments)) {
-        var before = st.labs[i].comments.length;
-        st.labs[i].comments = st.labs[i].comments.filter(function (c) { return c.id !== commentId; });
-        if (st.labs[i].comments.length !== before) {
-          writeToStorage(st);
-          dispatchLabsEvent();
-          return true;
+        for (var j = 0; j < st.labs[i].comments.length; j++) {
+          var c = st.labs[i].comments[j];
+          if (c.id === commentId) {
+            if (actor && !canEditLabComment(st.labs[i], c, actor)) {
+              return null;
+            }
+            c.text = text;
+            c.editedAt = nowIso();
+            st.labs[i].updatedAt = nowIso();
+            writeToStorage(st);
+            dispatchLabsEvent();
+            return clone(c);
+          }
         }
+      }
+    }
+    return null;
+  }
+
+  function toggleLabCommentReaction(labId, commentId, emoji, actor) {
+    var em = String(emoji || '').trim();
+    if (!em) return null;
+    var u = normalizeUserContext(actor);
+    var userKey = u.id || u.name || 'anon';
+    var st = ensureState();
+    for (var i = 0; i < st.labs.length; i++) {
+      if (st.labs[i].id === labId && Array.isArray(st.labs[i].comments)) {
+        for (var j = 0; j < st.labs[i].comments.length; j++) {
+          var c = st.labs[i].comments[j];
+          if (c.id === commentId) {
+            if (!c.reactions || typeof c.reactions !== 'object') c.reactions = {};
+            var list = Array.isArray(c.reactions[em]) ? c.reactions[em].slice() : [];
+            var pos = list.indexOf(userKey);
+            if (pos >= 0) {
+              list.splice(pos, 1);
+            } else {
+              list.push(userKey);
+            }
+            if (list.length) {
+              c.reactions[em] = list;
+            } else {
+              delete c.reactions[em];
+            }
+            writeToStorage(st);
+            dispatchLabsEvent();
+            return clone(c);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function deleteLabComment(labId, commentId, actor) {
+    var st = ensureState();
+    for (var i = 0; i < st.labs.length; i++) {
+      if (st.labs[i].id === labId && Array.isArray(st.labs[i].comments)) {
+        var target = null;
+        for (var j = 0; j < st.labs[i].comments.length; j++) {
+          if (st.labs[i].comments[j].id === commentId) {
+            target = st.labs[i].comments[j];
+            break;
+          }
+        }
+        if (!target) return false;
+        if (actor && !canDeleteLabComment(st.labs[i], target, actor)) {
+          return false;
+        }
+        st.labs[i].comments = st.labs[i].comments.filter(function (c) { return c.id !== commentId; });
+        writeToStorage(st);
+        dispatchLabsEvent();
+        return true;
       }
     }
     return false;
@@ -3754,7 +4192,9 @@
     saveState: saveState,
     resetToDefaults: resetToDefaults,
 
-    // Warehouse Assets CRUD
+    // Warehouse Assets CRUD & query helpers
+    getAssets: getAssets,
+    sortAssets: sortAssets,
     upsertAsset: upsertAsset,
     deleteAsset: deleteAsset,
     toggleAssetSaved: toggleAssetSaved,
@@ -3786,6 +4226,8 @@
 
     // Labs Forum Comments
     addLabComment: addLabComment,
+    editLabComment: editLabComment,
+    toggleLabCommentReaction: toggleLabCommentReaction,
     deleteLabComment: deleteLabComment,
 
     // Role & Space Permissions
@@ -3796,6 +4238,8 @@
     canPublishInLabSpace: canPublishInLabSpace,
     canModerateLabSpace: canModerateLabSpace,
     canEditLabItem: canEditLabItem,
+    canEditLabComment: canEditLabComment,
+    canDeleteLabComment: canDeleteLabComment,
     getAccessibleLabSpaces: getAccessibleLabSpaces,
     getPendingModerationCount: getPendingModerationCount,
 
