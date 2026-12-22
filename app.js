@@ -1256,6 +1256,7 @@
         activeBranchId: state.activeBranchId,
         expandedSpaceId: state.expandedSpaceId,
         devViewMode: state.devViewMode || 'board',
+        tasksScope: state.tasksScope || null,
         dmThreads: serializeDmThreadsForSnapshot(state.dmThreads),
         activeDmUserId: state.activeDmUserId || null,
         telegramSnapshot:
@@ -1412,6 +1413,9 @@
       if (wsSnapshot.expandedSpaceId) state.expandedSpaceId = wsSnapshot.expandedSpaceId;
       if (wsSnapshot.devViewMode === 'board' || wsSnapshot.devViewMode === 'list') {
         state.devViewMode = wsSnapshot.devViewMode;
+      }
+      if (wsSnapshot.tasksScope && typeof wsSnapshot.tasksScope === 'object') {
+        state.tasksScope = wsSnapshot.tasksScope;
       }
       if (wsSnapshot.dmThreads && typeof wsSnapshot.dmThreads === 'object') {
         state.dmThreads = serializeDmThreadsForSnapshot(wsSnapshot.dmThreads);
@@ -1772,7 +1776,8 @@
     theme: loadThemePreference(),
     activeRoleId: 'owner',
     activeUserId: null, // Optional specific simulated user override (e.g. newly registered user)
-    specialView: 'home', // 'home' | null | 'server-analytics' | 'obsidian-graph' | 'boards-hub' | 'studio-hub' | 'chat-hub' | 'tickets-hub' | 'finance-hub'
+    specialView: 'home', // 'home' | null | 'tasks-hub' | 'server-analytics' | 'obsidian-graph' | 'boards-hub' | 'studio-hub' | 'chat-hub' | 'tickets-hub' | 'finance-hub'
+    tasksScope: null,
     activeBranchId: 'b-dev-board',
     expandedSpaceId: 'dev',
     collapsedFolders: new Set(),
@@ -4372,8 +4377,18 @@
       return;
     }
     if (action === 'view-board' || action === 'view-list') {
+      const targetMode = action === 'view-list' ? 'list' : 'board';
+      state.devViewMode = targetMode;
+      if (window.LaconioClickUpTasks) {
+        state.specialView = 'tasks-hub';
+        state.spacesPanelOpen = false;
+        renderAll();
+        if (typeof window.LaconioClickUpTasks.setViewType === 'function') {
+          window.LaconioClickUpTasks.setViewType(targetMode);
+        }
+        return;
+      }
       state.specialView = null;
-      state.devViewMode = action === 'view-list' ? 'list' : 'board';
       const loc = findBranchLocation(state.activeBranchId);
       if (!loc || loc.branch.type === 'kb-view' || loc.branch.type === 'chat') {
         const dev = findFirstBranchByType('dev-board');
@@ -5931,7 +5946,10 @@
     const isKb = !state.specialView && curLoc.branch.type === 'kb';
     const isTickets = state.specialView === 'tickets-hub';
     const isFinance = state.specialView === 'finance-hub';
-    const isSpaces = Boolean(state.spacesPanelOpen) || (!state.specialView && curLoc.branch.type !== 'chat' && !isAiCorner && !isKb);
+    const isSpaces =
+      state.specialView === 'tasks-hub' ||
+      Boolean(state.spacesPanelOpen) ||
+      (!state.specialView && curLoc.branch.type !== 'chat' && !isAiCorner && !isKb);
     const aiLocked = aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none';
     const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
 
@@ -6327,18 +6345,52 @@
       (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'chat');
     contentEl.classList.toggle('is-chat-hub-mode', isChatHubActive);
     contentEl.classList.toggle('is-telegram-mode', isTelegramDmMode);
+    const isClickUpTasksActive =
+      Boolean(window.LaconioClickUpTasks && typeof window.LaconioClickUpTasks.render === 'function') &&
+      (state.specialView === 'tasks-hub' || (!state.specialView && findBranchLocation(state.activeBranchId).branch.type === 'dev-board'));
     const isModuleHubActive =
       state.specialView === 'tickets-hub' ||
       state.specialView === 'finance-hub' ||
       state.specialView === 'boards-hub' ||
       state.specialView === 'studio-hub';
-    contentEl.classList.toggle('is-module-hub-mode', isModuleHubActive);
+    contentEl.classList.toggle('is-module-hub-mode', isModuleHubActive || isClickUpTasksActive);
+    contentEl.classList.toggle('is-clickup-tasks-mode', isClickUpTasksActive);
     contentEl.classList.toggle('is-boards-hub-mode', state.specialView === 'boards-hub');
     contentEl.classList.toggle('is-studio-hub-mode', state.specialView === 'studio-hub');
 
-    if (!isTelegramDmMode) {
+    if (!isClickUpTasksActive && window.LaconioClickUpTasks && typeof window.LaconioClickUpTasks.destroy === 'function') {
+      const cuSt = window.LaconioClickUpTasks.getState ? window.LaconioClickUpTasks.getState() : null;
+      if (cuSt && cuSt.mounted) {
+        try { window.LaconioClickUpTasks.destroy(); } catch (_) {}
+      }
+    }
+
+    if (!isTelegramDmMode && !isClickUpTasksActive) {
       headerEl.classList.remove('hidden');
       unmountTelegramUiSafe();
+    } else if (!isTelegramDmMode) {
+      unmountTelegramUiSafe();
+    }
+
+    // Special View: ClickUp 1:1 Tasks Workspace ('tasks-hub' or any dev-board list)
+    if (isClickUpTasksActive) {
+      headerEl.classList.add('hidden');
+      headerEl.innerHTML = '';
+      let targetScope = state.tasksScope;
+      if (state.specialView !== 'tasks-hub') {
+        const loc = findBranchLocation(state.activeBranchId);
+        if (loc && loc.branch && loc.branch.type === 'dev-board') {
+          targetScope = {
+            kind: 'list',
+            spaceId: loc.space.id,
+            folderId: loc.folder ? loc.folder.id : null,
+            listId: loc.branch.id
+          };
+          state.tasksScope = targetScope;
+        }
+      }
+      window.LaconioClickUpTasks.render(contentEl, buildClickUpTasksContext(), targetScope || undefined);
+      return;
     }
 
     if (state.specialView !== 'obsidian-graph' && isGraphStudioMounted()) {
@@ -10055,7 +10107,62 @@
       selectedEntityId: focusUserId || (initialTab === 'users' ? null : 'coder')
     });
   }
-  function openTaskDetailModal(taskId) { openModal({ type: 'task-detail', taskId }); }
+  function buildClickUpTasksContext() {
+    return {
+      getActiveServer: () => getActiveServer(),
+      getUsers: () => state.users || [],
+      getRoles: () => state.roles || [],
+      getCurrentSimUser: () => getCurrentSimUser(),
+      getActiveRoleId: () => state.activeRoleId,
+      getBranchEffectiveAccess: (loc, roleId) => getBranchEffectiveAccess(loc, roleId),
+      getEffectiveAccess: (entity, roleId) => getEffectiveAccess(entity, roleId),
+      canEdit: (access) => canEdit(access),
+      canComment: (access) => canComment(access),
+      hasRolePerm: (roleId, perm) => hasRolePerm(roleId, perm),
+      renderAvatarCircleHtml: (user, opts) => renderAvatarCircleHtml(user, opts),
+      approveTask: (taskId) => approveTask(taskId),
+      rejectTask: (taskId) => rejectTask(taskId),
+      openKbArticle: (articleId) => openKbArticle(articleId),
+      openPermissionsModal: (kind, opts) => {
+        const o = opts || {};
+        openPermissionsModal({ kind, spaceId: o.spaceId, folderId: o.folderId, branchId: o.branchId, taskId: o.taskId });
+      },
+      openNewTaskModal: (defaultStatus, opts) => {
+        const o = opts || {};
+        const sc = o.scope || state.tasksScope || {};
+        openNewTaskModal(defaultStatus || 'backlog', {
+          spaceId: sc.spaceId || undefined,
+          branchId: sc.kind === 'list' ? sc.listId : undefined
+        });
+      },
+      selectBranch: (branchId) => selectBranch(branchId),
+      onScopeChange: (nextScope) => {
+        state.tasksScope = nextScope;
+        if (nextScope && nextScope.kind === 'list' && nextScope.listId) {
+          state.activeBranchId = nextScope.listId;
+        }
+        if (nextScope && nextScope.spaceId) {
+          state.expandedSpaceId = nextScope.spaceId;
+        }
+      },
+      saveWorkspace: () => {
+        if (activeLoadedAccountId) return saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+      },
+      syncGlobalShell: () => {
+        renderSidebar();
+        refreshBadges();
+      },
+      showToast: (msg, type) => showToast(msg, type)
+    };
+  }
+
+  function openTaskDetailModal(taskId) {
+    if (window.LaconioClickUpTasks && typeof window.LaconioClickUpTasks.openTaskModal === 'function') {
+      window.LaconioClickUpTasks.openTaskModal(taskId, buildClickUpTasksContext());
+      return;
+    }
+    openModal({ type: 'task-detail', taskId });
+  }
   function openNewTaskModal(defaultStatus, opts) {
     if (window.LaconioQuickTask && typeof window.LaconioQuickTask.open === 'function') {
       window.LaconioQuickTask.open(Object.assign({ defaultStatus: defaultStatus || 'backlog' }, opts || {}));
@@ -13251,6 +13358,23 @@
 
   function selectBranch(branchId) {
     const loc = findBranchLocation(branchId);
+    if (loc.branch.type === 'dev-board' && window.LaconioClickUpTasks) {
+      state.specialView = 'tasks-hub';
+      state.spacesPanelOpen = false;
+      state.activeBranchId = loc.branch.id;
+      state.expandedSpaceId = loc.space.id;
+      state.tasksScope = {
+        kind: 'list',
+        spaceId: loc.space.id,
+        folderId: loc.folder ? loc.folder.id : null,
+        listId: loc.branch.id
+      };
+      state.openPopover = null;
+      if (window.innerWidth < 1024) state.mobileNavOpen = false;
+      if (loc.folder) state.collapsedFolders.delete(loc.folder.id);
+      renderAll();
+      return;
+    }
     state.specialView = null;
     state.activeBranchId = loc.branch.id;
     state.expandedSpaceId = loc.space.id;
@@ -14110,6 +14234,34 @@
         return;
       }
       if (act === 'spaces') {
+        if (window.LaconioClickUpTasks && typeof window.LaconioClickUpTasks.render === 'function') {
+          if (state.specialView === 'tasks-hub') {
+            if (typeof window.LaconioClickUpTasks.toggleSidebar === 'function') {
+              window.LaconioClickUpTasks.toggleSidebar();
+            }
+            return;
+          }
+          state.spacesPanelOpen = false;
+          saveSpacesPanelPreference(false);
+          state.specialView = 'tasks-hub';
+          state.openPopover = null;
+          state.openMenuBarId = null;
+          if (!state.tasksScope) {
+            const boardLoc = findFirstBranchByType('dev-board');
+            if (boardLoc && boardLoc.branch) {
+              state.tasksScope = {
+                kind: 'list',
+                spaceId: boardLoc.space.id,
+                folderId: boardLoc.folder ? boardLoc.folder.id : null,
+                listId: boardLoc.branch.id
+              };
+            } else {
+              state.tasksScope = { kind: 'all', spaceId: null, folderId: null, listId: null };
+            }
+          }
+          renderAll();
+          return;
+        }
         const curLoc = findBranchLocation(state.activeBranchId);
         const onSpaceView =
           !state.specialView &&
