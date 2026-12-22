@@ -1,65 +1,190 @@
 /* ==========================================================================
-   Laconio Studio & Labs — Data Layer, Seed Catalog & Persistence
+   Laconio Studio & Labs — Data Layer, Warehouse Catalog, Labs Spaces & Persistence
    Global API: window.LaconioStudioData
-   Storage key: laconio_studio_v1
+   Storage key: laconio_studio_v1 (Schema v2 with automatic v1 -> v2 migration)
    ========================================================================== */
 (function () {
   'use strict';
 
   var STORAGE_KEY = 'laconio_studio_v1';
+  var SCHEMA_VERSION = 2;
+
+  /* ------------------------------------------------------------------------
+     Workshop / Resource Warehouse Constants
+     ------------------------------------------------------------------------ */
+  var WAREHOUSE_SCOPES = [
+    {
+      id: 'all',
+      label: 'Все ресурсы',
+      shortLabel: 'Все',
+      description: 'Полный склад внутренних ассетов, конфигов, плагинов и исходников команды'
+    },
+    {
+      id: 'ready',
+      label: 'Готово к работе',
+      shortLabel: 'Готово',
+      description: 'Проверенные материалы, готовые к прямому использованию на сервере или в проекте'
+    },
+    {
+      id: 'with_source',
+      label: 'С исходниками',
+      shortLabel: 'Исходники',
+      description: 'Ресурсы с приложенным кодом, конфигом, исходным файлом или локальной копией'
+    },
+    {
+      id: 'pinned',
+      label: 'Закреплённые',
+      shortLabel: 'Закреплённые',
+      description: 'Часто используемые и закреплённые командой базовые материалы'
+    }
+  ];
+
+  var ASSET_STATUSES = [
+    { id: 'ready', label: 'Готово к работе', shortLabel: 'Готово', color: '#10b981' },
+    { id: 'wip', label: 'В доработке', shortLabel: 'WIP', color: '#f59e0b' },
+    { id: 'draft', label: 'Черновик', shortLabel: 'Черновик', color: '#94a3b8' },
+    { id: 'archive', label: 'Архив', shortLabel: 'Архив', color: '#64748b' }
+  ];
+
+  var ASSET_SORT_OPTIONS = [
+    { id: 'newest', label: 'Сначала новые' },
+    { id: 'pinned', label: 'Сначала закреплённые' },
+    { id: 'title', label: 'По названию' },
+    { id: 'type', label: 'По типу ресурса' }
+  ];
 
   var ASSET_TYPES = [
     {
-      id: '3d',
-      label: '3D-модели',
-      shortLabel: '3D',
-      icon: 'cube',
-      color: '#7b68ee',
-      description: 'Тотемы, NPC, постройки и объекты в .bbmodel / .gltf / .blend'
-    },
-    {
-      id: 'sprites',
-      label: 'Спрайты',
-      shortLabel: 'Спрайты',
-      icon: 'image',
-      color: '#ec4899',
-      description: 'Иконки инвентаря, бейджи ролей, глифы и карточки режимов'
-    },
-    {
-      id: 'textures',
+      id: 'texture',
       label: 'Текстуры',
       shortLabel: 'Текстуры',
       icon: 'layers',
       color: '#f59e0b',
-      description: 'PBR-тайлсеты, HUD-фреймы и анимированные текстуры руд'
+      description: 'PBR-тайлсеты, HUD-фреймы, 16×16 текстуры и анимированные .mcmeta'
+    },
+    {
+      id: 'model',
+      label: '3D-модели',
+      shortLabel: '3D-модели',
+      icon: 'cube',
+      color: '#7b68ee',
+      description: 'Тотемы, NPC, постройки и объекты в .bbmodel / .gltf / .blend / .fbx'
+    },
+    {
+      id: 'sprite',
+      label: 'Спрайты / UI',
+      shortLabel: 'Спрайты',
+      icon: 'image',
+      color: '#ec4899',
+      description: 'Иконки инвентаря, бейджи ролей, глифы GUI и карточки режимов'
     },
     {
       id: 'code',
-      label: 'Код и заготовки',
+      label: 'Код и сниппеты',
       shortLabel: 'Код',
       icon: 'code',
       color: '#10b981',
-      description: 'Конфиги YAML/JSON, скрипты экономики, вебхуки и ивенты'
+      description: 'Скрипты балансировки, утилиты JS/TS/Java/Kotlin и рабочие сниппеты'
     },
     {
-      id: 'audio_vfx',
+      id: 'plugin',
+      label: 'Плагины',
+      shortLabel: 'Плагины',
+      icon: 'plug',
+      color: '#22c55e',
+      description: 'Серверные плагины Paper/Purpur/Velocity, сборки JAR и заготовки API'
+    },
+    {
+      id: 'resourcepack',
+      label: 'Ресурс-паки',
+      shortLabel: 'Ресурс-паки',
+      icon: 'package',
+      color: '#a855f7',
+      description: 'Собранные пакеты ресурсов Minecraft (pack.mcmeta, шрифты, звуки, модели)'
+    },
+    {
+      id: 'mod',
+      label: 'Моды и наработки',
+      shortLabel: 'Моды',
+      icon: 'blocks',
+      color: '#06b6d4',
+      description: 'Клиентские/серверные моды Fabric/NeoForge, прототипы и патч-наработки'
+    },
+    {
+      id: 'file',
+      label: 'Файлы / PNG / разное',
+      shortLabel: 'Файлы',
+      icon: 'file',
+      color: '#64748b',
+      description: 'Логотипы, исходники PNG/ICO/PSD, архивы и вспомогательные файлы'
+    },
+    {
+      id: 'prompt',
+      label: 'Промпты / ИИ-шаблоны',
+      shortLabel: 'Промпты',
+      icon: 'sparkles',
+      color: '#8b5cf6',
+      description: 'Готовые промпт-шаблоны, системные инструкции и пайплайны для ИИ'
+    },
+    {
+      id: 'web',
+      label: 'Сайты и модули',
+      shortLabel: 'Web',
+      icon: 'globe',
+      color: '#0ea5e9',
+      description: 'Веб-виджеты, компоненты сайта, мониторинг онлайна и API-интеграции'
+    },
+    {
+      id: 'link',
+      label: 'Ссылки и референсы',
+      shortLabel: 'Ссылки',
+      icon: 'link',
+      color: '#f97316',
+      description: 'Документация, вики, гайды форматов и проверенные внешние референсы'
+    },
+    {
+      id: 'audio',
       label: 'Аудио / VFX',
       shortLabel: 'Аудио/VFX',
-      icon: 'sparkles',
+      icon: 'music',
       color: '#38bdf8',
-      description: 'Амбиент локаций, звуковые паки и GLSL-шейдеры порталов'
+      description: 'Амбиент локаций, звуковые паки OGG, партиклы и GLSL-шейдеры'
+    },
+    {
+      id: 'config',
+      label: 'Конфиги YAML/JSON',
+      shortLabel: 'Конфиги',
+      icon: 'sliders',
+      color: '#14b8a6',
+      description: 'Рецепты ItemsAdder/Oraxen, конфиги ивентов, вебхуки и серверные YAML/JSON'
     }
   ];
 
+  var LEGACY_ASSET_TYPE_MAP = {
+    '3d': 'model',
+    sprites: 'sprite',
+    textures: 'texture',
+    audio_vfx: 'audio'
+  };
+
   var CHANNELS = [
     {
-      id: 'blender',
-      label: 'Blender',
-      shortLabel: 'Blender',
-      icon: 'blender',
-      color: '#f5792a',
-      badgeText: '3D & PBR',
-      description: 'Скульптинг, риг и запекание PBR-карт'
+      id: 'minecraft',
+      label: 'Minecraft',
+      shortLabel: 'Minecraft',
+      icon: 'minecraft',
+      color: '#3fb950',
+      badgeText: 'Paxmain',
+      description: 'Ресурс-паки, плагины, Blockbench-модели и ивенты'
+    },
+    {
+      id: 'vscode',
+      label: 'VS Code',
+      shortLabel: 'VS Code',
+      icon: 'vscode',
+      color: '#007acc',
+      badgeText: 'Code / YAML',
+      description: 'Плагины, конфиги серверов, скрипты и исходники'
     },
     {
       id: 'figma',
@@ -68,16 +193,16 @@
       icon: 'figma',
       color: '#a259ff',
       badgeText: 'UI / UX',
-      description: 'Макеты интерфейса, HUD и иконографика'
+      description: 'Макеты интерфейса, HUD, иконки и брендинг'
     },
     {
-      id: 'vscode',
-      label: 'VS Code',
-      shortLabel: 'VS Code',
-      icon: 'vscode',
-      color: '#007acc',
-      badgeText: 'YAML / JS',
-      description: 'Конфиги серверов, скрипты и плагины'
+      id: 'blender',
+      label: 'Blender',
+      shortLabel: 'Blender',
+      icon: 'blender',
+      color: '#f5792a',
+      badgeText: '3D & PBR',
+      description: 'Скульптинг, риг и запекание PBR-карт'
     },
     {
       id: 'antigravity',
@@ -89,13 +214,13 @@
       description: 'Промпты, балансировка и автогенерация кода'
     },
     {
-      id: 'minecraft',
-      label: 'Minecraft',
-      shortLabel: 'Minecraft',
-      icon: 'minecraft',
-      color: '#3fb950',
-      badgeText: 'Paxmain',
-      description: 'Ресурспаки, Blockbench-модели и ивенты'
+      id: 'web',
+      label: 'Web / Hub',
+      shortLabel: 'Web',
+      icon: 'web',
+      color: '#ec4899',
+      badgeText: 'Web / Docs',
+      description: 'Веб-модули, боты, ссылки и шейдерные эффекты'
     },
     {
       id: 'unity',
@@ -105,30 +230,222 @@
       color: '#38bdf8',
       badgeText: '3D / Audio',
       description: 'Прототипы сцен, звук и модульные ассеты'
-    },
-    {
-      id: 'web',
-      label: 'Web / Hub',
-      shortLabel: 'Web',
-      icon: 'web',
-      color: '#ec4899',
-      badgeText: 'Web / GLSL',
-      description: 'Веб-модули, вебхуки и шейдерные эффекты'
     }
   ];
 
   var EXPORT_TARGETS = [
     'Blender',
+    'Blockbench',
+    'VS Code',
+    'Figma',
+    'Minecraft Resource Pack',
+    'Paper / Purpur Plugins',
+    'Unity',
     '3Ds Max',
     'Cinema 4D',
-    'Maya',
-    'Figma',
-    'VS Code',
-    'Blockbench',
-    'Unity',
     'Другое (место на диске)',
     'Другое (порт сокета)'
   ];
+
+  /* ------------------------------------------------------------------------
+     Labs Constants — Experimental Game/Project R&D, Spaces & Moderation
+     ------------------------------------------------------------------------ */
+  var LAB_ADMIN_ROLES = ['owner', 'admin', 'partner', 'lead_dev'];
+
+  var LAB_TYPES = [
+    {
+      id: 'server',
+      label: 'Экспериментальный сервер',
+      shortLabel: 'Сервер',
+      icon: '🖥️',
+      color: '#f59e0b',
+      description: 'Тестовая сборка сервера, новый режим или вайп-полигон'
+    },
+    {
+      id: 'plugin',
+      label: 'Плагин',
+      shortLabel: 'Плагин',
+      icon: '🔌',
+      color: '#10b981',
+      description: 'Экспериментальный серверный плагин Paper / Purpur / Velocity'
+    },
+    {
+      id: 'minigame',
+      label: 'Мини-игра',
+      shortLabel: 'Мини-игра',
+      icon: '🎮',
+      color: '#ec4899',
+      description: 'Прототип арены, быстрого матча или сезонного ивент-режима'
+    },
+    {
+      id: 'resourcepack',
+      label: 'Ресурс-пак',
+      shortLabel: 'Ресурс-пак',
+      icon: '📦',
+      color: '#8b5cf6',
+      description: 'Цельный игровой ресурс-пак для теста на сервере (HUD, модели, звук)'
+    },
+    {
+      id: 'bot',
+      label: 'Бот TG / Discord',
+      shortLabel: 'Бот',
+      icon: '🤖',
+      color: '#38bdf8',
+      description: 'Telegram или Discord бот, вебхук-сервис или интеграция сообщества'
+    },
+    {
+      id: 'mechanic',
+      label: 'Игровая механика',
+      shortLabel: 'Механика',
+      icon: '⚔️',
+      color: '#f43f5e',
+      description: 'Боевая система, экономическая петля, контракты или мировое событие'
+    },
+    {
+      id: 'mod',
+      label: 'Мод / сборка',
+      shortLabel: 'Мод',
+      icon: '🧱',
+      color: '#06b6d4',
+      description: 'Клиентский или серверный мод Fabric / NeoForge и тестовый модпак'
+    },
+    {
+      id: 'other',
+      label: 'Другое',
+      shortLabel: 'Другое',
+      icon: '🧪',
+      color: '#94a3b8',
+      description: 'Прочие R&D-эксперименты, прототипы и исследовательские материалы'
+    }
+  ];
+
+  var LAB_STAGES = [
+    { id: 'concept', label: 'Концепт', shortLabel: 'Концепт', color: '#94a3b8', order: 1 },
+    { id: 'in_dev', label: 'В разработке', shortLabel: 'В разработке', color: '#38bdf8', order: 2 },
+    { id: 'ready_test', label: 'Готово к тесту', shortLabel: 'К тесту', color: '#f59e0b', order: 3 },
+    { id: 'beta_test', label: 'Бета-тест на сервере', shortLabel: 'Бета-тест', color: '#a855f7', order: 4 },
+    { id: 'released', label: 'Релиз', shortLabel: 'Релиз', color: '#10b981', order: 5 }
+  ];
+
+  var LAB_MODERATION_STATUSES = [
+    {
+      id: 'pending_review',
+      label: 'На модерации',
+      shortLabel: 'Модерация',
+      color: '#f59e0b',
+      description: 'Ожидает проверки Владельцем / Admin / Lead Dev перед публикацией'
+    },
+    {
+      id: 'approved',
+      label: 'Опубликовано',
+      shortLabel: 'Опубликовано',
+      color: '#10b981',
+      description: 'Одобрено и доступно участникам пространства'
+    },
+    {
+      id: 'changes_requested',
+      label: 'Нужны правки',
+      shortLabel: 'Правки',
+      color: '#fb923c',
+      description: 'Модератор запросил доработку перед публикацией'
+    },
+    {
+      id: 'rejected',
+      label: 'Отклонено',
+      shortLabel: 'Отклонено',
+      color: '#ef4444',
+      description: 'Предложение отклонено с комментарием модератора'
+    }
+  ];
+
+  var LAB_ICONS = [
+    { id: 'flask', emoji: '🧪', label: 'Эксперимент' },
+    { id: 'server', emoji: '🖥️', label: 'Сервер' },
+    { id: 'plug', emoji: '🔌', label: 'Плагин' },
+    { id: 'gamepad', emoji: '🎮', label: 'Мини-игра' },
+    { id: 'package', emoji: '📦', label: 'Ресурс-пак' },
+    { id: 'bot', emoji: '🤖', label: 'Бот' },
+    { id: 'swords', emoji: '⚔️', label: 'Бой / Механика' },
+    { id: 'blocks', emoji: '🧱', label: 'Мод / Сборка' },
+    { id: 'shield', emoji: '🛡️', label: 'Защита / Ивент' },
+    { id: 'flame', emoji: '🔥', label: 'Хотфикс / Буря' },
+    { id: 'rocket', emoji: '🚀', label: 'Запуск' },
+    { id: 'sparkles', emoji: '✨', label: 'Магия / Эфир' },
+    { id: 'compass', emoji: '🧭', label: 'Данж / Мир' },
+    { id: 'cpu', emoji: '⚙️', label: 'Система' }
+  ];
+
+  var LAB_SPACES = [
+    {
+      id: 'general',
+      name: 'Общее пространство Labs',
+      shortName: 'Общее Labs',
+      description:
+        'Открытая витрина R&D-экспериментов команды Laconio: тестовые серверы, плагины, мини-игры и игровые механики. Участники отправляют предложения на модерацию, а Owner / Admin / Lead Dev публикуют напрямую и модерируют очередь.',
+      icon: '🧪',
+      accentColor: '#7b68ee',
+      isDefault: true,
+      isPublic: true,
+      requireModeration: true,
+      allowMemberDirectPublish: false,
+      ownerId: 'u-alexey',
+      ownerName: 'Алексей Волков',
+      memberRoles: ['*'],
+      memberIds: [],
+      allowedPublishRoles: ['owner', 'admin', 'partner', 'lead_dev'],
+      moderatorRoles: ['owner', 'admin', 'partner', 'lead_dev'],
+      createdAt: '2026-12-01'
+    },
+    {
+      id: 'paxmain-exp',
+      name: 'Paxmain — Тестовый полигон',
+      shortName: 'Paxmain Полигон',
+      description:
+        'Выделенное пространство разработки Paxmain: экспериментальные серверные сборки, полные ресурс-паки, боссы и боевые механики. Доступ выдаётся на всё пространство с прямой публикацией для команды.',
+      icon: '⚔️',
+      accentColor: '#f59e0b',
+      isDefault: false,
+      isPublic: false,
+      requireModeration: false,
+      allowMemberDirectPublish: true,
+      ownerId: 'u-alexey',
+      ownerName: 'Алексей Волков',
+      memberRoles: ['owner', 'admin', 'partner', 'lead_dev', 'coder', 'designer'],
+      memberIds: ['u-alexey', 'u-dmitry', 'u-ivan', 'u-sergey', 'u-alina'],
+      allowedPublishRoles: ['owner', 'admin', 'partner', 'lead_dev', 'coder', 'designer'],
+      moderatorRoles: ['owner', 'admin', 'partner', 'lead_dev'],
+      createdAt: '2026-12-05'
+    },
+    {
+      id: 'bots-rd',
+      name: 'Боты и Web R&D',
+      shortName: 'Боты и Web',
+      description:
+        'Лаборатория Telegram- и Discord-ботов, мониторинга нод, веб-интеграций и автоматизации Laconio Hub. Разработчики с доступом публикуют фичи и билды напрямую.',
+      icon: '🤖',
+      accentColor: '#38bdf8',
+      isDefault: false,
+      isPublic: false,
+      requireModeration: false,
+      allowMemberDirectPublish: true,
+      ownerId: 'u-dmitry',
+      ownerName: 'Дмитрий Соколов',
+      memberRoles: ['owner', 'admin', 'partner', 'lead_dev', 'coder'],
+      memberIds: ['u-alexey', 'u-dmitry', 'u-ivan', 'u-sergey'],
+      allowedPublishRoles: ['owner', 'admin', 'partner', 'lead_dev', 'coder'],
+      moderatorRoles: ['owner', 'admin', 'partner', 'lead_dev'],
+      createdAt: '2026-12-08'
+    }
+  ];
+
+  var LEGACY_HUB_FLAG_KEYS = {
+    'dense-grid': true,
+    'code-inspector': true,
+    'config-gen': true,
+    'quick-dock': true,
+    'batch-export': true,
+    'neon-accent': true
+  };
 
   /* ------------------------------------------------------------------------
      SVG Preview Generator (crisp offline data-URI covers, zero broken URLs)
@@ -334,6 +651,120 @@
           '<rect x="126" y="-16" width="14" height="32" rx="7" fill="' + c2 + '" opacity="0.5"/>' +
           '</g>'
         );
+      case 'server':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<rect x="-132" y="-82" width="264" height="46" rx="12" fill="#111827" stroke="' + c1 + '" stroke-width="2.5"/>' +
+          '<circle cx="-102" cy="-59" r="7" fill="#10b981"/>' +
+          '<rect x="-82" y="-65" width="122" height="12" rx="6" fill="' + c1 + '" opacity="0.75"/>' +
+          '<rect x="58" y="-65" width="54" height="12" rx="6" fill="' + c2 + '" opacity="0.55"/>' +
+          '<rect x="-132" y="-22" width="264" height="46" rx="12" fill="#111827" stroke="' + c2 + '" stroke-width="2.5"/>' +
+          '<circle cx="-102" cy="1" r="7" fill="' + c2 + '"/>' +
+          '<rect x="-82" y="-5" width="142" height="12" rx="6" fill="url(#accent)" opacity="0.85"/>' +
+          '<rect x="-132" y="38" width="264" height="46" rx="12" fill="#111827" stroke="' + c1 + '" stroke-width="2.5"/>' +
+          '<circle cx="-102" cy="61" r="7" fill="#f59e0b"/>' +
+          '<rect x="-82" y="55" width="96" height="12" rx="6" fill="#94a3b8" opacity="0.6"/>' +
+          '<rect x="30" y="55" width="82" height="12" rx="6" fill="' + c1 + '" opacity="0.7"/>' +
+          '</g>'
+        );
+      case 'plugin':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<rect x="-84" y="-76" width="168" height="152" rx="22" fill="#101827" stroke="' + c1 + '" stroke-width="3"/>' +
+          '<circle cx="0" cy="-76" r="22" fill="#101827" stroke="' + c2 + '" stroke-width="3"/>' +
+          '<circle cx="84" cy="0" r="22" fill="#101827" stroke="' + c2 + '" stroke-width="3"/>' +
+          '<rect x="-52" y="-36" width="104" height="72" rx="14" fill="url(#accent)" opacity="0.28"/>' +
+          '<path d="M-24,0 L-6,18 L28,-18" fill="none" stroke="' + c2 + '" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '</g>'
+        );
+      case 'minigame':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<rect x="-136" y="-62" width="272" height="124" rx="52" fill="#15152b" stroke="' + c1 + '" stroke-width="3"/>' +
+          '<path d="M-76,-22 L-76,22 M-98,0 L-54,0" stroke="' + c2 + '" stroke-width="10" stroke-linecap="round"/>' +
+          '<circle cx="56" cy="-16" r="12" fill="' + c1 + '"/>' +
+          '<circle cx="86" cy="4" r="12" fill="' + c2 + '"/>' +
+          '<circle cx="56" cy="24" r="12" fill="url(#accent)"/>' +
+          '<circle cx="26" cy="4" r="12" fill="#94a3b8" opacity="0.75"/>' +
+          '<rect x="-16" y="-8" width="26" height="10" rx="5" fill="#e2e8f0" opacity="0.5"/>' +
+          '</g>'
+        );
+      case 'resourcepack':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<polygon points="0,-96 92,-46 92,50 0,98 -92,50 -92,-46" fill="#16142b" stroke="' + c1 + '" stroke-width="3"/>' +
+          '<polygon points="0,-96 92,-46 0,2 -92,-46" fill="url(#accent)" opacity="0.32"/>' +
+          '<polyline points="-92,-46 0,2 92,-46" fill="none" stroke="' + c2 + '" stroke-width="3"/>' +
+          '<line x1="0" y1="2" x2="0" y2="98" stroke="' + c2 + '" stroke-width="3"/>' +
+          '<rect x="-56" y="18" width="28" height="28" rx="5" fill="' + c1 + '" opacity="0.75"/>' +
+          '<rect x="28" y="18" width="28" height="28" rx="5" fill="' + c2 + '" opacity="0.85"/>' +
+          '</g>'
+        );
+      case 'bot':
+        return (
+          '<g transform="translate(320,200)">' +
+          '<line x1="0" y1="-98" x2="0" y2="-66" stroke="' + c2 + '" stroke-width="4" stroke-linecap="round"/>' +
+          '<circle cx="0" cy="-104" r="10" fill="' + c2 + '"/>' +
+          '<rect x="-106" y="-66" width="212" height="136" rx="28" fill="#101829" stroke="' + c1 + '" stroke-width="3"/>' +
+          '<rect x="-78" y="-34" width="156" height="58" rx="18" fill="#0b1220" stroke="' + c2 + '" stroke-width="2"/>' +
+          '<circle cx="-34" cy="-5" r="14" fill="' + c2 + '"/>' +
+          '<circle cx="34" cy="-5" r="14" fill="' + c1 + '"/>' +
+          '<rect x="-42" y="40" width="84" height="12" rx="6" fill="url(#accent)"/>' +
+          '</g>'
+        );
+      case 'mechanic':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<circle cx="0" cy="0" r="82" fill="none" stroke="' + c1 + '" stroke-width="3" stroke-dasharray="14 8" opacity="0.8"/>' +
+          '<path d="M-56,56 L56,-56 M36,-56 L56,-56 L56,-36" fill="none" stroke="' + c2 + '" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<path d="M56,56 L-56,-56 M-36,-56 L-56,-56 L-56,-36" fill="none" stroke="' + c1 + '" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<circle cx="0" cy="0" r="18" fill="url(#accent)" stroke="#ffffff" stroke-width="2.5"/>' +
+          '</g>'
+        );
+      case 'mod':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<rect x="-98" y="-74" width="86" height="68" rx="12" fill="#131c2e" stroke="' + c1 + '" stroke-width="3"/>' +
+          '<rect x="12" y="-74" width="86" height="68" rx="12" fill="#131c2e" stroke="' + c2 + '" stroke-width="3"/>' +
+          '<rect x="-43" y="10" width="86" height="68" rx="12" fill="url(#accent)" opacity="0.85" stroke="#ffffff" stroke-width="2"/>' +
+          '<line x1="-12" y1="-40" x2="12" y2="-40" stroke="' + c2 + '" stroke-width="4"/>' +
+          '<line x1="-55" y1="-6" x2="-22" y2="10" stroke="' + c1 + '" stroke-width="3"/>' +
+          '<line x1="55" y1="-6" x2="22" y2="10" stroke="' + c2 + '" stroke-width="3"/>' +
+          '</g>'
+        );
+      case 'prompt':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<rect x="-136" y="-82" width="272" height="164" rx="18" fill="#131126" stroke="' + c1 + '" stroke-width="2.5"/>' +
+          '<path d="M-76,-48 L-68,-26 L-46,-18 L-68,-10 L-76,12 L-84,-10 L-106,-18 L-84,-26 Z" fill="url(#accent)"/>' +
+          '<rect x="-24" y="-42" width="132" height="12" rx="6" fill="' + c2 + '" opacity="0.9"/>' +
+          '<rect x="-24" y="-16" width="108" height="10" rx="5" fill="#e2e8f0" opacity="0.7"/>' +
+          '<rect x="-24" y="8" width="120" height="10" rx="5" fill="' + c1 + '" opacity="0.75"/>' +
+          '<rect x="-102" y="38" width="204" height="18" rx="9" fill="' + c2 + '" opacity="0.25" stroke="' + c2 + '" stroke-width="1.5"/>' +
+          '</g>'
+        );
+      case 'web':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<rect x="-148" y="-84" width="296" height="168" rx="16" fill="#0d1526" stroke="' + c1 + '" stroke-width="2.5"/>' +
+          '<rect x="-148" y="-84" width="296" height="32" rx="16" fill="#172038"/>' +
+          '<circle cx="-122" cy="-68" r="5" fill="#f87171"/>' +
+          '<circle cx="-104" cy="-68" r="5" fill="#fbbf24"/>' +
+          '<circle cx="-86" cy="-68" r="5" fill="#34d399"/>' +
+          '<rect x="-122" y="-32" width="112" height="92" rx="10" fill="url(#accent)" opacity="0.28" stroke="' + c2 + '" stroke-width="2"/>' +
+          '<rect x="8" y="-32" width="114" height="40" rx="10" fill="#172038" stroke="' + c1 + '" stroke-width="2"/>' +
+          '<rect x="8" y="20" width="114" height="40" rx="10" fill="#172038" stroke="' + c2 + '" stroke-width="2"/>' +
+          '</g>'
+        );
+      case 'file':
+        return (
+          '<g transform="translate(320,196)">' +
+          '<path d="M-76,-92 L28,-92 L76,-44 L76,92 L-76,92 Z" fill="#14192a" stroke="' + c1 + '" stroke-width="3" stroke-linejoin="round"/>' +
+          '<path d="M28,-92 L28,-44 L76,-44" fill="none" stroke="' + c2 + '" stroke-width="3" stroke-linejoin="round"/>' +
+          '<circle cx="-18" cy="-8" r="24" fill="url(#accent)" opacity="0.85"/>' +
+          '<polygon points="-54,58 -8,14 26,44 48,26 62,58" fill="' + c2 + '" opacity="0.7"/>' +
+          '</g>'
+        );
       case 'portal':
       default:
         return (
@@ -381,7 +812,7 @@
       '<rect width="640" height="400" fill="url(#grid)"/>' +
       '<rect width="640" height="400" fill="url(#glow)"/>' +
       renderMotifSvg(motif, c1, c2) +
-      '<rect x="24" y="24" width="168" height="30" rx="15" fill="#0b0f1e" fill-opacity="0.72" stroke="' + c1 + '" stroke-opacity="0.5"/>' +
+      '<rect x="24" y="24" width="204" height="30" rx="15" fill="#0b0f1e" fill-opacity="0.74" stroke="' + c1 + '" stroke-opacity="0.5"/>' +
       '<circle cx="42" cy="39" r="5" fill="' + c2 + '"/>' +
       '<text x="56" y="44" fill="#e2e8f0" font-family="Segoe UI, Inter, sans-serif" font-size="12" font-weight="600" letter-spacing="0.6">' + tag + '</text>' +
       '<text x="614" y="376" text-anchor="end" fill="#cbd5e1" fill-opacity="0.68" font-family="Consolas, monospace" font-size="12">' + sub + '</text>' +
@@ -391,702 +822,1503 @@
   }
 
   /* ------------------------------------------------------------------------
-     Seed Data (Russian, tailored for Laconio Hub: Paxmain / Anarchy / Mini-Games)
+     Seed Data (Workshop Warehouse + Tools + AI Prompts + Labs Spaces & Items)
      ------------------------------------------------------------------------ */
+  function createDefaultAssets() {
+    return [
+      /* === 3D MODELS (3) === */
+      {
+        id: 'ast-obsidian-totem',
+        title: 'Обсидиановый тотем Цитадели',
+        type: 'model',
+        channel: 'minecraft',
+        author: 'Kael · 3D Team',
+        version: '1.4.2',
+        tags: ['Paxmain', 'Цитадель', 'BBModel', 'CustomModelData'],
+        format: '.bbmodel / .json',
+        style: 'Тёмное фэнтези',
+        status: 'ready',
+        hasSource: true,
+        pinned: true,
+        previewUrl: makePreviewSvg({
+          motif: 'totem',
+          c1: '#8b5cf6',
+          c2: '#38bdf8',
+          bg1: '#0e1021',
+          bg2: '#1f1538',
+          tag: '3D · MINECRAFT',
+          sub: 'CMD #4201 · 312 tris'
+        }),
+        description:
+          'Центральный обелиск для арены ивента «Осада Цитадели» на Paxmain. Оптимизированная геометрия (312 треугольников), 3 LOD-варианта и анимированное свечение рун.',
+        codeSnippet:
+          '{\n' +
+          '  "parent": "item/generated",\n' +
+          '  "textures": { "layer0": "laconio:item/obsidian_totem" },\n' +
+          '  "overrides": [\n' +
+          '    { "predicate": { "custom_model_data": 4201 }, "model": "laconio:citadel/obsidian_totem" },\n' +
+          '    { "predicate": { "custom_model_data": 4202 }, "model": "laconio:citadel/obsidian_totem_charged" }\n' +
+          '  ]\n' +
+          '}',
+        externalUrl: 'https://web.blockbench.net/',
+        saved: true,
+        onDisk: true,
+        collection: 'Paxmain Релиз',
+        updatedAt: '2026-12-20',
+        featured: true,
+        badge: 'BBModel'
+      },
+      {
+        id: 'ast-tavern-npc',
+        title: 'НПС-торговец Таверны «Искра»',
+        type: 'model',
+        channel: 'blender',
+        author: 'Kael · 3D Team',
+        version: '1.2.0',
+        tags: ['Paxmain', 'NPC', 'Риг', 'Анимация'],
+        format: '.blend / .gltf',
+        style: 'Стилизованный',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'npc',
+          c1: '#f5792a',
+          c2: '#fbbf24',
+          bg1: '#18111c',
+          bg2: '#2a1a16',
+          tag: '3D · BLENDER',
+          sub: 'GLTF 2.0 · 4 anims'
+        }),
+        description:
+          'Модель трактирщика для стартового хаба Paxmain с настроенным скелетом и 4 циклами анимаций: ожидание, приветствие, обмен и подача зелья.',
+        codeSnippet:
+          'npc_tavern_keeper:\n' +
+          '  model: "laconio:npc/tavern_keeper.gltf"\n' +
+          '  animations:\n' +
+          '    idle: "anim_idle_loop"\n' +
+          '    interact: "anim_wave_trade"\n' +
+          '  hitbox: { width: 0.7, height: 1.95 }',
+        externalUrl: '',
+        saved: false,
+        onDisk: true,
+        collection: 'Paxmain Релиз',
+        updatedAt: '2026-12-18',
+        featured: false,
+        badge: 'GLTF'
+      },
+      {
+        id: 'ast-cyber-terminal',
+        title: 'Модульный кибер-терминал Хаба',
+        type: 'model',
+        channel: 'unity',
+        author: 'Denis · Environment',
+        version: '2.0.1',
+        tags: ['Mini-Games', 'Лобби', 'Киберпанк', 'FBX'],
+        format: '.fbx / .gltf',
+        style: 'Киберпанк',
+        status: 'wip',
+        hasSource: false,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'terminal',
+          c1: '#38bdf8',
+          c2: '#818cf8',
+          bg1: '#0b1325',
+          bg2: '#15203b',
+          tag: '3D · UNITY',
+          sub: 'FBX · Emissive Map'
+        }),
+        description:
+          'Интерактивная стойка выбора мини-игр и таблицы лидеров. Содержит сменные экранные модули, эмиссивную маску и чистую UV-развёртку.',
+        codeSnippet: '',
+        externalUrl: '',
+        saved: false,
+        onDisk: false,
+        collection: 'Mini-Games',
+        updatedAt: '2026-12-14',
+        featured: false,
+        badge: 'FBX'
+      },
+
+      /* === SPRITES / UI (3) === */
+      {
+        id: 'ast-rpg-icons-32',
+        title: 'Пак иконок инвентаря RPG 32×32',
+        type: 'sprite',
+        channel: 'figma',
+        author: 'Алина Белова · UI/UX',
+        version: '3.1.0',
+        tags: ['RPG', 'Иконки', 'GUI', 'Paxmain'],
+        format: '.png / .svg',
+        style: 'Пиксель-арт',
+        status: 'ready',
+        hasSource: true,
+        pinned: true,
+        previewUrl: makePreviewSvg({
+          motif: 'sprites',
+          c1: '#ec4899',
+          c2: '#a855f7',
+          bg1: '#170f26',
+          bg2: '#281335',
+          tag: 'SPRITES · FIGMA',
+          sub: '64 icons · 32x32'
+        }),
+        description:
+          'Набор из 64 ручных иконок для меню крафтов, инвентаря и аукциона: руны, свитки телепорта, эликсиры, ключи подземелий и клановые гербы.',
+        codeSnippet:
+          '{\n' +
+          '  "providers": [\n' +
+          '    { "type": "bitmap", "file": "laconio:gui/rpg_icons_32.png", "ascent": 8, "height": 16, "chars": ["\\uE101\\uE102\\uE103\\uE104"] }\n' +
+          '  ]\n' +
+          '}',
+        externalUrl: 'https://www.figma.com/',
+        saved: true,
+        onDisk: true,
+        collection: 'UI Kit Laconio',
+        updatedAt: '2026-12-19',
+        featured: true,
+        badge: '64 иконки'
+      },
+      {
+        id: 'ast-role-badges',
+        title: 'Эмодзи-реакции и бейджи ролей',
+        type: 'sprite',
+        channel: 'figma',
+        author: 'Алина Белова · UI/UX',
+        version: '1.8.0',
+        tags: ['Чат', 'Роли', 'Anarchy', 'Глифы'],
+        format: '.svg / .png',
+        style: 'Неон / UI',
+        status: 'ready',
+        hasSource: false,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'badges',
+          c1: '#a259ff',
+          c2: '#22d3ee',
+          bg1: '#121226',
+          bg2: '#1f163b',
+          tag: 'SPRITES · UI KIT',
+          sub: '28 badges · SVG/PNG'
+        }),
+        description:
+          'Префиксы ролей для таба, чата и CRM: Владелец, Партнёр, Кодер, Модератор, Дизайнер, Легенда Anarchy + 16 кастомных эмодзи-реакций.',
+        codeSnippet: '',
+        externalUrl: 'https://www.figma.com/',
+        saved: false,
+        onDisk: false,
+        collection: 'UI Kit Laconio',
+        updatedAt: '2026-12-16',
+        featured: false,
+        badge: 'UI Kit'
+      },
+      {
+        id: 'ast-minigame-cards',
+        title: 'Карточки режимов Mini-Games',
+        type: 'sprite',
+        channel: 'web',
+        author: 'Алина Белова · UI/UX',
+        version: '1.1.0',
+        tags: ['Mini-Games', 'Баннеры', 'Веб', 'Обложки'],
+        format: '.svg / .webp',
+        style: 'Стилизованный',
+        status: 'ready',
+        hasSource: false,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'cards',
+          c1: '#f43f5e',
+          c2: '#fb923c',
+          bg1: '#1b111e',
+          bg2: '#2d1624',
+          tag: 'SPRITES · WEB',
+          sub: '6 mode covers · WebP'
+        }),
+        description:
+          'Готовые обложки для селектора режимов на сайте и в меню хаба: Небесный Блиц, SkyDuel, Арена Эфира, Царь горы и Спидран-паркур.',
+        codeSnippet: '',
+        externalUrl: '',
+        saved: false,
+        onDisk: false,
+        collection: 'Mini-Games',
+        updatedAt: '2026-12-12',
+        featured: false,
+        badge: 'WebP'
+      },
+
+      /* === TEXTURES (3) === */
+      {
+        id: 'ast-ancient-stone-pbr',
+        title: 'Тайлсет древнего камня PBR',
+        type: 'texture',
+        channel: 'blender',
+        author: 'Denis · Environment',
+        version: '2.2.0',
+        tags: ['PBR', '2K', 'Подземелья', 'Paxmain'],
+        format: '.png (2K PBR)',
+        style: 'PBR Реализм',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'pbr',
+          c1: '#f59e0b',
+          c2: '#d97706',
+          bg1: '#171412',
+          bg2: '#292018',
+          tag: 'TEXTURES · 2K PBR',
+          sub: 'Albedo / Normal / Rough'
+        }),
+        description:
+          'Бесшовный набор PBR-текстур замшелого обсидианового и древнего камня: Albedo, Normal, Roughness, Height и AO. Подходит для рендеров и 3D-превью.',
+        codeSnippet: '',
+        externalUrl: '',
+        saved: false,
+        onDisk: true,
+        collection: 'Paxmain Релиз',
+        updatedAt: '2026-12-17',
+        featured: false,
+        badge: '2K PBR'
+      },
+      {
+        id: 'ast-hud-frames',
+        title: 'UI-фреймы и градиенты HUD',
+        type: 'texture',
+        channel: 'figma',
+        author: 'Алина Белова · UI/UX',
+        version: '1.5.0',
+        tags: ['HUD', 'Боссбар', 'Тёмная тема', 'Ресурс-пак'],
+        format: '.png / .json',
+        style: 'Неон / UI',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'hud',
+          c1: '#6366f1',
+          c2: '#06b6d4',
+          bg1: '#0e1326',
+          bg2: '#14223a',
+          tag: 'TEXTURES · HUD',
+          sub: '9-slice · PNG + JSON'
+        }),
+        description:
+          'Комплект текстур для кастомного HUD игрока: шкалы маны и выносливости, боссбар Осады Цитадели, рамки диалогов и всплывающие тосты.',
+        codeSnippet:
+          '{\n' +
+          '  "hud_bossbar": {\n' +
+          '    "frame": "laconio:hud/bossbar_frame.png",\n' +
+          '    "fill": "laconio:hud/bossbar_fill_aether.png",\n' +
+          '    "offsetY": -12\n' +
+          '  }\n' +
+          '}',
+        externalUrl: 'https://www.figma.com/',
+        saved: false,
+        onDisk: false,
+        collection: 'UI Kit Laconio',
+        updatedAt: '2026-12-15',
+        featured: false,
+        badge: 'HUD'
+      },
+      {
+        id: 'ast-anarchy-ores',
+        title: 'Текстуры руд и артефактов Anarchy',
+        type: 'texture',
+        channel: 'minecraft',
+        author: 'Kael · 3D Team',
+        version: '1.3.1',
+        tags: ['Anarchy', '16x16', 'Анимация', 'mcmeta'],
+        format: '.png / .mcmeta',
+        style: 'Пиксель-арт',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'ores',
+          c1: '#10b981',
+          c2: '#34d399',
+          bg1: '#0c1c1a',
+          bg2: '#132e29',
+          tag: 'TEXTURES · 16X16',
+          sub: 'Animated .mcmeta'
+        }),
+        description:
+          'Анимированные текстуры эфирной руды, кровавого аметиста и осколков рейда для сервера Anarchy с готовыми `.mcmeta` кадрами.',
+        codeSnippet:
+          '{\n' +
+          '  "animation": {\n' +
+          '    "interpolate": true,\n' +
+          '    "frametime": 4,\n' +
+          '    "frames": [0, 1, 2, 3, 2, 1]\n' +
+          '  }\n' +
+          '}',
+        externalUrl: '',
+        saved: false,
+        onDisk: false,
+        collection: 'Anarchy PvP',
+        updatedAt: '2026-12-11',
+        featured: false,
+        badge: '16×16'
+      },
+
+      /* === CONFIGS & CODE (4 existing remapped cleanly) === */
+      {
+        id: 'ast-craft-recipe-yml',
+        title: 'Шаблон крафта-рецепта YAML',
+        type: 'config',
+        channel: 'vscode',
+        author: 'Иван Морозов · Core',
+        version: '2.4.0',
+        tags: ['YAML', 'Крафты', 'Paxmain', 'ItemsAdder'],
+        format: '.yml',
+        style: 'Технический',
+        status: 'ready',
+        hasSource: true,
+        pinned: true,
+        previewUrl: makePreviewSvg({
+          motif: 'code',
+          c1: '#14b8a6',
+          c2: '#38bdf8',
+          bg1: '#0c1622',
+          bg2: '#12272c',
+          tag: 'CONFIG · YAML',
+          sub: 'recipes/citadel_blade.yml'
+        }),
+        description:
+          'Эталонный конфиг кастомного рецепта для Paxmain: матрица 3×3, атрибуты урона, лор с градиентом, кулдаун и проверка прав доступа.',
+        codeSnippet:
+          'info:\n' +
+          '  namespace: laconio_paxmain\n' +
+          'items:\n' +
+          '  citadel_obsidian_blade:\n' +
+          '    display_name: "&5Обсидиановый Клинок Цитадели"\n' +
+          '    permission: laconio.craft.citadel_blade\n' +
+          '    resource:\n' +
+          '      material: NETHERITE_SWORD\n' +
+          '      model_id: 4210\n' +
+          '    attribute_modifiers:\n' +
+          '      mainhand:\n' +
+          '        attackDamage: 11.5\n' +
+          '        attackSpeed: -2.3\n' +
+          'recipes:\n' +
+          '  crafting_table:\n' +
+          '    citadel_blade_recipe:\n' +
+          '      pattern:\n' +
+          '        - " E "\n' +
+          '        - " O "\n' +
+          '        - " R "\n' +
+          '      ingredients:\n' +
+          '        E: laconio_paxmain:aether_core\n' +
+          '        O: CRYING_OBSIDIAN\n' +
+          '        R: BLAZE_ROD\n' +
+          '      result:\n' +
+          '        item: laconio_paxmain:citadel_obsidian_blade\n' +
+          '        amount: 1',
+        externalUrl: 'https://github.com/TheCrazyFun/crm-laconio',
+        saved: true,
+        onDisk: true,
+        collection: 'DevOps & Код',
+        updatedAt: '2026-12-21',
+        featured: true,
+        badge: 'YAML'
+      },
+      {
+        id: 'ast-economy-balancer-js',
+        title: 'Скрипт балансировки экономики',
+        type: 'code',
+        channel: 'antigravity',
+        author: 'Сергей Крылов · Dev',
+        version: '1.6.0',
+        tags: ['JavaScript', 'Экономика', 'Anarchy', 'Формулы'],
+        format: '.js',
+        style: 'Технический',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'chart',
+          c1: '#7b68ee',
+          c2: '#10b981',
+          bg1: '#0e1425',
+          bg2: '#162433',
+          tag: 'CODE · JS',
+          sub: 'economy-balancer.js'
+        }),
+        description:
+          'Утилита динамического ценообразования и расчёта анти-инфляционного налога аукциона для Anarchy и Paxmain с ограничением резких скачков.',
+        codeSnippet:
+          'export function computeMarketPrice({ basePrice, stock, targetStock, taxRate = 0.06 }) {\n' +
+          '  const ratio = Math.max(0.25, Math.min(3.5, targetStock / Math.max(1, stock)));\n' +
+          '  const elasticity = Math.pow(ratio, 0.42);\n' +
+          '  const buyPrice = Math.round(basePrice * elasticity);\n' +
+          '  const sellPrice = Math.round(buyPrice * (1 - taxRate));\n' +
+          '  return {\n' +
+          '    buyPrice,\n' +
+          '    sellPrice,\n' +
+          '    spreadPct: Number(((1 - sellPrice / buyPrice) * 100).toFixed(1)),\n' +
+          '    inflationRisk: ratio > 2.2 ? "high" : ratio > 1.4 ? "medium" : "low"\n' +
+          '  };\n' +
+          '}',
+        externalUrl: 'https://github.com/TheCrazyFun/crm-laconio',
+        saved: false,
+        onDisk: true,
+        collection: 'DevOps & Код',
+        updatedAt: '2026-12-19',
+        featured: false,
+        badge: 'JS'
+      },
+      {
+        id: 'ast-webhook-notifier-json',
+        title: 'Вебхук-уведомление Discord / Telegram',
+        type: 'config',
+        channel: 'web',
+        author: 'Сергей Крылов · Dev',
+        version: '1.2.4',
+        tags: ['JSON', 'Webhook', 'Алерты', 'Мониторинг'],
+        format: '.json',
+        style: 'Технический',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'webhook',
+          c1: '#0ea5e9',
+          c2: '#a855f7',
+          bg1: '#0d1526',
+          bg2: '#1c1736',
+          tag: 'CONFIG · JSON',
+          sub: 'alerts/webhook-embed.json'
+        }),
+        description:
+          'Готовый JSON-шаблон вебхука для оповещения команды о старте ивента Цитадели, рестарте ноды или падении TPS ниже 18.0.',
+        codeSnippet:
+          '{\n' +
+          '  "username": "Laconio Watchdog",\n' +
+          '  "embeds": [\n' +
+          '    {\n' +
+          '      "title": "Старт ивента: Осада Цитадели",\n' +
+          '      "color": 8087790,\n' +
+          '      "fields": [\n' +
+          '        { "name": "Сервер", "value": "Paxmain-01", "inline": true },\n' +
+          '        { "name": "Онлайн", "value": "148 / 200", "inline": true },\n' +
+          '        { "name": "TPS", "value": "19.94", "inline": true }\n' +
+          '      ],\n' +
+          '      "footer": { "text": "Laconio Hub Studio · v0.28.0" }\n' +
+          '    }\n' +
+          '  ]\n' +
+          '}',
+        externalUrl: '',
+        saved: false,
+        onDisk: false,
+        collection: 'DevOps & Код',
+        updatedAt: '2026-12-16',
+        featured: false,
+        badge: 'JSON'
+      },
+      {
+        id: 'ast-citadel-event-yml',
+        title: 'Конфиг ивента «Осада Цитадели»',
+        type: 'config',
+        channel: 'minecraft',
+        author: 'Иван Морозов · Core',
+        version: '1.9.0',
+        tags: ['Ивент', 'Босс', 'YAML', 'Paxmain'],
+        format: '.yml',
+        style: 'Технический',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'citadel',
+          c1: '#f43f5e',
+          c2: '#8b5cf6',
+          bg1: '#191021',
+          bg2: '#271430',
+          tag: 'CONFIG · EVENT',
+          sub: 'events/citadel_siege.yml'
+        }),
+        description:
+          'Конфигурация трёхфазного мирового ивента с расписанием волн, активацией обсидианового тотема и распределением награды по урону.',
+        codeSnippet:
+          'event:\n' +
+          '  id: citadel_siege\n' +
+          '  schedule: "0 19 * * 5,6,0"\n' +
+          '  min_players: 20\n' +
+          '  arena_world: paxmain_citadel\n' +
+          '  phases:\n' +
+          '    - id: outer_gates\n' +
+          '      duration_sec: 300\n' +
+          '      wave_interval_sec: 45\n' +
+          '      boss_spawn: false\n' +
+          '    - id: obsidian_warden\n' +
+          '      duration_sec: 480\n' +
+          '      boss_id: laconio_warden_mk2\n' +
+          '      totem_buff_radius: 18\n' +
+          '  rewards:\n' +
+          '    top_damage_1: { coins: 4500, item: "aether_core:2" }\n' +
+          '    participation: { coins: 650, xp: 1200 }',
+        externalUrl: '',
+        saved: false,
+        onDisk: false,
+        collection: 'Paxmain Релиз',
+        updatedAt: '2026-12-15',
+        featured: false,
+        badge: 'Event YAML'
+      },
+
+      /* === AUDIO / VFX (2) === */
+      {
+        id: 'ast-tavern-ambient',
+        title: 'Амбиент Таверны и треск камина',
+        type: 'audio',
+        channel: 'unity',
+        author: 'Arsen · Sound',
+        version: '1.1.0',
+        tags: ['Аудио', 'OGG', 'Таверна', 'Paxmain'],
+        format: '.ogg / .json',
+        style: 'Тёмное фэнтези',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'audio',
+          c1: '#fb923c',
+          c2: '#f43f5e',
+          bg1: '#1a1219',
+          bg2: '#2d1822',
+          tag: 'AUDIO · OGG',
+          sub: '90s loop · 48kHz'
+        }),
+        description:
+          'Бесшовный 90-секундный стерео-луп для зоны Таверны: приглушённая лютня, треск дров и мягкий гул зала. В комплекте декларация `sounds.json`.',
+        codeSnippet:
+          '{\n' +
+          '  "laconio.ambient.tavern": {\n' +
+          '    "category": "ambient",\n' +
+          '    "sounds": [\n' +
+          '      { "name": "laconio:ambient/tavern_fireplace_loop", "stream": true, "volume": 0.65 }\n' +
+          '    ]\n' +
+          '  }\n' +
+          '}',
+        externalUrl: '',
+        saved: false,
+        onDisk: true,
+        collection: 'Paxmain Релиз',
+        updatedAt: '2026-12-13',
+        featured: false,
+        badge: 'OGG'
+      },
+      {
+        id: 'ast-aether-portal-vfx',
+        title: 'Шейдер портала Эфира (GLSL)',
+        type: 'audio',
+        channel: 'web',
+        author: 'Arsen · Sound',
+        version: '1.0.5',
+        tags: ['VFX', 'GLSL', 'Шейдер', 'Mini-Games'],
+        format: '.fsh / .json',
+        style: 'Неон / Эфир',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'portal',
+          c1: '#22d3ee',
+          c2: '#8b5cf6',
+          bg1: '#0a1426',
+          bg2: '#1a1238',
+          tag: 'VFX · GLSL',
+          sub: 'aether_portal.fsh'
+        }),
+        description:
+          'Фрагментный GLSL-шейдер вихревого свечения для порталов в хабе и переходов между аренами. Работает в Core Shaders и WebGL-превью.',
+        codeSnippet:
+          'uniform float uTime;\n' +
+          'varying vec2 vUv;\n' +
+          'void main() {\n' +
+          '  vec2 p = vUv * 2.0 - 1.0;\n' +
+          '  float r = length(p);\n' +
+          '  float angle = atan(p.y, p.x) + uTime * 1.4 - r * 4.2;\n' +
+          '  float ring = smoothstep(0.88, 0.15, r) * (0.6 + 0.4 * sin(angle * 5.0));\n' +
+          '  vec3 col = mix(vec3(0.48, 0.41, 0.93), vec3(0.13, 0.83, 0.93), ring);\n' +
+          '  gl_FragColor = vec4(col * (1.2 - r * 0.6), ring);\n' +
+          '}',
+        externalUrl: '',
+        saved: false,
+        onDisk: false,
+        collection: 'Mini-Games',
+        updatedAt: '2026-12-10',
+        featured: false,
+        badge: 'GLSL'
+      },
+
+      /* === NEW WAREHOUSE CATEGORIES (7 -> total 22) === */
+      {
+        id: 'ast-paxmain-rp-bundle',
+        title: 'Собранный ресурс-пак Paxmain Core (1.21.4)',
+        type: 'resourcepack',
+        channel: 'minecraft',
+        author: 'Алина Белова · UI/UX',
+        version: '3.4.0',
+        tags: ['Ресурс-пак', 'Paxmain', '1.21.4', 'HUD', 'SHA-1'],
+        format: '.zip / pack.mcmeta',
+        style: 'Тёмное фэнтези',
+        status: 'ready',
+        hasSource: true,
+        pinned: true,
+        previewUrl: makePreviewSvg({
+          motif: 'resourcepack',
+          c1: '#a855f7',
+          c2: '#38bdf8',
+          bg1: '#121028',
+          bg2: '#21153b',
+          tag: 'RESOURCEPACK · 1.21.4',
+          sub: 'pack_format 46 · 14.2 MB'
+        }),
+        description:
+          'Базовый продакшен ресурс-пак Paxmain: шрифтовые глифы GUI, иконки ролей, 3D-модели Цитадели, кастомный боссбар и амбиент. Готов к подключению в server.properties.',
+        codeSnippet:
+          '# server.properties\n' +
+          'resource-pack=https://cdn.laconio.gg/packs/paxmain-core-3.4.0.zip\n' +
+          'resource-pack-sha1=9f42b7c1e8034d11a6c2f5b48e190c3d72a4180b\n' +
+          'require-resource-pack=true',
+        externalUrl: 'https://github.com/TheCrazyFun/crm-laconio',
+        saved: true,
+        onDisk: true,
+        collection: 'Paxmain Релиз',
+        updatedAt: '2026-12-21',
+        featured: true,
+        badge: 'Pack 46'
+      },
+      {
+        id: 'ast-laconio-quests-plugin',
+        title: 'Плагин LaconioQuests Core (Paper 1.21.4)',
+        type: 'plugin',
+        channel: 'vscode',
+        author: 'Иван Морозов · Core',
+        version: '2.1.3',
+        tags: ['Paper', 'Kotlin', 'Плагин', 'Квесты', 'Paxmain'],
+        format: '.jar / .kt',
+        style: 'Технический',
+        status: 'ready',
+        hasSource: true,
+        pinned: true,
+        previewUrl: makePreviewSvg({
+          motif: 'plugin',
+          c1: '#22c55e',
+          c2: '#14b8a6',
+          bg1: '#0a1917',
+          bg2: '#112a24',
+          tag: 'PLUGIN · PAPER',
+          sub: 'LaconioQuests-2.1.3.jar'
+        }),
+        description:
+          'Модульный плагин ежедневных и сюжетных квестов с асинхронным хранением в PostgreSQL, трекером прогресса в ActionBar и интеграцией с экономикой Vault.',
+        codeSnippet:
+          'name: LaconioQuests\n' +
+          'version: 2.1.3\n' +
+          'main: gg.laconio.quests.LaconioQuestsPlugin\n' +
+          'api-version: "1.21"\n' +
+          'softdepend: [Vault, PlaceholderAPI, ItemsAdder]\n' +
+          'commands:\n' +
+          '  quests:\n' +
+          '    description: Открыть журнал квестов\n' +
+          '    aliases: [q, quest]',
+        externalUrl: 'https://github.com/TheCrazyFun/crm-laconio',
+        saved: true,
+        onDisk: true,
+        collection: 'DevOps & Код',
+        updatedAt: '2026-12-21',
+        featured: true,
+        badge: 'Paper JAR'
+      },
+      {
+        id: 'ast-citadel-fabric-mod',
+        title: 'Наработка клиентского мода HUD-индикаторов (Fabric)',
+        type: 'mod',
+        channel: 'minecraft',
+        author: 'Сергей Крылов · Dev',
+        version: '0.4.2-dev',
+        tags: ['Fabric', '1.21.4', 'Клиент-мод', 'HUD'],
+        format: '.jar / .java',
+        style: 'Технический',
+        status: 'wip',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'mod',
+          c1: '#06b6d4',
+          c2: '#6366f1',
+          bg1: '#0b1624',
+          bg2: '#132238',
+          tag: 'MOD · FABRIC',
+          sub: 'laconio-hud-0.4.2.jar'
+        }),
+        description:
+          'Опциональный клиентский мод на Fabric 1.21.4 для плавного отображения кулдаунов способностей, мини-карты ивента и пинга нод без нагрузки на сервер.',
+        codeSnippet:
+          '{\n' +
+          '  "schemaVersion": 1,\n' +
+          '  "id": "laconio_hud",\n' +
+          '  "version": "0.4.2-dev",\n' +
+          '  "environment": "client",\n' +
+          '  "depends": { "fabricloader": ">=0.16.9", "minecraft": "~1.21.4" }\n' +
+          '}',
+        externalUrl: '',
+        saved: false,
+        onDisk: true,
+        collection: 'DevOps & Код',
+        updatedAt: '2026-12-20',
+        featured: false,
+        badge: 'Fabric'
+      },
+      {
+        id: 'ast-brand-logo-png',
+        title: 'Логотип Laconio и server-icon (PNG 64×64 / 512×512)',
+        type: 'file',
+        channel: 'figma',
+        author: 'Алина Белова · UI/UX',
+        version: '2.0.0',
+        tags: ['PNG', 'Брендинг', 'server-icon', 'Логотип'],
+        format: '.png / .ico / .svg',
+        style: 'Бренд / UI',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'file',
+          c1: '#94a3b8',
+          c2: '#7b68ee',
+          bg1: '#111422',
+          bg2: '#1c1d33',
+          tag: 'FILES · PNG',
+          sub: 'server-icon.png · 64px'
+        }),
+        description:
+          'Готовый комплект растровых и векторных исходников логотипа Laconio: `server-icon.png` 64×64 для списка серверов Minecraft, фавиконки сайта и аватары ботов.',
+        codeSnippet:
+          '# Требования Minecraft к server-icon.png\n' +
+          '- Размер: ровно 64x64 px\n' +
+          '- Формат: PNG-24 с альфа-каналом\n' +
+          '- Путь: /srv/paxmain/server-icon.png',
+        externalUrl: 'https://www.figma.com/',
+        saved: false,
+        onDisk: true,
+        collection: 'UI Kit Laconio',
+        updatedAt: '2026-12-19',
+        featured: false,
+        badge: 'PNG / SVG'
+      },
+      {
+        id: 'ast-prompt-dungeon-balance',
+        title: 'ИИ-шаблон расчёта лута и DPS боссов',
+        type: 'prompt',
+        channel: 'antigravity',
+        author: 'Алексей Волков · GameDir',
+        version: '1.3.0',
+        tags: ['Промпт', 'ИИ', 'Боссы', 'Баланс', 'Paxmain'],
+        format: '.md / Prompt',
+        style: 'ИИ-шаблон',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'prompt',
+          c1: '#8b5cf6',
+          c2: '#ec4899',
+          bg1: '#151029',
+          bg2: '#271436',
+          tag: 'PROMPT · AI',
+          sub: 'boss-dps-audit.md'
+        }),
+        description:
+          'Проверенный системный шаблон для Antigravity AI: принимает HP босса, состав группы (3–10 игроков) и тир экипировки, выдаёт таблицу фаз, DPS-окна и шансы дропа.',
+        codeSnippet:
+          'Роль: Геймдизайнер PvE Laconio Paxmain.\n' +
+          'Входные данные: босс {{boss_name}}, группа {{party_size}} игроков, тир брони {{gear_tier}}.\n' +
+          'Задача:\n' +
+          '1. Рассчитай целевой TTK (4–6 минут) и HP по фазам.\n' +
+          '2. Добавь 2 телеграфируемые механики, не убивающие без предупреждения.\n' +
+          '3. Составь лут-таблицу в YAML с защитой от инфляции на аукционе.',
+        externalUrl: '',
+        saved: true,
+        onDisk: false,
+        collection: 'ИИ & Промпты',
+        updatedAt: '2026-12-20',
+        featured: false,
+        badge: 'Prompt'
+      },
+      {
+        id: 'ast-web-status-widget',
+        title: 'Веб-виджет онлайн-статуса серверов Laconio',
+        type: 'web',
+        channel: 'web',
+        author: 'Сергей Крылов · Dev',
+        version: '1.4.0',
+        tags: ['Web', 'HTML/JS', 'Мониторинг', 'API'],
+        format: '.html / .js',
+        style: 'Веб-модуль',
+        status: 'ready',
+        hasSource: true,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'web',
+          c1: '#0ea5e9',
+          c2: '#10b981',
+          bg1: '#0c1626',
+          bg2: '#112536',
+          tag: 'WEB · MODULE',
+          sub: 'status-widget.js'
+        }),
+        description:
+          'Лёгкий автономный JS-виджет для лендинга и ЛК Laconio: опрашивает эндпоинт Velocity, показывает онлайн по нодам Paxmain/Anarchy/Mini-Games и копирует IP по клику.',
+        codeSnippet:
+          'export async function fetchClusterStatus(endpoint = "https://api.laconio.gg/v1/status") {\n' +
+          '  const res = await fetch(endpoint, { cache: "no-store" });\n' +
+          '  if (!res.ok) throw new Error("Status API unavailable");\n' +
+          '  return res.json(); // { totalOnline, nodes: [{ id, online, max, tps }] }\n' +
+          '}',
+        externalUrl: 'https://github.com/TheCrazyFun/crm-laconio',
+        saved: false,
+        onDisk: true,
+        collection: 'DevOps & Код',
+        updatedAt: '2026-12-18',
+        featured: false,
+        badge: 'Web JS'
+      },
+      {
+        id: 'ast-ref-minecraft-pack-docs',
+        title: 'Справочник Resource Pack & CustomModelData 1.21.4',
+        type: 'link',
+        channel: 'web',
+        author: 'Иван Морозов · Core',
+        version: '1.21.4',
+        tags: ['Ссылки', 'Документация', 'Minecraft', 'Референс'],
+        format: 'URL / Docs',
+        style: 'Справочник',
+        status: 'ready',
+        hasSource: false,
+        pinned: false,
+        previewUrl: makePreviewSvg({
+          motif: 'webhook',
+          c1: '#f97316',
+          c2: '#fbbf24',
+          bg1: '#1a1310',
+          bg2: '#2a1c14',
+          tag: 'LINK · DOCS',
+          sub: 'minecraft.wiki · pack 46'
+        }),
+        description:
+          'Быстрая ссылка и шпаргалка команды по новому формату `items/*.json` и `pack_format: 46` в Minecraft 1.21.4, заменяющему старые overrides CustomModelData.',
+        codeSnippet:
+          'Документация: https://minecraft.wiki/w/Items_model_definition\n' +
+          'Pack Format 1.21.4 = 46\n' +
+          'Новый путь моделей предметов: assets/<ns>/items/<item_id>.json',
+        externalUrl: 'https://minecraft.wiki/w/Resource_pack',
+        saved: false,
+        onDisk: false,
+        collection: 'Документация',
+        updatedAt: '2026-12-17',
+        featured: false,
+        badge: 'Docs'
+      }
+    ];
+  }
+
+  function createDefaultTools() {
+    return [
+      {
+        id: 'tool-antigravity',
+        name: 'Antigravity AI',
+        category: 'ИИ',
+        mode: 'builtin-ai',
+        embedMode: 'split-ai',
+        url: 'antigravity://workspace',
+        embedUrl: '',
+        iframeUrl: '',
+        embedNote:
+          'Встроенное рабочее пространство Antigravity AI: открывается на весь экран или в режиме разделённого экрана (Split Left / Split Right) поверх любого раздела Laconio Hub.',
+        supportsSplitScreen: true,
+        accentColor: '#7b68ee',
+        iconKey: 'antigravity',
+        description:
+          'Встроенный ИИ-Агент Laconio Hub: генерация конфигов, промптов, ревью механик и параллельная работа в Split-Screen.',
+        connected: true,
+        pinned: true
+      },
+      {
+        id: 'tool-figma',
+        name: 'Figma',
+        category: 'Дизайн',
+        mode: 'embed',
+        embedMode: 'iframe',
+        url: 'https://www.figma.com/',
+        embedUrl: 'https://www.figma.com/embed?embed_host=laconio&url=https://www.figma.com/community',
+        iframeUrl: 'https://www.figma.com/embed?embed_host=laconio&url=https://www.figma.com/community',
+        embedNote:
+          'Открывается во встроенном просмотрщике Laconio Hub. Для редактирования файлов потребуется вход в аккаунт Figma; если сайт ограничит загрузку через X-Frame-Options / CSP, используйте кнопку «Открыть в новой вкладке».',
+        supportsSplitScreen: true,
+        accentColor: '#a259ff',
+        iconKey: 'figma',
+        description:
+          'Макеты интерфейса Laconio Hub, HUD-фреймы, иконки инвентаря и дизайн-система.',
+        connected: true,
+        pinned: true
+      },
+      {
+        id: 'tool-blockbench',
+        name: 'Blockbench',
+        category: '3D',
+        mode: 'embed',
+        embedMode: 'iframe',
+        url: 'https://web.blockbench.net/',
+        embedUrl: 'https://web.blockbench.net/',
+        iframeUrl: 'https://web.blockbench.net/',
+        embedNote:
+          'Web Blockbench полноценно запускается прямо внутри Laconio Hub (поддерживает Fullscreen и Split-Screen) и позволяет редактировать .bbmodel / .json модели Minecraft.',
+        supportsSplitScreen: true,
+        accentColor: '#38bdf8',
+        iconKey: 'blockbench',
+        description:
+          'Встроенный веб-редактор low-poly и Minecraft-моделей (.bbmodel / JSON) прямо в Студии.',
+        connected: true,
+        pinned: true
+      },
+      {
+        id: 'tool-vscode',
+        name: 'VS Code',
+        category: 'Код',
+        mode: 'uri',
+        embedMode: 'uri',
+        url: 'vscode://',
+        embedUrl: '',
+        iframeUrl: '',
+        embedNote:
+          'Открывает локально установленный VS Code через системный протокол vscode://.',
+        supportsSplitScreen: false,
+        accentColor: '#007acc',
+        iconKey: 'vscode',
+        description:
+          'Локальная IDE для плагинов, скриптов балансировки и исходников CRM Laconio.',
+        connected: true,
+        pinned: true
+      },
+      {
+        id: 'tool-blender',
+        name: 'Blender',
+        category: '3D',
+        mode: 'uri',
+        embedMode: 'uri',
+        url: 'blender://',
+        embedUrl: '',
+        iframeUrl: '',
+        embedNote:
+          'Запускает локальный Blender через протокол blender:// или экспортирует ассеты в настроенную папку на диске.',
+        supportsSplitScreen: false,
+        accentColor: '#f5792a',
+        iconKey: 'blender',
+        description:
+          '3D-моделирование, риггинг NPC, запекание 2K PBR-текстур и прямой экспорт ассетов.',
+        connected: true,
+        pinned: true
+      },
+      {
+        id: 'tool-chatgpt',
+        name: 'ChatGPT',
+        category: 'ИИ',
+        mode: 'external',
+        embedMode: 'external',
+        url: 'https://chatgpt.com/',
+        embedUrl: '',
+        iframeUrl: '',
+        embedNote:
+          'ChatGPT запрещает загрузку в iframe (X-Frame-Options / CSP), поэтому открывается в отдельной вкладке браузера.',
+        supportsSplitScreen: false,
+        accentColor: '#10a37f',
+        iconKey: 'chatgpt',
+        description:
+          'Быстрый брейншторм механик, тексты квестов, лор предметов и прототипирование идей.',
+        connected: true,
+        pinned: false
+      },
+      {
+        id: 'tool-claude',
+        name: 'Claude',
+        category: 'ИИ',
+        mode: 'external',
+        embedMode: 'external',
+        url: 'https://claude.ai/',
+        embedUrl: '',
+        iframeUrl: '',
+        embedNote:
+          'Claude ограничивает встраивание в iframe через CSP; открывается в новой вкладке браузера.',
+        supportsSplitScreen: false,
+        accentColor: '#d97757',
+        iconKey: 'claude',
+        description:
+          'Архитектурный ревью плагинов, оптимизация YAML-конфигов и проверка баланса экономики.',
+        connected: true,
+        pinned: false
+      },
+      {
+        id: 'tool-github',
+        name: 'GitHub · crm-laconio',
+        category: 'Код',
+        mode: 'external',
+        embedMode: 'external',
+        url: 'https://github.com/TheCrazyFun/crm-laconio',
+        embedUrl: '',
+        iframeUrl: '',
+        embedNote:
+          'GitHub блокирует встраивание через X-Frame-Options; открывается в новой вкладке браузера.',
+        supportsSplitScreen: false,
+        accentColor: '#8b949e',
+        iconKey: 'github',
+        description:
+          'Репозиторий проекта CRM Laconio: ветка main, релизные теги и история коммитов.',
+        connected: true,
+        pinned: false
+      }
+    ];
+  }
+
+  function createDefaultLabs() {
+    return [
+      {
+        id: 'lab-paxmain-aether-server',
+        spaceId: 'paxmain-exp',
+        title: 'Тестовый сервер Paxmain 1.21.4 — Эфирные Разломы',
+        type: 'server',
+        stage: 'beta_test',
+        moderationStatus: 'approved',
+        moderationNote: '',
+        summary:
+          'Изолированная сборка Paxmain на Paper 1.21.4 с новой генерацией Эфирных Разломов, мировым боссом и обновлённой экономикой.',
+        description:
+          'Экспериментальный полигон для проверки миграции Paxmain на 1.21.4 перед сезонным обновлением. Включает процедурные разломы в эндгейм-биомах, новый пул рейдовых наград, обновлённый профиль JVM Aikar+ZGC и живой сбор профилей Spark при 40+ ботах-нагрузчиках.',
+        howToLaunch:
+          '1. Запустите Minecraft 1.21.4 (ванильный клиент или официальная сборка Fabric).\n2. Подключитесь к test-aether.laconio.gg:25565 и примите серверный ресурс-пак.\n3. Для телепорта в зону разлома выполните /warp rift_test и /kit tester_t3.\n4. О любых просадках FPS/TPS или багах с лутом пишите прямо в комментариях ниже.',
+        testServer: 'test-aether.laconio.gg:25565 · Paper 1.21.4',
+        links: [
+          { label: 'Spark Профиль TPS', url: 'https://spark.lucko.me/', kind: 'docs' },
+          { label: 'Конфиг сборки (GitHub)', url: 'https://github.com/TheCrazyFun/crm-laconio', kind: 'repo' }
+        ],
+        coverUrl: makePreviewSvg({
+          motif: 'server',
+          c1: '#f59e0b',
+          c2: '#8b5cf6',
+          bg1: '#141124',
+          bg2: '#271934',
+          tag: 'LABS · SERVER',
+          sub: 'test-aether.laconio.gg'
+        }),
+        icon: '🖥️',
+        accentColor: '#f59e0b',
+        authorId: 'u-alexey',
+        authorName: 'Алексей Волков',
+        authorRole: 'owner',
+        createdAt: '2026-12-16T11:20:00Z',
+        updatedAt: '2026-12-21T16:40:00Z',
+        tags: ['Paxmain', '1.21.4', 'Разломы', 'Paper', 'Нагрузка'],
+        comments: [
+          {
+            id: 'cmt-aether-1',
+            authorId: 'u-ivan',
+            authorName: 'Иван Морозов',
+            authorRole: 'coder',
+            text: 'Прогнал стресс-тест на 60 ботах в разломе: MSPT держится на 24ms, утечек чанков нет. Осталось подкрутить спавн партиклов при взрыве кристалла.',
+            createdAt: '2026-12-19T14:15:00Z'
+          },
+          {
+            id: 'cmt-aether-2',
+            authorId: 'u-alina',
+            authorName: 'Алина Белова',
+            authorRole: 'designer',
+            text: 'Подтверждаю по партиклам — на слабых ноутах просаживает до 45 FPS. Уменьшила плотность текстуры разлома в v3.4.',
+            createdAt: '2026-12-20T10:05:00Z',
+            replyToId: 'cmt-aether-1'
+          },
+          {
+            id: 'cmt-aether-3',
+            authorId: 'u-alexey',
+            authorName: 'Алексей Волков',
+            authorRole: 'owner',
+            text: 'Отлично, зальём обновлённый пак сегодня в 18:00 и сделаем командный прогон босса.',
+            createdAt: '2026-12-21T09:30:00Z',
+            replyToId: 'cmt-aether-2'
+          }
+        ]
+      },
+      {
+        id: 'lab-aether-combat-plugin',
+        spaceId: 'general',
+        title: 'Плагин LaconioCombat v2 — Парирование и боевые стойки',
+        type: 'plugin',
+        stage: 'ready_test',
+        moderationStatus: 'approved',
+        moderationNote: '',
+        summary:
+          'Серверный плагин переработки ближнего боя: окно идеального парирования (0.25с), рывок на Shift+ПКМ и баланс PvP без клиентских модов.',
+        description:
+          'Полностью серверная боевая система на базе Purpur 1.21.4 и пакетных анимаций. Добавляет три боевые стойки для клинков, звуковой и визуальный отклик идеального блока, а также анти-спам кулдауны для честных дуэлей на Paxmain и Mini-Games.',
+        howToLaunch:
+          '1. Зайдите на arena-dev.laconio.gg (версия 1.21.4).\n2. Возьмите тестовое оружие командой /lcombat kit.\n3. Вызовите манекен (/lcombat dummy) или второго игрока (/duel <ник>).\n4. Проверьте окно парирования с пингом 40–100ms и отметьте ощущения в треде.',
+        testServer: 'arena-dev.laconio.gg · Purpur 1.21.4',
+        links: [
+          { label: 'Сборка JAR (v2.0-rc3)', url: 'https://github.com/TheCrazyFun/crm-laconio/releases', kind: 'download' },
+          { label: 'Спецификация таймингов', url: 'https://github.com/TheCrazyFun/crm-laconio', kind: 'docs' }
+        ],
+        coverUrl: makePreviewSvg({
+          motif: 'plugin',
+          c1: '#10b981',
+          c2: '#38bdf8',
+          bg1: '#0a1919',
+          bg2: '#112a31',
+          tag: 'LABS · PLUGIN',
+          sub: 'LaconioCombat v2.0-rc3'
+        }),
+        icon: '🔌',
+        accentColor: '#10b981',
+        authorId: 'u-ivan',
+        authorName: 'Иван Морозов',
+        authorRole: 'coder',
+        createdAt: '2026-12-14T15:00:00Z',
+        updatedAt: '2026-12-21T12:10:00Z',
+        tags: ['Плагин', 'PvP', 'Боёвка', 'Purpur', '1.21.4'],
+        comments: [
+          {
+            id: 'cmt-combat-1',
+            authorId: 'u-dmitry',
+            authorName: 'Дмитрий Соколов',
+            authorRole: 'partner',
+            text: 'Окно 0.25с ощущается отлично в PvE, но в PvP с пингом 90ms лучше расширить компенсацию до 0.30с.',
+            createdAt: '2026-12-20T18:22:00Z'
+          },
+          {
+            id: 'cmt-combat-2',
+            authorId: 'u-ivan',
+            authorName: 'Иван Морозов',
+            authorRole: 'coder',
+            text: 'Вынес lag-compensation в config.yml (`parry_ping_grace_ms: 60`), пересобрал rc3 на арене!',
+            createdAt: '2026-12-21T12:10:00Z',
+            replyToId: 'cmt-combat-1'
+          }
+        ]
+      },
+      {
+        id: 'lab-sky-blitz-minigame',
+        spaceId: 'general',
+        title: 'Мини-игра «Небесный Блиц» (4×4 за 5 минут)',
+        type: 'minigame',
+        stage: 'beta_test',
+        moderationStatus: 'approved',
+        moderationNote: '',
+        summary:
+          'Динамичный режим захвата парящих маяков: короткие раунды по 5 минут, крюк-кошка, разрушаемые мосты и авто-матчмейкинг.',
+        description:
+          'Экспериментальная мини-игра для кластера Mini-Games, рассчитанная на быстрый вход и высокий реиграбельный темп. Две команды по 4 игрока сражаются за 3 эфирных маяка на парящих островах. Каждые 90 секунд сужается зона и спавнится элитный дроп в центре.',
+        howToLaunch:
+          '1. Подключитесь к mg-beta.laconio.gg (1.21.1–1.21.4).\n2. Кликните NPC «Небесный Блиц» в лобби или введите /play skyblitz.\n3. Для запуска тестового матча вдвоём используйте /sb forcestart.',
+        testServer: 'mg-beta.laconio.gg · Velocity + Paper 1.21.4',
+        links: [
+          { label: 'Карта арены (Схема)', url: 'https://www.figma.com/', kind: 'docs' }
+        ],
+        coverUrl: makePreviewSvg({
+          motif: 'minigame',
+          c1: '#ec4899',
+          c2: '#f59e0b',
+          bg1: '#1a1024',
+          bg2: '#2d1629',
+          tag: 'LABS · MINIGAME',
+          sub: '4v4 · 5 min match'
+        }),
+        icon: '🎮',
+        accentColor: '#ec4899',
+        authorId: 'u-alexey',
+        authorName: 'Алексей Волков',
+        authorRole: 'owner',
+        createdAt: '2026-12-12T10:00:00Z',
+        updatedAt: '2026-12-20T19:45:00Z',
+        tags: ['Mini-Games', 'Арена', 'PvP', '4v4'],
+        comments: [
+          {
+            id: 'cmt-sb-1',
+            authorId: 'u-maksim',
+            authorName: 'Максим Громов',
+            authorRole: 'moderator',
+            text: 'Сыграли 6 каток с модераторами — крюк-кошка огонь! Только нужно запретить залезать под нижний остров, иначе там можно тянуть время.',
+            createdAt: '2026-12-20T19:45:00Z'
+          }
+        ]
+      },
+      {
+        id: 'lab-citadel-rp-complete',
+        spaceId: 'paxmain-exp',
+        title: 'Полный игровой ресурс-пак «Цитадель v3.4-rc»',
+        type: 'resourcepack',
+        stage: 'ready_test',
+        moderationStatus: 'approved',
+        moderationNote: '',
+        summary:
+          'Готовый к подключению цельный игровой пак: 3D-оружие Цитадели, кастомный HUD, шрифты меню, анимированные руды и озвучка локаций.',
+        description:
+          'Не разрозненные PNG, а полностью собранный и провалидированный пакет для живого теста на сервере Paxmain 1.21.4 (`pack_format: 46`). Включает оптимизированные атласы, 3D-модели тотемов/оружия, звуковой банк `sounds.json` и обновлённые боссбары под обе темы HUD.',
+        howToLaunch:
+          '1. Скачайте ZIP по ссылке ниже или зайдите на test-aether.laconio.gg (автозагрузка).\n2. При локальной проверке положите архив в .minecraft/resourcepacks и проверьте логи клиента на отсутствие missing textures.\n3. Команда выдачи всех тестовых моделей: /lpack showcase.',
+        testServer: 'test-aether.laconio.gg · pack_format 46',
+        links: [
+          { label: 'Скачать citadel-v3.4-rc.zip', url: 'https://github.com/TheCrazyFun/crm-laconio/releases', kind: 'download' },
+          { label: 'Макет HUD в Figma', url: 'https://www.figma.com/', kind: 'docs' }
+        ],
+        coverUrl: makePreviewSvg({
+          motif: 'resourcepack',
+          c1: '#8b5cf6',
+          c2: '#22d3ee',
+          bg1: '#111026',
+          bg2: '#1b163d',
+          tag: 'LABS · PACK',
+          sub: 'citadel-v3.4-rc.zip'
+        }),
+        icon: '📦',
+        accentColor: '#8b5cf6',
+        authorId: 'u-alina',
+        authorName: 'Алина Белова',
+        authorRole: 'designer',
+        createdAt: '2026-12-17T13:10:00Z',
+        updatedAt: '2026-12-21T11:00:00Z',
+        tags: ['Ресурс-пак', 'Цитадель', 'HUD', '1.21.4', 'Paxmain'],
+        comments: [
+          {
+            id: 'cmt-rp-1',
+            authorId: 'u-sergey',
+            authorName: 'Сергей Крылов',
+            authorRole: 'coder',
+            text: 'Проверил на чистом клиенте 1.21.4 — ноль ошибок в консоли, вес архива ужался с 21 MB до 13.8 MB после пережатия OGG.',
+            createdAt: '2026-12-21T11:00:00Z'
+          }
+        ]
+      },
+      {
+        id: 'lab-tg-alert-bot',
+        spaceId: 'bots-rd',
+        title: 'Telegram-бот мониторинга TPS и тикетов @LaconioOpsBot',
+        type: 'bot',
+        stage: 'in_dev',
+        moderationStatus: 'approved',
+        moderationNote: '',
+        summary:
+          'Бот для дежурной команды: мгновенные алерты при TPS < 18.0, просмотр онлайна по нодам и быстрый перехват критических тикетов.',
+        description:
+          'Экспериментальный Telegram-бот на Node.js 22 (grammY), подключённый к метрикам нод Laconio и модулю тикетов. Поддерживает inline-кнопки «Взять тикет», «Снять дамп Spark» и тихий ночной режим с эскалацией только при падении прокси.',
+        howToLaunch:
+          '1. Откройте в Telegram @LaconioOpsBot и отправьте /start (доступ по белому списку team ID).\n2. Для локального запуска: скопируйте .env.example -> .env и выполните `docker compose up -d ops-bot`.\n3. Проверка тестового алерта: команда /simulate_tps 16.5.',
+        testServer: 'staging-bot.laconio.internal · Node 22 / Docker',
+        links: [
+          { label: 'Репозиторий бота', url: 'https://github.com/TheCrazyFun/crm-laconio', kind: 'repo' },
+          { label: 'Открыть @LaconioOpsBot', url: 'https://t.me/', kind: 'bot' }
+        ],
+        coverUrl: makePreviewSvg({
+          motif: 'bot',
+          c1: '#38bdf8',
+          c2: '#6366f1',
+          bg1: '#0b1426',
+          bg2: '#13223b',
+          tag: 'LABS · TG BOT',
+          sub: '@LaconioOpsBot · Node 22'
+        }),
+        icon: '🤖',
+        accentColor: '#38bdf8',
+        authorId: 'u-sergey',
+        authorName: 'Сергей Крылов',
+        authorRole: 'coder',
+        createdAt: '2026-12-15T09:40:00Z',
+        updatedAt: '2026-12-21T15:20:00Z',
+        tags: ['Telegram', 'Бот', 'Мониторинг', 'TPS', 'DevOps'],
+        comments: [
+          {
+            id: 'cmt-tg-1',
+            authorId: 'u-dmitry',
+            authorName: 'Дмитрий Соколов',
+            authorRole: 'partner',
+            text: 'Круто! Добавь ещё сводку по балансу казны и аномальным сделкам аукциона раз в 6 часов.',
+            createdAt: '2026-12-21T15:20:00Z'
+          }
+        ]
+      },
+      {
+        id: 'lab-discord-clan-bot',
+        spaceId: 'bots-rd',
+        title: 'Discord-бот синхронизации кланов и ролей',
+        type: 'bot',
+        stage: 'released',
+        moderationStatus: 'approved',
+        moderationNote: '',
+        summary:
+          'Автоматическая привязка Minecraft-аккаунтов к Discord, выдача ролей кланов, создание приватных голосовых комнат и логи осад.',
+        description:
+          'Завершённый R&D-проект в пространстве Боты и Web: работает в связке с Velocity-плагином через WebSocket. При вступлении игрока в клан на Paxmain бот автоматически выдаёт роль и доступ к текстовому/голосовому каналу клана.',
+        howToLaunch:
+          '1. На тестовом Discord-сервере Laconio выполните слэш-команду `/link <код из игры>`.\n2. В игре введите `/discord link` для получения одноразового кода.\n3. Проверьте выдачу роли и лог в канале #clan-audit.',
+        testServer: 'prod-bot-01.laconio.gg · Discord.js v14',
+        links: [
+          { label: 'Документация команд', url: 'https://github.com/TheCrazyFun/crm-laconio', kind: 'docs' }
+        ],
+        coverUrl: makePreviewSvg({
+          motif: 'webhook',
+          c1: '#5865f2',
+          c2: '#10b981',
+          bg1: '#0e1326',
+          bg2: '#152538',
+          tag: 'LABS · DISCORD',
+          sub: 'Discord.js v14 · Prod'
+        }),
+        icon: '🤖',
+        accentColor: '#5865f2',
+        authorId: 'u-ivan',
+        authorName: 'Иван Морозов',
+        authorRole: 'coder',
+        createdAt: '2026-12-09T12:00:00Z',
+        updatedAt: '2026-12-18T17:30:00Z',
+        tags: ['Discord', 'Бот', 'Кланы', 'Velocity'],
+        comments: []
+      },
+      {
+        id: 'lab-anarchy-bounty-mechanic',
+        spaceId: 'general',
+        title: 'Механика контрактов за головами (Anarchy Bounty)',
+        type: 'mechanic',
+        stage: 'concept',
+        moderationStatus: 'pending_review',
+        moderationNote: '',
+        summary:
+          'Предложение: доска заказов на игроков Anarchy с комиссией 10%, компасом охотника и защитой от договорного фарма твинками.',
+        description:
+          'Игроки могут назначать награду за ликвидацию соперника через NPC или команду `/bounty set <ник> <сумма>`. Чтобы исключить абуз и перелив валюты, награда сгорает на 10% в комиссию сервера, а контракт не засчитывается между соклановцами и аккаунтами с общим IP/железом за последние 72 часа.',
+        howToLaunch:
+          'Пока на стадии концепта и расчёта экономики. После одобрения модератором соберём прототип конфига + плагин на anarchy-dev.laconio.gg.',
+        testServer: 'anarchy-dev.laconio.gg (планируется)',
+        links: [
+          { label: 'Черновик экономики и анти-абуза', url: 'https://www.figma.com/', kind: 'docs' }
+        ],
+        coverUrl: makePreviewSvg({
+          motif: 'mechanic',
+          c1: '#f43f5e',
+          c2: '#fb923c',
+          bg1: '#1d1019',
+          bg2: '#2e161d',
+          tag: 'LABS · PROPOSAL',
+          sub: 'Anarchy Bounty Concept'
+        }),
+        icon: '⚔️',
+        accentColor: '#f43f5e',
+        authorId: 'u-alina',
+        authorName: 'Алина Белова',
+        authorRole: 'designer',
+        createdAt: '2026-12-21T14:05:00Z',
+        updatedAt: '2026-12-21T14:05:00Z',
+        tags: ['Anarchy', 'Экономика', 'PvP', 'Контракты'],
+        comments: [
+          {
+            id: 'cmt-bounty-1',
+            authorId: 'u-alina',
+            authorName: 'Алина Белова',
+            authorRole: 'designer',
+            text: 'Отправила на модерацию в Общее Labs. Могу сразу отрисовать GUI доски заказов в Figma, если утвердим концепт.',
+            createdAt: '2026-12-21T14:06:00Z'
+          }
+        ]
+      },
+      {
+        id: 'lab-seasonal-dungeon-mod',
+        spaceId: 'general',
+        title: 'Клиентская сборка Fabric для ивента «Холодный Рубеж»',
+        type: 'mod',
+        stage: 'in_dev',
+        moderationStatus: 'pending_review',
+        moderationNote: '',
+        summary:
+          'Предложение: опциональный лёгкий модпак Fabric 1.21.4 (Sodium + Distant Horizons + кастомный звук метели) для зимнего ивента.',
+        description:
+          'Собранный `.mrpack` архив для игроков, которые хотят максимум атмосферы на зимнем ивенте «Холодный Рубеж». Сервер остаётся полностью доступным с ванильного клиента, а модпак даёт улучшенную дальность прорисовки, плавный туман и объёмный звук ветра.',
+        howToLaunch:
+          '1. Импортируйте `laconio-frost-0.2.mrpack` в Prism Launcher или Modrinth App.\n2. Зайдите на test-aether.laconio.gg и выполните /warp frost_preview.',
+        testServer: 'test-aether.laconio.gg · Fabric 1.21.4',
+        links: [
+          { label: 'Сборка .mrpack (Draft)', url: 'https://github.com/TheCrazyFun/crm-laconio', kind: 'download' }
+        ],
+        coverUrl: makePreviewSvg({
+          motif: 'mod',
+          c1: '#06b6d4',
+          c2: '#38bdf8',
+          bg1: '#0b1826',
+          bg2: '#13283d',
+          tag: 'LABS · MODPACK',
+          sub: 'Fabric 1.21.4 · .mrpack'
+        }),
+        icon: '🧱',
+        accentColor: '#06b6d4',
+        authorId: 'u-sergey',
+        authorName: 'Сергей Крылов',
+        authorRole: 'coder',
+        createdAt: '2026-12-21T17:10:00Z',
+        updatedAt: '2026-12-21T17:10:00Z',
+        tags: ['Fabric', 'Модпак', 'Ивент', '1.21.4'],
+        comments: []
+      },
+      {
+        id: 'lab-dynamic-weather-mechanic',
+        spaceId: 'general',
+        title: 'Кислотные бури в Пустошах Anarchy',
+        type: 'mechanic',
+        stage: 'concept',
+        moderationStatus: 'changes_requested',
+        moderationNote:
+          'Идея сильная, но нужно добавить защиту новичков в радиусе 500 блоков от спавна и расчёт нагрузки частиц на слабые клиенты.',
+        summary:
+          'Динамическое погодное событие раз в 3 часа: кислотный дождь повреждает открытую броню и открывает доступ к редким осколкам.',
+        description:
+          'В биомах Пустошей на Anarchy периодически начинается кислотная буря длительностью 8 минут. Игрокам приходится прятаться под крышей или использовать зелье защиты от коррозии, пока на поверхности спавнятся заряженные кристаллы.',
+        howToLaunch:
+          'После доработки спецификации защита спавна и лимит частиц будут вынесены в конфиг `acid_storm.yml` на anarchy-dev.laconio.gg.',
+        testServer: 'anarchy-dev.laconio.gg',
+        links: [],
+        coverUrl: makePreviewSvg({
+          motif: 'ores',
+          c1: '#84cc16',
+          c2: '#f59e0b',
+          bg1: '#121a10',
+          bg2: '#222b14',
+          tag: 'LABS · MECHANIC',
+          sub: 'Changes Requested'
+        }),
+        icon: '🔥',
+        accentColor: '#84cc16',
+        authorId: 'u-maksim',
+        authorName: 'Максим Громов',
+        authorRole: 'moderator',
+        createdAt: '2026-12-18T11:30:00Z',
+        updatedAt: '2026-12-20T13:15:00Z',
+        tags: ['Anarchy', 'Погода', 'Механика', 'PvE'],
+        comments: [
+          {
+            id: 'cmt-acid-1',
+            authorId: 'u-alexey',
+            authorName: 'Алексей Волков',
+            authorRole: 'owner',
+            text: 'Отправил на доработку: добавь сейф-зону 500 блоков от спавна и ограничение партиклов через пакетную дистанцию.',
+            createdAt: '2026-12-20T13:15:00Z'
+          }
+        ]
+      }
+    ];
+  }
+
   function createDefaultState() {
     return {
-      version: 1,
-      assets: [
-        /* === 3D MODELS (3) === */
-        {
-          id: 'ast-obsidian-totem',
-          title: 'Обсидиановый тотем Цитадели',
-          type: '3d',
-          channel: 'minecraft',
-          author: 'Kael · 3D Team',
-          version: '1.4.2',
-          tags: ['Paxmain', 'Цитадель', 'BBModel', 'CustomModelData'],
-          format: '.bbmodel / .json',
-          style: 'Тёмное фэнтези',
-          previewUrl: makePreviewSvg({
-            motif: 'totem',
-            c1: '#8b5cf6',
-            c2: '#38bdf8',
-            bg1: '#0e1021',
-            bg2: '#1f1538',
-            tag: '3D · MINECRAFT',
-            sub: 'CMD #4201 · 312 tris'
-          }),
-          description:
-            'Центральный обелиск для арены ивента «Осада Цитадели» на Paxmain. Оптимизированная геометрия (312 треугольников), 3 LOD-варианта и анимированное свечение рун.',
-          codeSnippet:
-            '{\n' +
-            '  "parent": "item/generated",\n' +
-            '  "textures": { "layer0": "laconio:item/obsidian_totem" },\n' +
-            '  "overrides": [\n' +
-            '    { "predicate": { "custom_model_data": 4201 }, "model": "laconio:citadel/obsidian_totem" },\n' +
-            '    { "predicate": { "custom_model_data": 4202 }, "model": "laconio:citadel/obsidian_totem_charged" }\n' +
-            '  ]\n' +
-            '}',
-          externalUrl: 'https://web.blockbench.net/',
-          saved: true,
-          onDisk: true,
-          collection: 'Paxmain Релиз',
-          updatedAt: '2026-12-20',
-          featured: true,
-          badge: 'Выбор редакции'
-        },
-        {
-          id: 'ast-tavern-npc',
-          title: 'НПС-торговец Таверны «Искра»',
-          type: '3d',
-          channel: 'blender',
-          author: 'Kael · 3D Team',
-          version: '1.2.0',
-          tags: ['Paxmain', 'NPC', 'Риг', 'Анимация'],
-          format: '.blend / .gltf',
-          style: 'Стилизованный',
-          previewUrl: makePreviewSvg({
-            motif: 'npc',
-            c1: '#f5792a',
-            c2: '#fbbf24',
-            bg1: '#18111c',
-            bg2: '#2a1a16',
-            tag: '3D · BLENDER',
-            sub: 'GLTF 2.0 · 4 anims'
-          }),
-          description:
-            'Модель трактирщика для стартового хаба Paxmain с настроенным скелетом и 4 циклами анимаций: ожидание, приветствие, обмен и подача зелья.',
-          codeSnippet:
-            'npc_tavern_keeper:\n' +
-            '  model: "laconio:npc/tavern_keeper.gltf"\n' +
-            '  animations:\n' +
-            '    idle: "anim_idle_loop"\n' +
-            '    interact: "anim_wave_trade"\n' +
-            '  hitbox: { width: 0.7, height: 1.95 }',
-          externalUrl: '',
-          saved: false,
-          onDisk: true,
-          collection: 'Paxmain Релиз',
-          updatedAt: '2026-12-18',
-          featured: true,
-          badge: 'Новинка'
-        },
-        {
-          id: 'ast-cyber-terminal',
-          title: 'Модульный кибер-терминал Хаба',
-          type: '3d',
-          channel: 'unity',
-          author: 'Denis · Environment',
-          version: '2.0.1',
-          tags: ['Mini-Games', 'Лобби', 'Киберпанк', 'FBX'],
-          format: '.fbx / .gltf',
-          style: 'Киберпанк',
-          previewUrl: makePreviewSvg({
-            motif: 'terminal',
-            c1: '#38bdf8',
-            c2: '#818cf8',
-            bg1: '#0b1325',
-            bg2: '#15203b',
-            tag: '3D · UNITY',
-            sub: 'FBX · Emissive Map'
-          }),
-          description:
-            'Интерактивная стойка выбора мини-игр и таблицы лидеров. Содержит сменные экранные модули, эмиссивную маску и чистую UV-развёртку.',
-          codeSnippet: '',
-          externalUrl: '',
-          saved: false,
-          onDisk: false,
-          collection: 'Mini-Games',
-          updatedAt: '2026-12-14',
-          featured: false,
-          badge: '3D'
-        },
-
-        /* === SPRITES (3) === */
-        {
-          id: 'ast-rpg-icons-32',
-          title: 'Пак иконок инвентаря RPG 32×32',
-          type: 'sprites',
-          channel: 'figma',
-          author: 'Mila · UI/UX',
-          version: '3.1.0',
-          tags: ['RPG', 'Иконки', 'GUI', 'Paxmain'],
-          format: '.png / .svg',
-          style: 'Пиксель-арт',
-          previewUrl: makePreviewSvg({
-            motif: 'sprites',
-            c1: '#ec4899',
-            c2: '#a855f7',
-            bg1: '#170f26',
-            bg2: '#281335',
-            tag: 'SPRITES · FIGMA',
-            sub: '64 icons · 32x32'
-          }),
-          description:
-            'Набор из 64 ручных иконок для меню крафтов, инвентаря и аукциона: руны, свитки телепорта, эликсиры, ключи подземелий и клановые гербы.',
-          codeSnippet:
-            '{\n' +
-            '  "providers": [\n' +
-            '    { "type": "bitmap", "file": "laconio:gui/rpg_icons_32.png", "ascent": 8, "height": 16, "chars": ["\\uE101\\uE102\\uE103\\uE104"] }\n' +
-            '  ]\n' +
-            '}',
-          externalUrl: 'https://www.figma.com/',
-          saved: true,
-          onDisk: true,
-          collection: 'UI Kit Laconio',
-          updatedAt: '2026-12-19',
-          featured: true,
-          badge: '64 иконки'
-        },
-        {
-          id: 'ast-role-badges',
-          title: 'Эмодзи-реакции и бейджи ролей',
-          type: 'sprites',
-          channel: 'figma',
-          author: 'Mila · UI/UX',
-          version: '1.8.0',
-          tags: ['Чат', 'Роли', 'Anarchy', 'Глифы'],
-          format: '.svg / .png',
-          style: 'Неон / UI',
-          previewUrl: makePreviewSvg({
-            motif: 'badges',
-            c1: '#a259ff',
-            c2: '#22d3ee',
-            bg1: '#121226',
-            bg2: '#1f163b',
-            tag: 'SPRITES · UI KIT',
-            sub: '28 badges · SVG/PNG'
-          }),
-          description:
-            'Префиксы ролей для таба, чата и CRM: Владелец, Архитектор, Модератор, Спонсор, Легенда Anarchy + 16 кастомных эмодзи-реакций.',
-          codeSnippet: '',
-          externalUrl: 'https://www.figma.com/',
-          saved: false,
-          onDisk: false,
-          collection: 'UI Kit Laconio',
-          updatedAt: '2026-12-16',
-          featured: false,
-          badge: 'UI Kit'
-        },
-        {
-          id: 'ast-minigame-cards',
-          title: 'Карточки режимов Mini-Games',
-          type: 'sprites',
-          channel: 'web',
-          author: 'Mila · UI/UX',
-          version: '1.1.0',
-          tags: ['Mini-Games', 'Баннеры', 'Веб', 'Обложки'],
-          format: '.svg / .webp',
-          style: 'Стилизованный',
-          previewUrl: makePreviewSvg({
-            motif: 'cards',
-            c1: '#f43f5e',
-            c2: '#fb923c',
-            bg1: '#1b111e',
-            bg2: '#2d1624',
-            tag: 'SPRITES · WEB',
-            sub: '6 mode covers · WebP'
-          }),
-          description:
-            'Готовые обложки для селектора режимов на сайте и в меню хаба: BedWars, SkyDuel, Арена Эфира, Царь горы и Спидран-паркур.',
-          codeSnippet: '',
-          externalUrl: '',
-          saved: false,
-          onDisk: false,
-          collection: 'Mini-Games',
-          updatedAt: '2026-12-12',
-          featured: false,
-          badge: 'Режимы'
-        },
-
-        /* === TEXTURES (3) === */
-        {
-          id: 'ast-ancient-stone-pbr',
-          title: 'Тайлсет древнего камня PBR',
-          type: 'textures',
-          channel: 'blender',
-          author: 'Denis · Environment',
-          version: '2.2.0',
-          tags: ['PBR', '2K', 'Подземелья', 'Paxmain'],
-          format: '.png (2K PBR)',
-          style: 'PBR Реализм',
-          previewUrl: makePreviewSvg({
-            motif: 'pbr',
-            c1: '#f59e0b',
-            c2: '#d97706',
-            bg1: '#171412',
-            bg2: '#292018',
-            tag: 'TEXTURES · 2K PBR',
-            sub: 'Albedo / Normal / Rough'
-          }),
-          description:
-            'Бесшовный набор PBR-текстур замшелого обсидианового и древнего камня: Albedo, Normal, Roughness, Height и AO. Подходит для рендеров и 3D-превью.',
-          codeSnippet: '',
-          externalUrl: '',
-          saved: false,
-          onDisk: true,
-          collection: 'Paxmain Релиз',
-          updatedAt: '2026-12-17',
-          featured: true,
-          badge: '2K PBR'
-        },
-        {
-          id: 'ast-hud-frames',
-          title: 'UI-фреймы и градиенты HUD',
-          type: 'textures',
-          channel: 'figma',
-          author: 'Mila · UI/UX',
-          version: '1.5.0',
-          tags: ['HUD', 'Боссбар', 'Тёмная тема', 'Ресурспак'],
-          format: '.png / .json',
-          style: 'Неон / UI',
-          previewUrl: makePreviewSvg({
-            motif: 'hud',
-            c1: '#6366f1',
-            c2: '#06b6d4',
-            bg1: '#0e1326',
-            bg2: '#14223a',
-            tag: 'TEXTURES · HUD',
-            sub: '9-slice · PNG + JSON'
-          }),
-          description:
-            'Комплект текстур для кастомного HUD игрока: шкалы маны и выносливости, боссбар Осады Цитадели, рамки диалогов и всплывающие тосты.',
-          codeSnippet:
-            '{\n' +
-            '  "hud_bossbar": {\n' +
-            '    "frame": "laconio:hud/bossbar_frame.png",\n' +
-            '    "fill": "laconio:hud/bossbar_fill_aether.png",\n' +
-            '    "offsetY": -12\n' +
-            '  }\n' +
-            '}',
-          externalUrl: 'https://www.figma.com/',
-          saved: false,
-          onDisk: false,
-          collection: 'UI Kit Laconio',
-          updatedAt: '2026-12-15',
-          featured: false,
-          badge: 'HUD'
-        },
-        {
-          id: 'ast-anarchy-ores',
-          title: 'Текстуры руд и артефактов Anarchy',
-          type: 'textures',
-          channel: 'minecraft',
-          author: 'Kael · 3D Team',
-          version: '1.3.1',
-          tags: ['Anarchy', '16x16', 'Анимация', 'mcmeta'],
-          format: '.png / .mcmeta',
-          style: 'Пиксель-арт',
-          previewUrl: makePreviewSvg({
-            motif: 'ores',
-            c1: '#10b981',
-            c2: '#34d399',
-            bg1: '#0c1c1a',
-            bg2: '#132e29',
-            tag: 'TEXTURES · 16X16',
-            sub: 'Animated .mcmeta'
-          }),
-          description:
-            'Анимированные текстуры эфирной руды, кровавого аметиста и осколков рейда для сервера Anarchy с готовыми `.mcmeta` кадрами.',
-          codeSnippet:
-            '{\n' +
-            '  "animation": {\n' +
-            '    "interpolate": true,\n' +
-            '    "frametime": 4,\n' +
-            '    "frames": [0, 1, 2, 3, 2, 1]\n' +
-            '  }\n' +
-            '}',
-          externalUrl: '',
-          saved: false,
-          onDisk: false,
-          collection: 'Anarchy PvP',
-          updatedAt: '2026-12-11',
-          featured: false,
-          badge: 'Анимация'
-        },
-
-        /* === CODE & TEMPLATES (4) === */
-        {
-          id: 'ast-craft-recipe-yml',
-          title: 'Шаблон крафта-рецепта YAML',
-          type: 'code',
-          channel: 'vscode',
-          author: 'Laconio Core',
-          version: '2.4.0',
-          tags: ['YAML', 'Крафты', 'Paxmain', 'ItemsAdder'],
-          format: '.yml',
-          style: 'Технический',
-          previewUrl: makePreviewSvg({
-            motif: 'code',
-            c1: '#10b981',
-            c2: '#38bdf8',
-            bg1: '#0c1622',
-            bg2: '#12272c',
-            tag: 'CODE · YAML',
-            sub: 'recipes/citadel_blade.yml'
-          }),
-          description:
-            'Эталонный конфиг кастомного рецепта для Paxmain: матрица 3×3, атрибуты урона, лор с градиентом, кулдаун и проверка прав доступа.',
-          codeSnippet:
-            'info:\n' +
-            '  namespace: laconio_paxmain\n' +
-            'items:\n' +
-            '  citadel_obsidian_blade:\n' +
-            '    display_name: "&5Обсидиановый Клинок Цитадели"\n' +
-            '    permission: laconio.craft.citadel_blade\n' +
-            '    resource:\n' +
-            '      material: NETHERITE_SWORD\n' +
-            '      model_id: 4210\n' +
-            '    attribute_modifiers:\n' +
-            '      mainhand:\n' +
-            '        attackDamage: 11.5\n' +
-            '        attackSpeed: -2.3\n' +
-            'recipes:\n' +
-            '  crafting_table:\n' +
-            '    citadel_blade_recipe:\n' +
-            '      pattern:\n' +
-            '        - " E "\n' +
-            '        - " O "\n' +
-            '        - " R "\n' +
-            '      ingredients:\n' +
-            '        E: laconio_paxmain:aether_core\n' +
-            '        O: CRYING_OBSIDIAN\n' +
-            '        R: BLAZE_ROD\n' +
-            '      result:\n' +
-            '        item: laconio_paxmain:citadel_obsidian_blade\n' +
-            '        amount: 1',
-          externalUrl: 'https://github.com/TheCrazyFun/crm-laconio',
-          saved: true,
-          onDisk: true,
-          collection: 'DevOps & Код',
-          updatedAt: '2026-12-21',
-          featured: true,
-          badge: 'YAML'
-        },
-        {
-          id: 'ast-economy-balancer-js',
-          title: 'Скрипт балансировки экономики',
-          type: 'code',
-          channel: 'antigravity',
-          author: 'Vex · DevOps',
-          version: '1.6.0',
-          tags: ['JavaScript', 'Экономика', 'Anarchy', 'Формулы'],
-          format: '.js',
-          style: 'Технический',
-          previewUrl: makePreviewSvg({
-            motif: 'chart',
-            c1: '#7b68ee',
-            c2: '#10b981',
-            bg1: '#0e1425',
-            bg2: '#162433',
-            tag: 'CODE · JS',
-            sub: 'economy-balancer.js'
-          }),
-          description:
-            'Утилита динамического ценообразования и расчёта анти-инфляционного налога аукциона для Anarchy и Paxmain с ограничением резких скачков.',
-          codeSnippet:
-            'export function computeMarketPrice({ basePrice, stock, targetStock, taxRate = 0.06 }) {\n' +
-            '  const ratio = Math.max(0.25, Math.min(3.5, targetStock / Math.max(1, stock)));\n' +
-            '  const elasticity = Math.pow(ratio, 0.42);\n' +
-            '  const buyPrice = Math.round(basePrice * elasticity);\n' +
-            '  const sellPrice = Math.round(buyPrice * (1 - taxRate));\n' +
-            '  return {\n' +
-            '    buyPrice,\n' +
-            '    sellPrice,\n' +
-            '    spreadPct: Number(((1 - sellPrice / buyPrice) * 100).toFixed(1)),\n' +
-            '    inflationRisk: ratio > 2.2 ? "high" : ratio > 1.4 ? "medium" : "low"\n' +
-            '  };\n' +
-            '}',
-          externalUrl: 'https://github.com/TheCrazyFun/crm-laconio',
-          saved: false,
-          onDisk: true,
-          collection: 'DevOps & Код',
-          updatedAt: '2026-12-19',
-          featured: false,
-          badge: 'JS'
-        },
-        {
-          id: 'ast-webhook-notifier-json',
-          title: 'Вебхук-уведомление Discord / Telegram',
-          type: 'code',
-          channel: 'web',
-          author: 'Vex · DevOps',
-          version: '1.2.4',
-          tags: ['JSON', 'Webhook', 'Алерты', 'Мониторинг'],
-          format: '.json',
-          style: 'Технический',
-          previewUrl: makePreviewSvg({
-            motif: 'webhook',
-            c1: '#0ea5e9',
-            c2: '#a855f7',
-            bg1: '#0d1526',
-            bg2: '#1c1736',
-            tag: 'CODE · JSON',
-            sub: 'alerts/webhook-embed.json'
-          }),
-          description:
-            'Готовый JSON-шаблон вебхука для оповещения команды о старте ивента Цитадели, рестарте ноды или падении TPS ниже 18.0.',
-          codeSnippet:
-            '{\n' +
-            '  "username": "Laconio Watchdog",\n' +
-            '  "embeds": [\n' +
-            '    {\n' +
-            '      "title": "Старт ивента: Осада Цитадели",\n' +
-            '      "color": 8087790,\n' +
-            '      "fields": [\n' +
-            '        { "name": "Сервер", "value": "Paxmain-01", "inline": true },\n' +
-            '        { "name": "Онлайн", "value": "148 / 200", "inline": true },\n' +
-            '        { "name": "TPS", "value": "19.94", "inline": true }\n' +
-            '      ],\n' +
-            '      "footer": { "text": "Laconio Hub Studio · v0.27.0" }\n' +
-            '    }\n' +
-            '  ]\n' +
-            '}',
-          externalUrl: '',
-          saved: false,
-          onDisk: false,
-          collection: 'DevOps & Код',
-          updatedAt: '2026-12-16',
-          featured: false,
-          badge: 'JSON'
-        },
-        {
-          id: 'ast-citadel-event-yml',
-          title: 'Модуль ивента «Осада Цитадели»',
-          type: 'code',
-          channel: 'minecraft',
-          author: 'Laconio Core',
-          version: '1.9.0',
-          tags: ['Ивент', 'Босс', 'YAML', 'Paxmain'],
-          format: '.yml',
-          style: 'Технический',
-          previewUrl: makePreviewSvg({
-            motif: 'citadel',
-            c1: '#f43f5e',
-            c2: '#8b5cf6',
-            bg1: '#191021',
-            bg2: '#271430',
-            tag: 'CODE · EVENT',
-            sub: 'events/citadel_siege.yml'
-          }),
-          description:
-            'Конфигурация трёхфазного мирового ивента с расписанием волн, активацией обсидианового тотема и распределением награды по урону.',
-          codeSnippet:
-            'event:\n' +
-            '  id: citadel_siege\n' +
-            '  schedule: "0 19 * * 5,6,0"\n' +
-            '  min_players: 20\n' +
-            '  arena_world: paxmain_citadel\n' +
-            '  phases:\n' +
-            '    - id: outer_gates\n' +
-            '      duration_sec: 300\n' +
-            '      wave_interval_sec: 45\n' +
-            '      boss_spawn: false\n' +
-            '    - id: obsidian_warden\n' +
-            '      duration_sec: 480\n' +
-            '      boss_id: laconio_warden_mk2\n' +
-            '      totem_buff_radius: 18\n' +
-            '  rewards:\n' +
-            '    top_damage_1: { coins: 4500, item: "aether_core:2" }\n' +
-            '    participation: { coins: 650, xp: 1200 }',
-          externalUrl: '',
-          saved: false,
-          onDisk: false,
-          collection: 'Paxmain Релиз',
-          updatedAt: '2026-12-15',
-          featured: false,
-          badge: 'Ивент'
-        },
-
-        /* === AUDIO / VFX (2 -> total 15) === */
-        {
-          id: 'ast-tavern-ambient',
-          title: 'Амбиент Таверны и треск камина',
-          type: 'audio_vfx',
-          channel: 'unity',
-          author: 'Arsen · Sound',
-          version: '1.1.0',
-          tags: ['Аудио', 'OGG', 'Таверна', 'Paxmain'],
-          format: '.ogg / .json',
-          style: 'Тёмное фэнтези',
-          previewUrl: makePreviewSvg({
-            motif: 'audio',
-            c1: '#fb923c',
-            c2: '#f43f5e',
-            bg1: '#1a1219',
-            bg2: '#2d1822',
-            tag: 'AUDIO · OGG',
-            sub: '90s loop · 48kHz'
-          }),
-          description:
-            'Бесшовный 90-секундный стерео-луп для зоны Таверны: приглушённая лютня, треск дров и мягкий гул зала. В комплекте декларация `sounds.json`.',
-          codeSnippet:
-            '{\n' +
-            '  "laconio.ambient.tavern": {\n' +
-            '    "category": "ambient",\n' +
-            '    "sounds": [\n' +
-            '      { "name": "laconio:ambient/tavern_fireplace_loop", "stream": true, "volume": 0.65 }\n' +
-            '    ]\n' +
-            '  }\n' +
-            '}',
-          externalUrl: '',
-          saved: false,
-          onDisk: true,
-          collection: 'Paxmain Релиз',
-          updatedAt: '2026-12-13',
-          featured: false,
-          badge: 'Звук'
-        },
-        {
-          id: 'ast-aether-portal-vfx',
-          title: 'Шейдер портала Эфира (GLSL)',
-          type: 'audio_vfx',
-          channel: 'web',
-          author: 'Arsen · Sound',
-          version: '1.0.5',
-          tags: ['VFX', 'GLSL', 'Шейдер', 'Mini-Games'],
-          format: '.fsh / .json',
-          style: 'Неон / Эфир',
-          previewUrl: makePreviewSvg({
-            motif: 'portal',
-            c1: '#22d3ee',
-            c2: '#8b5cf6',
-            bg1: '#0a1426',
-            bg2: '#1a1238',
-            tag: 'VFX · GLSL',
-            sub: 'aether_portal.fsh'
-          }),
-          description:
-            'Фрагментный GLSL-шейдер вихревого свечения для порталов в хабе и переходов между аренами. Работает в Core Shaders и WebGL-превью.',
-          codeSnippet:
-            'uniform float uTime;\n' +
-            'varying vec2 vUv;\n' +
-            'void main() {\n' +
-            '  vec2 p = vUv * 2.0 - 1.0;\n' +
-            '  float r = length(p);\n' +
-            '  float angle = atan(p.y, p.x) + uTime * 1.4 - r * 4.2;\n' +
-            '  float ring = smoothstep(0.88, 0.15, r) * (0.6 + 0.4 * sin(angle * 5.0));\n' +
-            '  vec3 col = mix(vec3(0.48, 0.41, 0.93), vec3(0.13, 0.83, 0.93), ring);\n' +
-            '  gl_FragColor = vec4(col * (1.2 - r * 0.6), ring);\n' +
-            '}',
-          externalUrl: '',
-          saved: false,
-          onDisk: false,
-          collection: 'Mini-Games',
-          updatedAt: '2026-12-10',
-          featured: false,
-          badge: 'VFX'
-        }
-      ],
-
-      tools: [
-        {
-          id: 'tool-figma',
-          name: 'Figma',
-          category: 'Дизайн',
-          mode: 'embed',
-          url: 'https://www.figma.com/',
-          embedUrl: 'https://www.figma.com/embed?embed_host=laconio&url=https://www.figma.com/community',
-          accentColor: '#a259ff',
-          iconKey: 'figma',
-          description: 'Макеты интерфейса Laconio Hub, HUD-фреймы, иконки инвентаря и дизайн-система.',
-          connected: true,
-          pinned: true
-        },
-        {
-          id: 'tool-antigravity',
-          name: 'Antigravity AI',
-          category: 'ИИ',
-          mode: 'builtin-ai',
-          url: 'antigravity://workspace',
-          embedUrl: '',
-          accentColor: '#7b68ee',
-          iconKey: 'antigravity',
-          description: 'Встроенный ИИ-Агент Laconio Hub: генерация конфигов, промптов и разбор задач в правой панели.',
-          connected: true,
-          pinned: true
-        },
-        {
-          id: 'tool-chatgpt',
-          name: 'ChatGPT',
-          category: 'ИИ',
-          mode: 'external',
-          url: 'https://chatgpt.com/',
-          embedUrl: '',
-          accentColor: '#10a37f',
-          iconKey: 'chatgpt',
-          description: 'Быстрый брейншторм механик, тексты квестов, лор предметов и прототипирование идей.',
-          connected: true,
-          pinned: false
-        },
-        {
-          id: 'tool-claude',
-          name: 'Claude',
-          category: 'ИИ',
-          mode: 'external',
-          url: 'https://claude.ai/',
-          embedUrl: '',
-          accentColor: '#d97757',
-          iconKey: 'claude',
-          description: 'Архитектурный ревью плагинов, оптимизация YAML-конфигов и проверка баланса экономики.',
-          connected: true,
-          pinned: false
-        },
-        {
-          id: 'tool-vscode',
-          name: 'VS Code',
-          category: 'Код',
-          mode: 'uri',
-          url: 'vscode://',
-          embedUrl: '',
-          accentColor: '#007acc',
-          iconKey: 'vscode',
-          description: 'Локальная IDE для плагинов, скриптов балансировки и исходников CRM Laconio.',
-          connected: true,
-          pinned: true
-        },
-        {
-          id: 'tool-blender',
-          name: 'Blender',
-          category: '3D',
-          mode: 'uri',
-          url: 'blender://',
-          embedUrl: '',
-          accentColor: '#f5792a',
-          iconKey: 'blender',
-          description: '3D-моделирование, риггинг NPC, запекание 2K PBR-текстур и прямой экспорт ассетов.',
-          connected: true,
-          pinned: true
-        },
-        {
-          id: 'tool-blockbench',
-          name: 'Blockbench',
-          category: '3D',
-          mode: 'embed',
-          url: 'https://web.blockbench.net/',
-          embedUrl: 'https://web.blockbench.net/',
-          accentColor: '#38bdf8',
-          iconKey: 'blockbench',
-          description: 'Встроенный веб-редактор low-poly и Minecraft-моделей (.bbmodel / JSON) прямо в Студии.',
-          connected: true,
-          pinned: true
-        },
-        {
-          id: 'tool-github',
-          name: 'GitHub · crm-laconio',
-          category: 'Код',
-          mode: 'external',
-          url: 'https://github.com/TheCrazyFun/crm-laconio',
-          embedUrl: '',
-          accentColor: '#8b949e',
-          iconKey: 'github',
-          description: 'Репозиторий проекта CRM Laconio: ветка main, релизные теги и история коммитов.',
-          connected: true,
-          pinned: false
-        }
-      ],
-
+      version: SCHEMA_VERSION,
+      assets: createDefaultAssets(),
+      tools: createDefaultTools(),
       exportSettings: {
         targetApp: 'Blender',
         exportPath: 'D:/Laconio/Assets',
@@ -1095,7 +2327,6 @@
         includeMetaJson: true,
         copyCodeOnExport: true
       },
-
       agents: [
         {
           id: 'agent-architect',
@@ -1142,7 +2373,6 @@
           description: 'Пишет лор Цитадели, диалоги NPC, описания артефактов и анонсы сезонных обновлений.'
         }
       ],
-
       prompts: [
         {
           id: 'prm-craft-balance',
@@ -1276,86 +2506,13 @@
           updatedAt: '2026-12-12'
         }
       ],
-
-      labs: [
-        {
-          id: 'lab-001',
-          number: '001',
-          title: 'Компактная плотная сетка (4 кол.)',
-          tier: 'beta',
-          flagKey: 'dense-grid',
-          flaskColor: '#7b68ee',
-          description: 'Переключает каталог Студии из 3-колоночной витрины в плотную 4-колоночную сетку для быстрого обзора больших библиотек.',
-          details: 'Уменьшает высоту превью и отступы карточек, позволяя видеть больше ассетов на одном экране без скролла.',
-          updatedAt: '2026-12-20',
-          enabled: false
-        },
-        {
-          id: 'lab-002',
-          number: '002',
-          title: 'Живой просмотрщик кода и JSON',
-          tier: 'beta',
-          flagKey: 'code-inspector',
-          flaskColor: '#38bdf8',
-          description: 'Показывает компактный предпросмотр YAML/JSON/JS-сниппетов прямо на карточках каталога без открытия модального окна.',
-          details: 'Ускоряет поиск нужного конфига или шейдера и позволяет копировать фрагмент кода в один клик.',
-          updatedAt: '2026-12-20',
-          enabled: true
-        },
-        {
-          id: 'lab-003',
-          number: '003',
-          title: 'Генератор конфигов сервера YAML/JSON',
-          tier: 'beta',
-          flagKey: 'config-gen',
-          flaskColor: '#10b981',
-          description: 'Активирует встроенную мини-утилиту генерации валидных YAML/JSON конфигов предметов, крафтов и ивентов прямо в Студии.',
-          details: 'Позволяет заполнить поля предмета, мгновенно получить готовый сниппет и сохранить его новым ассетом в каталог.',
-          updatedAt: '2026-12-19',
-          enabled: false
-        },
-        {
-          id: 'lab-004',
-          number: '004',
-          title: 'Закреплённый док программ',
-          tier: 'beta',
-          flagKey: 'quick-dock',
-          flaskColor: '#f59e0b',
-          description: 'Добавляет плавающую нижнюю панель быстрого запуска закреплённых инструментов (Figma, VS Code, Blender, Blockbench, AI).',
-          details: 'Док доступен на любой вкладке Студии и запускает встроенный workspace или URI-протокол в один клик.',
-          updatedAt: '2026-12-18',
-          enabled: false
-        },
-        {
-          id: 'lab-005',
-          number: '005',
-          title: 'Пакетный экспорт ассетов',
-          tier: 'alpha',
-          flagKey: 'batch-export',
-          flaskColor: '#ec4899',
-          description: 'Включает чекбоксы множественного выбора на карточках каталога и панель массового экспорта выбранных ресурсов в JSON-бандл.',
-          details: 'Удобно при сборке релизного пакета ассетов для Paxmain или переносе подборки между участниками команды.',
-          updatedAt: '2026-12-17',
-          enabled: false
-        },
-        {
-          id: 'lab-006',
-          number: '006',
-          title: 'Неоновые акценты Steam Labs',
-          tier: 'alpha',
-          flagKey: 'neon-accent',
-          flaskColor: '#22d3ee',
-          description: 'Экспериментальная визуальная тема с мягким неоновым свечением активных вкладок, hero-блока и колб экспериментов.',
-          details: 'Применяется через CSS-хук html[data-studio-lab-neon-accent="1"] и бережно адаптируется под светлую и тёмную тему.',
-          updatedAt: '2026-12-16',
-          enabled: false
-        }
-      ]
+      labSpaces: clone(LAB_SPACES),
+      labs: createDefaultLabs()
     };
   }
 
   /* ------------------------------------------------------------------------
-     Helpers: clone, ids, dates, normalization
+     Helpers: clone, ids, dates, normalization & v1 -> v2 migration
      ------------------------------------------------------------------------ */
   function clone(val) {
     if (val === null || typeof val !== 'object') return val;
@@ -1370,7 +2527,15 @@
     try {
       return new Date().toISOString().slice(0, 10);
     } catch (_) {
-      return '2026-12-21';
+      return '2026-12-22';
+    }
+  }
+
+  function nowIso() {
+    try {
+      return new Date().toISOString();
+    } catch (_) {
+      return '2026-12-22T12:00:00Z';
     }
   }
 
@@ -1379,31 +2544,462 @@
     return prefix + '-' + Date.now().toString(36) + '-' + rnd;
   }
 
-  function slugifyFlagKey(input, fallbackNum) {
+  function slugifyId(input, fallbackPrefix) {
     var raw = String(input || '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
     if (raw) return raw.slice(0, 32);
-    return 'custom-' + String(fallbackNum || Date.now().toString(36));
+    return makeId(fallbackPrefix || 'item');
+  }
+
+  function normalizeStringList(val) {
+    if (Array.isArray(val)) {
+      return val.map(function (x) { return String(x).trim(); }).filter(Boolean);
+    }
+    if (typeof val === 'string') {
+      return val.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+    return [];
   }
 
   function normalizeArray(arr, fallback) {
     return Array.isArray(arr) ? arr : fallback;
   }
 
+  function isValidInList(list, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return true;
+    }
+    return false;
+  }
+
+  function defaultMotifForAssetType(type) {
+    switch (type) {
+      case 'model': return 'totem';
+      case 'sprite': return 'sprites';
+      case 'texture': return 'pbr';
+      case 'code': return 'code';
+      case 'plugin': return 'plugin';
+      case 'resourcepack': return 'resourcepack';
+      case 'mod': return 'mod';
+      case 'file': return 'file';
+      case 'prompt': return 'prompt';
+      case 'web': return 'web';
+      case 'link': return 'webhook';
+      case 'audio': return 'audio';
+      case 'config': return 'code';
+      default: return 'portal';
+    }
+  }
+
+  function defaultColorForAssetType(type) {
+    for (var i = 0; i < ASSET_TYPES.length; i++) {
+      if (ASSET_TYPES[i].id === type) return ASSET_TYPES[i].color;
+    }
+    return '#7b68ee';
+  }
+
+  function defaultMotifForLabType(type) {
+    switch (type) {
+      case 'server': return 'server';
+      case 'plugin': return 'plugin';
+      case 'minigame': return 'minigame';
+      case 'resourcepack': return 'resourcepack';
+      case 'bot': return 'bot';
+      case 'mechanic': return 'mechanic';
+      case 'mod': return 'mod';
+      default: return 'portal';
+    }
+  }
+
+  function defaultMetaForLabType(type) {
+    for (var i = 0; i < LAB_TYPES.length; i++) {
+      if (LAB_TYPES[i].id === type) return LAB_TYPES[i];
+    }
+    return LAB_TYPES[LAB_TYPES.length - 1];
+  }
+
+  function mapLegacyAssetType(type, format) {
+    var raw = String(type || '').trim();
+    if (LEGACY_ASSET_TYPE_MAP[raw]) return LEGACY_ASSET_TYPE_MAP[raw];
+    if (raw === 'code') {
+      var fmt = String(format || '').toLowerCase();
+      if (fmt.indexOf('.yml') >= 0 || fmt.indexOf('.yaml') >= 0 || fmt.indexOf('.json') >= 0) {
+        return 'config';
+      }
+      return 'code';
+    }
+    if (isValidInList(ASSET_TYPES, raw)) return raw;
+    return 'file';
+  }
+
+  function normalizeAsset(a) {
+    var src = a && typeof a === 'object' ? a : {};
+    var type = mapLegacyAssetType(src.type, src.format);
+    var channel = src.channel || 'minecraft';
+    var tags = normalizeStringList(src.tags);
+    var status = isValidInList(ASSET_STATUSES, src.status) ? src.status : 'ready';
+    var codeSnippet = typeof src.codeSnippet === 'string' ? src.codeSnippet : '';
+    var onDisk = Boolean(src.onDisk);
+    var hasSource = src.hasSource === undefined ? Boolean(onDisk || codeSnippet.trim()) : Boolean(src.hasSource);
+    var pinned = src.pinned === undefined ? Boolean(src.featured) : Boolean(src.pinned);
+
+    var previewUrl = typeof src.previewUrl === 'string' ? src.previewUrl.trim() : '';
+    if (!previewUrl) {
+      previewUrl = makePreviewSvg({
+        motif: defaultMotifForAssetType(type),
+        c1: defaultColorForAssetType(type),
+        c2: '#38bdf8',
+        tag: String(type).toUpperCase() + ' · ' + String(channel).toUpperCase(),
+        sub: src.format || 'RESOURCE'
+      });
+    }
+
+    var badge = typeof src.badge === 'string' ? src.badge.trim() : '';
+    if (badge === 'Выбор редакции' || badge === 'Новинка') {
+      badge = String(src.format || type).split('/')[0].trim();
+    }
+
+    return {
+      id: src.id || makeId('ast'),
+      title: String(src.title || 'Новый ресурс').trim(),
+      type: type,
+      channel: channel,
+      author: String(src.author || 'Команда Laconio').trim(),
+      version: String(src.version || '1.0.0').trim(),
+      tags: tags,
+      format: String(src.format || '.json').trim(),
+      style: String(src.style || 'Технический').trim(),
+      status: status,
+      hasSource: hasSource,
+      pinned: pinned,
+      previewUrl: previewUrl,
+      description: String(src.description || '').trim(),
+      codeSnippet: codeSnippet,
+      externalUrl: typeof src.externalUrl === 'string' ? src.externalUrl.trim() : '',
+      saved: Boolean(src.saved),
+      onDisk: onDisk,
+      collection: String(src.collection || 'Общая').trim(),
+      updatedAt: src.updatedAt || todayIso(),
+      featured: pinned,
+      badge: badge
+    };
+  }
+
+  function inferToolEmbedMode(src) {
+    if (
+      src.embedMode === 'split-ai' ||
+      src.embedMode === 'iframe' ||
+      src.embedMode === 'uri' ||
+      src.embedMode === 'external'
+    ) {
+      return src.embedMode;
+    }
+    if (src.mode === 'builtin-ai' || src.id === 'tool-antigravity') return 'split-ai';
+    if (src.mode === 'embed') return 'iframe';
+    if (src.mode === 'uri') return 'uri';
+    return 'external';
+  }
+
+  function modeFromEmbedMode(embedMode) {
+    if (embedMode === 'split-ai') return 'builtin-ai';
+    if (embedMode === 'iframe') return 'embed';
+    if (embedMode === 'uri') return 'uri';
+    return 'external';
+  }
+
+  function normalizeTool(t) {
+    var src = t && typeof t === 'object' ? t : {};
+    var embedMode = inferToolEmbedMode(src);
+    var mode = modeFromEmbedMode(embedMode);
+    var url = String(src.url || '').trim();
+    var iframeUrl = String(src.iframeUrl || src.embedUrl || (embedMode === 'iframe' ? url : '')).trim();
+    var supportsSplitScreen =
+      src.supportsSplitScreen === undefined
+        ? (embedMode === 'split-ai' || embedMode === 'iframe')
+        : Boolean(src.supportsSplitScreen);
+    var defaultNote =
+      embedMode === 'split-ai'
+        ? 'Открывается внутри Laconio Hub в режиме Fullscreen или Split-Screen.'
+        : embedMode === 'iframe'
+          ? 'Открывается внутри Laconio Hub. Если сервис ограничивает встраивание (X-Frame-Options / CSP), откройте его в новой вкладке.'
+          : embedMode === 'uri'
+            ? 'Запускает установленное локально приложение по URI-протоколу.'
+            : 'Открывается в новой вкладке браузера.';
+
+    return {
+      id: src.id || makeId('tool'),
+      name: String(src.name || 'Новая программа').trim(),
+      category: String(src.category || 'Инструмент').trim(),
+      mode: mode,
+      embedMode: embedMode,
+      url: url,
+      embedUrl: iframeUrl,
+      iframeUrl: iframeUrl,
+      embedNote: String(src.embedNote || defaultNote).trim(),
+      supportsSplitScreen: supportsSplitScreen,
+      accentColor: String(src.accentColor || '#7b68ee').trim(),
+      iconKey: String(src.iconKey || 'web').trim(),
+      description: String(src.description || '').trim(),
+      connected: src.connected === undefined ? true : Boolean(src.connected),
+      pinned: Boolean(src.pinned)
+    };
+  }
+
+  function normalizePrompt(p) {
+    var src = p && typeof p === 'object' ? p : {};
+    return {
+      id: src.id || makeId('prm'),
+      title: String(src.title || 'Новый промпт').trim(),
+      category: String(src.category || 'Общее').trim(),
+      agentId: String(src.agentId || 'agent-architect').trim(),
+      model: String(src.model || 'Gemini 4 Neon').trim(),
+      effort: String(src.effort || 'Medium').trim(),
+      tags: normalizeStringList(src.tags),
+      template: typeof src.template === 'string' ? src.template : '',
+      description: String(src.description || '').trim(),
+      updatedAt: src.updatedAt || todayIso()
+    };
+  }
+
+  function normalizeLabSpace(sp) {
+    var src = sp && typeof sp === 'object' ? sp : {};
+    var id = String(src.id || slugifyId(src.name, 'space')).trim();
+    var isDefault = id === 'general' || Boolean(src.isDefault);
+    var memberRoles = normalizeStringList(src.memberRoles);
+    if (!memberRoles.length) {
+      memberRoles = isDefault ? ['*'] : ['owner', 'admin', 'partner', 'lead_dev'];
+    }
+    var allowDirect = isDefault
+      ? false
+      : src.allowMemberDirectPublish === undefined
+        ? !Boolean(src.requireModeration)
+        : Boolean(src.allowMemberDirectPublish);
+    var allowedPublishRoles = normalizeStringList(src.allowedPublishRoles);
+    if (!allowedPublishRoles.length) {
+      allowedPublishRoles = allowDirect
+        ? memberRoles.slice()
+        : LAB_ADMIN_ROLES.slice();
+    }
+    var moderatorRoles = normalizeStringList(src.moderatorRoles);
+    if (!moderatorRoles.length) {
+      moderatorRoles = LAB_ADMIN_ROLES.slice();
+    }
+    return {
+      id: id,
+      name: String(src.name || 'Новое пространство Labs').trim(),
+      shortName: String(src.shortName || src.name || id).trim(),
+      description: String(src.description || '').trim(),
+      icon: String(src.icon || (isDefault ? '🧪' : '🚀')).trim(),
+      accentColor: String(src.accentColor || '#7b68ee').trim(),
+      isDefault: isDefault,
+      isPublic: isDefault ? true : Boolean(src.isPublic || memberRoles.indexOf('*') >= 0),
+      requireModeration: isDefault ? true : !allowDirect,
+      allowMemberDirectPublish: allowDirect,
+      ownerId: String(src.ownerId || 'u-alexey').trim(),
+      ownerName: String(src.ownerName || 'Команда Laconio').trim(),
+      memberRoles: memberRoles,
+      memberIds: normalizeStringList(src.memberIds),
+      allowedPublishRoles: allowedPublishRoles,
+      moderatorRoles: moderatorRoles,
+      createdAt: src.createdAt || todayIso()
+    };
+  }
+
+  function normalizeLabLink(link) {
+    if (!link || typeof link !== 'object') return null;
+    var url = String(link.url || '').trim();
+    var label = String(link.label || url || 'Ссылка').trim();
+    if (!url && !label) return null;
+    return {
+      label: label,
+      url: url,
+      kind: String(link.kind || 'docs').trim()
+    };
+  }
+
+  function normalizeLabComment(c) {
+    var src = c && typeof c === 'object' ? c : {};
+    var text = String(src.text || '').trim();
+    if (!text) return null;
+    var out = {
+      id: src.id || makeId('cmt'),
+      authorId: String(src.authorId || 'u-unknown').trim(),
+      authorName: String(src.authorName || 'Участник').trim(),
+      authorRole: String(src.authorRole || 'member').trim(),
+      text: text,
+      createdAt: src.createdAt || nowIso()
+    };
+    if (src.replyToId) {
+      out.replyToId = String(src.replyToId).trim();
+    }
+    return out;
+  }
+
+  function isLegacyHubFlagItem(item) {
+    if (!item || typeof item !== 'object') return false;
+    if (item.flagKey && LEGACY_HUB_FLAG_KEYS[item.flagKey]) return true;
+    if (
+      typeof item.id === 'string' &&
+      /^lab-00[1-6]$/.test(item.id) &&
+      !item.spaceId &&
+      !item.stage
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function normalizeLabItem(item) {
+    var src = item && typeof item === 'object' ? item : {};
+    var type = isValidInList(LAB_TYPES, src.type) ? src.type : 'other';
+    var typeMeta = defaultMetaForLabType(type);
+    var stage = isValidInList(LAB_STAGES, src.stage) ? src.stage : 'concept';
+    var moderationStatus = isValidInList(LAB_MODERATION_STATUSES, src.moderationStatus)
+      ? src.moderationStatus
+      : 'approved';
+    var accentColor = String(src.accentColor || src.flaskColor || typeMeta.color || '#7b68ee').trim();
+    var icon = String(src.icon || typeMeta.icon || '🧪').trim();
+    var links = Array.isArray(src.links)
+      ? src.links.map(normalizeLabLink).filter(Boolean)
+      : [];
+    var comments = Array.isArray(src.comments)
+      ? src.comments.map(normalizeLabComment).filter(Boolean)
+      : [];
+    var coverUrl = typeof src.coverUrl === 'string' ? src.coverUrl.trim() : '';
+    if (!coverUrl) {
+      coverUrl = makePreviewSvg({
+        motif: defaultMotifForLabType(type),
+        c1: accentColor,
+        c2: '#38bdf8',
+        tag: 'LABS · ' + String(typeMeta.shortLabel || type).toUpperCase(),
+        sub: src.testServer ? String(src.testServer).split('·')[0].trim() : 'R&D'
+      });
+    }
+
+    var summary = String(src.summary || '').trim();
+    var description = String(src.description || src.details || '').trim();
+    if (!summary && description) {
+      summary = description.length > 140 ? description.slice(0, 137) + '...' : description;
+    }
+
+    return {
+      id: src.id || makeId('lab'),
+      spaceId: String(src.spaceId || 'general').trim() || 'general',
+      title: String(src.title || 'Новый эксперимент').trim(),
+      type: type,
+      stage: stage,
+      moderationStatus: moderationStatus,
+      moderationNote: String(src.moderationNote || '').trim(),
+      summary: summary,
+      description: description,
+      howToLaunch: String(src.howToLaunch || '').trim(),
+      testServer: String(src.testServer || '').trim(),
+      links: links,
+      coverUrl: coverUrl,
+      icon: icon,
+      accentColor: accentColor,
+      authorId: String(src.authorId || 'u-alexey').trim(),
+      authorName: String(src.authorName || 'Команда Laconio').trim(),
+      authorRole: String(src.authorRole || 'owner').trim(),
+      createdAt: src.createdAt || nowIso(),
+      updatedAt: src.updatedAt || nowIso(),
+      tags: normalizeStringList(src.tags),
+      comments: comments
+    };
+  }
+
+  function mergeSeedToolsOnMigration(rawTools, defaultTools) {
+    var byId = {};
+    for (var i = 0; i < defaultTools.length; i++) {
+      byId[defaultTools[i].id] = defaultTools[i];
+    }
+    var seen = {};
+    var result = [];
+    var list = Array.isArray(rawTools) ? rawTools : [];
+    for (var j = 0; j < list.length; j++) {
+      var t = list[j];
+      if (!t || typeof t !== 'object') continue;
+      var def = t.id && byId[t.id] ? byId[t.id] : null;
+      var merged = def
+        ? Object.assign({}, def, t, {
+            embedMode: def.embedMode,
+            iframeUrl: t.iframeUrl || t.embedUrl || def.iframeUrl,
+            embedUrl: t.iframeUrl || t.embedUrl || def.iframeUrl,
+            embedNote: t.embedNote || def.embedNote,
+            supportsSplitScreen: def.supportsSplitScreen
+          })
+        : t;
+      var normalized = normalizeTool(merged);
+      seen[normalized.id] = true;
+      result.push(normalized);
+    }
+    for (var k = 0; k < defaultTools.length; k++) {
+      if (!seen[defaultTools[k].id]) {
+        result.push(normalizeTool(defaultTools[k]));
+      }
+    }
+    return result;
+  }
+
+  function mergeSeedAssetsOnMigration(rawAssets, defaultAssets) {
+    var list = Array.isArray(rawAssets) ? rawAssets : [];
+    var seen = {};
+    var result = [];
+    for (var i = 0; i < list.length; i++) {
+      var normalized = normalizeAsset(list[i]);
+      seen[normalized.id] = true;
+      result.push(normalized);
+    }
+    for (var j = 0; j < defaultAssets.length; j++) {
+      if (!seen[defaultAssets[j].id]) {
+        result.push(normalizeAsset(defaultAssets[j]));
+      }
+    }
+    return result;
+  }
+
   function normalizeState(raw) {
     var defaults = createDefaultState();
     if (!raw || typeof raw !== 'object') return defaults;
 
-    var next = {
-      version: 1,
-      assets: normalizeArray(raw.assets, defaults.assets).map(function (a) {
-        return normalizeAsset(a);
-      }),
-      tools: normalizeArray(raw.tools, defaults.tools).map(function (t) {
-        return normalizeTool(t);
-      }),
+    var isLegacyV1 = !raw.version || Number(raw.version) < SCHEMA_VERSION;
+
+    var assets = isLegacyV1
+      ? mergeSeedAssetsOnMigration(raw.assets, defaults.assets)
+      : normalizeArray(raw.assets, defaults.assets).map(normalizeAsset);
+
+    var tools = isLegacyV1
+      ? mergeSeedToolsOnMigration(raw.tools, defaults.tools)
+      : normalizeArray(raw.tools, defaults.tools).map(normalizeTool);
+
+    var rawSpaces = Array.isArray(raw.labSpaces) && raw.labSpaces.length
+      ? raw.labSpaces.map(normalizeLabSpace)
+      : defaults.labSpaces.map(normalizeLabSpace);
+
+    // Ensure default "general" space always exists at index 0
+    var hasGeneral = rawSpaces.some(function (s) { return s.id === 'general'; });
+    if (!hasGeneral) {
+      rawSpaces.unshift(normalizeLabSpace(LAB_SPACES[0]));
+    }
+
+    var rawLabs = Array.isArray(raw.labs) ? raw.labs : [];
+    var nonLegacyLabs = rawLabs.filter(function (l) { return !isLegacyHubFlagItem(l); });
+    var labs;
+    if (isLegacyV1 || (rawLabs.length > 0 && nonLegacyLabs.length === 0)) {
+      var migratedCustom = nonLegacyLabs.map(normalizeLabItem);
+      labs = defaults.labs.map(normalizeLabItem).concat(migratedCustom);
+    } else if (!Array.isArray(raw.labs)) {
+      labs = defaults.labs.map(normalizeLabItem);
+    } else {
+      labs = nonLegacyLabs.map(normalizeLabItem);
+    }
+
+    return {
+      version: SCHEMA_VERSION,
+      assets: assets,
+      tools: tools,
       exportSettings: Object.assign({}, defaults.exportSettings, raw.exportSettings || {}),
       agents: normalizeArray(raw.agents, defaults.agents).map(function (ag) {
         return Object.assign(
@@ -1420,141 +3016,9 @@
           ag || {}
         );
       }),
-      prompts: normalizeArray(raw.prompts, defaults.prompts).map(function (p) {
-        return normalizePrompt(p);
-      }),
-      labs: normalizeArray(raw.labs, defaults.labs).map(function (l, idx) {
-        return normalizeLab(l, idx + 1);
-      })
-    };
-
-    return next;
-  }
-
-  function defaultMotifForType(type) {
-    switch (type) {
-      case '3d': return 'totem';
-      case 'sprites': return 'sprites';
-      case 'textures': return 'pbr';
-      case 'code': return 'code';
-      case 'audio_vfx': return 'audio';
-      default: return 'portal';
-    }
-  }
-
-  function defaultColorForType(type) {
-    for (var i = 0; i < ASSET_TYPES.length; i++) {
-      if (ASSET_TYPES[i].id === type) return ASSET_TYPES[i].color;
-    }
-    return '#7b68ee';
-  }
-
-  function normalizeAsset(a) {
-    var src = a && typeof a === 'object' ? a : {};
-    var type = src.type || '3d';
-    var channel = src.channel || 'minecraft';
-    var tags = Array.isArray(src.tags)
-      ? src.tags.map(function (x) { return String(x).trim(); }).filter(Boolean)
-      : typeof src.tags === 'string'
-        ? src.tags.split(',').map(function (x) { return x.trim(); }).filter(Boolean)
-        : [];
-    var previewUrl = typeof src.previewUrl === 'string' ? src.previewUrl.trim() : '';
-    if (!previewUrl) {
-      previewUrl = makePreviewSvg({
-        motif: defaultMotifForType(type),
-        c1: defaultColorForType(type),
-        c2: '#38bdf8',
-        tag: String(type).toUpperCase() + ' · ' + String(channel).toUpperCase(),
-        sub: src.format || 'ASSET'
-      });
-    }
-    return {
-      id: src.id || makeId('ast'),
-      title: String(src.title || 'Новый ресурс').trim(),
-      type: type,
-      channel: channel,
-      author: String(src.author || 'Команда Laconio').trim(),
-      version: String(src.version || '1.0.0').trim(),
-      tags: tags,
-      format: String(src.format || '.json').trim(),
-      style: String(src.style || 'Стилизованный').trim(),
-      previewUrl: previewUrl,
-      description: String(src.description || '').trim(),
-      codeSnippet: typeof src.codeSnippet === 'string' ? src.codeSnippet : '',
-      externalUrl: typeof src.externalUrl === 'string' ? src.externalUrl.trim() : '',
-      saved: Boolean(src.saved),
-      onDisk: Boolean(src.onDisk),
-      collection: String(src.collection || 'Общая').trim(),
-      updatedAt: src.updatedAt || todayIso(),
-      featured: Boolean(src.featured),
-      badge: typeof src.badge === 'string' ? src.badge.trim() : ''
-    };
-  }
-
-  function normalizeTool(t) {
-    var src = t && typeof t === 'object' ? t : {};
-    var mode = src.mode || 'external';
-    if (mode !== 'embed' && mode !== 'external' && mode !== 'uri' && mode !== 'builtin-ai') {
-      mode = 'external';
-    }
-    return {
-      id: src.id || makeId('tool'),
-      name: String(src.name || 'Новая программа').trim(),
-      category: String(src.category || 'Инструмент').trim(),
-      mode: mode,
-      url: String(src.url || '').trim(),
-      embedUrl: String(src.embedUrl || (mode === 'embed' ? src.url || '' : '')).trim(),
-      accentColor: String(src.accentColor || '#7b68ee').trim(),
-      iconKey: String(src.iconKey || 'web').trim(),
-      description: String(src.description || '').trim(),
-      connected: src.connected === undefined ? true : Boolean(src.connected),
-      pinned: Boolean(src.pinned)
-    };
-  }
-
-  function normalizePrompt(p) {
-    var src = p && typeof p === 'object' ? p : {};
-    var tags = Array.isArray(src.tags)
-      ? src.tags.map(function (x) { return String(x).trim(); }).filter(Boolean)
-      : typeof src.tags === 'string'
-        ? src.tags.split(',').map(function (x) { return x.trim(); }).filter(Boolean)
-        : [];
-    return {
-      id: src.id || makeId('prm'),
-      title: String(src.title || 'Новый промпт').trim(),
-      category: String(src.category || 'Общее').trim(),
-      agentId: String(src.agentId || 'agent-architect').trim(),
-      model: String(src.model || 'Gemini 4 Neon').trim(),
-      effort: String(src.effort || 'Medium').trim(),
-      tags: tags,
-      template: typeof src.template === 'string' ? src.template : '',
-      description: String(src.description || '').trim(),
-      updatedAt: src.updatedAt || todayIso()
-    };
-  }
-
-  function formatLabNumber(n) {
-    var num = parseInt(n, 10);
-    if (!isFinite(num) || num < 1) num = 1;
-    return String(num).padStart(3, '0');
-  }
-
-  function normalizeLab(l, fallbackIndex) {
-    var src = l && typeof l === 'object' ? l : {};
-    var tier = src.tier || 'idea';
-    if (tier !== 'beta' && tier !== 'alpha' && tier !== 'idea') tier = 'idea';
-    var numStr = src.number ? formatLabNumber(src.number) : formatLabNumber(fallbackIndex || 1);
-    return {
-      id: src.id || makeId('lab'),
-      number: numStr,
-      title: String(src.title || 'Новый эксперимент').trim(),
-      tier: tier,
-      flagKey: slugifyFlagKey(src.flagKey || src.title, numStr),
-      flaskColor: String(src.flaskColor || '#7b68ee').trim(),
-      description: String(src.description || '').trim(),
-      details: String(src.details || '').trim(),
-      updatedAt: src.updatedAt || todayIso(),
-      enabled: Boolean(src.enabled)
+      prompts: normalizeArray(raw.prompts, defaults.prompts).map(normalizePrompt),
+      labSpaces: rawSpaces,
+      labs: labs
     };
   }
 
@@ -1562,7 +3026,6 @@
      Storage Engine
      ------------------------------------------------------------------------ */
   var _cache = null;
-  var _appliedFlagKeys = {};
 
   function readFromStorage() {
     try {
@@ -1574,7 +3037,12 @@
         return seed;
       }
       var parsed = JSON.parse(raw);
-      return normalizeState(parsed);
+      var needsWrite = !parsed || Number(parsed.version) < SCHEMA_VERSION;
+      var normalized = normalizeState(parsed);
+      if (needsWrite) {
+        writeToStorage(normalized);
+      }
+      return normalized;
     } catch (_) {
       return createDefaultState();
     }
@@ -1599,8 +3067,139 @@
     return _cache;
   }
 
+  function dispatchLabsEvent() {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try {
+        var st = ensureState();
+        window.dispatchEvent(
+          new CustomEvent('laconio:studio-labs-updated', {
+            detail: { flags: {}, labs: clone(st.labs), labSpaces: clone(st.labSpaces) }
+          })
+        );
+      } catch (_) {}
+    }
+  }
+
   /* ------------------------------------------------------------------------
-     Public API
+     Role & Space Permission Helpers
+     ------------------------------------------------------------------------ */
+  function normalizeUserContext(userOrRole) {
+    if (!userOrRole) {
+      return { id: '', name: 'Участник', role: 'guest', isOwner: false, perms: {} };
+    }
+    if (typeof userOrRole === 'string') {
+      var r = userOrRole.toLowerCase().trim();
+      return {
+        id: '',
+        name: r,
+        role: r,
+        isOwner: r === 'owner',
+        perms: {}
+      };
+    }
+    var role = String(userOrRole.roleId || userOrRole.role || 'member').toLowerCase().trim();
+    return {
+      id: String(userOrRole.id || userOrRole.userId || '').trim(),
+      name: String(userOrRole.name || userOrRole.displayName || userOrRole.username || 'Участник').trim(),
+      role: role,
+      isOwner: Boolean(userOrRole.isOwner || role === 'owner'),
+      perms: userOrRole.perms && typeof userOrRole.perms === 'object' ? userOrRole.perms : {}
+    };
+  }
+
+  function resolveSpaceObj(spaceOrId) {
+    if (!spaceOrId) return null;
+    if (typeof spaceOrId === 'object') return spaceOrId;
+    var st = ensureState();
+    for (var i = 0; i < st.labSpaces.length; i++) {
+      if (st.labSpaces[i].id === spaceOrId) return st.labSpaces[i];
+    }
+    return null;
+  }
+
+  function isLabsAdmin(userOrRole) {
+    var u = normalizeUserContext(userOrRole);
+    if (u.isOwner) return true;
+    if (u.perms && (u.perms.admin || (u.perms.manageServer && u.perms.manageWorkspace))) return true;
+    return LAB_ADMIN_ROLES.indexOf(u.role) >= 0;
+  }
+
+  function canCreateLabSpace(userOrRole) {
+    return isLabsAdmin(userOrRole);
+  }
+
+  function canAccessLabSpace(spaceOrId, userOrRole) {
+    var sp = resolveSpaceObj(spaceOrId);
+    if (!sp) return false;
+    if (sp.isDefault || sp.isPublic) return true;
+    var u = normalizeUserContext(userOrRole);
+    if (isLabsAdmin(u)) return true;
+    if (sp.ownerId && u.id && sp.ownerId === u.id) return true;
+    var roles = Array.isArray(sp.memberRoles) ? sp.memberRoles : [];
+    if (roles.indexOf('*') >= 0 || roles.indexOf(u.role) >= 0) return true;
+    var ids = Array.isArray(sp.memberIds) ? sp.memberIds : [];
+    if (u.id && ids.indexOf(u.id) >= 0) return true;
+    return false;
+  }
+
+  function canModerateLabSpace(spaceOrId, userOrRole) {
+    var sp = resolveSpaceObj(spaceOrId);
+    if (!sp) return isLabsAdmin(userOrRole);
+    var u = normalizeUserContext(userOrRole);
+    if (isLabsAdmin(u)) return true;
+    if (sp.ownerId && u.id && sp.ownerId === u.id) return true;
+    var modRoles = Array.isArray(sp.moderatorRoles) ? sp.moderatorRoles : LAB_ADMIN_ROLES;
+    return modRoles.indexOf(u.role) >= 0;
+  }
+
+  function canPublishInLabSpace(spaceOrId, userOrRole) {
+    var sp = resolveSpaceObj(spaceOrId);
+    if (!sp) return false;
+    var u = normalizeUserContext(userOrRole);
+    if (canModerateLabSpace(sp, u)) return true;
+    // Default / moderated space never permits direct publishing by non-moderators
+    if (sp.isDefault || sp.requireModeration || !sp.allowMemberDirectPublish) {
+      return false;
+    }
+    if (!canAccessLabSpace(sp, u)) return false;
+    var pubRoles = Array.isArray(sp.allowedPublishRoles) ? sp.allowedPublishRoles : [];
+    if (pubRoles.indexOf('*') >= 0 || pubRoles.indexOf(u.role) >= 0) return true;
+    var ids = Array.isArray(sp.memberIds) ? sp.memberIds : [];
+    if (u.id && ids.indexOf(u.id) >= 0) return true;
+    return false;
+  }
+
+  function canEditLabItem(item, userOrRole) {
+    if (!item || typeof item !== 'object') return false;
+    var u = normalizeUserContext(userOrRole);
+    if (canModerateLabSpace(item.spaceId || 'general', u)) return true;
+    if (u.id && item.authorId && item.authorId === u.id) return true;
+    return false;
+  }
+
+  function getAccessibleLabSpaces(userOrRole) {
+    var st = ensureState();
+    return clone(
+      st.labSpaces.filter(function (sp) {
+        return canAccessLabSpace(sp, userOrRole);
+      })
+    );
+  }
+
+  function getPendingModerationCount(spaceId) {
+    var st = ensureState();
+    var count = 0;
+    for (var i = 0; i < st.labs.length; i++) {
+      var item = st.labs[i];
+      if (item.moderationStatus !== 'pending_review') continue;
+      if (spaceId && item.spaceId !== spaceId) continue;
+      count += 1;
+    }
+    return count;
+  }
+
+  /* ------------------------------------------------------------------------
+     Public CRUD API
      ------------------------------------------------------------------------ */
   function getState() {
     return clone(ensureState());
@@ -1620,6 +3219,7 @@
     return clone(_cache);
   }
 
+  /* --- Warehouse Assets --- */
   function upsertAsset(asset) {
     var st = ensureState();
     var incoming = asset && typeof asset === 'object' ? asset : {};
@@ -1667,6 +3267,21 @@
     return null;
   }
 
+  function toggleAssetPinned(id) {
+    var st = ensureState();
+    for (var i = 0; i < st.assets.length; i++) {
+      if (st.assets[i].id === id) {
+        var nextVal = !st.assets[i].pinned;
+        st.assets[i].pinned = nextVal;
+        st.assets[i].featured = nextVal;
+        writeToStorage(st);
+        return clone(st.assets[i]);
+      }
+    }
+    return null;
+  }
+
+  /* --- Tools --- */
   function upsertTool(tool) {
     var st = ensureState();
     var incoming = tool && typeof tool === 'object' ? tool : {};
@@ -1702,6 +3317,7 @@
     return false;
   }
 
+  /* --- Prompts --- */
   function upsertPrompt(prompt) {
     var st = ensureState();
     var incoming = prompt && typeof prompt === 'object' ? prompt : {};
@@ -1737,65 +3353,245 @@
     return false;
   }
 
-  function toggleLab(labId) {
+  /* --- Labs Spaces --- */
+  function getLabSpaces() {
+    return clone(ensureState().labSpaces);
+  }
+
+  function getLabSpace(spaceId) {
+    var sp = resolveSpaceObj(spaceId);
+    return sp ? clone(sp) : null;
+  }
+
+  function upsertLabSpace(space) {
+    var st = ensureState();
+    var incoming = space && typeof space === 'object' ? space : {};
+    var idx = -1;
+    if (incoming.id) {
+      for (var i = 0; i < st.labSpaces.length; i++) {
+        if (st.labSpaces[i].id === incoming.id) {
+          idx = i;
+          break;
+        }
+      }
+    }
+    var merged;
+    if (idx >= 0) {
+      merged = normalizeLabSpace(Object.assign({}, st.labSpaces[idx], incoming));
+      st.labSpaces[idx] = merged;
+    } else {
+      var candidateId = incoming.id ? String(incoming.id).trim() : slugifyId(incoming.name, 'space');
+      var baseId = candidateId;
+      var suffix = 2;
+      while (st.labSpaces.some(function (s) { return s.id === candidateId; })) {
+        candidateId = baseId + '-' + suffix;
+        suffix += 1;
+      }
+      merged = normalizeLabSpace(Object.assign({}, incoming, { id: candidateId, createdAt: incoming.createdAt || todayIso() }));
+      st.labSpaces.push(merged);
+    }
+    writeToStorage(st);
+    dispatchLabsEvent();
+    return clone(merged);
+  }
+
+  function deleteLabSpace(spaceId) {
+    if (!spaceId || spaceId === 'general') return false;
+    var st = ensureState();
+    var before = st.labSpaces.length;
+    st.labSpaces = st.labSpaces.filter(function (s) { return s.id !== spaceId; });
+    if (st.labSpaces.length !== before) {
+      // Safely re-home items from deleted space into general
+      for (var i = 0; i < st.labs.length; i++) {
+        if (st.labs[i].spaceId === spaceId) {
+          st.labs[i].spaceId = 'general';
+        }
+      }
+      writeToStorage(st);
+      dispatchLabsEvent();
+      return true;
+    }
+    return false;
+  }
+
+  /* --- Labs Items (Experimental Game/Project Features) --- */
+  function getLabItems(filters) {
+    var st = ensureState();
+    var f = filters && typeof filters === 'object' ? filters : {};
+    var q = f.search ? String(f.search).toLowerCase().trim() : '';
+    var list = st.labs.filter(function (item) {
+      if (f.spaceId && f.spaceId !== 'all' && item.spaceId !== f.spaceId) return false;
+      if (f.type && f.type !== 'all' && item.type !== f.type) return false;
+      if (f.stage && f.stage !== 'all' && item.stage !== f.stage) return false;
+      if (f.moderationStatus && f.moderationStatus !== 'all' && item.moderationStatus !== f.moderationStatus) return false;
+      if (q) {
+        var hay = (
+          item.title + ' ' +
+          item.summary + ' ' +
+          item.description + ' ' +
+          item.testServer + ' ' +
+          item.authorName + ' ' +
+          (item.tags || []).join(' ')
+        ).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    return clone(list);
+  }
+
+  function getLabItem(labId) {
     var st = ensureState();
     for (var i = 0; i < st.labs.length; i++) {
-      if (st.labs[i].id === labId || st.labs[i].flagKey === labId) {
-        st.labs[i].enabled = !st.labs[i].enabled;
-        st.labs[i].updatedAt = todayIso();
+      if (st.labs[i].id === labId) return clone(st.labs[i]);
+    }
+    return null;
+  }
+
+  function upsertLabItem(item, actor) {
+    var st = ensureState();
+    var incoming = item && typeof item === 'object' ? item : {};
+    var idx = -1;
+    if (incoming.id) {
+      for (var i = 0; i < st.labs.length; i++) {
+        if (st.labs[i].id === incoming.id) {
+          idx = i;
+          break;
+        }
+      }
+    }
+
+    var targetSpaceId = incoming.spaceId || (idx >= 0 ? st.labs[idx].spaceId : 'general') || 'general';
+    var merged;
+
+    if (idx >= 0) {
+      merged = normalizeLabItem(
+        Object.assign({}, st.labs[idx], incoming, {
+          spaceId: targetSpaceId,
+          updatedAt: nowIso()
+        })
+      );
+      st.labs[idx] = merged;
+    } else {
+      var modStatus = incoming.moderationStatus;
+      if (!modStatus) {
+        if (actor) {
+          modStatus = canPublishInLabSpace(targetSpaceId, actor) ? 'approved' : 'pending_review';
+        } else {
+          var sp = resolveSpaceObj(targetSpaceId);
+          modStatus = sp && sp.allowMemberDirectPublish ? 'approved' : 'pending_review';
+        }
+      }
+      var actorCtx = actor ? normalizeUserContext(actor) : null;
+      merged = normalizeLabItem(
+        Object.assign({}, incoming, {
+          id: incoming.id || makeId('lab'),
+          spaceId: targetSpaceId,
+          moderationStatus: modStatus,
+          authorId: incoming.authorId || (actorCtx && actorCtx.id) || 'u-alexey',
+          authorName: incoming.authorName || (actorCtx && actorCtx.name) || 'Команда Laconio',
+          authorRole: incoming.authorRole || (actorCtx && actorCtx.role) || 'member',
+          createdAt: incoming.createdAt || nowIso(),
+          updatedAt: nowIso()
+        })
+      );
+      st.labs.unshift(merged);
+    }
+
+    writeToStorage(st);
+    dispatchLabsEvent();
+    return clone(merged);
+  }
+
+  function addLabExperiment(exp, actor) {
+    return upsertLabItem(exp, actor);
+  }
+
+  function deleteLabItem(labId) {
+    var st = ensureState();
+    var before = st.labs.length;
+    st.labs = st.labs.filter(function (l) { return l.id !== labId; });
+    if (st.labs.length !== before) {
+      writeToStorage(st);
+      dispatchLabsEvent();
+      return true;
+    }
+    return false;
+  }
+
+  function moderateLabItem(labId, decision, note, moderator) {
+    if (!isValidInList(LAB_MODERATION_STATUSES, decision)) return null;
+    var st = ensureState();
+    for (var i = 0; i < st.labs.length; i++) {
+      if (st.labs[i].id === labId) {
+        st.labs[i].moderationStatus = decision;
+        if (note !== undefined) {
+          st.labs[i].moderationNote = String(note || '').trim();
+        }
+        st.labs[i].updatedAt = nowIso();
+        if (moderator) {
+          var m = normalizeUserContext(moderator);
+          st.labs[i].moderatedBy = m.name;
+          st.labs[i].moderatedAt = nowIso();
+        }
         writeToStorage(st);
-        applyLabsFlags();
+        dispatchLabsEvent();
         return clone(st.labs[i]);
       }
     }
     return null;
   }
 
-  function addLabExperiment(exp) {
+  function setLabItemStage(labId, stage) {
+    if (!isValidInList(LAB_STAGES, stage)) return null;
     var st = ensureState();
-    var incoming = exp && typeof exp === 'object' ? exp : {};
-    var maxNum = 0;
     for (var i = 0; i < st.labs.length; i++) {
-      var parsed = parseInt(st.labs[i].number, 10);
-      if (isFinite(parsed) && parsed > maxNum) maxNum = parsed;
+      if (st.labs[i].id === labId) {
+        st.labs[i].stage = stage;
+        st.labs[i].updatedAt = nowIso();
+        writeToStorage(st);
+        dispatchLabsEvent();
+        return clone(st.labs[i]);
+      }
     }
-    var nextNum = formatLabNumber(maxNum + 1);
-    var created = normalizeLab(
-      Object.assign({}, incoming, {
-        id: incoming.id || ('lab-' + nextNum + '-' + Math.random().toString(36).slice(2, 5)),
-        number: incoming.number || nextNum,
-        tier: incoming.tier || 'idea',
-        updatedAt: todayIso()
-      }),
-      maxNum + 1
-    );
-
-    // Ensure unique flagKey
-    var baseKey = created.flagKey;
-    var suffix = 2;
-    while (st.labs.some(function (item) { return item.flagKey === created.flagKey; })) {
-      created.flagKey = baseKey + '-' + suffix;
-      suffix += 1;
-    }
-
-    st.labs.push(created);
-    writeToStorage(st);
-    applyLabsFlags();
-    return clone(created);
+    return null;
   }
 
-  function deleteLabExperiment(labId) {
+  /* --- Labs Forum Comments --- */
+  function addLabComment(labId, comment) {
     var st = ensureState();
-    var before = st.labs.length;
-    st.labs = st.labs.filter(function (l) { return l.id !== labId && l.flagKey !== labId; });
-    if (st.labs.length !== before) {
-      writeToStorage(st);
-      applyLabsFlags();
-      return true;
+    var normalized = normalizeLabComment(comment);
+    if (!normalized) return null;
+    for (var i = 0; i < st.labs.length; i++) {
+      if (st.labs[i].id === labId) {
+        if (!Array.isArray(st.labs[i].comments)) st.labs[i].comments = [];
+        st.labs[i].comments.push(normalized);
+        st.labs[i].updatedAt = nowIso();
+        writeToStorage(st);
+        dispatchLabsEvent();
+        return clone(normalized);
+      }
+    }
+    return null;
+  }
+
+  function deleteLabComment(labId, commentId) {
+    var st = ensureState();
+    for (var i = 0; i < st.labs.length; i++) {
+      if (st.labs[i].id === labId && Array.isArray(st.labs[i].comments)) {
+        var before = st.labs[i].comments.length;
+        st.labs[i].comments = st.labs[i].comments.filter(function (c) { return c.id !== commentId; });
+        if (st.labs[i].comments.length !== before) {
+          writeToStorage(st);
+          dispatchLabsEvent();
+          return true;
+        }
+      }
     }
     return false;
   }
 
+  /* --- Export Settings & Legacy Compatibility Shims --- */
   function updateExportSettings(patch) {
     var st = ensureState();
     st.exportSettings = Object.assign({}, st.exportSettings, patch || {});
@@ -1803,54 +3599,31 @@
     return clone(st.exportSettings);
   }
 
-  function isLabEnabled(flagKey) {
-    var st = ensureState();
-    for (var i = 0; i < st.labs.length; i++) {
-      if (st.labs[i].flagKey === flagKey || st.labs[i].id === flagKey) {
-        return Boolean(st.labs[i].enabled);
-      }
-    }
+  // Legacy shims kept so app.js boot hook never fails; cleans up old Hub UI flag attributes
+  function toggleLab(labId) {
+    return getLabItem(labId);
+  }
+
+  function isLabEnabled() {
     return false;
   }
 
   function applyLabsFlags() {
-    var st = ensureState();
-    var flagsMap = {};
-    var currentKeys = {};
     var rootEl = typeof document !== 'undefined' ? document.documentElement : null;
-
-    for (var i = 0; i < st.labs.length; i++) {
-      var lab = st.labs[i];
-      var key = slugifyFlagKey(lab.flagKey, lab.number);
-      var enabled = Boolean(lab.enabled);
-      flagsMap[key] = enabled;
-      currentKeys[key] = true;
-      if (rootEl) {
-        rootEl.setAttribute('data-studio-lab-' + key, enabled ? '1' : '0');
-      }
-    }
-
-    if (rootEl) {
-      var prevKeys = Object.keys(_appliedFlagKeys);
-      for (var j = 0; j < prevKeys.length; j++) {
-        if (!currentKeys[prevKeys[j]]) {
-          rootEl.removeAttribute('data-studio-lab-' + prevKeys[j]);
+    if (rootEl && rootEl.attributes) {
+      var toRemove = [];
+      for (var i = 0; i < rootEl.attributes.length; i++) {
+        var attrName = rootEl.attributes[i].name;
+        if (attrName && attrName.indexOf('data-studio-lab-') === 0) {
+          toRemove.push(attrName);
         }
       }
+      for (var j = 0; j < toRemove.length; j++) {
+        rootEl.removeAttribute(toRemove[j]);
+      }
     }
-    _appliedFlagKeys = currentKeys;
-
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
-      try {
-        window.dispatchEvent(
-          new CustomEvent('laconio:studio-labs-updated', {
-            detail: { flags: flagsMap, labs: clone(st.labs) }
-          })
-        );
-      } catch (_) {}
-    }
-
-    return flagsMap;
+    dispatchLabsEvent();
+    return {};
   }
 
   /* ------------------------------------------------------------------------
@@ -1881,7 +3654,6 @@
           return;
         }
 
-        // Preserve compact inline SVGs directly
         if (file.type === 'image/svg+xml' && rawDataUrl.length < 120000) {
           resolve(rawDataUrl);
           return;
@@ -1939,9 +3711,9 @@
      ------------------------------------------------------------------------ */
   function exportSnapshot() {
     return {
-      version: 1,
+      version: SCHEMA_VERSION,
       storageKey: STORAGE_KEY,
-      exportedAt: new Date().toISOString(),
+      exportedAt: nowIso(),
       state: getState()
     };
   }
@@ -1955,36 +3727,85 @@
   }
 
   /* ------------------------------------------------------------------------
-     Expose Public API & Auto-apply persisted Labs flags on load
+     Expose Public API & Clean up any legacy Labs flags on load
      ------------------------------------------------------------------------ */
   var api = {
     STORAGE_KEY: STORAGE_KEY,
+    SCHEMA_VERSION: SCHEMA_VERSION,
+
+    // Warehouse & Catalog constants
+    WAREHOUSE_SCOPES: WAREHOUSE_SCOPES,
     ASSET_TYPES: ASSET_TYPES,
+    ASSET_STATUSES: ASSET_STATUSES,
+    ASSET_SORT_OPTIONS: ASSET_SORT_OPTIONS,
     CHANNELS: CHANNELS,
     EXPORT_TARGETS: EXPORT_TARGETS,
 
+    // Labs Spaces, Types, Stages & Moderation constants
+    LAB_SPACES: LAB_SPACES,
+    LAB_TYPES: LAB_TYPES,
+    LAB_STAGES: LAB_STAGES,
+    LAB_MODERATION_STATUSES: LAB_MODERATION_STATUSES,
+    LAB_ICONS: LAB_ICONS,
+    LAB_ADMIN_ROLES: LAB_ADMIN_ROLES,
+
+    // Core state
     getState: getState,
     saveState: saveState,
     resetToDefaults: resetToDefaults,
 
+    // Warehouse Assets CRUD
     upsertAsset: upsertAsset,
     deleteAsset: deleteAsset,
     toggleAssetSaved: toggleAssetSaved,
+    toggleAssetPinned: toggleAssetPinned,
 
+    // Tools CRUD
     upsertTool: upsertTool,
     deleteTool: deleteTool,
 
+    // Prompts CRUD
     upsertPrompt: upsertPrompt,
     deletePrompt: deletePrompt,
 
-    toggleLab: toggleLab,
-    addLabExperiment: addLabExperiment,
-    deleteLabExperiment: deleteLabExperiment,
+    // Labs Spaces CRUD
+    getLabSpaces: getLabSpaces,
+    getLabSpace: getLabSpace,
+    upsertLabSpace: upsertLabSpace,
+    deleteLabSpace: deleteLabSpace,
 
+    // Labs Items & Moderation CRUD
+    getLabItems: getLabItems,
+    getLabItem: getLabItem,
+    upsertLabItem: upsertLabItem,
+    addLabExperiment: addLabExperiment,
+    deleteLabItem: deleteLabItem,
+    deleteLabExperiment: deleteLabItem,
+    moderateLabItem: moderateLabItem,
+    setLabItemStage: setLabItemStage,
+
+    // Labs Forum Comments
+    addLabComment: addLabComment,
+    deleteLabComment: deleteLabComment,
+
+    // Role & Space Permissions
+    normalizeUserContext: normalizeUserContext,
+    isLabsAdmin: isLabsAdmin,
+    canCreateLabSpace: canCreateLabSpace,
+    canAccessLabSpace: canAccessLabSpace,
+    canPublishInLabSpace: canPublishInLabSpace,
+    canModerateLabSpace: canModerateLabSpace,
+    canEditLabItem: canEditLabItem,
+    getAccessibleLabSpaces: getAccessibleLabSpaces,
+    getPendingModerationCount: getPendingModerationCount,
+
+    // Export settings & legacy compatibility shims
     updateExportSettings: updateExportSettings,
+    toggleLab: toggleLab,
     isLabEnabled: isLabEnabled,
     applyLabsFlags: applyLabsFlags,
 
+    // Utilities
     compressImageFile: compressImageFile,
     makePreviewSvg: makePreviewSvg,
 
