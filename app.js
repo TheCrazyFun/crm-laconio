@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM-локонио — Discord RBAC + Server Analytics + Obsidian Graph
+   Hub Laconio — Discord RBAC + Server Analytics + Obsidian Graph
                  + Space Icon Customizer + Minimal Antigravity Model Menu
    Loads window.ORGANIZER_DATA (from ./data.js) — works on file:// & HTTP
    ========================================================================== */
@@ -1283,7 +1283,7 @@
     const freshServers = JSON.parse(JSON.stringify(RAW.servers || []));
     freshServers.forEach(initServerRuntime);
 
-    state.workspace = JSON.parse(JSON.stringify(RAW.workspace || { name: 'Laconio Hub' }));
+    state.workspace = JSON.parse(JSON.stringify(RAW.workspace || { name: 'Hub Laconio' }));
     state.roles = JSON.parse(JSON.stringify(RAW.roles || []));
     state.users = JSON.parse(JSON.stringify(RAW.users || []));
     state.servers = freshServers;
@@ -1431,7 +1431,7 @@
         try {
           window.LaconioTelegramCore.importSnapshot(wsSnapshot.telegramSnapshot);
         } catch (err) {
-          console.warn('[Laconio Hub] Telegram snapshot restore error:', err);
+          console.warn('[Hub Laconio] Telegram snapshot restore error:', err);
         }
       }
       if (
@@ -1443,7 +1443,7 @@
         try {
           window.LaconioStudioData.importSnapshot(wsSnapshot.studioSnapshot);
         } catch (err) {
-          console.warn('[Laconio Hub] Studio snapshot restore error:', err);
+          console.warn('[Hub Laconio] Studio snapshot restore error:', err);
         }
       }
       applyStudioLabsFlagsSafe();
@@ -1561,7 +1561,7 @@
     const snapshot = {
       schemaVersion: 2,
       exportedAt: new Date().toISOString(),
-      app: 'Laconio Hub',
+      app: 'Hub Laconio',
       theme: state.theme,
       customLogoDataUrl: state.customLogoDataUrl || null,
       profileState: buildProfileStatePayload(Date.now()),
@@ -1582,7 +1582,7 @@
     const a = document.createElement('a');
     a.href = url;
     const slug = (state.userProfile.username || srv.shortName || 'laconio').toLowerCase().replace(/[^a-z0-9._-]+/gi, '-');
-    a.download = `crm-laconio-${slug}-snapshot.json`;
+    a.download = `hub-laconio-${slug}-snapshot.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1609,7 +1609,7 @@
         parsed.studioSnapshot
       );
       if (!hasKnownData) {
-        showToast('В файле не найдены данные профиля или логотипа Laconio Hub', 'warning');
+        showToast('В файле не найдены данные профиля или логотипа Hub Laconio', 'warning');
         return false;
       }
 
@@ -1643,7 +1643,7 @@
         try {
           window.LaconioTelegramCore.importSnapshot(parsed.telegramSnapshot);
         } catch (err) {
-          console.warn('[Laconio Hub] Telegram snapshot import error:', err);
+          console.warn('[Hub Laconio] Telegram snapshot import error:', err);
         }
       }
 
@@ -1657,7 +1657,7 @@
           window.LaconioStudioData.importSnapshot(parsed.studioSnapshot);
           applyStudioLabsFlagsSafe();
         } catch (err) {
-          console.warn('[Laconio Hub] Studio snapshot import error:', err);
+          console.warn('[Hub Laconio] Studio snapshot import error:', err);
         }
       }
 
@@ -1711,7 +1711,7 @@
   const initialLegacyAvatar = hasAuthSubsystem || initialSavedProfileState ? null : loadUserAvatarFromLocalStorage();
 
   const state = {
-    workspace: JSON.parse(JSON.stringify(RAW.workspace || { name: 'Laconio Hub' })),
+    workspace: JSON.parse(JSON.stringify(RAW.workspace || { name: 'Hub Laconio' })),
     roles: JSON.parse(JSON.stringify(RAW.roles || [])),
     users: JSON.parse(JSON.stringify(RAW.users || [])),
     servers: initialServers,
@@ -2236,7 +2236,7 @@
     </svg>`;
   }
 
-  // Full 20+ CRM-локонио Minimal Monochrome SVG Icon Library
+  // Full 20+ Hub Laconio Minimal Monochrome SVG Icon Library
   function iconSvg(name, size) {
     const s = size || 14;
     const base = `width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
@@ -3282,7 +3282,7 @@
         showToast(`${o.video ? 'Видеозвонок' : 'Аудиозвонок'}: ${callTitle}`, 'info');
         return true;
       } catch (err) {
-        console.warn('[Laconio Hub] Telegram CallStage open error:', err);
+        console.warn('[Hub Laconio] Telegram CallStage open error:', err);
       }
     }
     showToast(`${o.video ? 'Видеозвонок' : 'Звонок'}: ${callTitle}`, 'info');
@@ -3372,7 +3372,7 @@
       core.init(buildTelegramBridge());
       return true;
     } catch (err) {
-      console.warn('[Laconio Hub] TelegramCore init error:', err);
+      console.warn('[Hub Laconio] TelegramCore init error:', err);
       return false;
     } finally {
       _tgInitializing = false;
@@ -3392,7 +3392,7 @@
       try {
         window.LaconioTelegramUI.unmount();
       } catch (err) {
-        console.warn('[Laconio Hub] TelegramUI unmount error:', err);
+        console.warn('[Hub Laconio] TelegramUI unmount error:', err);
       }
     }
   }
@@ -4494,7 +4494,7 @@
               <path fill="#ff9900" d="M883.76,279.69h-171.68c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h281.78c15.55,0,28.15-12.6,28.15-28.15V28.15c0-15.55-12.6-28.15-28.15-28.15h-413.56c-15.55,0-28.15,12.6-28.15,28.15v964.04c0,15.55,12.6,28.15,28.15,28.15h413.56c15.55,0,28.15-12.6,28.15-28.15v-334.6c0-15.55-12.6-28.15-28.15-28.15h-281.78c-15.55,0-28.15,12.6-28.15,28.15v54.36c0,15.55,12.6,28.15,28.15,28.15h171.68c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15h-193.92c-15.55,0-28.15-12.6-28.15-28.15v-290.67c0-15.55,12.6-28.15,28.15-28.15h252.86c15.55,0,28.15-12.6,28.15-28.15v-50.46c0-15.55-12.6-28.15-28.15-28.15h-252.86c-15.55,0-28.15-12.6-28.15-28.15V137.69c0-15.55,12.6-28.15,28.15-28.15h193.92c15.55,0,28.15,12.6,28.15,28.15v113.85c0,15.55-12.6,28.15-28.15,28.15Z"/>
             </svg>
           </span>
-          <span class="app-win-pill-text">${esc(L('Laconio Hub — Развернуть окно', 'Laconio Hub — Розгорнути вікно', 'Laconio Hub — Restore Window'))}</span>
+          <span class="app-win-pill-text">${esc(L('Hub Laconio — Развернуть окно', 'Hub Laconio — Розгорнути вікно', 'Hub Laconio — Restore Window'))}</span>
           <span class="app-win-pill-icon">${iconSvg('maximize', 13)}</span>
         </button>
       `;
@@ -4510,7 +4510,7 @@
       : L('Сессия рабочего пространства сохранена. Эту вкладку браузера можно закрыть.', 'Сесію робочого простору збережено. Цю вкладку браузера можна закрити.', 'Your workspace session is saved. You can safely close this browser tab.');
     const btnLabel = isExit
       ? L('Войти снова / Вернуться', 'Увійти знову / Повернутися', 'Sign In Again / Return')
-      : L('Вернуться в Laconio Hub', 'Повернутися в Laconio Hub', 'Return to Laconio Hub');
+      : L('Вернуться в Hub Laconio', 'Повернутися в Hub Laconio', 'Return to Hub Laconio');
 
     root.className = 'app-win-overlay is-card-screen';
     root.innerHTML = `
@@ -4774,7 +4774,7 @@
       try {
         window.LaconioServerVault.init(buildServerVaultContext);
       } catch (err) {
-        console.warn('[Laconio Hub] ServerVault init error:', err);
+        console.warn('[Hub Laconio] ServerVault init error:', err);
       }
     }
   }
@@ -4817,7 +4817,7 @@
         refreshBadges();
         return true;
       } catch (err) {
-        console.error(`[Laconio Hub] Error rendering ${meta.globalName}:`, err);
+        console.error(`[Hub Laconio] Error rendering ${meta.globalName}:`, err);
         container.innerHTML = `
           <div class="cu-module-fallback">
             <div class="cu-module-fallback-icon">${iconSvg(meta.icon, 22)}</div>
@@ -5125,7 +5125,7 @@
     const toggleRightBtn = document.getElementById('toggle-right-panel-btn');
     const rightPanel = document.getElementById('right-panel');
 
-    if (wsNameEl) wsNameEl.textContent = state.workspace.name || 'Laconio Hub';
+    if (wsNameEl) wsNameEl.textContent = state.workspace.name || 'Hub Laconio';
 
     if (logoBtn) {
       logoBtn.classList.toggle('has-image', Boolean(state.customLogoDataUrl));
@@ -5380,7 +5380,7 @@
   }
 
   // =========================================================================
-  // Discord / CRM-локонио Quick Switcher & Search Palette (#global-search-input)
+  // Discord / Hub Laconio Quick Switcher & Search Palette (#global-search-input)
   // =========================================================================
 
   let lastQuickSearchItems = [];
@@ -5448,7 +5448,7 @@
         { group: 'Быстрые действия', icon: 'cog', title: 'Настройки профиля', sub: `${state.userProfile.name} · Google Antigravity, аватар, тема`, badge: 'Профиль', kind: 'action', value: 'open-profile', keywords: 'profile settings профиль аккаунт google' },
         { group: 'Быстрые действия', icon: 'sparkles', title: 'Переключить тему интерфейса', sub: 'Светлая или Тёмная', badge: getThemeMeta(state.theme).label, kind: 'action', value: 'toggle-theme', keywords: 'theme dark light тема светлая тёмная' },
         { group: 'Быстрые действия', icon: 'bot', title: state.rightPanelOpen ? 'Скрыть панель ИИ-агента' : 'Открыть панель ИИ-агента', sub: 'Боковая панель Antigravity и быстрого чата', badge: 'Панель', kind: 'action', value: 'toggle-right-panel', keywords: 'panel drawer agent панель ии агент' },
-        { group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — Разделить экран (Split-Screen)', sub: 'Открыть Antigravity AI рядом с Laconio Hub', badge: 'AI Split', kind: 'action', value: 'open-ai-split-right', keywords: 'antigravity ai split screen разделить экран ии' },
+        { group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — Разделить экран (Split-Screen)', sub: 'Открыть Antigravity AI рядом с Hub Laconio', badge: 'AI Split', kind: 'action', value: 'open-ai-split-right', keywords: 'antigravity ai split screen разделить экран ии' },
         { group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — На весь экран (Full-Screen)', sub: 'Полноэкранное рабочее пространство Antigravity AI внутри Hub', badge: 'AI Full', kind: 'action', value: 'open-ai-split-fullscreen', keywords: 'antigravity ai fullscreen полный экран ии' }
       ];
 
@@ -5513,7 +5513,7 @@
         for (const s of state.servers) {
           if (matches([s.name, s.shortName, s.serverStatus && s.serverStatus.host, 'сервер', 'server'])) {
             items.push({
-              group: 'Серверы Laconio Hub',
+              group: 'Серверы Hub Laconio',
               icon: 'server',
               dotColor: s.color,
               title: `Сервер: ${s.name}`,
@@ -6307,7 +6307,7 @@
   }
 
   // =========================================================================
-  // Main Canvas Dispatcher (Special Views + CRM-локонио Views Header)
+  // Main Canvas Dispatcher (Special Views + Hub Laconio Views Header)
   // =========================================================================
 
   function renderMainCanvas() {
@@ -6599,7 +6599,7 @@
       return;
     }
 
-    // Standard CRM-локонио Space/Folder/Branch Views
+    // Standard Hub Laconio Space/Folder/Branch Views
     const loc = findBranchLocation(state.activeBranchId);
     const access = getBranchEffectiveAccess(loc, state.activeRoleId);
     const editable = canEdit(access);
@@ -6953,7 +6953,7 @@
             ${colorIconSvg('sparkles', 22, 'purple')}
           </h1>
           <p class="cu-home-subtitle">
-            ${esc(L('Рабочая область', 'Робоча область', 'Workspace'))} <strong>${esc(state.workspace.name || 'Laconio Hub')} · ${esc(srv.shortName)}</strong>.
+            ${esc(L('Рабочая область', 'Робоча область', 'Workspace'))} <strong>${esc(state.workspace.name || 'Hub Laconio')} · ${esc(srv.shortName)}</strong>.
             ${esc(L('Ваша роль —', 'Ваша роль —', 'Your role is'))} <strong>${esc(tr(role.name).toLowerCase())}</strong>.<br/>
             ${esc(role.description || L('Выберите нужный раздел или пространство ниже для быстрого перехода.', 'Оберіть потрібний розділ або простір нижче для швидкого переходу.', 'Choose a section or space below to jump right in.'))}
           </p>
@@ -8165,7 +8165,7 @@
   }
 
   // =========================================================================
-  // View A: CRM-локонио Board View + Grouped List View
+  // View A: Hub Laconio Board View + Grouped List View
   // =========================================================================
 
   function getFilteredDevTasks(loc) {
@@ -9697,7 +9697,7 @@
         if (!state.userProfile.googleVerified) {
           widgetShell.innerHTML = `
             <div class="ag-widget-head">
-              <span style="display:inline-flex;align-items:center;gap:6px">${providerLogoSvg('antigravity', 13)} ANTIGRAVITY EMBEDDED · CRM LACONIO</span>
+              <span style="display:inline-flex;align-items:center;gap:6px">${providerLogoSvg('antigravity', 13)} ANTIGRAVITY EMBEDDED · HUB LACONIO</span>
               <span style="opacity:0.75">Google Auth</span>
             </div>
             <div class="ag-widget-body">
@@ -9716,7 +9716,7 @@
         } else {
           widgetShell.innerHTML = `
             <div class="ag-widget-head">
-              <span style="display:inline-flex;align-items:center;gap:6px">${providerLogoSvg('antigravity', 13)} ANTIGRAVITY EMBEDDED · CRM LACONIO</span>
+              <span style="display:inline-flex;align-items:center;gap:6px">${providerLogoSvg('antigravity', 13)} ANTIGRAVITY EMBEDDED · HUB LACONIO</span>
               <button type="button" id="ag-google-logout-btn" style="border:none;background:rgba(255,255,255,0.14);color:#fff;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600">Выйти</button>
             </div>
             <div class="ag-widget-body">
@@ -11758,7 +11758,7 @@
         <div class="modal-header">
           <div>
             <h2 class="modal-title">${isEdit ? 'Редактировать пространство' : 'Создать пространство'}</h2>
-            <p class="modal-subtitle">Сервер: ${esc(srv.name)} · CRM-локонио Icon & Apple Emoji Customizer + RBAC</p>
+            <p class="modal-subtitle">Сервер: ${esc(srv.name)} · Hub Laconio Icon & Apple Emoji Customizer + RBAC</p>
           </div>
           <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
         </div>
@@ -11777,7 +11777,7 @@
               </div>
             </div>
 
-            <!-- 4-Tab Laconio Hub Icon & Apple Emoji Picker -->
+            <!-- 4-Tab Hub Laconio Icon & Apple Emoji Picker -->
             <div>
               <div class="sp-picker-tabs">
                 <button type="button" class="sp-picker-tab ${m.draftIconTab === 'icon' ? 'active' : ''}" data-sp-icon-tab="icon">Иконки (${presets.length})</button>
@@ -13400,7 +13400,7 @@
       id: `dev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       code: `DEV-${nextNum}`,
       title,
-      description: String(p.description || '').trim() || `Создано в Laconio Hub (${targetSrv.shortName}).`,
+      description: String(p.description || '').trim() || `Создано в Hub Laconio (${targetSrv.shortName}).`,
       status,
       priority,
       branchId: resolvedBranchId,
@@ -15737,7 +15737,7 @@
           const saveRes = await persistCustomLogo(norm.dataUrl);
           renderTopbar();
           if (saveRes.ok) {
-            showToast('Логотип Laconio Hub сохранён', 'success');
+            showToast('Логотип Hub Laconio сохранён', 'success');
           } else {
             showToast('Логотип показан, но браузер заблокировал сохранение в хранилище', 'warning');
           }
@@ -16481,7 +16481,7 @@
               }
             }
           } catch (err) {
-            console.error('[Laconio Hub] Failed to restore backup as new server:', err);
+            console.error('[Hub Laconio] Failed to restore backup as new server:', err);
             showToast('Не удалось восстановить сервер из резервной копии', 'warning');
           } finally {
             if (submitBtn) submitBtn.disabled = false;
@@ -16569,7 +16569,7 @@
           categories: [{ id: 'mechanics', name: 'Механики сервера', icon: 'cog' }],
           articles: [{ id: artId, categoryId: 'mechanics', title: `Стартовая спецификация ${shortName}`, updatedAt: 'Только что', updatedBy: state.userProfile.name, repoPath: `${repo}/config.yml`, summary: `Изолированная база знаний для ${name}.`, sections: [], aiContextLinks: [], autoUpdateHistory: [{ commit: 'init001', agentModel: 'Gemini 4 Neon', date: 'Только что', summary: 'Создана стартовая страница.' }] }]
         },
-        teamChat: [{ id: `${id}-m1`, channelId: brChat, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к Laconio Hub (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }],
+        teamChat: [{ id: `${id}-m1`, channelId: brChat, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к Hub Laconio (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }],
         chatChannels: [
           {
             id: `${id}-v-general`,
@@ -16593,7 +16593,7 @@
             permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' },
             userOverrides: [],
             activeVoiceUserIds: [],
-            messages: [{ id: `${id}-m1`, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к Laconio Hub (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }]
+            messages: [{ id: `${id}-m1`, authorId: 'gemini-agent', time: 'Только что', modelTag: 'Gemini', text: `Изолированный проект **${name}** подключён к Hub Laconio (\`${host}\`).`, linkedTaskCode: 'NEW-101', linkedKbId: artId }]
           }
         ],
         agentDemoScenarios: []
@@ -16964,7 +16964,7 @@
         id: `dev-${Date.now()}`,
         code: `DEV-${nextNum}`,
         title,
-        description: desc || `Создано в Laconio Hub (${srv.shortName}).`,
+        description: desc || `Создано в Hub Laconio (${srv.shortName}).`,
         status,
         priority,
         branchId: loc.branch.id,
@@ -17382,7 +17382,7 @@
         window.LaconioStudioData.applyLabsFlags();
       }
     } catch (err) {
-      console.warn('[Laconio Hub] Studio Labs flags apply error:', err);
+      console.warn('[Hub Laconio] Studio Labs flags apply error:', err);
     }
   }
 
@@ -17491,7 +17491,7 @@
           });
         }
       } catch (err) {
-        console.error('[Laconio Hub] Auth boot error:', err);
+        console.error('[Hub Laconio] Auth boot error:', err);
         renderAll();
         try {
           window.LaconioAuthUI.openGate({ reason: 'none' });

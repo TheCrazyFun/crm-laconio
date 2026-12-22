@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Classic Telegram Desktop (2017-2018) UI & Interaction Layer
+   Hub Laconio — Classic Telegram Desktop (2017-2018) UI & Interaction Layer
    Exposes: window.LaconioTelegramUI
    Depends on: window.LaconioTelegramCore (telegram-core.js)
                telegram-messenger.css
@@ -570,7 +570,7 @@
           '</label>',
         '</div>',
       '</div>',
-      '<div class="tgm-drawer-footer">Telegram Desktop • Laconio CRM</div>'
+      '<div class="tgm-drawer-footer">Telegram Desktop • Hub Laconio</div>'
     ].join('');
   }
 
@@ -1007,7 +1007,7 @@
       parts.push([
         '<div class="tgm-invite-card">',
           '<div class="tgm-invite-title">' + esc(inv.targetName || 'Приглашение CRM') + '</div>',
-          '<div class="tgm-invite-desc">' + esc([inv.serverName, inv.spaceName].filter(Boolean).join(' · ') || 'CRM Laconio') + '</div>',
+          '<div class="tgm-invite-desc">' + esc([inv.serverName, inv.spaceName].filter(Boolean).join(' · ') || 'Hub Laconio') + '</div>',
           msg.text ? '<div class="tgm-msg-text" style="font-size:12.5px">' + core().formatMessageHtml(msg.text, { highlightQuery: hlQuery }) + '</div>' : '',
           '<button type="button" class="tgm-invite-btn" data-action="open-invite" data-msg-id="' + esc(msg.id) + '">Открыть в CRM</button>',
         '</div>'
@@ -1318,7 +1318,7 @@
           '<span class="tgm-info-row-icon">' + ICONS.user + '</span>' +
           '<div class="tgm-info-row-body">' +
             '<div class="tgm-info-val">' + esc(role.name) + '</div>' +
-            '<div class="tgm-info-label">Роль в CRM Laconio</div>' +
+            '<div class="tgm-info-label">Роль в Hub Laconio</div>' +
           '</div>' +
         '</div>'
       );

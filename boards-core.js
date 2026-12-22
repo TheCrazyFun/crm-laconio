@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Unified Boards & Relations Engine (Core: Store, MediaDB, Geometry, Templates)
+   Hub Laconio — Unified Boards & Relations Engine (Core: Store, MediaDB, Geometry, Templates)
    File: boards-core.js (Classic Browser IIFE — no ES module import/export)
 
    Exposes window.LaconioBoardsCore:
@@ -881,7 +881,7 @@
       {
         id: 'fr-exec', type: 'frame', x: 390, y: 30, w: 660, h: 255, rotation: 0, zIndex: 1, opacity: 1, locked: false, hidden: false,
         style: { accentColor: '#f59e0b', fill: 'rgba(245,158,11,0.05)', borderStyle: 'dashed' },
-        data: { title: 'Управление и стратегия', subtitle: 'Руководство проектом Laconio CRM' }
+        data: { title: 'Управление и стратегия', subtitle: 'Руководство проектом Hub Laconio' }
       },
       {
         id: 'fr-dev', type: 'frame', x: 30, y: 345, w: 630, h: 430, rotation: 0, zIndex: 1, opacity: 1, locked: false, hidden: false,

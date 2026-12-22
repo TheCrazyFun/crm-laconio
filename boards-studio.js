@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Creative Studio Engine (boards-studio.js)
+   Hub Laconio — Creative Studio Engine (boards-studio.js)
    Paint / Freehand Drawing + Image Crop & Lasso Cutout + Photoshop Filters
    + High-DPI PNG / Vector SVG / JSON Exporter + Clipboard & Drag-Drop Files
    Classic Browser IIFE -> window.LaconioBoardsStudio

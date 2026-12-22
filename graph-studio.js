@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Interactive Graph & Connections Studio (v0.21.0)
+   Hub Laconio — Interactive Graph & Connections Studio (v0.21.0)
    Bridge: window.LaconioGraphStudio = { render(container, ctx), destroy(), isMounted() }
    Zero-dependency SVG Engine · 5 Animated Layouts · 24 Vector Icons
    Unified Groups · Edge Studio · Built-in & Custom Templates · Presentation Mode

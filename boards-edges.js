@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Unified Boards & Relations Engine (Flexible Edges, Magnetic Ports & Hover-Reveal Labels)
+   Hub Laconio — Unified Boards & Relations Engine (Flexible Edges, Magnetic Ports & Hover-Reveal Labels)
    File: boards-edges.js (Classic Browser IIFE — no ES module import/export)
 
    Attaches window.LaconioBoardsCore.Edges:

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — ClickUp 3.0 / 4.0 Workspace Styles (v0.20.0)
+   Hub Laconio — ClickUp 3.0 / 4.0 Workspace Styles (v0.20.0)
    Palette, typography, spacing & radius tokens live in tokens.css
    Inter (Full Cyrillic + Latin) × ClickUp 4.0 Dual-Navigation Shell
    ========================================================================== */
@@ -2041,7 +2041,7 @@ button:disabled {
 }
 
 /* ==========================================================================
-   Main CRM-локонио Workspace Canvas & Signature Views Bar
+   Main Hub Laconio Workspace Canvas & Signature Views Bar
    ========================================================================== */
 
 .cu-canvas {
@@ -2323,7 +2323,7 @@ button:disabled {
 .access-denied-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 
 /* ==========================================================================
-   CRM Laconio Status Pills & Priority Flags (Calm 10%-alpha Tints)
+   Hub Laconio Status Pills & Priority Flags (Calm 10%-alpha Tints)
    ========================================================================== */
 
 .cu-status-badge {
@@ -2385,7 +2385,7 @@ button:disabled {
 [data-theme="dark"] .model-badge.gpt { color: #4ade80; }
 
 /* ==========================================================================
-   CRM Laconio Board View (▥ Доска — Calm ClickUp 3.0 Columns & Cards)
+   Hub Laconio Board View (▥ Доска — Calm ClickUp 3.0 Columns & Cards)
    ========================================================================== */
 
 .cu-board {
@@ -2635,7 +2635,7 @@ button:disabled {
 }
 
 /* ==========================================================================
-   CRM-локонио Grouped List View (≡ Список)
+   Hub Laconio Grouped List View (≡ Список)
    ========================================================================== */
 
 .cu-list-view {
@@ -2760,7 +2760,7 @@ button:disabled {
 .ai-status-queued { color: var(--text-muted); }
 
 /* ==========================================================================
-   CRM-локонио Docs Style Knowledge Base (База знаний)
+   Hub Laconio Docs Style Knowledge Base (База знаний)
    ========================================================================== */
 
 .cu-docs-layout {
@@ -2845,7 +2845,7 @@ button:disabled {
   color: var(--cu-green-text);
 }
 
-/* CRM-локонио Docs Editorial Page (max-width 820px) */
+/* Hub Laconio Docs Editorial Page (max-width 820px) */
 .cu-doc-page {
   background: var(--bg-card);
   border: 1px solid var(--border-card);
@@ -3114,7 +3114,7 @@ button:disabled {
 .activity-item:last-child { border-bottom: none; }
 
 /* ==========================================================================
-   Right CRM-локонио Brain / Antigravity Drawer (330px)
+   Right Hub Laconio Brain / Antigravity Drawer (330px)
    ========================================================================== */
 
 .cu-brain-drawer {
@@ -3633,7 +3633,7 @@ body.compact-cards .ai-task-card {
 }
 
 /* ==========================================================================
-   CRM-локонио Space Icon Customizer (Icons / Letter+Emoji / Custom Image)
+   Hub Laconio Space Icon Customizer (Icons / Letter+Emoji / Custom Image)
    ========================================================================== */
 
 .cu-space-avatar img {
@@ -5115,7 +5115,7 @@ body.compact-cards .ai-task-card {
 }
 
 /* ==========================================================================
-   Discord + CRM-локонио Multi-Channel Text & Voice Hub (Чат и связь)
+   Discord + Hub Laconio Multi-Channel Text & Voice Hub (Чат и связь)
    ========================================================================== */
 
 .cu-canvas-content.is-chat-hub-mode {
@@ -5684,7 +5684,7 @@ body.compact-cards .ai-task-card {
 }
 
 /* ==========================================================================
-   CRM-локонио Share & Permissions Modal, Task Detail Modal, New Task Modal
+   Hub Laconio Share & Permissions Modal, Task Detail Modal, New Task Modal
    ========================================================================== */
 
 .modal-root {

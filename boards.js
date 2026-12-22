@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Unified Spatial Boards & Creative Studio UI Shell (boards.js)
+   Hub Laconio — Unified Spatial Boards & Creative Studio UI Shell (boards.js)
    ClickUp 3.0 / 4.0 Workspace + Embedded Collaborative Call Board
    Classic Browser IIFE -> window.LaconioBoards
    ========================================================================== */

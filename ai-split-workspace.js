@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Laconio Hub — Antigravity AI Full-Screen & Split-Screen Workspace
+   Hub Laconio — Antigravity AI Full-Screen & Split-Screen Workspace
    + Embedded In-App Tool Viewer Modal/Pane (Figma, Blockbench, Web Tools)
    Exposes global API: window.LaconioAISplit
    Dispatches CustomEvent: 'laconio:ai-split-change' on window
@@ -335,7 +335,7 @@
               <span class="aisw-title" id="aisw-title">Antigravity AI</span>
               <span class="aisw-mode-pill" id="aisw-mode-pill">Split Right</span>
             </div>
-            <span class="aisw-subtitle" id="aisw-subtitle">Встроенный ИИ-ассистент Laconio Hub</span>
+            <span class="aisw-subtitle" id="aisw-subtitle">Встроенный ИИ-ассистент Hub Laconio</span>
           </div>
         </div>
 
@@ -347,7 +347,7 @@
             <button type="button" class="aisw-btn aisw-mode-btn" data-aisw-mode="split-right" title="Разделить экран: панель справа">
               ${ICONS.splitRight}<span>Справа</span>
             </button>
-            <button type="button" class="aisw-btn aisw-mode-btn" data-aisw-mode="fullscreen" title="На весь экран внутри Laconio Hub">
+            <button type="button" class="aisw-btn aisw-mode-btn" data-aisw-mode="fullscreen" title="На весь экран внутри Hub Laconio">
               ${ICONS.fullscreen}<span>Полный</span>
             </button>
           </div>
@@ -380,7 +380,7 @@
 
         <span class="aisw-ai-status-pill" id="aisw-ai-status-pill">
           <span class="status-dot online" aria-hidden="true"></span>
-          <span>Синхронизировано с Laconio Hub</span>
+          <span>Синхронизировано с Hub Laconio</span>
         </span>
 
         <form class="aisw-ai-url-form hidden" id="aisw-ai-url-form">
@@ -436,7 +436,7 @@
             <div class="aisw-empty-url-icon">${ICONS.globe}</div>
             <div class="aisw-empty-url-title">Подключите веб-адрес Antigravity или инструмента</div>
             <div class="aisw-empty-url-desc">
-              Укажите URL вашего локального или облачного рабочего пространства в поле выше (например, <code>http://localhost:3000</code>), и Laconio Hub сохранит его для быстрого запуска.
+              Укажите URL вашего локального или облачного рабочего пространства в поле выше (например, <code>http://localhost:3000</code>), и Hub Laconio сохранит его для быстрого запуска.
             </div>
           </div>
         </div>
@@ -580,7 +580,7 @@
       state.fallbackHistory.push({ role: 'user', text, time: now });
       state.fallbackHistory.push({
         role: 'assistant',
-        text: `Запрос принят: «${text}». Для полного выполнения подключите локальный/веб URL Antigravity AI во вкладке выше или откройте панель ИИ в основном интерфейсе Laconio Hub.`,
+        text: `Запрос принят: «${text}». Для полного выполнения подключите локальный/веб URL Antigravity AI во вкладке выше или откройте панель ИИ в основном интерфейсе Hub Laconio.`,
         time: now,
       });
       saveFallbackHistory(state.fallbackHistory);
@@ -839,9 +839,9 @@
           ? activeUrl
             ? extractHostLabel(activeUrl)
             : 'Подключите веб / локальный URL Antigravity'
-          : 'Встроенный ИИ-ассистент Laconio Hub · MCP & Swarm';
+          : 'Встроенный ИИ-ассистент Hub Laconio · MCP & Swarm';
     } else {
-      dom.subtitle.textContent = activeUrl ? extractHostLabel(activeUrl) : 'Встроенный инструмент Laconio Hub';
+      dom.subtitle.textContent = activeUrl ? extractHostLabel(activeUrl) : 'Встроенный инструмент Hub Laconio';
     }
 
     // External "Open in new tab" button

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Laconio Hub — Server Governance, Security & Live Backup Vault (v0.22.0)
+   Hub Laconio — Server Governance, Security & Live Backup Vault (v0.22.0)
    Export: window.LaconioServerVault
    RBAC (Owner + Trusted Admins) · PBKDF2/SHA-256 Master Password · Google 2FA + OTP
    IndexedDB Backup Vault · Continuous Live Auto-Backup (down to 1s) · Full Rollback
@@ -1100,7 +1100,7 @@
     }
 
     if (!rec || !rec.payload || !rec.payload.server || typeof rec.payload.server !== 'object') {
-      throw new Error('Файл не является корректной резервной копией сервера Laconio Hub');
+      throw new Error('Файл не является корректной резервной копией сервера Hub Laconio');
     }
 
     const ts = Number(rec.createdAt) || Date.now();

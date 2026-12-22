@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — Classic Telegram Desktop (2017-2018) Core Engine
+   Hub Laconio — Classic Telegram Desktop (2017-2018) Core Engine
    Exposes: window.LaconioTelegramCore
    Chat types: 'saved' (Избранное), 'private' (Личные), 'group' (Группы)
    Zero external dependencies; compatible with file:// and HTTP.

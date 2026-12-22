@@ -1,9 +1,9 @@
 /* ==========================================================================
-   CRM Laconio — Studio Warehouse, Tools & Labs (studio.css · v0.28.1)
+   Hub Laconio — Studio Warehouse, Tools & Labs (studio.css · v0.28.1)
    Strictly scoped with .st-* prefix · Native Light & Dark via tokens.css
    ========================================================================== */
 
-/* Full-bleed integration inside Laconio Hub canvas & floating window */
+/* Full-bleed integration inside Hub Laconio canvas & floating window */
 #canvas-content.is-studio-hub-mode,
 .cu-canvas-content.is-studio-hub-mode {
   padding: 0;

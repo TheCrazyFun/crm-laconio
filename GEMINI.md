@@ -1,8 +1,8 @@
 ---
-description: CRM Laconio repository versioning and GitHub auto-push rules
+description: Hub Laconio repository versioning and GitHub auto-push rules
 ---
 
-# Правила версионирования и публикации CRM Laconio
+# Правила версионирования и публикации Hub Laconio
 
 - Репозиторий проекта на GitHub: `https://github.com/TheCrazyFun/crm-laconio` (приватный, ветка `main`).
 - После завершения каждой новой версии, значимого набора правок или редизайна приложения **обязательно**:

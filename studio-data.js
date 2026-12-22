@@ -421,7 +421,7 @@
       name: 'Боты и Web R&D',
       shortName: 'Боты и Web',
       description:
-        'Лаборатория Telegram- и Discord-ботов, мониторинга нод, веб-интеграций и автоматизации Laconio Hub. Разработчики с доступом публикуют фичи и билды напрямую.',
+        'Лаборатория Telegram- и Discord-ботов, мониторинга нод, веб-интеграций и автоматизации Hub Laconio. Разработчики с доступом публикуют фичи и билды напрямую.',
       icon: '🤖',
       accentColor: '#38bdf8',
       isDefault: false,
@@ -1335,7 +1335,7 @@
           '        { "name": "Онлайн", "value": "148 / 200", "inline": true },\n' +
           '        { "name": "TPS", "value": "19.94", "inline": true }\n' +
           '      ],\n' +
-          '      "footer": { "text": "Laconio Hub Studio" }\n' +
+          '      "footer": { "text": "Hub Laconio Studio" }\n' +
           '    }\n' +
           '  ]\n' +
           '}',
@@ -1807,12 +1807,12 @@
         embedUrl: '',
         iframeUrl: '',
         embedNote:
-          'Встроенное рабочее пространство Antigravity AI: открывается на весь экран или в режиме разделённого экрана (Split Left / Split Right) поверх любого раздела Laconio Hub.',
+          'Встроенное рабочее пространство Antigravity AI: открывается на весь экран или в режиме разделённого экрана (Split Left / Split Right) поверх любого раздела Hub Laconio.',
         supportsSplitScreen: true,
         accentColor: '#7b68ee',
         iconKey: 'antigravity',
         description:
-          'Встроенный ИИ-Агент Laconio Hub: генерация конфигов, промптов, ревью механик и параллельная работа в Split-Screen.',
+          'Встроенный ИИ-Агент Hub Laconio: генерация конфигов, промптов, ревью механик и параллельная работа в Split-Screen.',
         connected: true,
         pinned: true
       },
@@ -1826,12 +1826,12 @@
         embedUrl: 'https://www.figma.com/embed?embed_host=laconio&url=https://www.figma.com/community',
         iframeUrl: 'https://www.figma.com/embed?embed_host=laconio&url=https://www.figma.com/community',
         embedNote:
-          'Открывается во встроенном просмотрщике Laconio Hub. Для редактирования файлов потребуется вход в аккаунт Figma; если сайт ограничит загрузку через X-Frame-Options / CSP, используйте кнопку «Открыть в новой вкладке».',
+          'Открывается во встроенном просмотрщике Hub Laconio. Для редактирования файлов потребуется вход в аккаунт Figma; если сайт ограничит загрузку через X-Frame-Options / CSP, используйте кнопку «Открыть в новой вкладке».',
         supportsSplitScreen: true,
         accentColor: '#a259ff',
         iconKey: 'figma',
         description:
-          'Макеты интерфейса Laconio Hub, HUD-фреймы, иконки инвентаря и дизайн-система.',
+          'Макеты интерфейса Hub Laconio, HUD-фреймы, иконки инвентаря и дизайн-система.',
         connected: true,
         pinned: true
       },
@@ -1845,7 +1845,7 @@
         embedUrl: 'https://web.blockbench.net/',
         iframeUrl: 'https://web.blockbench.net/',
         embedNote:
-          'Web Blockbench полноценно запускается прямо внутри Laconio Hub (поддерживает Fullscreen и Split-Screen) и позволяет редактировать .bbmodel / .json модели Minecraft.',
+          'Web Blockbench полноценно запускается прямо внутри Hub Laconio (поддерживает Fullscreen и Split-Screen) и позволяет редактировать .bbmodel / .json модели Minecraft.',
         supportsSplitScreen: true,
         accentColor: '#38bdf8',
         iconKey: 'blockbench',
@@ -1869,7 +1869,7 @@
         accentColor: '#007acc',
         iconKey: 'vscode',
         description:
-          'Локальная IDE для плагинов, скриптов балансировки и исходников CRM Laconio.',
+          'Локальная IDE для плагинов, скриптов балансировки и исходников Hub Laconio.',
         connected: true,
         pinned: true
       },
@@ -1945,7 +1945,7 @@
         accentColor: '#8b949e',
         iconKey: 'github',
         description:
-          'Репозиторий проекта CRM Laconio: ветка main, релизные теги и история коммитов.',
+          'Репозиторий проекта Hub Laconio: ветка main, релизные теги и история коммитов.',
         connected: true,
         pinned: false
       }
@@ -2416,7 +2416,7 @@
           effort: 'Medium',
           accentColor: '#ec4899',
           systemHint:
-            'Ты — UI/UX дизайнер экосистемы Laconio Hub. Предлагай чёткую визуальную иерархию, адаптацию под светлую и тёмную тему (tokens.css) и понятные пользовательские сценарии.',
+            'Ты — UI/UX дизайнер экосистемы Hub Laconio. Предлагай чёткую визуальную иерархию, адаптацию под светлую и тёмную тему (tokens.css) и понятные пользовательские сценарии.',
           description: 'Создаёт спецификации экранов, GUI-меню Minecraft, иконографику и гайды по UX.'
         },
         {
@@ -2506,7 +2506,7 @@
             'Экран / раздел: {{screen_name}}\n' +
             'Целевая аудитория: {{audience}}\n' +
             'Главные действия пользователя: {{key_actions}}\n\n' +
-            'Подготовь компактную UI/UX спецификацию: иерархия блоков, пустое состояние, ховер-действия, адаптив под мобильные и соответствие светлой/тёмной теме Laconio Hub.',
+            'Подготовь компактную UI/UX спецификацию: иерархия блоков, пустое состояние, ховер-действия, адаптив под мобильные и соответствие светлой/тёмной теме Hub Laconio.',
           updatedAt: '2026-12-17'
         },
         {
@@ -2815,9 +2815,9 @@
         : Boolean(src.supportsSplitScreen);
     var defaultNote =
       embedMode === 'split-ai'
-        ? 'Открывается внутри Laconio Hub в режиме Fullscreen или Split-Screen.'
+        ? 'Открывается внутри Hub Laconio в режиме Fullscreen или Split-Screen.'
         : embedMode === 'iframe'
-          ? 'Открывается внутри Laconio Hub. Если сервис ограничивает встраивание (X-Frame-Options / CSP), откройте его в новой вкладке.'
+          ? 'Открывается внутри Hub Laconio. Если сервис ограничивает встраивание (X-Frame-Options / CSP), откройте его в новой вкладке.'
           : embedMode === 'uri'
             ? 'Запускает установленное локально приложение по URI-протоколу.'
             : 'Открывается в новой вкладке браузера.';
@@ -3312,7 +3312,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Role & Space Permission Helpers (aligned with Laconio Hub data.js & auth-core.js)
+     Role & Space Permission Helpers (aligned with Hub Laconio data.js & auth-core.js)
      ------------------------------------------------------------------------ */
   function hasAnyRole(userRoles, allowedRoles) {
     if (!Array.isArray(allowedRoles) || !allowedRoles.length) return false;
@@ -4145,7 +4145,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Snapshot Export / Import (for Laconio Hub Workspace Backup)
+     Snapshot Export / Import (for Hub Laconio Workspace Backup)
      ------------------------------------------------------------------------ */
   function exportSnapshot() {
     return {

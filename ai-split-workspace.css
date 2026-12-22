@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Laconio Hub — Antigravity AI Full-Screen & Split-Screen Workspace
+   Hub Laconio — Antigravity AI Full-Screen & Split-Screen Workspace
    + Embedded In-App Tool Viewer (Figma, Blockbench, Web/Local Workspaces)
    Uses tokens.css variables for full Light & Dark theme support.
    ========================================================================== */
@@ -43,7 +43,7 @@ html.ai-split-resizing {
   user-select: none !important;
 }
 
-/* Keep Laconio Hub topbar tidy while halved in split-screen */
+/* Keep Hub Laconio topbar tidy while halved in split-screen */
 html.ai-split-right .cu-topbar,
 html.ai-split-left .cu-topbar {
   grid-template-columns: auto minmax(110px, 1fr) auto;

@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Laconio Hub</title>
+  <title>Hub Laconio</title>
   <script>
     (function () {
       try {
@@ -33,27 +33,27 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./tokens.css?v=0.28.1" />
-  <link rel="stylesheet" href="./styles.css?v=0.28.1" />
-  <link rel="stylesheet" href="./discord-ui.css?v=0.28.1" />
-  <link rel="stylesheet" href="./auth.css?v=0.28.1" />
-  <link rel="stylesheet" href="./quick-task.css?v=0.28.1" />
-  <link rel="stylesheet" href="./tickets.css?v=0.28.1" />
-  <link rel="stylesheet" href="./finance.css?v=0.28.1" />
-  <link rel="stylesheet" href="./boards.css?v=0.28.1" />
-  <link rel="stylesheet" href="./call-stage.css?v=0.28.1" />
-  <link rel="stylesheet" href="./graph-studio.css?v=0.28.1" />
-  <link rel="stylesheet" href="./server-vault.css?v=0.28.1" />
-  <link rel="stylesheet" href="./telegram-messenger.css?v=0.28.1" />
-  <link rel="stylesheet" href="./studio.css?v=0.28.1" />
-  <link rel="stylesheet" href="./ai-split-workspace.css?v=0.28.1" />
+  <link rel="stylesheet" href="./tokens.css?v=0.28.2" />
+  <link rel="stylesheet" href="./styles.css?v=0.28.2" />
+  <link rel="stylesheet" href="./discord-ui.css?v=0.28.2" />
+  <link rel="stylesheet" href="./auth.css?v=0.28.2" />
+  <link rel="stylesheet" href="./quick-task.css?v=0.28.2" />
+  <link rel="stylesheet" href="./tickets.css?v=0.28.2" />
+  <link rel="stylesheet" href="./finance.css?v=0.28.2" />
+  <link rel="stylesheet" href="./boards.css?v=0.28.2" />
+  <link rel="stylesheet" href="./call-stage.css?v=0.28.2" />
+  <link rel="stylesheet" href="./graph-studio.css?v=0.28.2" />
+  <link rel="stylesheet" href="./server-vault.css?v=0.28.2" />
+  <link rel="stylesheet" href="./telegram-messenger.css?v=0.28.2" />
+  <link rel="stylesheet" href="./studio.css?v=0.28.2" />
+  <link rel="stylesheet" href="./ai-split-workspace.css?v=0.28.2" />
 </head>
 <body>
   <div id="app" class="app-shell">
     <!-- ClickUp Desktop Application Menu Bar (File | Edit | View | History | Window) -->
     <nav id="desktop-menubar" class="cu-menubar" role="menubar" aria-label="Меню приложения"></nav>
 
-    <!-- CRM-локонио Global Top Bar (44px) -->
+    <!-- Hub Laconio Global Top Bar (44px) -->
     <header class="cu-topbar">
       <div class="cu-topbar-left">
         <button id="mobile-nav-toggle-btn" class="cu-top-btn cu-icon-only cu-mobile-nav-trigger" type="button" aria-label="Открыть навигацию" title="Меню и пространства">
@@ -74,7 +74,7 @@
           </button>
           <input id="laconio-logo-file" type="file" accept="image/*,.svg,.ico,.webp" class="hidden" />
           <input id="workspace-snapshot-import-file" type="file" accept=".json,application/json" class="hidden" />
-          <span id="workspace-name" class="cu-workspace-name">Laconio Hub</span>
+          <span id="workspace-name" class="cu-workspace-name">Hub Laconio</span>
         </div>
 
         <!-- Multi-Server Project Switcher Dropdown -->
@@ -90,7 +90,7 @@
         </div>
       </div>
 
-      <!-- Center CRM-локонио Command Bar, Quick Switcher & Theme Switcher -->
+      <!-- Center Hub Laconio Command Bar, Quick Switcher & Theme Switcher -->
       <div class="cu-topbar-center">
         <div class="cu-search-anchor popover-anchor">
           <div class="cu-command-bar">
@@ -101,7 +101,7 @@
             <input id="global-search-input" type="search" data-i18n-placeholder="topbar.searchPlaceholder" placeholder="Поиск: каналы #, задачи, вики, интерфейс..." autocomplete="off" />
             <kbd id="global-search-kbd" class="cu-kbd" title="Открыть быстрый поиск и переходы (Ctrl + K)">Ctrl + K</kbd>
           </div>
-          <div id="global-search-popover" class="cu-popover cu-search-popover hidden" role="listbox" aria-label="Быстрый поиск Laconio Hub"></div>
+          <div id="global-search-popover" class="cu-popover cu-search-popover hidden" role="listbox" aria-label="Быстрый поиск Hub Laconio"></div>
         </div>
 
         <div class="cu-theme-anchor">
@@ -208,7 +208,7 @@
         <div id="canvas-content" class="cu-canvas-content"></div>
       </main>
 
-      <!-- Right CRM-локонио AI / Antigravity Drawer (336px) -->
+      <!-- Right Hub Laconio AI / Antigravity Drawer (336px) -->
       <aside id="right-panel" class="cu-brain-drawer" aria-label="ИИ-Агент Antigravity и чат команды">
         <div class="cu-brain-gradient-bar"></div>
 
@@ -280,7 +280,7 @@
   </div>
 
   <!-- Full-Screen Auth Gate Overlay (Login, Register, OAuth Providers, Saved Accounts) -->
-  <div id="laconio-auth-gate" class="auth-gate hidden" role="dialog" aria-modal="true" aria-label="Авторизация Laconio Hub"></div>
+  <div id="laconio-auth-gate" class="auth-gate hidden" role="dialog" aria-modal="true" aria-label="Авторизация Hub Laconio"></div>
 
   <!-- Dynamic Modals (Share & Permissions, Task Detail, New Task, Create/Edit Space, New Server, Profile Settings) -->
   <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
@@ -300,27 +300,27 @@
   <!-- Toast Notifications (capped to max 2) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="./emojis.js?v=0.28.1"></script>
-  <script src="./i18n.js?v=0.28.1"></script>
-  <script src="./data.js?v=0.28.1"></script>
-  <script src="./auth-core.js?v=0.28.1"></script>
-  <script src="./auth-ui.js?v=0.28.1"></script>
-  <script src="./quick-task.js?v=0.28.1"></script>
-  <script src="./tickets.js?v=0.28.1"></script>
-  <script src="./finance.js?v=0.28.1"></script>
-  <script src="./boards-core.js?v=0.28.1"></script>
-  <script src="./boards-nodes.js?v=0.28.1"></script>
-  <script src="./boards-edges.js?v=0.28.1"></script>
-  <script src="./boards-studio.js?v=0.28.1"></script>
-  <script src="./boards.js?v=0.28.1"></script>
-  <script src="./call-stage.js?v=0.28.1"></script>
-  <script src="./graph-studio.js?v=0.28.1"></script>
-  <script src="./server-vault.js?v=0.28.1"></script>
-  <script src="./telegram-core.js?v=0.28.1"></script>
-  <script src="./telegram-messenger.js?v=0.28.1"></script>
-  <script src="./ai-split-workspace.js?v=0.28.1"></script>
-  <script src="./studio-data.js?v=0.28.1"></script>
-  <script src="./studio.js?v=0.28.1"></script>
-  <script src="./app.js?v=0.28.1"></script>
+  <script src="./emojis.js?v=0.28.2"></script>
+  <script src="./i18n.js?v=0.28.2"></script>
+  <script src="./data.js?v=0.28.2"></script>
+  <script src="./auth-core.js?v=0.28.2"></script>
+  <script src="./auth-ui.js?v=0.28.2"></script>
+  <script src="./quick-task.js?v=0.28.2"></script>
+  <script src="./tickets.js?v=0.28.2"></script>
+  <script src="./finance.js?v=0.28.2"></script>
+  <script src="./boards-core.js?v=0.28.2"></script>
+  <script src="./boards-nodes.js?v=0.28.2"></script>
+  <script src="./boards-edges.js?v=0.28.2"></script>
+  <script src="./boards-studio.js?v=0.28.2"></script>
+  <script src="./boards.js?v=0.28.2"></script>
+  <script src="./call-stage.js?v=0.28.2"></script>
+  <script src="./graph-studio.js?v=0.28.2"></script>
+  <script src="./server-vault.js?v=0.28.2"></script>
+  <script src="./telegram-core.js?v=0.28.2"></script>
+  <script src="./telegram-messenger.js?v=0.28.2"></script>
+  <script src="./ai-split-workspace.js?v=0.28.2"></script>
+  <script src="./studio-data.js?v=0.28.2"></script>
+  <script src="./studio.js?v=0.28.2"></script>
+  <script src="./app.js?v=0.28.2"></script>
 </body>
 </html>

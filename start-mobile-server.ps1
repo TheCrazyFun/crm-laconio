@@ -13,7 +13,7 @@ try {
     ForEach-Object { $_.ToString() }
 } catch {}
 
-Write-Host "CRM Laconio static server listening on http://127.0.0.1:$Port/"
+Write-Host "Hub Laconio static server listening on http://127.0.0.1:$Port/"
 foreach ($ip in $LanIps) {
   Write-Host "Mobile Wi-Fi / LAN URL: http://$($ip):$Port/"
 }

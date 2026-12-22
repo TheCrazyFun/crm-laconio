@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Laconio Hub — Studio, Resource Warehouse, Tools & Labs Module (v0.28.0)
+   Hub Laconio — Studio, Resource Warehouse, Tools & Labs Module (v0.28.0)
    Exposes window.LaconioStudio = {
      render(container, ctx), destroy(), openTab(tabId),
      openExportModal(), exportSnapshot(), importSnapshot(snapshot)
@@ -1633,7 +1633,7 @@
                 <button type="button" class="st-btn st-btn-primary st-btn-sm" data-st-launch-ai="${esc(tool.id)}" data-st-mode="fullscreen" title="Открыть Antigravity AI на весь экран">
                   ${icon('maximize', 13)} Открыть полностью
                 </button>
-                <button type="button" class="st-btn st-btn-outline st-btn-sm" data-st-launch-ai="${esc(tool.id)}" data-st-mode="split-right" title="Открыть Antigravity AI рядом с Laconio Hub">
+                <button type="button" class="st-btn st-btn-outline st-btn-sm" data-st-launch-ai="${esc(tool.id)}" data-st-mode="split-right" title="Открыть Antigravity AI рядом с Hub Laconio">
                   ${icon('split', 13)} Разделить экран
                 </button>
               </div>
@@ -1641,7 +1641,7 @@
           } else if (isEmbed) {
             primaryButtonsHtml = `
               <div class="st-tool-primary-group">
-                <button type="button" class="st-btn st-btn-primary st-btn-sm" data-st-launch-embed="${esc(tool.id)}" data-st-mode="fullscreen" title="Открыть инструмент внутри Laconio Hub">
+                <button type="button" class="st-btn st-btn-primary st-btn-sm" data-st-launch-embed="${esc(tool.id)}" data-st-mode="fullscreen" title="Открыть инструмент внутри Hub Laconio">
                   ${icon('maximize', 13)} Открыть внутри
                 </button>
                 ${tool.supportsSplitScreen !== false ? `
@@ -1679,7 +1679,7 @@
               </div>
               <p class="st-tool-desc">${esc(tool.description || '')}</p>
               <div class="st-tool-meta">
-                <span>${esc(tool.url || (isAI ? 'Laconio Hub → AI Split Workspace' : 'Локальная интеграция'))}</span>
+                <span>${esc(tool.url || (isAI ? 'Hub Laconio → AI Split Workspace' : 'Локальная интеграция'))}</span>
               </div>
               <div class="st-tool-actions">
                 ${primaryButtonsHtml}
@@ -2160,7 +2160,7 @@
         <div class="st-main">
           <div class="st-empty">
             <h3 class="st-empty-title">Нет доступных пространств Labs</h3>
-            <p class="st-empty-desc">Обратитесь к владельцу или администратору Laconio Hub для выдачи доступа.</p>
+            <p class="st-empty-desc">Обратитесь к владельцу или администратору Hub Laconio для выдачи доступа.</p>
           </div>
         </div>
       `;
@@ -2624,7 +2624,7 @@
                   <div class="st-field">
                     <label class="st-label">Режим запуска</label>
                     <select class="st-select" name="mode">
-                      <option value="embed" ${existing && existing.mode === 'embed' ? 'selected' : ''}>Встроенный внутри Laconio Hub (iframe)</option>
+                      <option value="embed" ${existing && existing.mode === 'embed' ? 'selected' : ''}>Встроенный внутри Hub Laconio (iframe)</option>
                       <option value="external" ${!existing || existing.mode === 'external' ? 'selected' : ''}>Внешний сайт (новая вкладка)</option>
                       <option value="uri" ${existing && existing.mode === 'uri' ? 'selected' : ''}>Десктопный URI (vscode://, blender://)</option>
                       <option value="builtin-ai" ${existing && existing.mode === 'builtin-ai' ? 'selected' : ''}>Встроенный Antigravity AI (Split & Fullscreen)</option>

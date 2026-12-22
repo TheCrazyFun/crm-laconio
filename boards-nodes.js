@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Laconio Hub — Unified Boards & Relations Engine (Nodes, CRM Elements, SVG Charts, Auto-Layout)
+   Hub Laconio — Unified Boards & Relations Engine (Nodes, CRM Elements, SVG Charts, Auto-Layout)
    File: boards-nodes.js (Classic Browser IIFE — no ES module import/export)
 
    Attaches window.LaconioBoardsCore.Nodes:
@@ -1480,7 +1480,7 @@
         '<div class="lb-space-badge" style="background:' + U.escHtml(col) + '">' + U.escHtml(d.shortLetter || 'S') + '</div>' +
         '<div class="lb-space-info">' +
           '<div class="lb-space-name" data-inline-field="name">' + U.escHtml(d.name || 'Пространство') + '</div>' +
-          '<div class="lb-space-meta">' + U.escHtml(d.serverName || 'Laconio Hub') + (d.listsCount ? ' • ' + d.listsCount + ' списков' : '') + '</div>' +
+          '<div class="lb-space-meta">' + U.escHtml(d.serverName || 'Hub Laconio') + (d.listsCount ? ' • ' + d.listsCount + ' списков' : '') + '</div>' +
         '</div>' +
       '</div>' +
       (d.description ? '<div class="lb-space-desc">' + U.escHtml(d.description) + '</div>' : '') +

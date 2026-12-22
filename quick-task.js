@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CRM Laconio — ClickUp-style Quick Task Creator Modal
+   Hub Laconio — ClickUp-style Quick Task Creator Modal
    Exposes window.LaconioQuickTask = { open(opts), close(), isOpen() }
    ========================================================================== */
 

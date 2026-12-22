@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Laconio Hub — Authentication UI, Provider Auth Sheets & Profile Controls
+   Hub Laconio — Authentication UI, Provider Auth Sheets & Profile Controls
    Exposes window.LaconioAuthUI
    ========================================================================== */
 (function () {
@@ -18,7 +18,7 @@
   const FALLBACK_I18N = {
     ru: {
       'auth.brandSubtitle': 'Единый вход в рабочее пространство и управление аккаунтами',
-      'auth.backToCrm': 'Вернуться в Laconio Hub',
+      'auth.backToCrm': 'Вернуться в Hub Laconio',
       'auth.tabLogin': 'Вход',
       'auth.tabRegister': 'Регистрация',
       'auth.savedHeading': 'Сохранённые аккаунты на устройстве',
@@ -48,11 +48,11 @@
       'auth.openTelegramBot': 'Перейти в Telegram',
       'auth.savePassword': 'Сохранить пароль на будущее (шифрованное хранилище + браузер)',
       'auth.autoLoginCheck': 'Автовход — не выходить из аккаунта',
-      'auth.submitLogin': 'Войти в Laconio Hub',
+      'auth.submitLogin': 'Войти в Hub Laconio',
       'auth.submitRegister': 'Создать аккаунт и войти',
       'auth.orContinueWith': 'или продолжить через',
       'auth.configureOAuth': 'Настроить OAuth (Google / Apple / Telegram)',
-      'auth.legacyTitle': 'Найден локальный профиль Laconio Hub v0.14',
+      'auth.legacyTitle': 'Найден локальный профиль Hub Laconio v0.14',
       'auth.legacyDesc': 'Импортируйте существующий профиль, аватар и настройки в новый аккаунт в 1 клик.',
       'auth.legacyBtn': 'Импортировать',
       'auth.pwWeak': 'Слабый',
@@ -77,7 +77,7 @@
       'auth.sheetAppleTitle': 'Вход через Apple',
       'auth.sheetAppleSub': 'Войдите через Apple ID или по Email и паролю',
       'auth.sheetTelegramTitle': 'Вход через Telegram',
-      'auth.sheetTelegramSub': 'Авторизация через официального Telegram-бота Laconio Hub',
+      'auth.sheetTelegramSub': 'Авторизация через официального Telegram-бота Hub Laconio',
       'auth.sheetLinkedHeading': 'Ранее подключённые аккаунты',
       'auth.sheetAppleHideEmail': 'Скрыть мой e-mail (Apple Private Relay)',
       'auth.sheetTelegramPhone': 'Телефон (необязательно)',
@@ -138,7 +138,7 @@
     },
     uk: {
       'auth.brandSubtitle': 'Єдиний вхід у робочий простір та керування акаунтами',
-      'auth.backToCrm': 'Повернутися в Laconio Hub',
+      'auth.backToCrm': 'Повернутися в Hub Laconio',
       'auth.tabLogin': 'Вхід',
       'auth.tabRegister': 'Реєстрація',
       'auth.savedHeading': 'Збережені акаунти на пристрої',
@@ -168,11 +168,11 @@
       'auth.openTelegramBot': 'Перейти в Telegram',
       'auth.savePassword': 'Зберегти пароль на майбутнє (шифроване сховище + браузер)',
       'auth.autoLoginCheck': 'Автовхід — не виходити з акаунта',
-      'auth.submitLogin': 'Увійти в Laconio Hub',
+      'auth.submitLogin': 'Увійти в Hub Laconio',
       'auth.submitRegister': 'Створити акаунт і увійти',
       'auth.orContinueWith': 'або продовжити через',
       'auth.configureOAuth': 'Налаштувати OAuth (Google / Apple / Telegram)',
-      'auth.legacyTitle': 'Знайдено локальний профіль Laconio Hub v0.14',
+      'auth.legacyTitle': 'Знайдено локальний профіль Hub Laconio v0.14',
       'auth.legacyDesc': 'Імпортуйте наявний профіль, аватар і налаштування в новий акаунт в 1 клік.',
       'auth.legacyBtn': 'Імпортувати',
       'auth.pwWeak': 'Слабкий',
@@ -197,7 +197,7 @@
       'auth.sheetAppleTitle': 'Вхід через Apple',
       'auth.sheetAppleSub': 'Увійдіть через Apple ID або за Email та паролем',
       'auth.sheetTelegramTitle': 'Вхід через Telegram',
-      'auth.sheetTelegramSub': 'Авторизація через Telegram-бота Laconio Hub',
+      'auth.sheetTelegramSub': 'Авторизація через Telegram-бота Hub Laconio',
       'auth.sheetLinkedHeading': 'Раніше підключені акаунти',
       'auth.sheetAppleHideEmail': 'Приховати мій e-mail (Apple Private Relay)',
       'auth.sheetTelegramPhone': "Телефон (необов'язково)",
@@ -258,7 +258,7 @@
     },
     en: {
       'auth.brandSubtitle': 'Single sign-in to your workspace & multi-account management',
-      'auth.backToCrm': 'Back to Laconio Hub',
+      'auth.backToCrm': 'Back to Hub Laconio',
       'auth.tabLogin': 'Sign In',
       'auth.tabRegister': 'Create Account',
       'auth.savedHeading': 'Saved accounts on this device',
@@ -288,11 +288,11 @@
       'auth.openTelegramBot': 'Open Telegram',
       'auth.savePassword': 'Save password for future logins (encrypted vault + browser)',
       'auth.autoLoginCheck': 'Auto-login — stay signed in',
-      'auth.submitLogin': 'Sign in to Laconio Hub',
+      'auth.submitLogin': 'Sign in to Hub Laconio',
       'auth.submitRegister': 'Create account & sign in',
       'auth.orContinueWith': 'or continue with',
       'auth.configureOAuth': 'Configure OAuth (Google / Apple / Telegram)',
-      'auth.legacyTitle': 'Local Laconio Hub v0.14 profile found',
+      'auth.legacyTitle': 'Local Hub Laconio v0.14 profile found',
       'auth.legacyDesc': 'Import your existing profile, avatar and settings into a new account in 1 click.',
       'auth.legacyBtn': 'Import',
       'auth.pwWeak': 'Weak',
@@ -317,7 +317,7 @@
       'auth.sheetAppleTitle': 'Sign in with Apple',
       'auth.sheetAppleSub': 'Continue with Apple ID or your Apple email and password',
       'auth.sheetTelegramTitle': 'Sign in with Telegram',
-      'auth.sheetTelegramSub': 'Sign in via the Laconio Hub Telegram bot',
+      'auth.sheetTelegramSub': 'Sign in via the Hub Laconio Telegram bot',
       'auth.sheetLinkedHeading': 'Previously linked accounts',
       'auth.sheetAppleHideEmail': 'Hide My Email (Apple Private Relay)',
       'auth.sheetTelegramPhone': 'Phone (optional)',
@@ -337,7 +337,7 @@
       'auth.profSessionTitle': 'Auto-Login & Session',
       'auth.profSessionDesc': 'Configure auto sign-in, session persistence, and OAuth providers.',
       'auth.profAutoLoginTitle': 'Automatic sign-in',
-      'auth.profAutoLoginDesc': 'Stay signed in when reopening or reloading Laconio Hub',
+      'auth.profAutoLoginDesc': 'Stay signed in when reopening or reloading Hub Laconio',
       'auth.profSessionModeTitle': 'Session persistence',
       'auth.profSessionModeDesc': 'Controls whether your session survives browser restart',
       'auth.profModePersistent': 'Stay signed in always',
@@ -1050,7 +1050,7 @@
       el.className = 'auth-gate hidden';
       el.setAttribute('role', 'dialog');
       el.setAttribute('aria-modal', 'true');
-      el.setAttribute('aria-label', 'Авторизация Laconio Hub');
+      el.setAttribute('aria-label', 'Авторизация Hub Laconio');
       document.body.appendChild(el);
     }
     return el;
@@ -1201,7 +1201,7 @@
             '<span>' + esc(at('auth.autoLoginLabel', 'Автовход — не выходить из аккаунта')) + '</span>' +
           '</label>' +
         '</div>' +
-        '<button type="submit" id="auth-login-submit" class="auth-submit-btn">' + esc(at('auth.submitLogin', 'Войти в Laconio Hub')) + '</button>' +
+        '<button type="submit" id="auth-login-submit" class="auth-submit-btn">' + esc(at('auth.submitLogin', 'Войти в Hub Laconio')) + '</button>' +
       '</form>'
     );
   }
@@ -1340,7 +1340,7 @@
       ? at('auth.sheetGoogleSub', 'Войдите через сервисы Google или по Email и паролю')
       : isApple
         ? at('auth.sheetAppleSub', 'Войдите через Apple ID или по Email и паролю')
-        : at('auth.sheetTelegramSub', 'Авторизация через Telegram-бота Laconio Hub');
+        : at('auth.sheetTelegramSub', 'Авторизация через Telegram-бота Hub Laconio');
     const iconHtml = isGoogle ? googleSvg() : isApple ? appleSvg() : telegramSvg();
     const iconBoxCls = isGoogle ? 'auth-sheet-icon-box--google' : isTelegram ? 'auth-sheet-icon-box--telegram' : 'auth-sheet-icon-box--apple';
 
@@ -1481,10 +1481,10 @@
           (awaiting
             ? (
               '<div class="auth-tg-hero-title">Ожидаем подтверждение в Telegram</div>' +
-              '<p class="auth-tg-hero-desc">Мы открыли <strong>@' + esc(cleanBot) + '</strong> в новой вкладке. Нажмите <strong>Start</strong> в боте, чтобы завершить вход в Laconio Hub.</p>'
+              '<p class="auth-tg-hero-desc">Мы открыли <strong>@' + esc(cleanBot) + '</strong> в новой вкладке. Нажмите <strong>Start</strong> в боте, чтобы завершить вход в Hub Laconio.</p>'
             )
             : (
-              '<p class="auth-tg-hero-desc">Авторизация происходит через Telegram-бота Laconio Hub. Нажмите кнопку ниже, чтобы перейти в Telegram и подтвердить вход.</p>'
+              '<p class="auth-tg-hero-desc">Авторизация происходит через Telegram-бота Hub Laconio. Нажмите кнопку ниже, чтобы перейти в Telegram и подтвердить вход.</p>'
             )) +
         '</div>' +
         (useLiveTgWidget ? '<div id="auth-tg-widget-host" class="auth-tg-widget-host"></div>' : '') +
@@ -1606,7 +1606,7 @@
       ? (
         '<div class="auth-legacy-banner">' +
           '<div class="auth-legacy-text">' +
-            '<div class="auth-legacy-title">' + esc(at('auth.legacyBannerTitle', 'Найден локальный профиль Laconio Hub v0.14')) + '</div>' +
+            '<div class="auth-legacy-title">' + esc(at('auth.legacyBannerTitle', 'Найден локальный профиль Hub Laconio v0.14')) + '</div>' +
             '<div class="auth-legacy-desc">' + esc(at('auth.legacyBannerDesc', 'Импортируйте существующий профиль, аватар и настройки в новый аккаунт в 1 клик.')) + '</div>' +
           '</div>' +
           '<button type="button" class="auth-legacy-btn" data-auth-import-legacy="1">' + esc(at('auth.legacyContinue', 'Импортировать')) + '</button>' +
@@ -1614,7 +1614,7 @@
       )
       : '';
 
-    const backLabel = at('auth.backToCrm', '← Вернуться в Laconio Hub');
+    const backLabel = at('auth.backToCrm', '← Вернуться в Hub Laconio');
     const backBtnHtml = gateMode === 'add-account'
       ? '<button type="button" id="auth-gate-back-btn" class="auth-back-btn"><span>' + esc(backLabel.indexOf('←') === 0 ? backLabel : ('← ' + backLabel)) + '</span></button>'
       : '<span class="auth-topbar-spacer"></span>';
@@ -1622,8 +1622,8 @@
     const gateHeading = gateMode === 'add-account'
       ? at('auth.titleAddAccount', 'Добавить аккаунт')
       : (activeTab === 'register'
-        ? at('auth.titleRegister', 'Регистрация в Laconio Hub')
-        : at('auth.titleLogin', 'Вход в Laconio Hub'));
+        ? at('auth.titleRegister', 'Регистрация в Hub Laconio')
+        : at('auth.titleLogin', 'Вход в Hub Laconio'));
 
     const langBtns = ['ru', 'uk', 'en'].map(function (code) {
       return '<button type="button" class="auth-lang-btn ' + (currentLang === code ? 'active' : '') + '" data-auth-lang="' + code + '">' + code.toUpperCase() + '</button>';
