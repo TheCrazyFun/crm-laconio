@@ -10340,6 +10340,15 @@
       m.draftAppearance = cur;
     }
   }
+  function markProfileModalDirty() {
+    if (!state.modal || state.modal.type !== 'profile') return;
+    state.modal.isDirty = true;
+    const bar = document.querySelector('#modal-root .dc-settings-save-bar');
+    if (bar) bar.classList.add('is-dirty');
+    const msg = document.querySelector('#modal-root .dc-settings-save-msg');
+    if (msg) msg.textContent = 'Аккуратнее — у вас есть несохранённые изменения!';
+  }
+
   function openNewServerModal() { openModal({ type: 'new-server', draftColor: '#3b82f6' }); }
   function openNewBranchModal(spaceId, folderId) { openModal({ type: 'new-branch', spaceId, folderId: folderId || null }); }
   function openNewFolderModal(spaceId) { openModal({ type: 'new-folder', spaceId }); }
@@ -10724,7 +10733,11 @@
     state.pttListening = false;
     state.modal = null;
     const root = document.getElementById('modal-root');
-    if (root) { root.classList.add('hidden'); root.innerHTML = ''; }
+    if (root) {
+      root.classList.add('hidden');
+      root.classList.remove('modal-root--dc-settings');
+      root.innerHTML = '';
+    }
   }
 
   function resolvePermissionTarget(target) {
@@ -10758,6 +10771,7 @@
     const root = document.getElementById('modal-root');
     if (!root || !state.modal) return;
     root.classList.remove('hidden');
+    root.classList.toggle('modal-root--dc-settings', state.modal.type === 'profile');
 
     if (state.modal.type === 'permissions') renderPermissionsModalHtml(root, state.modal.target);
     else if (state.modal.type === 'task-detail') renderTaskDetailModalHtml(root, state.modal.taskId);
@@ -11935,21 +11949,55 @@
 
   function renderProfileModalHtml(root) {
     const p = state.userProfile;
-    const vs = (state.modal && state.modal.draftVoice) || p.voiceSettings;
-    const cs = (state.modal && state.modal.draftChat) || p.chatSettings;
+    const m = state.modal || {};
+    const vs = m.draftVoice || p.voiceSettings;
+    const cs = m.draftChat || p.chatSettings;
     const curUser = getCurrentSimUser();
-    const activeTab = (state.modal && state.modal.activeTab) || 'profile';
-    const draftColor = (state.modal && state.modal.draftColor) || p.avatarColor;
+    const activeTab = m.activeTab || 'profile';
+    const draftColor = m.draftColor || p.avatarColor;
+    const isDirty = Boolean(m.isDirty);
+
+    const sliderPct = (val, min, max) => {
+      const n = Number(val);
+      const lo = Number(min);
+      const hi = Number(max);
+      if (!Number.isFinite(n) || !Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return '0%';
+      const pct = Math.max(0, Math.min(100, ((n - lo) / (hi - lo)) * 100));
+      return `${pct.toFixed(1)}%`;
+    };
+
+    const dcChevronSvg = `<span class="dc-select-chevron" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>`;
+
+    const dcSwitchHtml = (id, checked) => `
+      <span class="dc-switch">
+        <input id="${esc(id)}" type="checkbox" ${checked ? 'checked' : ''} />
+        <span class="dc-switch-track">
+          <span class="dc-switch-thumb" aria-hidden="true">
+            <svg class="dc-switch-ico-off" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"></line><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"></line></svg>
+            <svg class="dc-switch-ico-on" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.2 6.2 4.8 8.8 9.8 3.2"></polyline></svg>
+          </span>
+        </span>
+      </span>
+    `;
+
+    const tabTitleMap = {
+      profile: t('settings.tab.profile'),
+      security: t('settings.tab.security'),
+      appearance: t('settings.tab.appearance'),
+      voice: t('settings.tab.voice'),
+      chat: t('settings.tab.chat')
+    };
+    const pageTitle = tabTitleMap[activeTab] || t('settings.title');
 
     let tabBody = '';
     if (activeTab === 'profile') {
-      const draftUname = state.modal.draftUsername !== undefined ? state.modal.draftUsername : curUser.username || p.username || 'username1';
-      const draftDispName = state.modal.draftDisplayName !== undefined ? state.modal.draftDisplayName : curUser.name || p.name;
-      const draftStatus = state.modal.draftStatus !== undefined ? state.modal.draftStatus : (curUser.id === 'u-alexey' ? p.status : curUser.status) || 'online';
-      const draftDefModel = state.modal.draftDefaultModelId !== undefined ? state.modal.draftDefaultModelId : p.defaultModelId;
-      const draftPrefAi = state.modal.draftPrefAi !== undefined ? state.modal.draftPrefAi : Boolean(p.prefs && p.prefs.notifyAiApproval);
-      const draftPrefSound = state.modal.draftPrefSound !== undefined ? state.modal.draftPrefSound : Boolean(p.prefs && p.prefs.notifyChatSound);
-      const draftPrefCompact = state.modal.draftPrefCompact !== undefined ? state.modal.draftPrefCompact : Boolean(p.prefs && p.prefs.compactCards);
+      const draftUname = m.draftUsername !== undefined ? m.draftUsername : curUser.username || p.username || 'username1';
+      const draftDispName = m.draftDisplayName !== undefined ? m.draftDisplayName : curUser.name || p.name;
+      const draftStatus = m.draftStatus !== undefined ? m.draftStatus : (curUser.id === 'u-alexey' ? p.status : curUser.status) || 'online';
+      const draftDefModel = m.draftDefaultModelId !== undefined ? m.draftDefaultModelId : p.defaultModelId;
+      const draftPrefAi = m.draftPrefAi !== undefined ? m.draftPrefAi : Boolean(p.prefs && p.prefs.notifyAiApproval);
+      const draftPrefSound = m.draftPrefSound !== undefined ? m.draftPrefSound : Boolean(p.prefs && p.prefs.notifyChatSound);
+      const draftPrefCompact = m.draftPrefCompact !== undefined ? m.draftPrefCompact : Boolean(p.prefs && p.prefs.compactCards);
       const validFmt = isUsernameValidFormat(draftUname);
       const taken = validFmt && isUsernameTaken(draftUname, curUser.id);
       const unameStatusHtml = !validFmt
@@ -11958,7 +12006,6 @@
         ? `<div id="prof-username-status" class="username-status-line is-err">✕ Юзернейм @${esc(draftUname)} уже занят</div>`
         : `<div id="prof-username-status" class="username-status-line is-ok">✓ @${esc(draftUname)} свободен</div>`;
 
-      const m = state.modal;
       const avTab = m.draftAvatarTab || 'initials';
       const avType = m.draftAvatarType || 'initials';
       const previewDraftUser = {
@@ -11989,7 +12036,7 @@
       if (avTab === 'initials') {
         avatarStudioBody = `
           <div>
-            <div style="font-size:11.5px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">Цвет фона инициалов</div>
+            <div class="dc-field-label" style="margin-bottom:6px">Цвет фона инициалов и баннера</div>
             ${colorPaletteHtml}
           </div>
         `;
@@ -11997,7 +12044,7 @@
         avatarStudioBody = `
           <div style="display:flex;flex-direction:column;gap:8px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-              <span style="font-size:11.5px;font-weight:600;color:var(--text-secondary)">Фон под эмодзи</span>
+              <span class="dc-field-label" style="margin:0">Фон под эмодзи</span>
               ${colorPaletteHtml}
             </div>
             ${renderAppleEmojiPickerHtml(m)}
@@ -12008,11 +12055,11 @@
         avatarStudioBody = `
           <div style="display:flex;flex-direction:column;gap:9px">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <button type="button" class="btn btn-sm btn-primary" id="prof-avatar-upload-btn">${colorIconSvg('folder', 13, 'amber')} <span>Выбрать файл / логотип</span></button>
+              <button type="button" class="dc-btn-blurple" style="height:34px;padding:0 14px;font-size:12.5px" id="prof-avatar-upload-btn">${colorIconSvg('folder', 13, 'amber')} <span>Выбрать файл / логотип</span></button>
               <input id="prof-avatar-file" type="file" accept="image/*,.svg,.ico,.webp" class="hidden" />
-              ${m.draftCropSrc ? `<button type="button" class="btn btn-sm btn-success-soft" id="prof-apply-crop-btn">✓ Применить кадр</button>` : ''}
-              ${m.draftCropSrc ? `<button type="button" class="btn btn-xs btn-ghost" id="prof-reset-crop-btn">↺ Сбросить масштаб</button>` : ''}
-              ${m.draftImageUrl || m.draftCropSrc ? `<button type="button" class="btn btn-xs" style="color:var(--cu-red-text)" id="prof-clear-avatar-img-btn">Удалить фото</button>` : ''}
+              ${m.draftCropSrc ? `<button type="button" class="dc-btn-green" id="prof-apply-crop-btn">✓ Применить кадр</button>` : ''}
+              ${m.draftCropSrc ? `<button type="button" class="dc-btn-link" id="prof-reset-crop-btn">↺ Сбросить масштаб</button>` : ''}
+              ${m.draftImageUrl || m.draftCropSrc ? `<button type="button" class="dc-btn-danger" style="height:32px;padding:0 12px;font-size:12px" id="prof-clear-avatar-img-btn">Удалить фото</button>` : ''}
             </div>
             ${
               m.draftCropSrc
@@ -12029,7 +12076,7 @@
                      </div>
                      <div class="avatar-crop-hint">Потяните изображение пальцем или мышью внутри круга · колёсико и ползунок меняют размер</div>
                    </div>`
-                : `<div style="font-size:12px;color:var(--text-muted)">Загрузите PNG, JPG, WebP или SVG-логотип — сразу откроется кадрирование с изменением масштаба и перетаскиванием.</div>`
+                : `<div class="dc-field-hint">Загрузите PNG, JPG, WebP или SVG-логотип — сразу откроется кадрирование с изменением масштаба и перетаскиванием.</div>`
             }
           </div>
         `;
@@ -12048,11 +12095,11 @@
             <div style="display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap">
               ${
                 camOn
-                  ? `<button type="button" class="btn btn-sm btn-primary" id="prof-cam-snap-btn">${colorIconSvg('camera', 13, 'sky')} <span>Сделать фото</span></button>
-                     <button type="button" class="btn btn-xs" id="prof-cam-flip-btn">${colorIconSvg('refresh', 12, 'indigo')} <span>Камера (${m.cameraFacing === 'environment' ? 'Задняя' : 'Фронтальная'})</span></button>
-                     <button type="button" class="btn btn-xs btn-ghost" id="prof-cam-stop-btn">Выключить</button>`
-                  : `<button type="button" class="btn btn-sm btn-primary" id="prof-cam-start-btn">${colorIconSvg('camera', 13, 'sky')} <span>Включить камеру</span></button>
-                     <button type="button" class="btn btn-sm" id="prof-cam-native-btn">${colorIconSvg('smartphone', 13, 'purple')} <span>Камера телефона / Файл</span></button>`
+                  ? `<button type="button" class="dc-btn-blurple" style="height:34px;padding:0 14px;font-size:12.5px" id="prof-cam-snap-btn">${colorIconSvg('camera', 13, 'sky')} <span>Сделать фото</span></button>
+                     <button type="button" class="dc-btn-secondary" style="height:34px;padding:0 12px;font-size:12px" id="prof-cam-flip-btn">${colorIconSvg('refresh', 12, 'indigo')} <span>Камера (${m.cameraFacing === 'environment' ? 'Задняя' : 'Фронтальная'})</span></button>
+                     <button type="button" class="dc-btn-link" id="prof-cam-stop-btn">Выключить</button>`
+                  : `<button type="button" class="dc-btn-blurple" style="height:34px;padding:0 14px;font-size:12.5px" id="prof-cam-start-btn">${colorIconSvg('camera', 13, 'sky')} <span>Включить камеру</span></button>
+                     <button type="button" class="dc-btn-secondary" style="height:34px;padding:0 14px;font-size:12.5px" id="prof-cam-native-btn">${colorIconSvg('smartphone', 13, 'purple')} <span>Камера телефона / Файл</span></button>`
               }
               <input id="prof-camera-native-file" type="file" accept="image/*" capture="user" class="hidden" />
             </div>
@@ -12060,14 +12107,45 @@
         `;
       }
 
+      const curTheme = getEffectiveTheme(m.draftTheme || state.theme);
       tabBody = `
+        <div class="dc-profile-card">
+          <div class="dc-profile-banner" style="background:${esc(draftColor)}"></div>
+          <div class="dc-profile-header-row">
+            <div class="dc-profile-avatar-ring">
+              ${renderAvatarCircleHtml(previewDraftUser, { sizePx: 80, fontSizePx: 26 })}
+              <span class="dc-profile-status-badge st-${esc(draftStatus)}" title="${esc((USER_STATUS_META[draftStatus] && USER_STATUS_META[draftStatus].label) || draftStatus)}"></span>
+            </div>
+            <div class="dc-profile-identity">
+              <div class="dc-profile-display-name">${esc(draftDispName)}</div>
+              <div class="dc-profile-username-sub">@${esc(draftUname || 'user')}</div>
+            </div>
+          </div>
+          <div class="dc-profile-inner-box">
+            <div class="dc-settings-grid-2">
+              <div class="dc-field">
+                <label class="dc-field-label" for="prof-name">Отображаемое имя</label>
+                <input id="prof-name" class="dc-input" type="text" required value="${esc(draftDispName)}" />
+              </div>
+              <div class="dc-field">
+                <label class="dc-field-label" for="prof-username">
+                  <span>Имя пользователя (@)</span>
+                  <button type="button" class="dc-btn-link" id="prof-random-username-btn" style="padding:0 4px;font-size:11px;display:inline-flex;align-items:center;gap:4px">${colorIconSvg('shuffle', 11, 'purple')} <span>Случайный</span></button>
+                </label>
+                <input id="prof-username" class="dc-input mono" type="text" required value="${esc(draftUname)}" placeholder="dog558" autocomplete="off" />
+                ${unameStatusHtml}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="prof-avatar-card">
           <div class="prof-avatar-top">
             <div class="prof-avatar-preview-wrap">
-              ${renderAvatarCircleHtml(previewDraftUser, { sizePx: 56, fontSizePx: 19 })}
+              ${renderAvatarCircleHtml(previewDraftUser, { sizePx: 52, fontSizePx: 18 })}
             </div>
             <div style="flex:1;min-width:190px">
-              <div style="font-size:12px;font-weight:600;color:var(--text-primary);margin-bottom:6px">Аватар профиля</div>
+              <div class="dc-field-label" style="margin-bottom:6px">Аватар профиля</div>
               <div class="sp-picker-tabs" style="margin:0">
                 <button type="button" class="sp-picker-tab ${avTab === 'initials' ? 'active' : ''}" data-prof-avatar-tab="initials">Буквы</button>
                 <button type="button" class="sp-picker-tab ${avTab === 'emoji' ? 'active' : ''}" data-prof-avatar-tab="emoji">Эмодзи</button>
@@ -12078,182 +12156,327 @@
           </div>
           ${avatarStudioBody}
         </div>
-        <div class="form-grid-2">
-          <div class="form-field"><label for="prof-name">Имя (Основной никнейм)</label><input id="prof-name" class="form-input" type="text" required value="${esc(draftDispName)}" /></div>
-          <div class="form-field">
-            <label for="prof-username" style="display:flex;align-items:center;justify-content:space-between">
-              <span>@Юзернейм</span>
-              <button type="button" class="btn btn-xs btn-ghost" id="prof-random-username-btn" style="padding:1px 5px;font-size:10.5px">${colorIconSvg('shuffle', 11, 'purple')} <span>Случайный</span></button>
-            </label>
-            <input id="prof-username" class="form-input mono" type="text" required value="${esc(draftUname)}" placeholder="dog558" autocomplete="off" />
-            ${unameStatusHtml}
+
+        <div class="dc-settings-grid-2">
+          <div class="dc-field">
+            <label class="dc-field-label" for="prof-status">Статус</label>
+            <div class="dc-select-wrap">
+              <select id="prof-status" class="dc-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${draftStatus === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+              ${dcChevronSvg}
+            </div>
+          </div>
+          <div class="dc-field">
+            <label class="dc-field-label" for="prof-default-model">ИИ-модель по умолчанию</label>
+            <div class="dc-select-wrap">
+              <select id="prof-default-model" class="dc-select">${state.aiModelsFlat.map((mod) => `<option value="${esc(mod.id)}" ${draftDefModel === mod.id ? 'selected' : ''}>${esc(mod.name)}</option>`).join('')}</select>
+              ${dcChevronSvg}
+            </div>
           </div>
         </div>
-        <div class="form-grid-2">
-          <div class="form-field"><label for="prof-status">Статус</label><select id="prof-status" class="form-select">${Object.entries(USER_STATUS_META).map(([k, v]) => `<option value="${k}" ${draftStatus === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
-          <div class="form-field">
-            <label>Тема интерфейса</label>
-            ${(() => {
-              const curTheme = getEffectiveTheme(state.modal.draftTheme || state.theme);
-              return `
-                <div class="cu-theme-seg" role="radiogroup" aria-label="Тема интерфейса">
-                  <input type="hidden" id="prof-theme" value="${esc(curTheme)}" />
-                  ${THEME_OPTIONS.map((opt) => `
-                    <button type="button" class="cu-theme-seg-btn ${curTheme === opt.id ? 'active' : ''}" data-prof-pick-theme="${opt.id}" role="radio" aria-checked="${curTheme === opt.id ? 'true' : 'false'}">
-                      ${colorIconSvg(opt.iconName, 14, opt.tone)}<span>${opt.label}</span>
-                    </button>
-                  `).join('')}
-                </div>
-              `;
-            })()}
+
+        <hr class="dc-settings-divider" />
+
+        <div class="dc-field">
+          <div class="dc-field-label">Тема интерфейса</div>
+          <input type="hidden" id="prof-theme" value="${esc(curTheme)}" />
+          <div class="dc-theme-cards" role="radiogroup" aria-label="Тема интерфейса">
+            ${THEME_OPTIONS.map((opt) => `
+              <button type="button" class="dc-radio-card ${curTheme === opt.id ? 'active' : ''}" data-prof-pick-theme="${opt.id}" role="radio" aria-checked="${curTheme === opt.id ? 'true' : 'false'}">
+                <span class="dc-radio-dot" aria-hidden="true"></span>
+                ${colorIconSvg(opt.iconName, 14, opt.tone)}
+                <span>${opt.label}</span>
+              </button>
+            `).join('')}
           </div>
         </div>
-        <div class="cu-private-toggle-bar">
-          <div style="display:flex;align-items:center;gap:9px">${iconSvg('google', 16)}<div><div style="font-weight:600;color:var(--text-primary)">Google-аккаунт (Antigravity Widget)</div><div style="font-size:11.5px;color:${p.googleVerified ? 'var(--cu-green-text)' : 'var(--text-muted)'}">${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}</div></div></div>
-          <button type="button" class="btn btn-xs ${p.googleVerified ? '' : 'btn-primary'}" id="profile-toggle-google-btn">${p.googleVerified ? 'Отключить' : 'Подтвердить'}</button>
+
+        <hr class="dc-settings-divider" />
+
+        <div class="dc-section-heading" style="margin-bottom:8px">Уведомления и интерфейс</div>
+        <div class="dc-toggle-list">
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Уведомления о задачах ИИ на проверке</div>
+              <div class="dc-toggle-desc">Показывать сигналы, когда ИИ-агент завершил задачу и ждёт подтверждения.</div>
+            </div>
+            ${dcSwitchHtml('prof-pref-ai', draftPrefAi)}
+          </label>
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Звук сообщений в командном чате</div>
+              <div class="dc-toggle-desc">Воспроизводить звуковое оповещение при входящих сообщениях команды.</div>
+            </div>
+            ${dcSwitchHtml('prof-pref-sound', draftPrefSound)}
+          </label>
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Компактные карточки на доске</div>
+              <div class="dc-toggle-desc">Уменьшить отступы и высоту карточек задач на канбан-доске.</div>
+            </div>
+            ${dcSwitchHtml('prof-pref-compact', draftPrefCompact)}
+          </label>
         </div>
-        <div class="form-field"><label for="prof-default-model">ИИ-модель по умолчанию</label><select id="prof-default-model" class="form-select">${state.aiModelsFlat.map((m) => `<option value="${esc(m.id)}" ${draftDefModel === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
-        <div style="display:flex;flex-direction:column;gap:6px">
-          <label class="pref-toggle-row"><span>Уведомления о задачах ИИ на проверке</span><input id="prof-pref-ai" type="checkbox" ${draftPrefAi ? 'checked' : ''} /></label>
-          <label class="pref-toggle-row"><span>Звук сообщений в командном чате</span><input id="prof-pref-sound" type="checkbox" ${draftPrefSound ? 'checked' : ''} /></label>
-          <label class="pref-toggle-row"><span>Компактные карточки на доске</span><input id="prof-pref-compact" type="checkbox" ${draftPrefCompact ? 'checked' : ''} /></label>
-        </div>
-        <div class="cu-private-toggle-bar" style="margin-top:4px">
-          <div style="display:flex;align-items:center;gap:9px">${colorIconSvg('database', 15, 'amber')}<div><div style="font-weight:600;color:var(--text-primary)">Резервная копия профиля и логотипа</div><div style="font-size:11.5px;color:var(--text-muted)">Перенос никнейма, аватара, логотипа и настроек между браузерами (.json)</div></div></div>
-          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-            <button type="button" class="btn btn-xs" id="prof-export-snapshot-btn">Экспорт</button>
-            <button type="button" class="btn btn-xs btn-primary" id="prof-import-snapshot-btn">Импорт</button>
+
+        <hr class="dc-settings-divider" />
+
+        <div class="dc-stack-12">
+          <div class="dc-info-card">
+            <div style="display:flex;align-items:center;gap:12px;min-width:0">
+              ${iconSvg('google', 18)}
+              <div style="min-width:0">
+                <div style="font-size:14px;font-weight:600;color:var(--dcs-heading)">Google-аккаунт (Antigravity Widget)</div>
+                <div style="font-size:12px;color:${p.googleVerified ? 'var(--dcs-green)' : 'var(--dcs-text-muted)'}">${p.googleVerified ? `Подтверждён: ${esc(p.email)}` : `Не подтверждён (${esc(p.email)})`}</div>
+              </div>
+            </div>
+            <button type="button" class="${p.googleVerified ? 'dc-btn-secondary' : 'dc-btn-blurple'}" style="height:32px;padding:0 14px;font-size:12.5px" id="profile-toggle-google-btn">${p.googleVerified ? 'Отключить' : 'Подтвердить'}</button>
+          </div>
+
+          <div class="dc-info-card">
+            <div style="display:flex;align-items:center;gap:12px;min-width:0">
+              ${colorIconSvg('database', 16, 'amber')}
+              <div style="min-width:0">
+                <div style="font-size:14px;font-weight:600;color:var(--dcs-heading)">Резервная копия профиля и логотипа</div>
+                <div style="font-size:12px;color:var(--dcs-text-muted)">Перенос никнейма, аватара, логотипа и настроек между браузерами (.json)</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              <button type="button" class="dc-btn-secondary" style="height:32px;padding:0 12px;font-size:12.5px" id="prof-export-snapshot-btn">Экспорт</button>
+              <button type="button" class="dc-btn-blurple" style="height:32px;padding:0 12px;font-size:12.5px" id="prof-import-snapshot-btn">Импорт</button>
+            </div>
           </div>
         </div>
-        ${window.LaconioAuthUI && typeof window.LaconioAuthUI.renderProfileAccountSectionHtml === 'function' ? window.LaconioAuthUI.renderProfileAccountSectionHtml() : ''}
+
+        <div style="margin-top:20px">
+          ${window.LaconioAuthUI && typeof window.LaconioAuthUI.renderProfileAccountSectionHtml === 'function' ? window.LaconioAuthUI.renderProfileAccountSectionHtml() : ''}
+        </div>
       `;
     } else if (activeTab === 'voice') {
       const inputs = state.audioDevices.inputs || [];
       const outputs = state.audioDevices.outputs || [];
       const pttLabel = String(vs.pttKey || 'KeyV').replace(/^Key/, '');
+      const inVolPct = sliderPct(vs.inputVolume, 0, 200);
+      const outVolPct = sliderPct(vs.outputVolume, 0, 200);
+      const sensPct = sliderPct(vs.sensitivityDb, -100, 0);
+      const pttDelayPct = sliderPct(vs.pttDelayMs, 0, 1000);
       tabBody = `
-        <div class="form-grid-2">
-          <div class="form-field">
-            <label for="vs-input-device">Устройство ввода (Микрофон)</label>
-            <select id="vs-input-device" class="form-select">${inputs.map((d) => `<option value="${esc(d.id)}" ${vs.inputDevice === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
-          </div>
-          <div class="form-field">
-            <label for="vs-output-device">Устройство вывода (Наушники)</label>
-            <select id="vs-output-device" class="form-select">${outputs.map((d) => `<option value="${esc(d.id)}" ${vs.outputDevice === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
-          </div>
-        </div>
+        <div class="dc-section-heading">Настройки голоса</div>
 
-        <div class="form-grid-2">
-          <div class="form-field">
-            <label for="vs-input-vol">Громкость ввода</label>
-            <div class="audio-slider-row">
-              <input id="vs-input-vol" type="range" min="0" max="200" value="${vs.inputVolume}" />
-              <span id="vs-input-vol-val" class="audio-slider-val">${vs.inputVolume}%</span>
+        <div class="dc-settings-grid-2">
+          <div class="dc-field">
+            <label class="dc-field-label" for="vs-input-device">Устройство ввода</label>
+            <div class="dc-select-wrap">
+              <select id="vs-input-device" class="dc-select">${inputs.map((d) => `<option value="${esc(d.id)}" ${vs.inputDevice === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
+              ${dcChevronSvg}
             </div>
           </div>
-          <div class="form-field">
-            <label for="vs-output-vol">Громкость вывода</label>
-            <div class="audio-slider-row">
-              <input id="vs-output-vol" type="range" min="0" max="200" value="${vs.outputVolume}" />
-              <span id="vs-output-vol-val" class="audio-slider-val">${vs.outputVolume}%</span>
+          <div class="dc-field">
+            <label class="dc-field-label" for="vs-output-device">Устройство вывода</label>
+            <div class="dc-select-wrap">
+              <select id="vs-output-device" class="dc-select">${outputs.map((d) => `<option value="${esc(d.id)}" ${vs.outputDevice === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
+              ${dcChevronSvg}
             </div>
           </div>
         </div>
 
-        <div class="mic-test-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-            <div>
-              <div style="font-size:12.5px;font-weight:600;color:var(--text-primary)">Проверка микрофона (Mic Test)</div>
-              <div style="font-size:11px;color:var(--text-muted)">Проверьте уровень входного сигнала и шумоподавление</div>
+        <div class="dc-settings-grid-2" style="margin-top:22px">
+          <div class="dc-field">
+            <label class="dc-field-label" for="vs-input-vol">
+              <span>Громкость микрофона</span>
+              <span id="vs-input-vol-val" class="dc-field-label-val">${vs.inputVolume}%</span>
+            </label>
+            <div class="dc-slider-wrap has-mid-mark">
+              <input id="vs-input-vol" class="dc-slider" type="range" min="0" max="200" value="${vs.inputVolume}" style="--slider-pct:${inVolPct}" />
             </div>
-            <button type="button" class="btn btn-sm ${state.micTestActive ? 'btn-danger-soft' : 'btn-primary'}" id="toggle-mic-test-btn">${state.micTestActive ? `${colorIconSvg('stop', 12, 'rose')} <span>Остановить</span>` : `${colorIconSvg('mic', 13, 'emerald')} <span>Проверить</span>`}</button>
           </div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <div class="mic-vu-track"><div id="mic-vu-fill" class="mic-vu-fill"></div></div>
-            <span id="mic-vu-db" class="audio-slider-val" style="min-width:48px">${state.micTestActive ? '-32 dB' : '— dB'}</span>
-          </div>
-        </div>
-
-        <div class="form-field">
-          <label>Режим ввода</label>
-          <div class="sp-picker-tabs" style="margin:0">
-            <button type="button" class="sp-picker-tab ${vs.inputMode === 'vad' ? 'active' : ''}" data-vs-input-mode="vad">Активация по голосу (VAD)</button>
-            <button type="button" class="sp-picker-tab ${vs.inputMode === 'ptt' ? 'active' : ''}" data-vs-input-mode="ptt">Режим рации (Push-to-Talk)</button>
+          <div class="dc-field">
+            <label class="dc-field-label" for="vs-output-vol">
+              <span>Громкость звука</span>
+              <span id="vs-output-vol-val" class="dc-field-label-val">${vs.outputVolume}%</span>
+            </label>
+            <div class="dc-slider-wrap has-mid-mark">
+              <input id="vs-output-vol" class="dc-slider" type="range" min="0" max="200" value="${vs.outputVolume}" style="--slider-pct:${outVolPct}" />
+            </div>
           </div>
         </div>
 
-        ${
-          vs.inputMode === 'ptt'
-            ? `<div class="form-grid-2">
-                 <div class="form-field">
-                   <label>Клавиша рации (PTT)</label>
-                   <button type="button" class="btn btn-sm ${state.pttListening ? 'btn-primary' : ''}" id="bind-ptt-key-btn">${state.pttListening ? 'Нажмите любую клавишу...' : `Клавиша: ${esc(pttLabel)} (Изменить)`}</button>
-                 </div>
-                 <div class="form-field">
-                   <label for="vs-ptt-delay">Задержка отпускания</label>
-                   <div class="audio-slider-row">
-                     <input id="vs-ptt-delay" type="range" min="0" max="1000" step="50" value="${vs.pttDelayMs}" />
-                     <span id="vs-ptt-delay-val" class="audio-slider-val">${vs.pttDelayMs} мс</span>
+        <div class="dc-field" style="margin-top:24px">
+          <div class="dc-field-label">Проверка микрофона</div>
+          <p class="dc-field-desc">Проблемы с микрофоном? Начните проверку и скажите что-нибудь — мы покажем уровень входного сигнала.</p>
+          <div class="dc-mic-test-row">
+            <button type="button" class="${state.micTestActive ? 'dc-btn-danger' : 'dc-btn-blurple'}" id="toggle-mic-test-btn">${state.micTestActive ? 'Остановить' : 'Давайте проверим'}</button>
+            <div class="dc-mic-vu-track"><div id="mic-vu-fill" class="mic-vu-fill"></div></div>
+            <span id="mic-vu-db" class="dc-mic-vu-db">${state.micTestActive ? '-32 dB' : '— dB'}</span>
+          </div>
+        </div>
+
+        <hr class="dc-settings-divider" />
+
+        <div class="dc-field">
+          <div class="dc-field-label">Режим ввода</div>
+          <div class="dc-radio-group" role="radiogroup" aria-label="Режим ввода">
+            <button type="button" class="dc-radio-card ${vs.inputMode === 'vad' ? 'active' : ''}" data-vs-input-mode="vad" role="radio" aria-checked="${vs.inputMode === 'vad' ? 'true' : 'false'}">
+              <span class="dc-radio-dot" aria-hidden="true"></span>
+              <span class="dc-radio-card-meta">
+                <span>Активация по голосу</span>
+                <span class="dc-radio-card-desc">Микрофон автоматически включается, когда вы говорите</span>
+              </span>
+            </button>
+            <button type="button" class="dc-radio-card ${vs.inputMode === 'ptt' ? 'active' : ''}" data-vs-input-mode="ptt" role="radio" aria-checked="${vs.inputMode === 'ptt' ? 'true' : 'false'}">
+              <span class="dc-radio-dot" aria-hidden="true"></span>
+              <span class="dc-radio-card-meta">
+                <span>Режим рации (Push-to-Talk)</span>
+                <span class="dc-radio-card-desc">Микрофон включается только при удержании выбранной клавиши</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div style="margin-top:22px">
+          ${
+            vs.inputMode === 'ptt'
+              ? `<div class="dc-settings-grid-2">
+                   <div class="dc-field">
+                     <div class="dc-field-label">Клавиша рации (PTT)</div>
+                     <button type="button" class="dc-ptt-bind-btn ${state.pttListening ? 'is-listening' : ''}" id="bind-ptt-key-btn">
+                       <span>${state.pttListening ? 'Нажмите любую клавишу...' : esc(pttLabel)}</span>
+                       <span class="dc-ptt-bind-pill">${state.pttListening ? 'ESC — отмена' : 'Изменить'}</span>
+                     </button>
                    </div>
-                 </div>
-               </div>`
-            : `<div class="form-field">
-                 <label style="display:flex;justify-content:space-between"><span>Чувствительность ввода</span><label style="display:inline-flex;align-items:center;gap:5px;font-weight:500"><input id="vs-auto-sens" type="checkbox" ${vs.autoSensitivity ? 'checked' : ''} /> Автоопределение</label></label>
-                 <div class="audio-slider-row">
-                   <input id="vs-sens-db" type="range" min="-100" max="0" value="${vs.sensitivityDb}" ${vs.autoSensitivity ? 'disabled' : ''} />
-                   <span id="vs-sens-db-val" class="audio-slider-val">${vs.sensitivityDb} dB</span>
-                 </div>
-               </div>`
-        }
+                   <div class="dc-field">
+                     <label class="dc-field-label" for="vs-ptt-delay">
+                       <span>Задержка отпускания</span>
+                       <span id="vs-ptt-delay-val" class="dc-field-label-val">${vs.pttDelayMs} мс</span>
+                     </label>
+                     <div class="dc-slider-wrap">
+                       <input id="vs-ptt-delay" class="dc-slider" type="range" min="0" max="1000" step="50" value="${vs.pttDelayMs}" style="--slider-pct:${pttDelayPct}" />
+                     </div>
+                   </div>
+                 </div>`
+              : `<div class="dc-field">
+                   <div class="dc-field-label">
+                     <span>Чувствительность ввода</span>
+                     <span id="vs-sens-db-val" class="dc-field-label-val">${vs.sensitivityDb} dB</span>
+                   </div>
+                   <label class="dc-auto-sens-row" for="vs-auto-sens">
+                     <span class="dc-auto-sens-text">Автоматически определять чувствительность ввода</span>
+                     ${dcSwitchHtml('vs-auto-sens', vs.autoSensitivity)}
+                   </label>
+                   <div class="dc-slider-wrap">
+                     <input id="vs-sens-db" class="dc-slider dc-slider-sens" type="range" min="-100" max="0" value="${vs.sensitivityDb}" style="--slider-pct:${sensPct}" ${vs.autoSensitivity ? 'disabled' : ''} />
+                   </div>
+                   <div class="dc-slider-scale"><span>-100 dB</span><span>-50 dB</span><span>0 dB</span></div>
+                 </div>`
+          }
+        </div>
 
-        <div class="form-grid-2">
-          <div class="form-field">
-            <label for="vs-noise">Шумоподавление</label>
-            <select id="vs-noise" class="form-select">
-              <option value="krisp" ${vs.noiseSuppression === 'krisp' ? 'selected' : ''}>Krisp (ИИ-фильтр)</option>
-              <option value="standard" ${vs.noiseSuppression === 'standard' ? 'selected' : ''}>Стандартное</option>
-              <option value="off" ${vs.noiseSuppression === 'off' ? 'selected' : ''}>Выключено</option>
-            </select>
+        <hr class="dc-settings-divider" />
+
+        <div class="dc-section-heading">Обработка голоса</div>
+
+        <div class="dc-settings-grid-2" style="margin-bottom:14px">
+          <div class="dc-field">
+            <label class="dc-field-label" for="vs-noise">Шумоподавление</label>
+            <div class="dc-select-wrap">
+              <select id="vs-noise" class="dc-select">
+                <option value="krisp" ${vs.noiseSuppression === 'krisp' ? 'selected' : ''}>Krisp (ИИ-фильтр)</option>
+                <option value="standard" ${vs.noiseSuppression === 'standard' ? 'selected' : ''}>Стандартное</option>
+                <option value="off" ${vs.noiseSuppression === 'off' ? 'selected' : ''}>Выключено</option>
+              </select>
+              ${dcChevronSvg}
+            </div>
+            <div class="dc-field-hint">Подавляет фоновый шум с микрофона при разговоре.</div>
           </div>
-          <div class="form-field">
-            <label for="vs-bitrate">Битрейт голоса</label>
-            <select id="vs-bitrate" class="form-select">
-              <option value="64" ${Number(vs.bitrateKbps) === 64 ? 'selected' : ''}>64 kbps (Экономный)</option>
-              <option value="96" ${Number(vs.bitrateKbps) === 96 ? 'selected' : ''}>96 kbps (Стандарт)</option>
-              <option value="128" ${Number(vs.bitrateKbps) === 128 ? 'selected' : ''}>128 kbps (Студийный)</option>
-            </select>
+          <div class="dc-field">
+            <label class="dc-field-label" for="vs-bitrate">Битрейт голоса</label>
+            <div class="dc-select-wrap">
+              <select id="vs-bitrate" class="dc-select">
+                <option value="64" ${Number(vs.bitrateKbps) === 64 ? 'selected' : ''}>64 kbps (Экономный)</option>
+                <option value="96" ${Number(vs.bitrateKbps) === 96 ? 'selected' : ''}>96 kbps (Стандарт)</option>
+                <option value="128" ${Number(vs.bitrateKbps) === 128 ? 'selected' : ''}>128 kbps (Студийный)</option>
+              </select>
+              ${dcChevronSvg}
+            </div>
+            <div class="dc-field-hint">Качество передачи голоса в голосовых каналах.</div>
           </div>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:6px">
-          <label class="pref-toggle-row"><span>Эхоподавление (Echo Cancellation)</span><input id="vs-echo" type="checkbox" ${vs.echoCancellation ? 'checked' : ''} /></label>
-          <label class="pref-toggle-row"><span>Автоматическая регулировка усиления (AGC)</span><input id="vs-agc" type="checkbox" ${vs.autoGainControl ? 'checked' : ''} /></label>
-          <label class="pref-toggle-row"><span>Подтверждать выход из голосового канала</span><input id="vs-confirm-dc" type="checkbox" ${vs.confirmDisconnect ? 'checked' : ''} /></label>
+        <div class="dc-toggle-list">
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Эхоподавление</div>
+              <div class="dc-toggle-desc">Убирает эхо и обратную связь, когда звук попадает в микрофон из динамиков.</div>
+            </div>
+            ${dcSwitchHtml('vs-echo', vs.echoCancellation)}
+          </label>
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Автоматическая регулировка усиления</div>
+              <div class="dc-toggle-desc">Автоматически выравнивает громкость вашего голоса, чтобы вас было одинаково хорошо слышно.</div>
+            </div>
+            ${dcSwitchHtml('vs-agc', vs.autoGainControl)}
+          </label>
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Подтверждать выход из голосового канала</div>
+              <div class="dc-toggle-desc">Спрашивать подтверждение перед отключением от активного голосового канала.</div>
+            </div>
+            ${dcSwitchHtml('vs-confirm-dc', vs.confirmDisconnect)}
+          </label>
         </div>
       `;
     } else if (activeTab === 'chat') {
       tabBody = `
-        <div class="form-grid-2">
-          <div class="form-field">
-            <label for="cs-density">Плотность сообщений чата</label>
-            <select id="cs-density" class="form-select">
-              <option value="cozy" ${cs.displayDensity === 'cozy' ? 'selected' : ''}>Уютный (Cozy)</option>
-              <option value="compact" ${cs.displayDensity === 'compact' ? 'selected' : ''}>Компактный (Compact)</option>
-            </select>
+        <div class="dc-section-heading">Отображение сообщений</div>
+
+        <div class="dc-settings-grid-2">
+          <div class="dc-field">
+            <label class="dc-field-label" for="cs-density">Плотность сообщений чата</label>
+            <div class="dc-select-wrap">
+              <select id="cs-density" class="dc-select">
+                <option value="cozy" ${cs.displayDensity === 'cozy' ? 'selected' : ''}>Уютный (Cozy)</option>
+                <option value="compact" ${cs.displayDensity === 'compact' ? 'selected' : ''}>Компактный (Compact)</option>
+              </select>
+              ${dcChevronSvg}
+            </div>
           </div>
-          <div class="form-field">
-            <label for="cs-notify">Уровень уведомлений</label>
-            <select id="cs-notify" class="form-select">
-              <option value="all" ${cs.notifyLevel === 'all' ? 'selected' : ''}>Все сообщения</option>
-              <option value="mentions" ${cs.notifyLevel === 'mentions' ? 'selected' : ''}>Только @упоминания</option>
-              <option value="none" ${cs.notifyLevel === 'none' ? 'selected' : ''}>Тишина (Отключены)</option>
-            </select>
+          <div class="dc-field">
+            <label class="dc-field-label" for="cs-notify">Уровень уведомлений</label>
+            <div class="dc-select-wrap">
+              <select id="cs-notify" class="dc-select">
+                <option value="all" ${cs.notifyLevel === 'all' ? 'selected' : ''}>Все сообщения</option>
+                <option value="mentions" ${cs.notifyLevel === 'mentions' ? 'selected' : ''}>Только @упоминания</option>
+                <option value="none" ${cs.notifyLevel === 'none' ? 'selected' : ''}>Тишина (Отключены)</option>
+              </select>
+              ${dcChevronSvg}
+            </div>
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px">
-          <label class="pref-toggle-row"><span>Показывать превью ссылок, задач и статей БЗ</span><input id="cs-embeds" type="checkbox" ${cs.showEmbeds ? 'checked' : ''} /></label>
-          <label class="pref-toggle-row"><span>Отправлять сообщения по клавише Enter</span><input id="cs-enter" type="checkbox" ${cs.enterToSend ? 'checked' : ''} /></label>
-          <label class="pref-toggle-row"><span>Звуки входа/выхода и мута в голосовых каналах</span><input id="cs-voice-sounds" type="checkbox" ${cs.voiceSounds ? 'checked' : ''} /></label>
+
+        <hr class="dc-settings-divider" />
+
+        <div class="dc-section-heading" style="margin-bottom:8px">Поведение чата и звуки</div>
+        <div class="dc-toggle-list">
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Показывать превью ссылок, задач и статей БЗ</div>
+              <div class="dc-toggle-desc">Автоматически отображать встроенные карточки при вставке ссылок и кодов задач.</div>
+            </div>
+            ${dcSwitchHtml('cs-embeds', cs.showEmbeds)}
+          </label>
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Отправлять сообщения по клавише Enter</div>
+              <div class="dc-toggle-desc">Если выключено, новая строка вставляется по Enter, а отправка — по Ctrl + Enter.</div>
+            </div>
+            ${dcSwitchHtml('cs-enter', cs.enterToSend)}
+          </label>
+          <label class="dc-toggle-row">
+            <div class="dc-toggle-info">
+              <div class="dc-toggle-title">Звуки входа/выхода и мута в голосовых каналах</div>
+              <div class="dc-toggle-desc">Проигрывать фирменные сигналы подключения, отключения и переключения микрофона.</div>
+            </div>
+            ${dcSwitchHtml('cs-voice-sounds', cs.voiceSounds)}
+          </label>
         </div>
       `;
     } else if (activeTab === 'appearance') {
@@ -12298,17 +12521,17 @@
         ? LOCALE_API.formatDateTime(new Date(), prefs)
         : new Date().toLocaleString();
       const weekStartLabel = prefs.weekStart === 'sunday' ? t('settings.datetime.sunday') : t('settings.datetime.monday');
+      const fontPct = sliderPct(prefs.fontSizePx, 12, 18);
 
       tabBody = `
         <div class="cu-settings-stack">
-          <!-- Card 1: Font Size & Interface Scale -->
           <section class="cu-settings-section">
             <div class="cu-settings-section-head">
               <div>
                 <h3 class="cu-settings-section-title">${esc(t('settings.scale.title'))}</h3>
                 <p class="cu-settings-section-sub">${esc(t('settings.scale.subtitle'))}</p>
               </div>
-              <button type="button" class="btn btn-xs btn-ghost" id="pref-reset-scale-btn">${esc(t('settings.scale.reset'))}</button>
+              <button type="button" class="dc-btn-link" style="font-size:12px" id="pref-reset-scale-btn">${esc(t('settings.scale.reset'))}</button>
             </div>
             <div class="cu-settings-card">
               <div class="cu-settings-row align-top">
@@ -12317,8 +12540,10 @@
                   <div class="cu-settings-row-desc">${esc(t('settings.scale.fontSizeHint'))}</div>
                 </div>
                 <div class="cu-scale-controls">
-                  <div class="cu-scale-range-row">
-                    <input id="pref-font-size-range" type="range" min="12" max="18" step="0.5" value="${prefs.fontSizePx}" />
+                  <div class="cu-scale-range-row" style="gap:12px">
+                    <div class="dc-slider-wrap" style="flex:1">
+                      <input id="pref-font-size-range" class="dc-slider" type="range" min="12" max="18" step="0.5" value="${prefs.fontSizePx}" style="--slider-pct:${fontPct}" />
+                    </div>
                     <span id="pref-font-size-val" class="cu-scale-val-pill">${prefs.fontSizePx}px</span>
                   </div>
                   <div class="cu-scale-chips">
@@ -12344,14 +12569,13 @@
             </div>
           </section>
 
-          <!-- Card 2: Language & Region -->
           <section class="cu-settings-section">
             <div class="cu-settings-section-head">
               <div>
                 <h3 class="cu-settings-section-title">${esc(t('settings.region.title'))}</h3>
                 <p class="cu-settings-section-sub">${esc(t('settings.region.subtitle'))}</p>
               </div>
-              <button type="button" class="btn btn-xs btn-ghost" id="pref-detect-system-btn">${esc(t('settings.region.detectSystem'))}</button>
+              <button type="button" class="dc-btn-link" style="font-size:12px" id="pref-detect-system-btn">${esc(t('settings.region.detectSystem'))}</button>
             </div>
             <div class="cu-settings-card">
               <div class="cu-settings-row">
@@ -12392,16 +12616,14 @@
                   <div class="cu-settings-row-desc">${esc(t('settings.region.notifyTzHint'))}</div>
                 </div>
                 <div class="cu-settings-row-control">
-                  <label class="cu-switch">
-                    <input id="pref-notify-tz" type="checkbox" ${prefs.notifyTimezoneChange ? 'checked' : ''} />
-                    <span class="cu-switch-track"></span>
+                  <label for="pref-notify-tz" style="display:inline-flex;align-items:center">
+                    ${dcSwitchHtml('pref-notify-tz', prefs.notifyTimezoneChange)}
                   </label>
                 </div>
               </div>
             </div>
           </section>
 
-          <!-- Card 3: Time & Date Format -->
           <section class="cu-settings-section">
             <div class="cu-settings-section-head">
               <div>
@@ -12474,32 +12696,85 @@
       tabBody = `<div id="prof-security-vault-pane" class="prof-security-vault-pane"></div>`;
     }
 
+    const isEntering = !m._dcRenderedOnce;
+    if (state.modal) state.modal._dcRenderedOnce = true;
+
     root.innerHTML = `
-      <div class="modal-card wide">
-        <div class="modal-header">
-          <div>
-            <h2 class="modal-title">${iconSvg('cog', 16)} ${esc(t('settings.title'))}</h2>
-            <p class="modal-subtitle">${esc(curUser.name)} · @${esc(curUser.username || 'user')}</p>
+      <form id="profile-settings-form" class="dc-settings-shell ${isEntering ? 'is-entering' : ''}">
+        <aside class="dc-settings-sidebar-region" aria-label="${esc(t('settings.title'))}">
+          <div class="dc-settings-mobile-header">
+            <span class="dc-settings-mobile-title">${esc(t('settings.title'))}</span>
+            <button type="button" class="dc-settings-close-btn" data-close-modal="1" aria-label="${esc(t('common.close'))}" style="width:32px;height:32px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
           </div>
-          <button type="button" class="cu-icon-btn" data-close-modal="1">${iconSvg('close', 16)}</button>
-        </div>
-        <form id="profile-settings-form">
-          <div class="modal-body">
-            <div class="settings-tabs">
-              <button type="button" class="settings-tab-btn ${activeTab === 'profile' ? 'active' : ''}" data-settings-tab="profile">${esc(t('settings.tab.profile'))}</button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'appearance' ? 'active' : ''}" data-settings-tab="appearance">${colorIconSvg('globe', 13, 'sky')} <span>${esc(t('settings.tab.appearance'))}</span></button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'voice' ? 'active' : ''}" data-settings-tab="voice">${colorIconSvg('mic', 13, 'emerald')} <span>${esc(t('settings.tab.voice'))}</span></button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'chat' ? 'active' : ''}" data-settings-tab="chat">${colorIconSvg('message', 13, 'purple')} <span>${esc(t('settings.tab.chat'))}</span></button>
-              <button type="button" class="settings-tab-btn ${activeTab === 'security' ? 'active' : ''}" data-settings-tab="security" data-prof-tab="security" title="${esc(t('settings.tab.securityTooltip'))}">${colorIconSvg('shield', 13, 'amber')} <span>${esc(t('settings.tab.security'))}</span></button>
+          <nav class="dc-settings-sidebar-nav" role="tablist">
+            <div class="dc-settings-sidebar-user">
+              ${renderAvatarCircleHtml(curUser, { sizePx: 32, fontSizePx: 12 })}
+              <div class="dc-settings-sidebar-user-meta">
+                <div class="dc-settings-sidebar-user-name">${esc(curUser.name)}</div>
+                <div class="dc-settings-sidebar-user-handle">@${esc(curUser.username || 'user')}</div>
+              </div>
             </div>
+
+            <div class="dc-settings-cat-label">${esc(t('settings.title'))}</div>
+            <button type="button" role="tab" aria-selected="${activeTab === 'profile' ? 'true' : 'false'}" class="dc-settings-nav-item ${activeTab === 'profile' ? 'active' : ''}" data-settings-tab="profile">
+              <span>${esc(t('settings.tab.profile'))}</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${activeTab === 'security' ? 'true' : 'false'}" class="dc-settings-nav-item ${activeTab === 'security' ? 'active' : ''}" data-settings-tab="security" data-prof-tab="security" title="${esc(t('settings.tab.securityTooltip'))}">
+              ${colorIconSvg('shield', 14, 'amber')}
+              <span>${esc(t('settings.tab.security'))}</span>
+            </button>
+
+            <div class="dc-settings-nav-divider"></div>
+
+            <div class="dc-settings-cat-label">Настройки приложения</div>
+            <button type="button" role="tab" aria-selected="${activeTab === 'appearance' ? 'true' : 'false'}" class="dc-settings-nav-item ${activeTab === 'appearance' ? 'active' : ''}" data-settings-tab="appearance">
+              ${colorIconSvg('globe', 14, 'sky')}
+              <span>${esc(t('settings.tab.appearance'))}</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${activeTab === 'voice' ? 'true' : 'false'}" class="dc-settings-nav-item ${activeTab === 'voice' ? 'active' : ''}" data-settings-tab="voice">
+              ${colorIconSvg('mic', 14, 'emerald')}
+              <span>${esc(t('settings.tab.voice'))}</span>
+            </button>
+            <button type="button" role="tab" aria-selected="${activeTab === 'chat' ? 'true' : 'false'}" class="dc-settings-nav-item ${activeTab === 'chat' ? 'active' : ''}" data-settings-tab="chat">
+              ${colorIconSvg('message', 14, 'purple')}
+              <span>${esc(t('settings.tab.chat'))}</span>
+            </button>
+
+            <div class="dc-settings-nav-divider"></div>
+
+            <div class="dc-settings-version">
+              Hub Laconio v0.30.0<br />
+              Discord Settings UI
+            </div>
+          </nav>
+        </aside>
+
+        <section class="dc-settings-content-region modal-body">
+          <div class="dc-settings-content-column">
+            <h1 class="dc-settings-page-title">${esc(pageTitle)}</h1>
             ${tabBody}
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" data-close-modal="1">${esc(t('common.close'))}</button>
-            <button type="submit" class="btn btn-primary">${esc(t('common.saveChanges'))}</button>
+          <div class="dc-settings-close-col">
+            <button type="button" class="dc-settings-close-btn" data-close-modal="1" aria-label="${esc(t('common.close'))}" title="${esc(t('common.close'))} (ESC)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+            <span class="dc-settings-close-keybind" aria-hidden="true">ESC</span>
           </div>
-        </form>
-      </div>
+        </section>
+
+        <div class="dc-settings-save-bar ${isDirty ? 'is-dirty' : ''}" role="region" aria-label="Сохранение настроек">
+          <span class="dc-settings-save-msg">${isDirty ? 'Аккуратнее — у вас есть несохранённые изменения!' : 'Измените параметры и сохраните'}</span>
+          <div class="dc-settings-save-actions">
+            <button type="button" class="dc-btn-link" id="dc-settings-reset-btn">Сбросить</button>
+            <button type="submit" class="dc-btn-green">${esc(t('common.saveChanges'))}</button>
+          </div>
+        </div>
+      </form>
     `;
     if (activeTab === 'security') {
       const secPane = root.querySelector('#prof-security-vault-pane');
@@ -14897,8 +15172,14 @@
       captureActiveProfileModalTabDrafts();
       state.modal.draftVoice = Object.assign({}, state.userProfile.voiceSettings, state.modal.draftVoice || {}, { inputMode: vsModeBtn.dataset.vsInputMode });
       state.userProfile.voiceSettings.inputMode = vsModeBtn.dataset.vsInputMode;
+      state.modal.isDirty = true;
       state.pttListening = false;
       renderModal();
+      return;
+    }
+    if (target.closest('#dc-settings-reset-btn') && state.modal && state.modal.type === 'profile') {
+      openProfileModal(state.modal.activeTab || 'voice');
+      showToast('Несохранённые изменения сброшены', 'info');
       return;
     }
     if (target.closest('#bind-ptt-key-btn') && state.modal && state.modal.type === 'profile') {
@@ -15996,6 +16277,7 @@
       captureActiveProfileModalTabDrafts();
       state.userProfile.voiceSettings.autoSensitivity = e.target.checked;
       if (state.modal.draftVoice) state.modal.draftVoice.autoSensitivity = e.target.checked;
+      state.modal.isDirty = true;
       renderModal();
       return;
     }
@@ -16003,8 +16285,26 @@
       captureActiveProfileModalTabDrafts();
       state.userProfile.chatSettings.displayDensity = e.target.value;
       if (state.modal.draftChat) state.modal.draftChat.displayDensity = e.target.value;
+      markProfileModalDirty();
       renderMainCanvas();
       return;
+    }
+    if (
+      state.modal &&
+      state.modal.type === 'profile' &&
+      e.target.closest &&
+      e.target.closest('#profile-settings-form') &&
+      !e.target.closest('#prof-security-vault-pane') &&
+      e.target.id !== 'pref-lang-select' &&
+      e.target.id !== 'pref-tz-select' &&
+      e.target.id !== 'pref-notify-tz' &&
+      e.target.id !== 'pref-date-format-select' &&
+      e.target.name !== 'pref-week-start' &&
+      e.target.name !== 'pref-time-format' &&
+      e.target.id !== 'prof-avatar-file' &&
+      e.target.id !== 'prof-camera-native-file'
+    ) {
+      markProfileModalDirty();
     }
     if (
       state.modal &&
@@ -16211,6 +16511,7 @@
       const saved = saveUserRegionalPrefs(uid, next);
       state.modal.draftAppearance = Object.assign({}, saved);
       applyUserAppearanceAndLocale(saved);
+      e.target.style.setProperty('--slider-pct', `${Math.max(0, Math.min(100, ((val - 12) / 6) * 100)).toFixed(1)}%`);
       const valEl = document.getElementById('pref-font-size-val');
       if (valEl) valEl.textContent = `${next.fontSizePx}px`;
       document.querySelectorAll('[data-set-font-size]').forEach((btn) => {
@@ -16219,36 +16520,58 @@
       return;
     }
     if (e.target.id === 'vs-input-vol') {
-      state.userProfile.voiceSettings.inputVolume = Number(e.target.value);
-      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.inputVolume = Number(e.target.value);
+      const v = Number(e.target.value);
+      state.userProfile.voiceSettings.inputVolume = v;
+      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.inputVolume = v;
+      e.target.style.setProperty('--slider-pct', `${Math.max(0, Math.min(100, (v / 200) * 100)).toFixed(1)}%`);
       const lbl = document.getElementById('vs-input-vol-val');
       if (lbl) lbl.textContent = `${e.target.value}%`;
+      markProfileModalDirty();
       return;
     }
     if (e.target.id === 'vs-output-vol') {
-      state.userProfile.voiceSettings.outputVolume = Number(e.target.value);
-      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.outputVolume = Number(e.target.value);
+      const v = Number(e.target.value);
+      state.userProfile.voiceSettings.outputVolume = v;
+      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.outputVolume = v;
+      e.target.style.setProperty('--slider-pct', `${Math.max(0, Math.min(100, (v / 200) * 100)).toFixed(1)}%`);
       const lbl = document.getElementById('vs-output-vol-val');
       if (lbl) lbl.textContent = `${e.target.value}%`;
+      markProfileModalDirty();
       return;
     }
     if (e.target.id === 'vs-ptt-delay') {
-      state.userProfile.voiceSettings.pttDelayMs = Number(e.target.value);
-      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.pttDelayMs = Number(e.target.value);
+      const v = Number(e.target.value);
+      state.userProfile.voiceSettings.pttDelayMs = v;
+      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.pttDelayMs = v;
+      e.target.style.setProperty('--slider-pct', `${Math.max(0, Math.min(100, (v / 1000) * 100)).toFixed(1)}%`);
       const lbl = document.getElementById('vs-ptt-delay-val');
       if (lbl) lbl.textContent = `${e.target.value} мс`;
+      markProfileModalDirty();
       return;
     }
     if (e.target.id === 'vs-sens-db') {
-      state.userProfile.voiceSettings.sensitivityDb = Number(e.target.value);
-      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.sensitivityDb = Number(e.target.value);
+      const v = Number(e.target.value);
+      state.userProfile.voiceSettings.sensitivityDb = v;
+      if (state.modal && state.modal.draftVoice) state.modal.draftVoice.sensitivityDb = v;
+      e.target.style.setProperty('--slider-pct', `${Math.max(0, Math.min(100, ((v + 100) / 100) * 100)).toFixed(1)}%`);
       const lbl = document.getElementById('vs-sens-db-val');
       if (lbl) lbl.textContent = `${e.target.value} dB`;
+      markProfileModalDirty();
+      return;
+    }
+    if (e.target.id === 'prof-name' && state.modal && state.modal.type === 'profile') {
+      state.modal.draftDisplayName = e.target.value;
+      const previewName = document.querySelector('#modal-root .dc-profile-display-name');
+      if (previewName) previewName.textContent = e.target.value || 'Пользователь';
+      markProfileModalDirty();
       return;
     }
     if (e.target.id === 'prof-username' && state.modal && state.modal.type === 'profile') {
       const val = e.target.value.trim();
       state.modal.draftUsername = val;
+      const previewHandle = document.querySelector('#modal-root .dc-profile-username-sub');
+      if (previewHandle) previewHandle.textContent = `@${val || 'user'}`;
+      markProfileModalDirty();
       const curUser = getCurrentSimUser();
       const stEl = document.getElementById('prof-username-status');
       if (stEl) {
