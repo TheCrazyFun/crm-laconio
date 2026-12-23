@@ -242,6 +242,23 @@
     if (rt.ctx && typeof rt.ctx.showToast === 'function') rt.ctx.showToast(msg, type || 'info');
   }
 
+  function emitInboxEvent(evt) {
+    if (typeof window === 'undefined' || !window.LaconioInbox || typeof window.LaconioInbox.recordEvent !== 'function') return;
+    try {
+      const srv = getSrv();
+      const me = getCurrentUser();
+      window.LaconioInbox.recordEvent(
+        Object.assign(
+          {
+            serverId: srv ? srv.id : null,
+            actorId: me ? me.id : null
+          },
+          evt || {}
+        )
+      );
+    } catch (_) {}
+  }
+
   function getFolderLists(folder) {
     if (!folder) return [];
     if (!Array.isArray(folder.lists)) {
@@ -901,12 +918,19 @@
     srv.devTasks.unshift(task);
     setTimeout(() => { task._fresh = false; }, 2200);
     saveAll();
+    emitInboxEvent({
+      type: 'task_assigned',
+      taskId: task.id,
+      targetUserId: task.assigneeId || '',
+      text: `Создана задача ${task.code}: ${task.title}`
+    });
     toast(`Задача ${task.code} создана`, 'success');
     return task;
   }
 
   function applyGroupChangeToTask(task, groupBy, targetKey) {
     if (groupBy === 'status') {
+      const prevStatus = task.status;
       task.status = targetKey;
       if (isClosedStatus(targetKey, rt.scope) && task.aiProposal) {
         const cfg = ensureConfig();
@@ -914,10 +938,27 @@
           task.aiProposal.awaitingHumanApproval = false;
         }
       }
+      if (prevStatus !== targetKey) {
+        emitInboxEvent({
+          type: targetKey === 'ai_review' ? 'ai_review' : 'status_change',
+          taskId: task.id,
+          nextStatus: targetKey,
+          text: `Статус ${task.code} изменён на «${getStatusMeta(targetKey, rt.scope).title}».`
+        });
+      }
     } else if (groupBy === 'priority') {
       task.priority = targetKey === 'none' ? 'low' : targetKey;
     } else if (groupBy === 'assignee') {
+      const prevAssignee = task.assigneeId;
       task.assigneeId = targetKey === '__unassigned' ? '' : targetKey;
+      if (task.assigneeId && task.assigneeId !== prevAssignee) {
+        emitInboxEvent({
+          type: 'task_assigned',
+          taskId: task.id,
+          targetUserId: task.assigneeId,
+          text: `Вам назначена задача ${task.code}: ${task.title}`
+        });
+      }
     } else if (groupBy === 'list') {
       const info = findListInfo(targetKey);
       if (info) {
@@ -2842,7 +2883,25 @@
       const ids = isBulk ? Array.from(rt.selectedTaskIds) : [setField.dataset.cuTaskId];
       ids.forEach((id) => {
         const task = (srv.devTasks || []).find((x) => x.id === id);
-        if (task) task[field] = val;
+        if (task) {
+          const prevVal = task[field];
+          task[field] = val;
+          if (field === 'status' && prevVal !== val) {
+            emitInboxEvent({
+              type: val === 'ai_review' ? 'ai_review' : 'status_change',
+              taskId: task.id,
+              nextStatus: val,
+              text: `Статус ${task.code} изменён на «${getStatusMeta(val, rt.scope).title}».`
+            });
+          } else if (field === 'assigneeId' && val && prevVal !== val) {
+            emitInboxEvent({
+              type: 'task_assigned',
+              taskId: task.id,
+              targetUserId: val,
+              text: `Вам назначена задача ${task.code}: ${task.title}`
+            });
+          }
+        }
       });
       closePopover();
       saveAll();
@@ -3013,7 +3072,14 @@
       const list = getStatusesForScope(rt.scope);
       if (task && list.length) {
         const idx = list.findIndex((s) => s.id === task.status);
-        task.status = list[(idx + 1) % list.length].id;
+        const nextSt = list[(idx + 1) % list.length];
+        task.status = nextSt.id;
+        emitInboxEvent({
+          type: nextSt.id === 'ai_review' ? 'ai_review' : 'status_change',
+          taskId: task.id,
+          nextStatus: nextSt.id,
+          text: `Статус ${task.code} изменён на «${nextSt.title}».`
+        });
         saveAll();
         renderWorkspace();
         renderModal();
@@ -3193,7 +3259,18 @@
     }
     if (t.matches('[data-cu-tm-status]')) {
       const task = (srv.devTasks || []).find((x) => x.id === t.dataset.cuTmStatus);
-      if (task) { task.status = t.value; saveAll(); renderWorkspace(); renderModal(); }
+      if (task && task.status !== t.value) {
+        task.status = t.value;
+        emitInboxEvent({
+          type: t.value === 'ai_review' ? 'ai_review' : 'status_change',
+          taskId: task.id,
+          nextStatus: t.value,
+          text: `Статус ${task.code} изменён на «${getStatusMeta(t.value, rt.scope).title}».`
+        });
+        saveAll();
+        renderWorkspace();
+        renderModal();
+      }
       return;
     }
     if (t.matches('[data-cu-tm-move]')) {
@@ -3334,8 +3411,14 @@
       const ta = form.querySelector('textarea');
       if (task && ta && ta.value.trim()) {
         const me = getCurrentUser();
+        const commentText = ta.value.trim();
         task.comments = task.comments || [];
-        task.comments.push({ authorId: me.id, time: 'Только что', text: ta.value.trim() });
+        task.comments.push({ authorId: me.id, time: 'Только что', text: commentText });
+        emitInboxEvent({
+          type: 'task_comment',
+          taskId: task.id,
+          text: commentText
+        });
         saveAll();
         renderWorkspace();
         renderModal();

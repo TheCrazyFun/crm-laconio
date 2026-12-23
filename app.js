@@ -4684,6 +4684,9 @@
       el.textContent = modPending > 99 ? '99+' : String(modPending);
       el.classList.toggle('hidden', modPending <= 0);
     });
+    if (window.LaconioInbox && typeof window.LaconioInbox.refresh === 'function') {
+      try { window.LaconioInbox.refresh(); } catch (_) {}
+    }
   }
 
   function buildLaconioContext() {
@@ -5385,6 +5388,9 @@
     syncResponsiveShell();
     renderMobileBottomNav();
     renderSearchPopover();
+    if (window.LaconioInbox && typeof window.LaconioInbox.refresh === 'function') {
+      try { window.LaconioInbox.refresh(); } catch (_) {}
+    }
   }
 
   function syncResponsiveShell() {
@@ -6583,11 +6589,16 @@
       state.specialView === 'finance-hub' ||
       state.specialView === 'moderation-hub' ||
       state.specialView === 'boards-hub' ||
-      state.specialView === 'studio-hub';
+      state.specialView === 'studio-hub' ||
+      state.specialView === 'inbox-hub';
     contentEl.classList.toggle('is-module-hub-mode', isModuleHubActive || isClickUpTasksActive);
     contentEl.classList.toggle('is-clickup-tasks-mode', isClickUpTasksActive);
     contentEl.classList.toggle('is-boards-hub-mode', state.specialView === 'boards-hub');
     contentEl.classList.toggle('is-studio-hub-mode', state.specialView === 'studio-hub');
+
+    if (state.specialView !== 'inbox-hub' && window.LaconioInbox && typeof window.LaconioInbox.destroyFullView === 'function') {
+      try { window.LaconioInbox.destroyFullView(); } catch (_) {}
+    }
 
     if (!isClickUpTasksActive && window.LaconioClickUpTasks && typeof window.LaconioClickUpTasks.destroy === 'function') {
       const cuSt = window.LaconioClickUpTasks.getState ? window.LaconioClickUpTasks.getState() : null;
@@ -6601,6 +6612,14 @@
       unmountTelegramUiSafe();
     } else if (!isTelegramDmMode) {
       unmountTelegramUiSafe();
+    }
+
+    // Special View: Full-Canvas ClickUp + Discord Inbox ('inbox-hub')
+    if (state.specialView === 'inbox-hub' && window.LaconioInbox && typeof window.LaconioInbox.renderFullView === 'function') {
+      headerEl.classList.add('hidden');
+      headerEl.innerHTML = '';
+      window.LaconioInbox.renderFullView(contentEl);
+      return;
     }
 
     // Special View: ClickUp 1:1 Tasks Workspace ('tasks-hub' or any dev-board list)
@@ -14118,8 +14137,36 @@
 
     targetSrv.devTasks.unshift(newTask);
     saveAccountWorkspaceSnapshot();
+    if (window.LaconioInbox && typeof window.LaconioInbox.recordEvent === 'function') {
+      try {
+        window.LaconioInbox.recordEvent({
+          type: 'task_assigned',
+          serverId: targetSrv.id,
+          taskId: newTask.id,
+          actorId: getCurrentSimUser().id,
+          targetUserId: newTask.assigneeId || '',
+          text: `Создана задача ${newTask.code}: ${newTask.title}`
+        });
+      } catch (_) {}
+    }
     renderAll();
     return { ok: true, serverId: targetSrv.id, task: newTask };
+  }
+
+  function navigateToChannel(serverId, chatSpaceId, channelId) {
+    let targetSrv = (serverId && state.servers.find((s) => s.id === serverId)) || getActiveServer();
+    if (!targetSrv) return false;
+    if (targetSrv.id !== state.activeServerId) {
+      switchServer(targetSrv.id);
+      targetSrv = getActiveServer();
+    }
+    if (chatSpaceId) state.activeChatSpaceId = chatSpaceId;
+    if (channelId) {
+      state.activeChannelId = channelId;
+      state.lastActiveServerChannelId = channelId;
+    }
+    openSpecialView('discord-hub');
+    return true;
   }
 
   function navigateToTask(serverId, taskId) {
@@ -14167,6 +14214,18 @@
     task.comments = task.comments || [];
     task.comments.push({ authorId: simUser.id, time: 'Только что', text: `Одобрено и закрыто разработчиком (${simUser.name}).` });
     srv._activityLog.unshift({ id: `act-${Date.now()}`, time: 'Только что', model: task.aiProposal ? task.aiProposal.agentModel : null, text: `${simUser.name} одобрил и закрыл ${task.code}.` });
+    if (window.LaconioInbox && typeof window.LaconioInbox.recordEvent === 'function') {
+      try {
+        window.LaconioInbox.recordEvent({
+          type: 'status_change',
+          serverId: srv.id,
+          taskId: task.id,
+          actorId: simUser.id,
+          nextStatus: 'done',
+          text: `Задача ${task.code} одобрена и переведена в «Готово».`
+        });
+      } catch (_) {}
+    }
     showToast(`Задача ${task.code} одобрена и переведена в «Готово»`, 'success');
     renderAll();
     if (state.modal && state.modal.type === 'task-detail') renderModal();
@@ -14181,6 +14240,18 @@
     task._fresh = true;
     task.comments = task.comments || [];
     task.comments.push({ authorId: simUser.id, time: 'Только что', text: `Возвращено на доработку (${simUser.name}).` });
+    if (window.LaconioInbox && typeof window.LaconioInbox.recordEvent === 'function') {
+      try {
+        window.LaconioInbox.recordEvent({
+          type: 'status_change',
+          serverId: srv.id,
+          taskId: task.id,
+          actorId: simUser.id,
+          nextStatus: 'in_progress',
+          text: `Задача ${task.code} возвращена в «В работе».`
+        });
+      } catch (_) {}
+    }
     showToast(`Задача ${task.code} возвращена в «В работе»`, 'warning');
     renderAll();
     if (state.modal && state.modal.type === 'task-detail') renderModal();
@@ -14219,6 +14290,20 @@
         isAI: true,
         text: `Принял в канале **#${targetCh.name}** (${srv.shortName})! Модель **${m.name}** сверила контекст Базы знаний — если нужно применить правки на сервере, запустите задачу в правой панели ИИ-Агента.`
       });
+    }
+    if (window.LaconioInbox && typeof window.LaconioInbox.recordEvent === 'function') {
+      try {
+        const activeCs = getActiveChatSpace(srv);
+        window.LaconioInbox.recordEvent({
+          type: 'chat_message',
+          serverId: srv.id,
+          chatSpaceId: activeCs ? activeCs.id : null,
+          channelId: targetCh.id,
+          channelName: targetCh.name,
+          actorId: simUser.id,
+          text: trimmed
+        });
+      } catch (_) {}
     }
     renderAll();
   }
@@ -14528,7 +14613,9 @@
       (target.closest('#laconio-auth-gate') ||
         target.closest('#laconio-footer-popout') ||
         target.closest('#laconio-quick-task-root') ||
-        target.closest('#laconio-server-vault-modal'))
+        target.closest('#laconio-server-vault-modal') ||
+        target.closest('#laconio-inbox-popover') ||
+        target.closest('#laconio-inbox-full'))
     ) {
       return;
     }
@@ -15171,8 +15258,25 @@
     if (newBranchBtn) { e.stopPropagation(); openNewBranchModal(newBranchBtn.dataset.spaceId, newBranchBtn.dataset.newBranchFolder); return; }
 
     // Popover Toggles
-    if (target.closest('#server-status-btn')) { state.openPopover = state.openPopover === 'server' ? null : 'server'; renderAll(); return; }
-    if (target.closest('#role-dropdown-btn')) { state.openPopover = state.openPopover === 'role' ? null : 'role'; renderAll(); return; }
+    if (target.closest('#topbar-inbox-btn')) {
+      e.preventDefault();
+      e.stopPropagation();
+      state.openPopover = null;
+      state.openMenuBarId = null;
+      renderTopbar();
+      if (window.LaconioInbox && typeof window.LaconioInbox.togglePopover === 'function') {
+        window.LaconioInbox.togglePopover();
+      }
+      return;
+    }
+    if (target.closest('#server-status-btn')) {
+      if (window.LaconioInbox && typeof window.LaconioInbox.closePopover === 'function') window.LaconioInbox.closePopover();
+      state.openPopover = state.openPopover === 'server' ? null : 'server'; renderAll(); return;
+    }
+    if (target.closest('#role-dropdown-btn')) {
+      if (window.LaconioInbox && typeof window.LaconioInbox.closePopover === 'function') window.LaconioInbox.closePopover();
+      state.openPopover = state.openPopover === 'role' ? null : 'role'; renderAll(); return;
+    }
     if (target.closest('#model-dropdown-btn')) { state.openPopover = state.openPopover === 'model' ? null : 'model'; renderAll(); return; }
     const crumbToggle = target.closest('[data-toggle-crumb]');
     if (crumbToggle) {
@@ -15274,6 +15378,11 @@
     if (widgetCmdBtn) { runCustomAgentPrompt(widgetCmdBtn.dataset.widgetCmd); return; }
 
     // Close open popover when clicking outside
+    if (window.LaconioInbox && typeof window.LaconioInbox.isPopoverOpen === 'function' && window.LaconioInbox.isPopoverOpen()) {
+      if (!target.closest('#laconio-inbox-popover') && !target.closest('#topbar-inbox-btn')) {
+        window.LaconioInbox.closePopover();
+      }
+    }
     if (state.openPopover && !target.closest('.cu-popover') && !target.closest('.popover-anchor')) {
       state.openPopover = null;
       renderAll();
@@ -17722,9 +17831,21 @@
       const task = (srv.devTasks || []).find((t) => t.id === e.target.dataset.commentTaskId);
       const inp = document.getElementById('task-comment-input');
       if (task && inp && inp.value.trim()) {
+        const cText = inp.value.trim();
         task.comments = task.comments || [];
-        task.comments.push({ authorId: getCurrentSimUser().id, time: 'Только что', text: inp.value.trim() });
+        task.comments.push({ authorId: getCurrentSimUser().id, time: 'Только что', text: cText });
         inp.value = '';
+        if (window.LaconioInbox && typeof window.LaconioInbox.recordEvent === 'function') {
+          try {
+            window.LaconioInbox.recordEvent({
+              type: 'task_comment',
+              serverId: srv.id,
+              taskId: task.id,
+              actorId: getCurrentSimUser().id,
+              text: cText
+            });
+          } catch (_) {}
+        }
         renderModal();
         renderMainCanvas();
       }
@@ -17955,6 +18076,11 @@
       }
     }
     if (e.key === 'Escape') {
+      if (window.LaconioInbox && typeof window.LaconioInbox.isPopoverOpen === 'function' && window.LaconioInbox.isPopoverOpen()) {
+        e.preventDefault();
+        window.LaconioInbox.closePopover();
+        return;
+      }
       if (state.appWindowMode === 'minimized') { setAppWindowMode(null); return; }
       if (state.moduleWindow && !state.moduleWindow.minimized) { closeModuleWindow(); return; }
       if (state.openMenuBarId) { state.openMenuBarId = null; renderDesktopMenubar(); }
@@ -18002,6 +18128,16 @@
       e.preventDefault();
       openNewTaskModal();
       return;
+    }
+    if (e.altKey && e.key.toLowerCase() === 'i') {
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (!['INPUT', 'TEXTAREA'].includes(tag)) {
+        e.preventDefault();
+        if (window.LaconioInbox && typeof window.LaconioInbox.togglePopover === 'function') {
+          window.LaconioInbox.togglePopover();
+        }
+        return;
+      }
     }
     if ((e.ctrlKey || e.metaKey) && e.key === ',') {
       e.preventDefault();
@@ -18290,6 +18426,9 @@
       } finally {
         document.documentElement.classList.remove('auth-boot-pending');
         initServerVaultSafe();
+        if (window.LaconioInbox && typeof window.LaconioInbox.init === 'function') {
+          try { window.LaconioInbox.init(); } catch (_) {}
+        }
       }
       return;
     }
@@ -18297,6 +18436,9 @@
     document.documentElement.classList.remove('auth-boot-pending');
     renderAll();
     initServerVaultSafe();
+    if (window.LaconioInbox && typeof window.LaconioInbox.init === 'function') {
+      try { window.LaconioInbox.init(); } catch (_) {}
+    }
     hydrateAsyncAssetsAndIdentity();
   }
 
@@ -18424,6 +18566,8 @@
     openProfileModal,
     createQuickTask,
     navigateToTask,
+    navigateToChannel,
+    renderAvatarCircleHtml,
     openDirectMessage,
     openInviteUserModal,
     openSpecialView,

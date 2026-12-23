@@ -51,6 +51,7 @@
   <link rel="stylesheet" href="./telegram-messenger.css?v=0.31.0" />
   <link rel="stylesheet" href="./studio.css?v=0.31.0" />
   <link rel="stylesheet" href="./ai-split-workspace.css?v=0.32.1" />
+  <link rel="stylesheet" href="./inbox.css?v=0.33.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -131,6 +132,17 @@
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
         </button>
+
+        <div class="popover-anchor cu-inbox-anchor">
+          <button id="topbar-inbox-btn" class="cu-top-btn cu-icon-only cu-inbox-btn" type="button" aria-expanded="false" aria-label="Почтовый ящик и уведомления" title="Почтовый ящик: задачи, упоминания и уведомления (Alt + I)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline>
+              <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+            </svg>
+            <span id="topbar-inbox-badge" class="cu-inbox-badge hidden">0</span>
+          </button>
+          <div id="laconio-inbox-popover" class="cu-popover lci-popover hidden" role="dialog" aria-label="Почтовый ящик Hub Laconio"></div>
+        </div>
 
         <div class="popover-anchor">
           <button id="role-dropdown-btn" class="cu-top-btn cu-role-trigger" type="button" aria-expanded="false">
@@ -329,6 +341,7 @@
   <script src="./studio-data.js?v=0.31.0"></script>
   <script src="./studio.js?v=0.31.0"></script>
   <script src="./tasks-clickup.js?v=0.31.0"></script>
+  <script src="./inbox.js?v=0.33.0"></script>
   <script src="./app.js?v=0.32.1"></script>
 </body>
 </html>

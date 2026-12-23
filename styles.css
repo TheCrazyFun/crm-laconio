@@ -8060,6 +8060,18 @@ body.compact-cards .ai-task-card {
     display: inline-flex;
   }
 
+  .cu-inbox-anchor {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .cu-inbox-btn {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+
   /* Collapsible mobile search overlay strip (keep theme switcher visible in topbar) */
   .cu-topbar-center {
     display: flex;
