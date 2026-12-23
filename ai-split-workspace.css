@@ -33,8 +33,7 @@ body.ai-split-left #app.app-shell {
 }
 
 html.ai-split-resizing #app.app-shell,
-html.ai-split-resizing #ai-split-workspace,
-html.ai-split-resizing #ai-split-launcher {
+html.ai-split-resizing #ai-split-workspace {
   transition: none !important;
 }
 
@@ -59,120 +58,8 @@ html.ai-split-left .cu-role-prefix {
 }
 
 /* --------------------------------------------------------------------------
-   2. Persistent Quick-Access Floating Launcher (Available on EVERY Tab)
+   2. Right Drawer Expand Trigger Button
    -------------------------------------------------------------------------- */
-
-.aisw-launcher {
-  position: fixed;
-  left: calc(var(--rail-w, 58px) + 12px);
-  bottom: 14px;
-  z-index: 90;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 36px;
-  padding: 0 12px 0 10px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-popover);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: var(--shadow-pop);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition:
-    transform 0.16s ease,
-    border-color 0.16s ease,
-    background 0.16s ease,
-    box-shadow 0.16s ease,
-    left 0.18s ease,
-    opacity 0.16s ease;
-  user-select: none;
-}
-
-.aisw-launcher:hover {
-  transform: translateY(-1px);
-  border-color: var(--cu-purple);
-  box-shadow: 0 10px 26px -6px rgba(95, 85, 238, 0.28), var(--shadow-card-hover);
-}
-
-.aisw-launcher:active {
-  transform: translateY(0);
-}
-
-.aisw-launcher.is-open {
-  border-color: var(--cu-purple);
-  background: var(--bg-card);
-}
-
-.aisw-launcher-spark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--cu-brain-grad);
-  color: #ffffff;
-  font-size: 11px;
-  line-height: 1;
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(123, 104, 238, 0.35);
-}
-
-.aisw-launcher-label {
-  white-space: nowrap;
-  letter-spacing: -0.01em;
-}
-
-.aisw-launcher-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--cu-green);
-  box-shadow: 0 0 0 2px var(--cu-green-soft);
-  flex-shrink: 0;
-  display: none;
-}
-
-.aisw-launcher.is-open .aisw-launcher-dot {
-  display: inline-block;
-}
-
-/* Shift launcher cleanly when global rail / spaces sidebar / split-left is open */
-#app.rail-expanded ~ .aisw-launcher {
-  left: calc(var(--rail-expanded-w, 252px) + 12px);
-}
-
-html.ai-split-left .aisw-launcher {
-  left: calc(var(--aisw-pane-w, 44vw) + var(--rail-w, 58px) + 12px);
-}
-
-html.ai-split-left #app.rail-expanded ~ .aisw-launcher {
-  left: calc(var(--aisw-pane-w, 44vw) + var(--rail-expanded-w, 252px) + 12px);
-}
-
-@media (min-width: 1024px) {
-  #app:not(.desktop-sidebar-hidden) ~ .aisw-launcher {
-    left: calc(var(--rail-w, 58px) + var(--sidebar-w, 244px) + 12px);
-  }
-
-  #app.rail-expanded:not(.desktop-sidebar-hidden) ~ .aisw-launcher {
-    left: calc(var(--rail-expanded-w, 252px) + var(--sidebar-w, 244px) + 12px);
-  }
-
-  html.ai-split-left #app:not(.desktop-sidebar-hidden) ~ .aisw-launcher {
-    left: calc(var(--aisw-pane-w, 44vw) + var(--rail-w, 58px) + var(--sidebar-w, 244px) + 12px);
-  }
-
-  html.ai-split-left #app.rail-expanded:not(.desktop-sidebar-hidden) ~ .aisw-launcher {
-    left: calc(var(--aisw-pane-w, 44vw) + var(--rail-expanded-w, 252px) + var(--sidebar-w, 244px) + 12px);
-  }
-}
 
 .aisw-drawer-expand-btn {
   margin-left: auto;
@@ -181,15 +68,6 @@ html.ai-split-left #app.rail-expanded ~ .aisw-launcher {
 
 .aisw-drawer-expand-btn:hover {
   color: var(--cu-purple-text);
-}
-
-/* Hide launcher during fullscreen workspace or auth gate */
-html.ai-split-fullscreen .aisw-launcher,
-html.auth-boot-pending .aisw-launcher,
-body.aisw-auth-open .aisw-launcher {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(8px);
 }
 
 /* --------------------------------------------------------------------------
@@ -992,27 +870,9 @@ html.ai-split-resizing .aisw-drag-shield {
   .aisw-mode-group {
     display: none;
   }
-
-  html.ai-split-active .aisw-launcher {
-    opacity: 0;
-    pointer-events: none;
-  }
 }
 
 @media (max-width: 767px) {
-  .aisw-launcher {
-    left: 12px;
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-    height: 36px;
-    padding: 0 11px 0 8px;
-  }
-
-  #app.rail-expanded ~ .aisw-launcher,
-  html.ai-split-left .aisw-launcher,
-  html.ai-split-left #app.rail-expanded ~ .aisw-launcher {
-    left: 12px;
-  }
-
   .aisw-header {
     padding: 0 8px;
     gap: 6px;

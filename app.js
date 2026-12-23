@@ -5380,8 +5380,8 @@
     }
     if (toggleRightBtn) toggleRightBtn.classList.toggle('active', state.rightPanelOpen);
     if (rightPanel) rightPanel.classList.toggle('collapsed', !state.rightPanelOpen);
-    const railBrainBtn = document.querySelector('#cu-global-rail [data-rail-action="toggle-brain"]');
-    if (railBrainBtn) railBrainBtn.classList.toggle('active', Boolean(state.rightPanelOpen));
+    syncRailAiSplitBtn();
+    syncRightPanelEdgeTab();
     syncResponsiveShell();
     renderMobileBottomNav();
     renderSearchPopover();
@@ -5413,6 +5413,135 @@
       backdropEl.classList.toggle('hidden', !needBackdrop);
       backdropEl.setAttribute('aria-hidden', String(!needBackdrop));
     }
+    syncRightPanelEdgeTab();
+  }
+
+  let overlayWindowObserver = null;
+  let overlayBodyObserver = null;
+  const observedOverlayIds = new Set();
+
+  function getAiSplitStateSafe() {
+    if (window.LaconioAISplit && typeof window.LaconioAISplit.getState === 'function') {
+      try {
+        return window.LaconioAISplit.getState();
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function syncRailAiSplitBtn() {
+    const btn = document.getElementById('rail-ai-split-btn');
+    if (!btn) return;
+    const aiSplit = getAiSplitStateSafe();
+    const isOpen = Boolean(aiSplit && aiSplit.open && aiSplit.isAI);
+    btn.classList.toggle('active', isOpen);
+    btn.classList.toggle('is-open', isOpen);
+    btn.setAttribute('aria-expanded', String(isOpen));
+    btn.title = isOpen
+      ? 'Свернуть Antigravity AI'
+      : 'Antigravity AI · Split-Screen / Full-Screen';
+  }
+
+  function ensureRightPanelEdgeTab() {
+    let tab = document.getElementById('right-panel-edge-tab');
+    if (!tab && document.body) {
+      tab = document.createElement('button');
+      tab.id = 'right-panel-edge-tab';
+      tab.className = 'cu-ai-edge-tab';
+      tab.type = 'button';
+      tab.setAttribute('aria-label', 'Открыть панель ИИ-Агента');
+      tab.setAttribute('title', 'Открыть панель ИИ-Агента (Ctrl + Shift + \\)');
+      tab.innerHTML = `
+        <span class="cu-ai-edge-tab-arrow" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </span>
+        <span class="cu-ai-orb-icon cu-ai-edge-tab-orb" aria-hidden="true">✦</span>
+      `;
+      document.body.appendChild(tab);
+    }
+    return tab;
+  }
+
+  function syncOverlayWindowPresence() {
+    if (!document.body) return;
+    const modalRoot = document.getElementById('modal-root');
+    const moduleWinRoot = document.getElementById('module-window-root');
+    const callStageRoot = document.getElementById('call-stage-root');
+    const quickTaskRoot = document.getElementById('laconio-quick-task-root');
+    const vaultModalRoot = document.getElementById('laconio-server-vault-modal');
+    const studioModal = document.querySelector('.st-modal-backdrop:not(.hidden)');
+    const appWinRoot = document.getElementById('app-window-state-root');
+    const authGate = document.getElementById('laconio-auth-gate');
+
+    const hasOverlay = Boolean(
+      (modalRoot && !modalRoot.classList.contains('hidden')) ||
+      (moduleWinRoot && !moduleWinRoot.classList.contains('hidden') && !moduleWinRoot.classList.contains('is-minimized')) ||
+      (callStageRoot && !callStageRoot.classList.contains('hidden')) ||
+      (quickTaskRoot && !quickTaskRoot.classList.contains('is-hidden')) ||
+      (vaultModalRoot && !vaultModalRoot.classList.contains('hidden')) ||
+      studioModal
+    );
+
+    const appWinOpen = Boolean(appWinRoot && !appWinRoot.classList.contains('hidden'));
+    const authOpen = Boolean(authGate && !authGate.classList.contains('hidden'));
+
+    document.body.classList.toggle('has-active-overlay-window', hasOverlay);
+    document.body.classList.toggle('app-window-overlay-open', appWinOpen);
+    document.body.classList.toggle('auth-gate-open', authOpen);
+  }
+
+  function attachOverlayClassObservers() {
+    if (!overlayWindowObserver) return;
+    const ids = [
+      'modal-root',
+      'module-window-root',
+      'call-stage-root',
+      'app-window-state-root',
+      'laconio-auth-gate',
+      'laconio-quick-task-root',
+      'laconio-server-vault-modal',
+    ];
+    ids.forEach((id) => {
+      if (observedOverlayIds.has(id)) return;
+      const el = document.getElementById(id);
+      if (!el) return;
+      observedOverlayIds.add(id);
+      overlayWindowObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+  }
+
+  function initOverlayWindowObserver() {
+    if (typeof MutationObserver === 'undefined' || !document.body) return;
+    if (!overlayWindowObserver) {
+      overlayWindowObserver = new MutationObserver(() => {
+        syncOverlayWindowPresence();
+      });
+    }
+    attachOverlayClassObservers();
+    if (!overlayBodyObserver) {
+      overlayBodyObserver = new MutationObserver(() => {
+        attachOverlayClassObservers();
+        syncOverlayWindowPresence();
+      });
+      overlayBodyObserver.observe(document.body, { childList: true });
+    }
+    syncOverlayWindowPresence();
+  }
+
+  function syncRightPanelEdgeTab() {
+    const tab = ensureRightPanelEdgeTab();
+    syncOverlayWindowPresence();
+    if (!tab) return;
+    const isOpen = Boolean(state.rightPanelOpen);
+    tab.classList.toggle('is-open', isOpen);
+    tab.setAttribute('aria-expanded', String(isOpen));
+    const label = isOpen
+      ? 'Свернуть панель ИИ-Агента'
+      : 'Открыть панель ИИ-Агента (Ctrl + Shift + \\)';
+    tab.setAttribute('aria-label', label);
+    tab.setAttribute('title', label);
   }
 
   function renderMobileBottomNav() {
@@ -6173,10 +6302,15 @@
           ${iconSvg('plus', 15)}
           <span class="cu-rail-util-label">${esc(t('rail.quickCreate').split('(')[0].trim())}</span>
         </button>
-        <button type="button" class="cu-rail-util-btn ${state.rightPanelOpen ? 'active' : ''}" data-rail-action="toggle-brain" title="${esc(t('topbar.aiAgent'))} (Ctrl + Shift + \\)" aria-label="${esc(t('topbar.aiAgent'))}">
-          <span class="cu-sparkle-grad" style="font-size:14px;line-height:1">✦</span>
-          <span class="cu-rail-util-label">${esc(t('topbar.aiAgent'))}</span>
-        </button>
+        ${(() => {
+          const aiSplit = getAiSplitStateSafe();
+          const isAiSplitOpen = Boolean(aiSplit && aiSplit.open && aiSplit.isAI);
+          return `<button id="rail-ai-split-btn" type="button" class="cu-rail-util-btn cu-rail-ai-btn ${isAiSplitOpen ? 'active is-open' : ''}" data-rail-action="toggle-ai-split" title="${isAiSplitOpen ? 'Свернуть Antigravity AI' : 'Antigravity AI · Split-Screen / Full-Screen'}" aria-label="Antigravity AI" aria-expanded="${String(isAiSplitOpen)}">
+          <span class="cu-ai-orb-icon" aria-hidden="true">✦</span>
+          <span class="cu-rail-util-label">Antigravity AI</span>
+          <span class="cu-rail-ai-dot" aria-hidden="true"></span>
+        </button>`;
+        })()}
         <button id="rail-sidebar-toggle-btn" type="button" class="cu-rail-util-btn ${expanded ? 'active' : ''}" data-rail-action="toggle-sidebar" title="${esc(sidebarToggleTitle)}" aria-label="${esc(sidebarToggleTitle)}" aria-pressed="${String(expanded)}">
           ${iconSvg('panel-left', 15)}
           <span class="cu-rail-util-label">${esc(sidebarToggleShort)}</span>
@@ -14648,6 +14782,23 @@
         renderGlobalNavRail();
         return;
       }
+      if (act === 'toggle-ai-split') {
+        if (window.LaconioAISplit && typeof window.LaconioAISplit.toggle === 'function') {
+          window.LaconioAISplit.toggle();
+          syncRailAiSplitBtn();
+          syncRightPanelEdgeTab();
+        } else {
+          state.rightPanelOpen = !state.rightPanelOpen;
+          if (state.rightPanelOpen && window.innerWidth < 1120) {
+            state.mobileNavOpen = false;
+            state.mobileSearchOpen = false;
+          }
+          renderTopbar();
+          renderGlobalNavRail();
+          renderRightPanel();
+        }
+        return;
+      }
       if (act === 'toggle-brain') {
         state.rightPanelOpen = !state.rightPanelOpen;
         if (state.rightPanelOpen && window.innerWidth < 1120) {
@@ -15631,14 +15782,16 @@
       return;
     }
 
-    // Right Drawer Toggle
-    if (target.closest('#toggle-right-panel-btn')) {
+    // Right Drawer Toggle (Topbar button & universal right-edge pull-tab)
+    if (target.closest('#toggle-right-panel-btn') || target.closest('#right-panel-edge-tab')) {
+      syncOverlayWindowPresence();
       state.rightPanelOpen = !state.rightPanelOpen;
       if (state.rightPanelOpen && window.innerWidth < 1120) {
         state.mobileNavOpen = false;
         state.mobileSearchOpen = false;
       }
       renderTopbar();
+      renderRightPanel();
       return;
     }
     if (target.closest('#close-right-panel-btn')) { state.rightPanelOpen = false; renderTopbar(); renderGlobalNavRail(); return; }
@@ -18024,6 +18177,8 @@
 
   async function bootLaconioApp() {
     applyStudioLabsFlagsSafe();
+    initOverlayWindowObserver();
+    syncRightPanelEdgeTab();
     if (window.LaconioAuth && window.LaconioAuthUI) {
       try {
         window.LaconioAuthUI.init();
@@ -18285,6 +18440,11 @@
     STATUS_COLUMNS,
     PRIORITY_LABELS
   };
+
+  window.addEventListener('laconio:ai-split-change', () => {
+    syncRailAiSplitBtn();
+    syncRightPanelEdgeTab();
+  });
 
   bootLaconioApp();
 })();

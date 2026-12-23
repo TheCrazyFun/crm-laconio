@@ -592,6 +592,23 @@ button:disabled {
   font-size: var(--text-sm);
 }
 
+.cu-ai-orb-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--cu-brain-grad);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(123, 104, 238, 0.38);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
 /* Popovers (Server Telemetry & Role Switcher Menu) */
 .cu-popover {
   position: absolute;
@@ -1181,6 +1198,44 @@ button:disabled {
 .cu-rail-util-btn.active {
   background: var(--rail-active-bg);
   color: var(--rail-active-text);
+}
+
+.cu-rail-ai-btn {
+  position: relative;
+}
+
+.cu-rail-ai-btn:hover .cu-ai-orb-icon {
+  transform: scale(1.07);
+  box-shadow: 0 3px 12px rgba(123, 104, 238, 0.56);
+}
+
+.cu-rail-ai-btn.is-open {
+  background: var(--cu-purple-soft);
+  border-color: rgba(123, 104, 238, 0.42);
+  color: var(--cu-purple-text);
+}
+
+.cu-rail-ai-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cu-green);
+  box-shadow: 0 0 0 2px var(--bg-rail);
+  display: none;
+  flex-shrink: 0;
+}
+
+.cu-rail-ai-btn.is-open .cu-rail-ai-dot {
+  display: inline-block;
+}
+
+.cu-global-rail.is-expanded .cu-rail-ai-btn .cu-rail-ai-dot {
+  position: static;
+  margin-left: auto;
+  box-shadow: 0 0 0 2px var(--cu-green-soft);
 }
 
 .cu-rail-create-btn {
@@ -11258,4 +11313,135 @@ body.compact-cards .ai-task-card {
     width: 32px !important;
     height: 32px !important;
   }
+}
+
+/* ==========================================================================
+   Universal Right-Edge AI Agent Pull-Tab & Elevated Overlay Drawer
+   ========================================================================== */
+
+.cu-ai-edge-tab {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 17020;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 7px 0 6px;
+  border-radius: 12px 0 0 12px;
+  border: 1px solid var(--border-strong);
+  border-right: none;
+  background: var(--bg-popover);
+  color: var(--text-secondary);
+  box-shadow: -4px 0 18px -4px rgba(15, 23, 42, 0.24), var(--shadow-pop);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    right 0.2s ease,
+    padding-right 0.16s ease,
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    opacity 0.16s ease,
+    transform 0.16s ease;
+}
+
+.cu-ai-edge-tab:hover {
+  padding-right: 11px;
+  border-color: var(--cu-purple);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: -6px 0 24px -4px rgba(123, 104, 238, 0.42), var(--shadow-pop);
+}
+
+.cu-ai-edge-tab:focus-visible {
+  outline: 2px solid var(--cu-purple);
+  outline-offset: -2px;
+}
+
+.cu-ai-edge-tab-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, color 0.16s ease;
+}
+
+.cu-ai-edge-tab:hover .cu-ai-edge-tab-arrow {
+  transform: translateX(-2px);
+  color: var(--cu-purple-text);
+}
+
+.cu-ai-edge-tab-orb {
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+
+.cu-ai-edge-tab:hover .cu-ai-edge-tab-orb {
+  transform: scale(1.06);
+  box-shadow: 0 0 14px rgba(123, 104, 238, 0.62);
+}
+
+.cu-ai-edge-tab.is-open {
+  right: var(--brain-w);
+  border-color: rgba(123, 104, 238, 0.45);
+}
+
+.cu-ai-edge-tab.is-open .cu-ai-edge-tab-arrow {
+  transform: rotate(180deg);
+}
+
+.cu-ai-edge-tab.is-open:hover .cu-ai-edge-tab-arrow {
+  transform: rotate(180deg) translateX(-2px);
+}
+
+@media (max-width: 1119px) {
+  .cu-ai-edge-tab.is-open {
+    right: min(360px, 92vw);
+  }
+}
+
+/* Elevate #right-panel cleanly ABOVE all modal/settings/module/call overlays */
+body.has-active-overlay-window #right-panel.cu-brain-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(var(--brain-w, 360px), 92vw);
+  z-index: 17010;
+  border-left: 1px solid var(--border-strong);
+  box-shadow: -12px 0 36px -8px rgba(0, 0, 0, 0.45), var(--shadow-modal);
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+  transition: transform 0.2s ease, opacity 0.16s ease;
+}
+
+body.has-active-overlay-window #right-panel.cu-brain-drawer.collapsed {
+  width: min(var(--brain-w, 360px), 92vw);
+  transform: translateX(106%);
+  opacity: 0;
+  pointer-events: none;
+  border-left: none;
+}
+
+body.has-active-overlay-window .cu-ai-edge-tab.is-open {
+  right: min(var(--brain-w, 360px), 92vw);
+}
+
+/* Hide pull-tab during auth gate, app-exit overlay, or right/fullscreen AI split workspace */
+html.auth-boot-pending .cu-ai-edge-tab,
+body.aisw-auth-open .cu-ai-edge-tab,
+body.auth-gate-open .cu-ai-edge-tab,
+body.app-window-overlay-open .cu-ai-edge-tab,
+html.ai-split-fullscreen .cu-ai-edge-tab,
+html.ai-split-right .cu-ai-edge-tab {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%) translateX(100%);
 }

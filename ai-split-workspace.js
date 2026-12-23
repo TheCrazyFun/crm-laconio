@@ -295,23 +295,7 @@
     if (dom.mounted) return;
     if (!document.body) return;
 
-    // 1. Floating Quick-Access Launcher (visible across every Hub tab)
-    const launcher = document.createElement('button');
-    launcher.id = 'ai-split-launcher';
-    launcher.type = 'button';
-    launcher.className = 'aisw-launcher';
-    launcher.setAttribute('aria-label', 'Открыть или свернуть рабочее пространство Antigravity AI');
-    launcher.setAttribute('title', 'Antigravity AI · Split-Screen / Full-Screen');
-    launcher.innerHTML = `
-      <span class="aisw-launcher-spark" aria-hidden="true">✦</span>
-      <span class="aisw-launcher-label">Antigravity AI</span>
-      <span class="aisw-launcher-dot" aria-hidden="true"></span>
-    `;
-    launcher.addEventListener('click', () => {
-      toggle();
-    });
-
-    // 2. Drag Shield (prevents iframes from capturing pointer events while resizing)
+    // 1. Drag Shield (prevents iframes from capturing pointer events while resizing)
     const dragShield = document.createElement('div');
     dragShield.id = 'ai-split-drag-shield';
     dragShield.className = 'aisw-drag-shield';
@@ -445,11 +429,10 @@
 
     document.body.appendChild(dragShield);
     document.body.appendChild(workspace);
-    document.body.appendChild(launcher);
 
     // Cache references
     dom.mounted = true;
-    dom.launcher = launcher;
+    dom.launcher = null;
     dom.workspace = workspace;
     dom.dragShield = dragShield;
     dom.splitter = workspace.querySelector('#aisw-splitter');
@@ -619,6 +602,7 @@
 
     applySplitWidthVar();
     render();
+    emitChange();
   }
 
   function injectRightDrawerExpandBtn() {
@@ -783,15 +767,6 @@
 
     syncRootClasses();
     applySplitWidthVar();
-
-    // Launcher visual state
-    if (dom.launcher) {
-      dom.launcher.classList.toggle('is-open', state.open);
-      dom.launcher.setAttribute('aria-expanded', String(state.open));
-      dom.launcher.title = state.open
-        ? `Свернуть ${state.title} (${modeLabelRu(state.mode)})`
-        : `Открыть Antigravity AI (${modeLabelRu(state.lastMode)})`;
-    }
 
     // Workspace visibility & mode classes
     dom.workspace.classList.toggle('hidden', !state.open);
