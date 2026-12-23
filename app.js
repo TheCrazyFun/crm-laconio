@@ -1816,6 +1816,7 @@
 
     // Server Analytics state
     consoleFilter: 'all', // 'all' | 'warn' | 'mcp' | 'git'
+    serverAnalyticsSubView: 'overview', // 'overview' | 'players'
 
     // Multi-Channel Text & Voice Chat Hub state
     chatHubMode: loadChatHubModePreference(), // 'dms' | 'servers'
@@ -4069,8 +4070,9 @@
       label = t('nav.studioHub');
       sub = srv.shortName;
     } else if (state.specialView === 'server-analytics') {
-      key += `analytics`;
-      label = t('nav.serverStatus');
+      const subView = state.serverAnalyticsSubView === 'players' ? 'players' : 'overview';
+      key += `analytics|${subView}`;
+      label = subView === 'players' ? 'Статистика игроков' : t('nav.serverStatus');
       sub = srv.shortName;
     } else if (state.specialView === 'tickets-hub') {
       key += `tickets-hub`;
@@ -4079,6 +4081,10 @@
     } else if (state.specialView === 'finance-hub') {
       key += `finance-hub`;
       label = t('nav.financeHub');
+      sub = srv.shortName;
+    } else if (state.specialView === 'moderation-hub') {
+      key += `moderation-hub`;
+      label = t('nav.moderationHubTitle');
       sub = srv.shortName;
     } else if (loc && loc.branch && (loc.branch.type === 'kb' || loc.branch.type === 'kb-view')) {
       key += `kb|${loc.branch.id}|${curArt ? curArt.id : ''}`;
@@ -4102,7 +4108,8 @@
       chatSpaceId: state.activeChatSpaceId,
       channelId: state.activeChannelId,
       dmUserId: state.activeDmUserId,
-      kbId: state.activeKbArticleId
+      kbId: state.activeKbArticleId,
+      serverAnalyticsSubView: state.serverAnalyticsSubView || 'overview'
     };
   }
 
@@ -4146,6 +4153,8 @@
       if (entry.channelId !== undefined) state.activeChannelId = entry.channelId;
       if (entry.dmUserId !== undefined) state.activeDmUserId = entry.dmUserId;
       if (entry.kbId) state.activeKbArticleId = entry.kbId;
+      if (entry.serverAnalyticsSubView) state.serverAnalyticsSubView = entry.serverAnalyticsSubView;
+      else if (state.specialView === 'server-analytics') state.serverAnalyticsSubView = 'overview';
       renderAll();
     } finally {
       state.isRestoringHistory = false;
@@ -4230,6 +4239,7 @@
         { action: 'open-special', val: 'server-analytics', checked: state.specialView === 'server-analytics', label: t('nav.serverStatus') },
         { action: 'open-special', val: 'tickets-hub', checked: state.specialView === 'tickets-hub', label: t('nav.ticketsHubTitle') },
         { action: 'open-special', val: 'finance-hub', checked: state.specialView === 'finance-hub', label: t('nav.financeHub') },
+        { action: 'open-special', val: 'moderation-hub', checked: state.specialView === 'moderation-hub', label: t('nav.moderationHubTitle') },
         { type: 'sep' },
         { type: 'section', label: `${L('Масштаб', 'Масштаб', 'Scale')} · ${scalePct}%` },
         { action: 'zoom-reset', icon: 'refresh', tone: 'slate', label: L('Сбросить масштаб (100%)', 'Скинути масштаб (100%)', 'Actual Size (100%)'), kbd: 'Ctrl+0' },
@@ -4598,6 +4608,16 @@
         globalName: 'LaconioFinance'
       };
     }
+    if (moduleId === 'moderation-hub') {
+      return {
+        id: 'moderation-hub',
+        title: t('nav.moderationHubTitle'),
+        shortTitle: t('nav.moderationHub'),
+        icon: 'shield',
+        color: '#f59e0b',
+        globalName: 'LaconioModeration'
+      };
+    }
     if (moduleId === 'boards-hub') {
       return {
         id: 'boards-hub',
@@ -4631,6 +4651,16 @@
     return 0;
   }
 
+  function getModerationPendingCountSafe() {
+    try {
+      if (window.LaconioModeration && typeof window.LaconioModeration.getPendingCount === 'function') {
+        const n = Number(window.LaconioModeration.getPendingCount());
+        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
   function refreshBadges() {
     const unread = getTicketsUnreadCountSafe();
     const sidebarBadge = document.getElementById('sidebar-tickets-unread-badge');
@@ -4642,6 +4672,17 @@
     document.querySelectorAll('[data-tickets-unread-badge]').forEach((el) => {
       el.textContent = String(unread);
       el.classList.toggle('hidden', unread <= 0);
+    });
+    const modPending = getModerationPendingCountSafe();
+    const modSidebarBadge = document.getElementById('sidebar-moderation-unread-badge');
+    if (modSidebarBadge) {
+      modSidebarBadge.textContent = modPending > 99 ? '99+' : String(modPending);
+      modSidebarBadge.classList.toggle('hidden', modPending <= 0);
+      modSidebarBadge.title = `${t('nav.moderationHubTitle')}: ${modPending}`;
+    }
+    document.querySelectorAll('[data-moderation-unread-badge]').forEach((el) => {
+      el.textContent = modPending > 99 ? '99+' : String(modPending);
+      el.classList.toggle('hidden', modPending <= 0);
     });
   }
 
@@ -4892,6 +4933,9 @@
     if (state.moduleWindow && state.moduleWindow.id === nextView) {
       closeModuleWindow({ skipCanvasRerender: true });
     }
+    if (nextView === 'server-analytics') {
+      state.serverAnalyticsSubView = 'overview';
+    }
     state.specialView = nextView;
     state.spacesPanelOpen = false;
     saveSpacesPanelPreference(false);
@@ -4899,6 +4943,28 @@
     state.openMenuBarId = null;
     if (window.innerWidth < 1024) state.mobileNavOpen = false;
     renderAll();
+  }
+
+  function openServerAnalyticsSubView(subView) {
+    state.specialView = 'server-analytics';
+    state.serverAnalyticsSubView = subView === 'players' ? 'players' : 'overview';
+    state.spacesPanelOpen = false;
+    saveSpacesPanelPreference(false);
+    state.openPopover = null;
+    state.openMenuBarId = null;
+    if (window.innerWidth < 1024) state.mobileNavOpen = false;
+    renderAll();
+  }
+
+  function buildPlayerAnalyticsContext() {
+    return {
+      server: getActiveServer(),
+      theme: getEffectiveTheme(state.theme),
+      role: getRole(state.activeRoleId),
+      showToast,
+      onBackToOverview: () => openServerAnalyticsSubView('overview'),
+      runAgentPrompt: (prompt) => runCustomAgentPrompt(prompt)
+    };
   }
 
   function getModuleWindowRoot() {
@@ -5449,12 +5515,14 @@
       const uiEntries = [
         { group: 'Интерфейс', icon: 'home', title: 'Главная', sub: `Общая навигация по разделам и пространствам · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'home', keywords: 'home main главная головна навигация старт обзор' },
         { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
+        { group: 'Интерфейс', icon: 'users', title: 'Состояние сервера → Статистика игроков', sub: `Онлайн, реально активные (≥1ч), постоянные игроки, удержание и фильтры · ${srv.shortName}`, badge: 'Аналитика', kind: 'srv-subview', value: 'players', keywords: 'players online active retention игроки онлайн активные постоянные статистика сессии удержание фильтры' },
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
         { group: 'Интерфейс', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, иерархии, CRM-карточки, схемы и студия рисования', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
         { group: 'Интерфейс', icon: 'studio', title: t('nav.studioHub'), sub: 'Склад ресурсов, исходники, промпты/ИИ, встроенные инструменты и Labs R&D', badge: 'Студия', kind: 'special', value: 'studio-hub', keywords: 'studio студия склад warehouse assets 3d sprites textures tools prompts ai мастерская ресурсы ассеты код' },
         { group: 'Интерфейс', icon: 'flask', title: `${t('nav.studioHub')} → Labs`, sub: 'R&D лаборатория: тестовые серверы, плагины, мини-игры, боты и механики', badge: 'Labs', kind: 'studio-tab', value: 'labs', keywords: 'labs лабс эксперименты r&d beta alpha плагины серверы мини-игры боты механики студия studio' },
         { group: 'Интерфейс', icon: 'send', title: t('nav.dmsHub'), sub: 'Личные диалоги в стиле Telegram (1-на-1)', badge: 'Telegram', kind: 'special', value: 'dms-hub', keywords: 'dm direct telegram личные сообщения лс чат переписка' },
         { group: 'Интерфейс', icon: 'server', title: t('nav.discordHub'), sub: 'Серверы в стиле Discord: текстовые и голосовые каналы, RBAC', badge: 'Discord', kind: 'special', value: 'discord-hub', keywords: 'discord servers chat voice дискорд серверы голос каналы связь' },
+        { group: 'Интерфейс', icon: 'shield', title: t('nav.moderationHubTitle'), sub: 'Вызовы /helpop, Telegram-чат, сессии бота, Discord, дистанционные баны/муты и RCON', badge: 'Модер.', kind: 'special', value: 'moderation-hub', keywords: 'moderation mod модерация модер бан мут жалобы вызовы rcon telegram discord' },
         { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
         { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? 'Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
         { group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с 48 иконками и Apple эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
@@ -5809,7 +5877,12 @@
 
     if (item.kind === 'special') {
       state.specialView = item.value;
+      if (item.value === 'server-analytics') state.serverAnalyticsSubView = 'overview';
       renderAll();
+      return;
+    }
+    if (item.kind === 'srv-subview') {
+      openServerAnalyticsSubView(item.value);
       return;
     }
     if (item.kind === 'studio-tab') {
@@ -5928,6 +6001,7 @@
     const unreadDms = getUnreadDmCount();
     const unreadServers = getServerChatsUnreadCount(srv);
     const ticketsUnread = getTicketsUnreadCountSafe();
+    const moderationPending = getModerationPendingCountSafe();
     const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || srv.serverStatus.tps || 20.0;
     const tpsHealthy = Number(tpsVal) >= 19.5;
     const tpsColor = tpsHealthy ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
@@ -5946,6 +6020,7 @@
     const isKb = !state.specialView && curLoc.branch.type === 'kb';
     const isTickets = state.specialView === 'tickets-hub';
     const isFinance = state.specialView === 'finance-hub';
+    const isModeration = state.specialView === 'moderation-hub';
     const isSpaces =
       state.specialView === 'tasks-hub' ||
       Boolean(state.spacesPanelOpen) ||
@@ -6077,6 +6152,21 @@
             ${iconSvg('external-link', 12)}
           </button>
         </div>
+
+        <div class="cu-rail-split-row ${isModeration ? 'active' : ''}">
+          <button type="button" class="cu-rail-item cu-rail-split-main ${isModeration ? 'active' : ''}" data-open-special="moderation-hub" title="${esc(t('nav.moderationHubTitle'))}">
+            <span class="cu-rail-ico">
+              ${iconSvg('shield', 16)}
+              <span class="cu-rail-badge cu-rail-badge-ico ${moderationPending > 0 ? '' : 'hidden'}" data-moderation-unread-badge>${moderationPending > 99 ? '99+' : moderationPending}</span>
+            </span>
+            <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.moderation'))}</span>
+            <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.moderationHub'))}</span>
+            <span id="sidebar-moderation-unread-badge" class="cu-unread-badge cu-rail-meta-pill ${moderationPending > 0 ? '' : 'hidden'}" data-moderation-unread-badge>${moderationPending > 99 ? '99+' : moderationPending}</span>
+          </button>
+          <button type="button" class="cu-nav-popout-btn cu-rail-popout-btn" data-open-module-window="moderation-hub" title="Открыть в отдельном окне" aria-label="Открыть «Центр модерации» в отдельном окне">
+            ${iconSvg('external-link', 12)}
+          </button>
+        </div>
       </div>
       <div class="cu-rail-bottom">
         <button id="rail-quick-create-btn" type="button" class="cu-rail-util-btn cu-rail-create-btn" data-rail-action="quick-create" title="${esc(t('rail.quickCreate'))}" aria-label="${esc(t('rail.quickCreate'))}">
@@ -6127,6 +6217,7 @@
       const unreadDms = getUnreadDmCount();
       const unreadServers = getServerChatsUnreadCount(srv);
       const ticketsUnread = getTicketsUnreadCountSafe();
+      const moderationPending = getModerationPendingCountSafe();
       mobileNavEl.innerHTML = `
         <button type="button" class="cu-nav-item ${state.specialView === 'home' ? 'active' : ''}" data-open-special="home">
           ${iconSvg('home', 14)}
@@ -6154,6 +6245,11 @@
         <button type="button" class="cu-nav-item ${state.specialView === 'finance-hub' ? 'active' : ''}" data-open-special="finance-hub">
           ${iconSvg('wallet', 14)}
           <span class="tree-label">${esc(t('nav.financeHub'))}</span>
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'moderation-hub' ? 'active' : ''}" data-open-special="moderation-hub">
+          ${iconSvg('shield', 14)}
+          <span class="tree-label">${esc(t('nav.moderationHub'))}</span>
+          ${moderationPending > 0 ? `<span class="cu-unread-badge" data-moderation-unread-badge>${moderationPending > 99 ? '99+' : moderationPending}</span>` : ''}
         </button>
       `;
     }
@@ -6351,6 +6447,7 @@
     const isModuleHubActive =
       state.specialView === 'tickets-hub' ||
       state.specialView === 'finance-hub' ||
+      state.specialView === 'moderation-hub' ||
       state.specialView === 'boards-hub' ||
       state.specialView === 'studio-hub';
     contentEl.classList.toggle('is-module-hub-mode', isModuleHubActive || isClickUpTasksActive);
@@ -6395,6 +6492,14 @@
 
     if (state.specialView !== 'obsidian-graph' && isGraphStudioMounted()) {
       window.LaconioGraphStudio.destroy();
+    }
+
+    if (
+      !(state.specialView === 'server-analytics' && state.serverAnalyticsSubView === 'players') &&
+      window.LaconioPlayerAnalytics &&
+      typeof window.LaconioPlayerAnalytics.destroy === 'function'
+    ) {
+      window.LaconioPlayerAnalytics.destroy();
     }
 
     if (state._mountedCanvasModule && state._mountedCanvasModule !== state.specialView) {
@@ -6523,8 +6628,29 @@
       return;
     }
 
-    // Special View 1: Server Analytics & Dev Diagnostics
+    // Special View 1: Server Analytics & Dev Diagnostics (+ Player Activity Sub-Page)
     if (state.specialView === 'server-analytics') {
+      const isPlayersSubView =
+        state.serverAnalyticsSubView === 'players' &&
+        window.LaconioPlayerAnalytics &&
+        typeof window.LaconioPlayerAnalytics.render === 'function';
+      if (isPlayersSubView) {
+        headerEl.innerHTML = `
+          <div class="cu-breadcrumb-bar">
+            <div class="cu-breadcrumbs" style="overflow:hidden">
+              <span class="cu-space-avatar" style="background:${esc(srv.color)};width:18px;height:18px;flex-shrink:0">${iconSvg('users', 11)}</span>
+              <span style="white-space:nowrap;flex-shrink:0">${esc(srv.name)}</span>
+              <span class="cu-crumb-sep">/</span>
+              <button type="button" class="srv-crumb-link" data-srv-subview="overview">Состояние сервера и диагностика</button>
+              <span class="cu-crumb-sep">/</span>
+              <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Статистика игроков и активности</strong>
+            </div>
+            <button type="button" class="btn btn-xs" data-srv-subview="overview" style="flex-shrink:0">← К обзору сервера</button>
+          </div>
+        `;
+        window.LaconioPlayerAnalytics.render(contentEl, buildPlayerAnalyticsContext());
+        return;
+      }
       headerEl.innerHTML = `
         <div class="cu-breadcrumb-bar">
           <div class="cu-breadcrumbs">
@@ -6611,8 +6737,8 @@
       return;
     }
 
-    // Special View 3 & 4: Test Module Panels (Tickets & Telegram Bot / Financial Report)
-    if (state.specialView === 'tickets-hub' || state.specialView === 'finance-hub') {
+    // Special View 3 & 4: Test Module Panels (Tickets & Telegram Bot / Financial Report / Moderation Center)
+    if (state.specialView === 'tickets-hub' || state.specialView === 'finance-hub' || state.specialView === 'moderation-hub') {
       const modId = state.specialView;
       const meta = getTestModuleMeta(modId);
       const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
@@ -6856,6 +6982,7 @@
         ),
         icon: 'boards',
         tone: 'purple',
+        accent: 'boards',
         attrs: 'data-open-special="boards-hub"'
       },
       {
@@ -6867,6 +6994,7 @@
         ),
         icon: 'studio',
         tone: 'purple',
+        accent: 'studio',
         pill: '<span class="cu-home-card-pill">Labs</span>',
         attrs: 'data-open-special="studio-hub"'
       },
@@ -6879,6 +7007,7 @@
         ),
         icon: 'network',
         tone: 'indigo',
+        accent: 'graph',
         attrs: 'data-open-special="obsidian-graph"'
       },
       {
@@ -6890,6 +7019,7 @@
         ),
         icon: 'send',
         tone: 'sky',
+        accent: 'dms',
         pill: unreadDms > 0 ? `<span class="cu-home-card-pill is-unread">${unreadDms}</span>` : '',
         attrs: 'data-open-special="dms-hub"'
       },
@@ -6902,6 +7032,7 @@
         ),
         icon: 'server',
         tone: 'indigo',
+        accent: 'discord',
         pill: unreadServers > 0 ? `<span class="cu-home-card-pill is-unread">${unreadServers}</span>` : '',
         attrs: 'data-open-special="discord-hub"'
       },
@@ -6914,6 +7045,7 @@
         ),
         icon: 'kanban',
         tone: 'purple',
+        accent: 'tasks',
         locked: Boolean(devLocked),
         attrs: devLoc ? `data-branch-id="${esc(devLoc.branch.id)}"` : ''
       },
@@ -6926,6 +7058,7 @@
         ),
         icon: 'activity',
         tone: 'emerald',
+        accent: 'server',
         pill: `<span class="cu-home-card-pill mono" style="color:${tpsColor}">${Number(tpsVal).toFixed(1)} TPS</span>`,
         attrs: 'data-open-special="server-analytics"'
       },
@@ -6938,6 +7071,7 @@
         ),
         icon: 'sparkles',
         tone: 'purple',
+        accent: 'ai',
         locked: Boolean(aiLocked),
         attrs: aiLoc ? `data-branch-id="${esc(aiLoc.branch.id)}"` : ''
       },
@@ -6950,6 +7084,7 @@
         ),
         icon: 'book',
         tone: 'amber',
+        accent: 'kb',
         locked: Boolean(kbLocked),
         attrs: kbLoc ? `data-branch-id="${esc(kbLoc.branch.id)}"` : ''
       },
@@ -6962,6 +7097,7 @@
         ),
         icon: 'ticket',
         tone: 'sky',
+        accent: 'tickets',
         pill: `<span style="display:inline-flex;align-items:center;gap:4px"><span class="cu-test-tag">TEST</span><span class="cu-home-card-pill is-unread ${ticketsUnread > 0 ? '' : 'hidden'}" data-tickets-unread-badge="1">${ticketsUnread}</span></span>`,
         attrs: 'data-open-special="tickets-hub"'
       },
@@ -6974,8 +7110,22 @@
         ),
         icon: 'wallet',
         tone: 'emerald',
+        accent: 'finance',
         pill: '<span class="cu-test-tag">TEST</span>',
         attrs: 'data-open-special="finance-hub"'
+      },
+      {
+        title: t('nav.moderationHubTitle'),
+        desc: L(
+          'Очередь вызовов (/helpop, !mod, Telegram-бот), прямые ссылки над сообщениями, сплит-чаты и дистанционные баны/муты через RCON и ботов.',
+          'Черга викликів (/helpop, !mod, Telegram-бот), прямі посилання над повідомленнями, спліт-чати та дистанційні бани/мути через RCON та ботів.',
+          'Moderator calls queue (/helpop, !mod, TG Bot), direct top links above messages, live split chats, and remote bans/mutes via RCON & bots.'
+        ),
+        icon: 'shield',
+        tone: 'amber',
+        accent: 'moderation',
+        pill: `<span style="display:inline-flex;align-items:center;gap:4px"><span class="cu-test-tag">TEST</span><span class="cu-home-card-pill is-unread ${getModerationPendingCountSafe() > 0 ? '' : 'hidden'}" data-moderation-unread-badge="1">${getModerationPendingCountSafe()}</span></span>`,
+        attrs: 'data-open-special="moderation-hub"'
       }
     ];
 
@@ -6985,7 +7135,7 @@
         const locked = acc === 'none';
         if (locked && !state.showLockedItems) return '';
         return `
-          <button type="button" class="cu-home-space-card ${locked ? 'is-locked' : ''}" data-open-home-space="${esc(sp.id)}" ${locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
+          <button type="button" class="cu-home-space-card ${locked ? 'is-locked' : ''}" data-open-home-space="${esc(sp.id)}" style="--home-accent:${esc(sp.color || '#7b68ee')}" ${locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
             <div class="cu-home-space-head">
               ${renderSpaceAvatarHtml(sp, 22)}
               <span class="cu-home-space-name">${esc(tr(sp.name))}</span>
@@ -7016,7 +7166,7 @@
             ${cards
               .map(
                 (c) => `
-                <button type="button" class="cu-home-card ${c.locked ? 'is-locked' : ''}" ${c.attrs} ${c.locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
+                <button type="button" class="cu-home-card ${c.locked ? 'is-locked' : ''}" data-home-accent="${esc(c.accent || 'boards')}" ${c.attrs} ${c.locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
                   <div class="cu-home-card-head">
                     ${c.locked ? colorIconSvg('lock', 15, 'rose') : colorIconSvg(c.icon, 15, c.tone)}
                     <span class="cu-home-card-title">${esc(c.title)}</span>
@@ -7256,10 +7406,11 @@
             <div class="srv-kpi-val mono">${a.tpsCurrent} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.tpsTarget.toFixed(1)}</span></div>
             <div class="srv-kpi-sub">MSPT: <strong>${a.msptCurrent} ms</strong> (порог ${a.msptMax} ms)</div>
           </div>
-          <div class="srv-kpi-card">
+          <div class="srv-kpi-card is-interactive" role="button" tabindex="0" data-srv-subview="players" title="Открыть подробную статистику игроков, активности и удержания">
             <div class="srv-kpi-label"><span>Игроки онлайн</span><span>Пик ${a.peakToday}</span></div>
             <div class="srv-kpi-val">${a.playersOnline} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.playersMax}</span></div>
             <div class="srv-kpi-sub">+${a.newPlayersToday} новых сегодня · Удержание D7: <strong>${esc(a.retention7d)}</strong></div>
+            <div class="srv-kpi-action-hint"><span>Подробная статистика и фильтры</span><span aria-hidden="true">→</span></div>
           </div>
           <div class="srv-kpi-card">
             <div class="srv-kpi-label"><span>RAM и CPU</span><span>Диск ${a.diskUsedGb}/${a.diskMaxGb} GB</span></div>
@@ -14581,7 +14732,12 @@
       return;
     }
 
-    // Server Analytics: Console Filter & Optimize with AI
+    // Server Analytics: Sub-view switch, Console Filter & Optimize with AI
+    const srvSubBtn = target.closest('[data-srv-subview]');
+    if (srvSubBtn) {
+      openServerAnalyticsSubView(srvSubBtn.dataset.srvSubview || srvSubBtn.getAttribute('data-srv-subview'));
+      return;
+    }
     const conFilterBtn = target.closest('[data-console-filter]');
     if (conFilterBtn) {
       state.consoleFilter = conFilterBtn.dataset.consoleFilter;
@@ -17608,6 +17764,11 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       openQuickSearch(true);
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-srv-subview]')) {
+      e.preventDefault();
+      openServerAnalyticsSubView(document.activeElement.dataset.srvSubview || document.activeElement.getAttribute('data-srv-subview'));
       return;
     }
     if (state.searchOpen && !state.modal) {

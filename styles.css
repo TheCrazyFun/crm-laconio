@@ -3901,6 +3901,59 @@ body.compact-cards .ai-task-card {
   gap: 4px;
 }
 
+.srv-kpi-card.is-interactive {
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+}
+
+.srv-kpi-card.is-interactive:hover {
+  border-color: var(--cu-purple);
+  background: var(--bg-card-hover);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.srv-kpi-card.is-interactive:focus-visible {
+  outline: 2px solid var(--cu-purple);
+  outline-offset: 2px;
+}
+
+.srv-kpi-action-hint {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-top: 1px dashed var(--border-hairline);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.srv-kpi-card.is-interactive:hover .srv-kpi-action-hint {
+  color: var(--cu-purple-text);
+  border-top-color: rgba(95, 85, 238, 0.35);
+}
+
+.srv-crumb-link {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.srv-crumb-link:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
 .srv-kpi-label {
   font-size: 11px;
   font-weight: 600;
@@ -4577,6 +4630,8 @@ body.compact-cards .ai-task-card {
 
 .cu-home-card,
 .home-nav-card {
+  position: relative;
+  overflow: hidden;
   appearance: none;
   width: 100%;
   min-width: 0;
@@ -4584,7 +4639,7 @@ body.compact-cards .ai-task-card {
   background: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: var(--r-md);
-  padding: 16px;
+  padding: 16px 16px 16px 20px;
   min-height: 112px;
   display: flex;
   flex-direction: column;
@@ -4594,18 +4649,82 @@ body.compact-cards .ai-task-card {
   transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 
+.cu-home-card::before,
+.home-nav-card::before,
+.cu-home-space-card::before,
+.home-space-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--home-stripe-bg, var(--home-accent, var(--cu-purple)));
+  opacity: 0.92;
+  transition: width 0.16s ease, opacity 0.16s ease;
+  pointer-events: none;
+}
+
 .cu-home-card:hover:not(:disabled),
 .home-nav-card:hover:not(:disabled) {
   background: var(--bg-card-hover);
   border-color: var(--border-strong);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--home-accent, var(--cu-purple)) 8%, transparent) 0%, transparent 48%), var(--bg-card-hover);
+  border-color: color-mix(in srgb, var(--home-accent, var(--cu-purple)) 42%, var(--border-strong));
   box-shadow: var(--shadow-card-hover);
   transform: translateY(-2px);
+}
+
+.cu-home-card:hover:not(:disabled)::before,
+.home-nav-card:hover:not(:disabled)::before,
+.cu-home-space-card:hover:not(:disabled)::before,
+.home-space-card:hover:not(:disabled)::before {
+  width: 5px;
+  opacity: 1;
 }
 
 .cu-home-card.is-locked,
 .home-nav-card.is-locked {
   opacity: 0.6;
 }
+
+.cu-home-card.is-locked::before,
+.home-nav-card.is-locked::before,
+.cu-home-space-card.is-locked::before,
+.home-space-card.is-locked::before {
+  background: var(--border-strong);
+  opacity: 0.55;
+}
+
+.cu-home-card:not(.is-locked) .cu-home-card-head .ui-ico {
+  color: var(--home-accent, currentColor);
+}
+
+/* Home Hub semantic accent palettes (Light theme) */
+.cu-home-card[data-home-accent="boards"]  { --home-accent: #0d9488; }
+.cu-home-card[data-home-accent="studio"]  { --home-accent: #ea580c; }
+.cu-home-card[data-home-accent="graph"]   { --home-accent: #9333ea; }
+.cu-home-card[data-home-accent="dms"]     { --home-accent: #0284c7; }
+.cu-home-card[data-home-accent="discord"] { --home-accent: #4f46e5; }
+.cu-home-card[data-home-accent="tasks"]   { --home-accent: #db2777; }
+.cu-home-card[data-home-accent="server"]  { --home-accent: #0891b2; }
+.cu-home-card[data-home-accent="ai"]      { --home-accent: #7c3aed; --home-stripe-bg: linear-gradient(180deg, #0ea5e9 0%, #7c3aed 52%, #d946ef 100%); }
+.cu-home-card[data-home-accent="kb"]      { --home-accent: #d97706; }
+.cu-home-card[data-home-accent="tickets"] { --home-accent: #2563eb; }
+.cu-home-card[data-home-accent="finance"] { --home-accent: #16a34a; }
+
+/* Home Hub semantic accent palettes (Dark theme) */
+:root[data-theme="dark"] .cu-home-card[data-home-accent="boards"]  { --home-accent: #14b8a6; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="studio"]  { --home-accent: #f97316; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="graph"]   { --home-accent: #a855f7; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="dms"]     { --home-accent: #38bdf8; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="discord"] { --home-accent: #6366f1; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="tasks"]   { --home-accent: #ec4899; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="server"]  { --home-accent: #06b6d4; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="ai"]      { --home-accent: #c084fc; --home-stripe-bg: linear-gradient(180deg, #38bdf8 0%, #8b5cf6 52%, #e879f9 100%); }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="kb"]      { --home-accent: #f59e0b; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="tickets"] { --home-accent: #3b82f6; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="finance"] { --home-accent: #22c55e; }
 
 .cu-home-card-head {
   width: 100%;
@@ -4661,6 +4780,8 @@ body.compact-cards .ai-task-card {
 
 .cu-home-space-card,
 .home-space-card {
+  position: relative;
+  overflow: hidden;
   appearance: none;
   width: 100%;
   min-width: 0;
@@ -4668,7 +4789,7 @@ body.compact-cards .ai-task-card {
   background: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: var(--r-md);
-  padding: 15px 16px;
+  padding: 15px 16px 15px 20px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -4680,6 +4801,8 @@ body.compact-cards .ai-task-card {
 .home-space-card:hover:not(:disabled) {
   background: var(--bg-card-hover);
   border-color: var(--border-strong);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--home-accent, var(--cu-purple)) 8%, transparent) 0%, transparent 48%), var(--bg-card-hover);
+  border-color: color-mix(in srgb, var(--home-accent, var(--cu-purple)) 42%, var(--border-strong));
   box-shadow: var(--shadow-card-hover);
   transform: translateY(-2px);
 }
@@ -4779,7 +4902,7 @@ body.compact-cards .ai-task-card {
   .cu-home-space-card,
   .home-space-card {
     min-height: 0;
-    padding: 16px;
+    padding: 16px 16px 16px 20px;
   }
 }
 

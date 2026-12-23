@@ -501,7 +501,7 @@
         id: "community",
         name: "Модерация и жалобы",
         shortLetter: "М",
-        color: "#f59e0b",
+        color: "#3b82f6",
         iconType: "icon",
         iconValue: "shield",
         icon: "shield",
