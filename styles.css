@@ -4508,16 +4508,18 @@ body.compact-cards .ai-task-card {
 }
 
 /* ==========================================================================
-   Home Hub Navigation Dashboard (Главная — Minimalist 3×2 Calm Grid)
+   Home Hub Navigation Dashboard (Главная — Full-Width 4-Column Responsive Grid)
    ========================================================================== */
 
 .cu-home-wrap {
-  max-width: 1120px;
+  max-width: none;
   width: 100%;
-  padding: 24px 28px 40px;
+  padding: 16px 12px 36px;
   display: flex;
   flex-direction: column;
   gap: 24px;
+  container-type: inline-size;
+  container-name: home-hub;
 }
 
 .cu-home-hero {
@@ -4544,7 +4546,7 @@ body.compact-cards .ai-task-card {
   font-size: var(--text-base);
   line-height: 1.55;
   color: var(--text-secondary);
-  max-width: 640px;
+  max-width: 860px;
 }
 
 .cu-home-subtitle strong {
@@ -4569,13 +4571,15 @@ body.compact-cards .ai-task-card {
 .cu-home-grid,
 .home-nav-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
 .cu-home-card,
 .home-nav-card {
   appearance: none;
+  width: 100%;
+  min-width: 0;
   text-align: left;
   background: var(--bg-card);
   border: 1px solid var(--border-card);
@@ -4651,13 +4655,15 @@ body.compact-cards .ai-task-card {
 
 .cu-home-spaces-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
 .cu-home-space-card,
 .home-space-card {
   appearance: none;
+  width: 100%;
+  min-width: 0;
   text-align: left;
   background: var(--bg-card);
   border: 1px solid var(--border-card);
@@ -4710,10 +4716,37 @@ body.compact-cards .ai-task-card {
   overflow: hidden;
 }
 
+@container home-hub (max-width: 960px) {
+  .cu-home-grid,
+  .home-nav-grid,
+  .cu-home-spaces-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+@container home-hub (max-width: 700px) {
+  .cu-home-grid,
+  .home-nav-grid,
+  .cu-home-spaces-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+@container home-hub (max-width: 480px) {
+  .cu-home-grid,
+  .home-nav-grid,
+  .cu-home-spaces-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 @media (max-width: 900px) {
   .cu-home-wrap {
-    padding: 24px 20px 40px;
-    gap: 24px;
+    padding: 18px 12px 36px;
+    gap: 20px;
   }
 
   .cu-home-grid,
@@ -4726,8 +4759,8 @@ body.compact-cards .ai-task-card {
 
 @media (max-width: 560px) {
   .cu-home-wrap {
-    padding: 18px 14px 32px;
-    gap: 20px;
+    padding: 14px 8px 32px;
+    gap: 18px;
   }
 
   .cu-home-title {
