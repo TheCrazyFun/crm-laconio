@@ -365,7 +365,7 @@
 }
 
 .lf-sidebar {
-  width: 228px;
+  width: 248px;
   flex-shrink: 0;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-sidebar, var(--border-hairline));
@@ -466,6 +466,14 @@
   color: var(--text-muted);
   display: inline-flex;
   flex-shrink: 0;
+}
+
+.lf-sidebar-top {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
 }
 
 .lf-sidebar-footer {
@@ -1702,6 +1710,12 @@
     flex-direction: row;
     align-items: center;
     overflow-x: auto;
+  }
+  .lf-sidebar-top {
+    flex-direction: row;
+    align-items: center;
+    overflow-y: visible;
+    flex: 0 0 auto;
   }
   .lf-nav-section-title,
   .lf-sidebar-footer {

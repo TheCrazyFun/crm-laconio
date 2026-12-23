@@ -751,7 +751,8 @@
     activeRoleId: uiPrefs.activeRoleId || 'owner', // 'owner' | 'financier' | ... | 'member:<id>'
 
     // Navigation & folder sub-state
-    folder: 'overview', // 'overview' | 'ledger' | 'catalog' | 'players' | 'dates' | 'expenses' | 'permissions'
+    folder: 'overview', // 'overview' | 'ledger' | 'catalog' | 'players' | 'dates' | 'expenses' | 'permissions' | 'custom-doc'
+    activeDocId: uiPrefs.activeDocId || null,
     exportMenuOpen: false,
 
     // Ledger state
@@ -2692,24 +2693,72 @@
   }
 
   // =========================================================================
+  // Custom Docs Integration Bridge (LaconioFinanceDocs)
+  // =========================================================================
+
+  function buildDocsHelpers() {
+    return {
+      esc,
+      icon,
+      formatMoney,
+      currency: S.currency,
+      canEdit: hasPerm('manage_entries'),
+      canExport: hasPerm('export_data'),
+      identity: resolveActiveIdentity(),
+      staff: getStaffMembers(),
+      activeDocId: S.activeDocId,
+      toast,
+      openDoc: (pageId) => {
+        S.folder = 'custom-doc';
+        S.activeDocId = pageId || null;
+        S.exportMenuOpen = false;
+        saveUiPrefs({ activeDocId: S.activeDocId });
+        renderApp({ resetScroll: true });
+      },
+      closeDoc: () => {
+        S.folder = 'overview';
+        S.activeDocId = null;
+        saveUiPrefs({ activeDocId: null });
+        renderApp({ resetScroll: true });
+      },
+      requestRender: () => renderApp()
+    };
+  }
+
+  // =========================================================================
   // Master Render
   // =========================================================================
 
-  function renderApp() {
+  function renderApp(opts) {
     if (!S.container) return;
+
+    const prevMain = S.container.querySelector('.lf-main');
+    const prevScrollTop = (opts && opts.resetScroll) ? 0 : (prevMain ? prevMain.scrollTop : 0);
 
     // Preserve focused search/input caret across re-renders
     let focusKey = null;
+    let focusAttr = 'data-lf-focus-key';
     let selStart = null;
     let selEnd = null;
     const activeEl = document.activeElement;
-    if (activeEl && S.container.contains(activeEl) && activeEl.dataset && activeEl.dataset.lfFocusKey) {
-      focusKey = activeEl.dataset.lfFocusKey;
-      try {
-        selStart = activeEl.selectionStart;
-        selEnd = activeEl.selectionEnd;
-      } catch (_) {}
+    if (activeEl && S.container.contains(activeEl) && activeEl.dataset) {
+      if (activeEl.dataset.lfFocusKey) {
+        focusKey = activeEl.dataset.lfFocusKey;
+        focusAttr = 'data-lf-focus-key';
+      } else if (activeEl.dataset.lfdFocusKey) {
+        focusKey = activeEl.dataset.lfdFocusKey;
+        focusAttr = 'data-lfd-focus-key';
+      }
+      if (focusKey) {
+        try {
+          selStart = activeEl.selectionStart;
+          selEnd = activeEl.selectionEnd;
+        } catch (_) {}
+      }
     }
+
+    const docs = window.LaconioFinanceDocs || null;
+    const docsHelpers = buildDocsHelpers();
 
     const identity = resolveActiveIdentity();
     const filteredAll = filterTransactions(S.transactions);
@@ -2763,6 +2812,11 @@
         case 'dates': mainContentHtml = renderDatesFolder(filteredAll); break;
         case 'expenses': mainContentHtml = renderExpensesFolder(filteredAll); break;
         case 'permissions': mainContentHtml = renderPermissionsFolder(); break;
+        case 'custom-doc':
+          mainContentHtml = docs
+            ? docs.renderPageWorkspace(S.activeDocId, docsHelpers)
+            : renderOverviewFolder(filteredAll);
+          break;
         default: mainContentHtml = renderOverviewFolder(filteredAll);
       }
     }
@@ -2848,19 +2902,22 @@
         <!-- Main Shell -->
         <div class="lf-shell">
           <aside class="lf-sidebar" aria-label="Папки отчёта">
-            <div>
-              <div class="lf-nav-section-title">Папки отчёта</div>
-              <nav class="lf-nav-list">
-                ${folders.map((f) => `
-                  <button type="button" class="lf-nav-item ${S.folder === f.id ? 'is-active' : ''} ${f.locked ? 'is-locked' : ''}" data-lf-folder="${f.id}">
-                    <span class="lf-nav-icon">${icon(f.icon, 14)}</span>
-                    <span class="lf-nav-label">${esc(f.label)}</span>
-                    ${f.locked
-                      ? `<span class="lf-nav-lock" title="Нет доступа для текущей роли">${icon('lock', 12)}</span>`
-                      : (f.count !== null ? `<span class="lf-nav-count">${f.count}</span>` : '')}
-                  </button>
-                `).join('')}
-              </nav>
+            <div class="lf-sidebar-top">
+              <div>
+                <div class="lf-nav-section-title">Папки отчёта</div>
+                <nav class="lf-nav-list">
+                  ${folders.map((f) => `
+                    <button type="button" class="lf-nav-item ${S.folder === f.id ? 'is-active' : ''} ${f.locked ? 'is-locked' : ''}" data-lf-folder="${f.id}">
+                      <span class="lf-nav-icon">${icon(f.icon, 14)}</span>
+                      <span class="lf-nav-label">${esc(f.label)}</span>
+                      ${f.locked
+                        ? `<span class="lf-nav-lock" title="Нет доступа для текущей роли">${icon('lock', 12)}</span>`
+                        : (f.count !== null ? `<span class="lf-nav-count">${f.count}</span>` : '')}
+                    </button>
+                  `).join('')}
+                </nav>
+              </div>
+              ${docs ? docs.renderSidebarSection(S.folder === 'custom-doc' ? S.activeDocId : null, docsHelpers) : ''}
             </div>
 
             <div class="lf-sidebar-footer">
@@ -2890,12 +2947,19 @@
 
         ${renderDrawerHtml()}
         ${renderModalHtml()}
+        ${docs ? docs.renderModals(docsHelpers) : ''}
       </div>
     `;
 
+    // Restore main scroll position across re-renders
+    const nextMain = S.container.querySelector('.lf-main');
+    if (nextMain && prevScrollTop > 0) {
+      nextMain.scrollTop = prevScrollTop;
+    }
+
     // Restore input focus if needed
     if (focusKey) {
-      const el = S.container.querySelector(`[data-lf-focus-key="${focusKey}"]`);
+      const el = S.container.querySelector(`[${focusAttr}="${focusKey}"]`);
       if (el) {
         el.focus();
         try {
@@ -2915,6 +2979,11 @@
 
     container.addEventListener('click', (e) => {
       const target = e.target;
+
+      // Custom Financial Docs click delegation
+      if (window.LaconioFinanceDocs && window.LaconioFinanceDocs.handleClick(e, container, buildDocsHelpers())) {
+        return;
+      }
 
       // Backdrop close
       const backdrop = target.closest('[data-lf-backdrop]');
@@ -3303,6 +3372,9 @@
 
     // Select & Date bound changes
     container.addEventListener('change', (e) => {
+      if (window.LaconioFinanceDocs && window.LaconioFinanceDocs.handleChange(e, container, buildDocsHelpers())) {
+        return;
+      }
       const el = e.target;
       if (el.dataset.lfSelect) {
         const key = el.dataset.lfSelect;
@@ -3327,6 +3399,9 @@
 
     // Live inputs
     container.addEventListener('input', (e) => {
+      if (window.LaconioFinanceDocs && window.LaconioFinanceDocs.handleInput(e, container, buildDocsHelpers())) {
+        return;
+      }
       const el = e.target;
       if (el.dataset.lfInput) {
         S[el.dataset.lfInput] = el.value;
@@ -3336,6 +3411,9 @@
 
     // Create / Edit Operation Form Submit
     container.addEventListener('submit', (e) => {
+      if (window.LaconioFinanceDocs && window.LaconioFinanceDocs.handleSubmit(e, container, buildDocsHelpers())) {
+        return;
+      }
       const form = e.target;
       if (form.id !== 'lf-tx-form') return;
       e.preventDefault();
@@ -3392,6 +3470,9 @@
 
     // Interactive SVG Chart Hover Tooltip
     container.addEventListener('mousemove', (e) => {
+      if (window.LaconioFinanceDocs && window.LaconioFinanceDocs.handleMouseMove(e, container)) {
+        return;
+      }
       const col = e.target.closest('.lf-chart-col-group');
       const wrap = e.target.closest('[data-lf-chart="cashflow"]');
       if (!wrap) return;
@@ -3425,17 +3506,23 @@
     container.addEventListener('mouseleave', (e) => {
       const tip = container.querySelector('[data-lf-tooltip]');
       if (tip) tip.classList.remove('is-visible');
+      container.querySelectorAll('[data-lfd-tooltip]').forEach((t) => t.classList.remove('is-visible'));
     }, true);
   }
 
   function bindGlobalListeners() {
     if (!S.boundKeydown) {
       S.boundKeydown = (e) => {
-        if (e.key === 'Escape' && (S.drawerTxId || S.modalMode || S.exportMenuOpen)) {
-          S.drawerTxId = null;
-          S.modalMode = null;
-          S.exportMenuOpen = false;
-          renderApp();
+        if (e.key === 'Escape') {
+          if (window.LaconioFinanceDocs && window.LaconioFinanceDocs.handleEscape(buildDocsHelpers())) {
+            return;
+          }
+          if (S.drawerTxId || S.modalMode || S.exportMenuOpen) {
+            S.drawerTxId = null;
+            S.modalMode = null;
+            S.exportMenuOpen = false;
+            renderApp();
+          }
         }
       };
       document.addEventListener('keydown', S.boundKeydown);
@@ -3573,7 +3660,8 @@
       serverId: sid,
       exportedAt: Date.now(),
       transactions: clone(matched),
-      perms: clone(perms)
+      perms: clone(perms),
+      customDocs: window.LaconioFinanceDocs ? window.LaconioFinanceDocs.exportData() : null
     };
   }
 
@@ -3635,6 +3723,10 @@
       savePermsStore(S.permsStore);
     }
 
+    if (snapshot.customDocs && window.LaconioFinanceDocs && typeof window.LaconioFinanceDocs.importData === 'function') {
+      window.LaconioFinanceDocs.importData(snapshot.customDocs);
+    }
+
     if (S.drawerTxId && !S.transactions.some((tx) => tx && tx.id === S.drawerTxId)) {
       S.drawerTxId = null;
     }
@@ -3661,6 +3753,10 @@
         S.server = 'all';
         saveUiPrefs({ server: 'all' });
       }
+    }
+
+    if (snapshot.customDocs && window.LaconioFinanceDocs && typeof window.LaconioFinanceDocs.importData === 'function') {
+      window.LaconioFinanceDocs.importData(snapshot.customDocs);
     }
 
     if (S.drawerTxId && !S.transactions.some((tx) => tx && tx.id === S.drawerTxId)) {
