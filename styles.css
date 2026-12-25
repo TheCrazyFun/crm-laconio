@@ -4761,6 +4761,11 @@ body.compact-cards .ai-task-card {
 .cu-home-card[data-home-accent="kb"]      { --home-accent: #d97706; }
 .cu-home-card[data-home-accent="tickets"] { --home-accent: #2563eb; }
 .cu-home-card[data-home-accent="finance"] { --home-accent: #16a34a; }
+.cu-home-card[data-home-accent="moderation"] { --home-accent: #d97706; }
+.cu-home-card[data-home-accent="guide-tour"] { --home-accent: #5f55ee; --home-stripe-bg: linear-gradient(180deg, #49ccf9 0%, #5f55ee 56%, #ec4899 100%); }
+.cu-home-card[data-home-accent="guide-modules"] { --home-accent: #0284c7; }
+.cu-home-card[data-home-accent="guide-tips"] { --home-accent: #d97706; }
+.cu-home-card[data-home-accent="guide-keys"] { --home-accent: #16a34a; }
 
 /* Home Hub semantic accent palettes (Dark theme) */
 :root[data-theme="dark"] .cu-home-card[data-home-accent="boards"]  { --home-accent: #14b8a6; }
@@ -4774,6 +4779,11 @@ body.compact-cards .ai-task-card {
 :root[data-theme="dark"] .cu-home-card[data-home-accent="kb"]      { --home-accent: #f59e0b; }
 :root[data-theme="dark"] .cu-home-card[data-home-accent="tickets"] { --home-accent: #3b82f6; }
 :root[data-theme="dark"] .cu-home-card[data-home-accent="finance"] { --home-accent: #22c55e; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="moderation"] { --home-accent: #f59e0b; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="guide-tour"] { --home-accent: #8b5cf6; --home-stripe-bg: linear-gradient(180deg, #38bdf8 0%, #7b68ee 56%, #e879f9 100%); }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="guide-modules"] { --home-accent: #38bdf8; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="guide-tips"] { --home-accent: #fbbf24; }
+:root[data-theme="dark"] .cu-home-card[data-home-accent="guide-keys"] { --home-accent: #4ade80; }
 
 .cu-home-card-head {
   width: 100%;

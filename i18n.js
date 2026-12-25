@@ -463,6 +463,9 @@
       'rail.quickCreate': 'Создать задачу (Alt+N)',
       'rail.toggleSidebar': 'Свернуть панель (Ctrl+\\)',
       'rail.expandSidebar': 'Развернуть панель (Ctrl+\\)',
+      'rail.guide': 'Обучение и помощь (Alt+H)',
+      'rail.guideShort': 'Гайд',
+      'nav.guide': 'Гайд и помощь',
 
       // Chat Hub (DM vs Servers)
       'chat.tabDms': 'Личные',
@@ -786,6 +789,9 @@
       'rail.quickCreate': 'Створити завдання (Alt+N)',
       'rail.toggleSidebar': 'Згорнути панель (Ctrl+\\)',
       'rail.expandSidebar': 'Розгорнути панель (Ctrl+\\)',
+      'rail.guide': 'Навчання та допомога (Alt+H)',
+      'rail.guideShort': 'Гайд',
+      'nav.guide': 'Гайд і допомога',
 
       // Chat Hub (DM vs Servers)
       'chat.tabDms': 'Особисті',
@@ -1109,6 +1115,9 @@
       'rail.quickCreate': 'New task (Alt+N)',
       'rail.toggleSidebar': 'Collapse sidebar (Ctrl+\\)',
       'rail.expandSidebar': 'Expand sidebar (Ctrl+\\)',
+      'rail.guide': 'Guide & Help (Alt+H)',
+      'rail.guideShort': 'Guide',
+      'nav.guide': 'Guide & Help',
 
       // Chat Hub (DM vs Servers)
       'chat.tabDms': 'Direct',

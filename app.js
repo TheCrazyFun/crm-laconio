@@ -2343,6 +2343,7 @@
       'external-link': `<svg ${base}><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`,
       maximize: `<svg ${base}><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
       'panel-left': `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>`,
+      'help-circle': `<svg ${base}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
     return map[name] || map.folder;
@@ -4687,6 +4688,9 @@
     if (window.LaconioInbox && typeof window.LaconioInbox.refresh === 'function') {
       try { window.LaconioInbox.refresh(); } catch (_) {}
     }
+    if (window.LaconioGuide && typeof window.LaconioGuide.refresh === 'function') {
+      try { window.LaconioGuide.refresh(); } catch (_) {}
+    }
   }
 
   function buildLaconioContext() {
@@ -4701,6 +4705,7 @@
       users: state.users || [],
       activeServerId: state.activeServerId,
       activeBranchId: state.activeBranchId,
+      specialView: state.specialView || null,
       expandedSpaceId: state.expandedSpaceId,
       currentUser: getCurrentSimUser(),
       userProfile: state.userProfile,
@@ -5390,6 +5395,9 @@
     renderSearchPopover();
     if (window.LaconioInbox && typeof window.LaconioInbox.refresh === 'function') {
       try { window.LaconioInbox.refresh(); } catch (_) {}
+    }
+    if (window.LaconioGuide && typeof window.LaconioGuide.refresh === 'function') {
+      try { window.LaconioGuide.refresh(); } catch (_) {}
     }
   }
 
@@ -6317,6 +6325,19 @@
           <span class="cu-rail-ai-dot" aria-hidden="true"></span>
         </button>`;
         })()}
+        ${(() => {
+          const isGuideOpen = Boolean(window.LaconioGuide && typeof window.LaconioGuide.isPanelOpen === 'function' && window.LaconioGuide.isPanelOpen());
+          const gState = window.LaconioGuide && typeof window.LaconioGuide.getState === 'function' ? window.LaconioGuide.getState() : null;
+          const gDone = Boolean(gState && gState.tourCompleted);
+          const gStats = gState && gState.stats ? gState.stats : { done: 0, total: 6 };
+          const gAllDone = gDone && gStats.done === gStats.total;
+          return `<button id="rail-guide-btn" type="button" class="cu-rail-util-btn cu-rail-guide-btn ${isGuideOpen ? 'active is-open' : ''}" data-rail-action="toggle-guide" title="${esc(t('rail.guide'))}" aria-label="${esc(t('rail.guide'))}" aria-expanded="${String(isGuideOpen)}">
+          ${iconSvg('help-circle', 16)}
+          <span class="cu-rail-util-label">${esc(t('rail.guideShort'))}</span>
+          <span class="cu-rail-guide-dot" aria-hidden="true" style="${gDone ? 'display:none' : ''}"></span>
+          <span class="cu-rail-guide-pill ${gAllDone ? 'is-done' : ''}">${gAllDone ? '✓' : `${gStats.done}/${gStats.total}`}</span>
+        </button>`;
+        })()}
         <button id="rail-sidebar-toggle-btn" type="button" class="cu-rail-util-btn ${expanded ? 'active' : ''}" data-rail-action="toggle-sidebar" title="${esc(sidebarToggleTitle)}" aria-label="${esc(sidebarToggleTitle)}" aria-pressed="${String(expanded)}">
           ${iconSvg('panel-left', 15)}
           <span class="cu-rail-util-label">${esc(sidebarToggleShort)}</span>
@@ -6390,6 +6411,10 @@
           ${iconSvg('shield', 14)}
           <span class="tree-label">${esc(t('nav.moderationHub'))}</span>
           ${moderationPending > 0 ? `<span class="cu-unread-badge" data-moderation-unread-badge>${moderationPending > 99 ? '99+' : moderationPending}</span>` : ''}
+        </button>
+        <button type="button" class="cu-nav-item" data-rail-action="toggle-guide">
+          ${iconSvg('help-circle', 14)}
+          <span class="tree-label">${esc(t('nav.guide'))}</span>
         </button>
       `;
     }
@@ -6673,6 +6698,7 @@
             <strong style="white-space:nowrap">${esc(t('nav.home'))}</strong>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <button type="button" class="btn btn-xs lcg-top-guide-btn" id="home-guide-btn" data-guide-action="start-tour" title="${esc(t('rail.guide'))}">${iconSvg('help-circle', 13)} <span>${esc(t('nav.guide'))}</span></button>
             <button type="button" class="btn btn-xs btn-primary" id="new-task-top-btn">${iconSvg('plus', 12)} <span>${esc(t('view.addTask'))}</span></button>
           </div>
         </div>
@@ -7360,6 +7386,8 @@
           </p>
         </header>
 
+        ${window.LaconioGuide && typeof window.LaconioGuide.renderHomeBannerHtml === 'function' ? window.LaconioGuide.renderHomeBannerHtml() : ''}
+
         <section class="cu-home-section">
           <div class="cu-home-grid">
             ${cards
@@ -7378,6 +7406,8 @@
               .join('')}
           </div>
         </section>
+
+        ${window.LaconioGuide && typeof window.LaconioGuide.renderHomeCardsSectionHtml === 'function' ? window.LaconioGuide.renderHomeCardsSectionHtml() : ''}
 
         ${
           spacesHtml
@@ -14900,10 +14930,42 @@
       return;
     }
 
+    // Onboarding Guide & Tips Center Actions (Home cards, banner & top button)
+    const guideActionBtn = target.closest('[data-guide-action]');
+    if (guideActionBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      state.openPopover = null;
+      state.openMenuBarId = null;
+      if (window.innerWidth < 1024) state.mobileNavOpen = false;
+      if (window.LaconioInbox && typeof window.LaconioInbox.closePopover === 'function') {
+        try { window.LaconioInbox.closePopover(); } catch (_) {}
+      }
+      if (window.LaconioGuide && typeof window.LaconioGuide.handleAction === 'function') {
+        window.LaconioGuide.handleAction(guideActionBtn.dataset.guideAction);
+      }
+      return;
+    }
+
     // ClickUp 4.0 Expandable Global Navigation Rail & Spaces Panel Hooks
     const railActBtn = target.closest('[data-rail-action]');
     if (railActBtn) {
       const act = railActBtn.dataset.railAction;
+      if (act === 'toggle-guide') {
+        e.preventDefault();
+        e.stopPropagation();
+        state.openPopover = null;
+        state.openMenuBarId = null;
+        if (window.innerWidth < 1024) state.mobileNavOpen = false;
+        if (window.LaconioInbox && typeof window.LaconioInbox.closePopover === 'function') {
+          try { window.LaconioInbox.closePopover(); } catch (_) {}
+        }
+        renderTopbar();
+        if (window.LaconioGuide && typeof window.LaconioGuide.togglePanel === 'function') {
+          window.LaconioGuide.togglePanel();
+        }
+        return;
+      }
       if (act === 'quick-create') {
         openNewTaskModal('backlog');
         return;
@@ -15317,14 +15379,19 @@
       if (window.LaconioInbox && typeof window.LaconioInbox.togglePopover === 'function') {
         window.LaconioInbox.togglePopover();
       }
+      if (window.LaconioGuide && typeof window.LaconioGuide.closePanel === 'function') {
+        window.LaconioGuide.closePanel();
+      }
       return;
     }
     if (target.closest('#server-status-btn')) {
       if (window.LaconioInbox && typeof window.LaconioInbox.closePopover === 'function') window.LaconioInbox.closePopover();
+      if (window.LaconioGuide && typeof window.LaconioGuide.closePanel === 'function') window.LaconioGuide.closePanel();
       state.openPopover = state.openPopover === 'server' ? null : 'server'; renderAll(); return;
     }
     if (target.closest('#role-dropdown-btn')) {
       if (window.LaconioInbox && typeof window.LaconioInbox.closePopover === 'function') window.LaconioInbox.closePopover();
+      if (window.LaconioGuide && typeof window.LaconioGuide.closePanel === 'function') window.LaconioGuide.closePanel();
       state.openPopover = state.openPopover === 'role' ? null : 'role'; renderAll(); return;
     }
     if (target.closest('#model-dropdown-btn')) { state.openPopover = state.openPopover === 'model' ? null : 'model'; renderAll(); return; }
@@ -18126,6 +18193,16 @@
       }
     }
     if (e.key === 'Escape') {
+      if (window.LaconioGuide && typeof window.LaconioGuide.isTourActive === 'function' && window.LaconioGuide.isTourActive()) {
+        e.preventDefault();
+        window.LaconioGuide.stopTour();
+        return;
+      }
+      if (window.LaconioGuide && typeof window.LaconioGuide.isPanelOpen === 'function' && window.LaconioGuide.isPanelOpen()) {
+        e.preventDefault();
+        window.LaconioGuide.closePanel();
+        return;
+      }
       if (window.LaconioInbox && typeof window.LaconioInbox.isPopoverOpen === 'function' && window.LaconioInbox.isPopoverOpen()) {
         e.preventDefault();
         window.LaconioInbox.closePopover();
@@ -18185,6 +18262,16 @@
         e.preventDefault();
         if (window.LaconioInbox && typeof window.LaconioInbox.togglePopover === 'function') {
           window.LaconioInbox.togglePopover();
+        }
+        return;
+      }
+    }
+    if (e.altKey && e.key.toLowerCase() === 'h') {
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (!['INPUT', 'TEXTAREA'].includes(tag)) {
+        e.preventDefault();
+        if (window.LaconioGuide && typeof window.LaconioGuide.togglePanel === 'function') {
+          window.LaconioGuide.togglePanel();
         }
         return;
       }
@@ -18349,6 +18436,14 @@
     if (window.LaconioAISplit && typeof window.LaconioAISplit.close === 'function') {
       try { window.LaconioAISplit.close(); } catch (_) {}
     }
+    if (window.LaconioGuide) {
+      if (typeof window.LaconioGuide.stopTour === 'function') {
+        try { window.LaconioGuide.stopTour(); } catch (_) {}
+      }
+      if (typeof window.LaconioGuide.closePanel === 'function') {
+        try { window.LaconioGuide.closePanel(); } catch (_) {}
+      }
+    }
   }
 
   function applyStudioLabsFlagsSafe() {
@@ -18479,6 +18574,9 @@
         if (window.LaconioInbox && typeof window.LaconioInbox.init === 'function') {
           try { window.LaconioInbox.init(); } catch (_) {}
         }
+        if (window.LaconioGuide && typeof window.LaconioGuide.init === 'function') {
+          try { window.LaconioGuide.init(); } catch (_) {}
+        }
       }
       return;
     }
@@ -18488,6 +18586,9 @@
     initServerVaultSafe();
     if (window.LaconioInbox && typeof window.LaconioInbox.init === 'function') {
       try { window.LaconioInbox.init(); } catch (_) {}
+    }
+    if (window.LaconioGuide && typeof window.LaconioGuide.init === 'function') {
+      try { window.LaconioGuide.init(); } catch (_) {}
     }
     hydrateAsyncAssetsAndIdentity();
   }
