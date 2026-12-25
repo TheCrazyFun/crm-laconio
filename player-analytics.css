@@ -1672,4 +1672,149 @@
     max-width: none;
     flex: 1 1 100%;
   }
+
+  .pa-pagination-bar {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Players List Expand Toggle, Page Size & Sticky Pagination Bar
+   -------------------------------------------------------------------------- */
+
+.pa-players-card {
+  overflow: visible;
+}
+
+.pa-players-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pa-pagesize-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs, 12px);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pa-action-btn.is-active {
+  background: var(--bg-active);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.pa-pagination-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px calc(var(--density-card-pad, 18px) * -1) calc(var(--density-card-pad, 18px) * -1);
+  padding: 10px var(--density-card-pad, 18px);
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border-card);
+  border-radius: 0 0 10px 10px;
+}
+
+.pa-pag-info {
+  font-size: var(--text-xs, 12px);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pa-pag-info strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.pa-pag-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pa-pag-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-xs, 6px);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.pa-pag-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.pa-pag-btn.is-active {
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.pa-pag-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pa-pag-ellipsis {
+  font-size: var(--text-xs, 12px);
+  color: var(--text-muted);
+  padding: 0 4px;
+}
+
+.pa-scroll-jump-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 30px;
+  justify-content: flex-end;
+}
+
+.pa-scroll-jump-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--r-sm, 8px);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+}
+
+.pa-scroll-jump-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.pa-scroll-jump-btn.is-hidden {
+  display: none;
 }

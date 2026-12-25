@@ -41,6 +41,44 @@
     return norm;
   }
 
+  const PLAYERS_PAGE_SIZE_LS_PREFIX = 'crm_laconio_pa_page_size_v1_';
+  const PLAYERS_PAGE_SIZES = [10, 50, 100, 200];
+
+  function getPlayersPageSizeAccountKey() {
+    try {
+      const accId =
+        globalScope.LaconioAuth && typeof globalScope.LaconioAuth.getCurrentAccountId === 'function'
+          ? globalScope.LaconioAuth.getCurrentAccountId()
+          : null;
+      return `${PLAYERS_PAGE_SIZE_LS_PREFIX}${accId || 'default'}`;
+    } catch (_) {
+      return `${PLAYERS_PAGE_SIZE_LS_PREFIX}default`;
+    }
+  }
+
+  function normalizePlayersPageSize(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 10;
+    const clamped = clamp(Math.round(n), 10, 200);
+    return PLAYERS_PAGE_SIZES.includes(clamped) ? clamped : 10;
+  }
+
+  function loadPlayersPageSize() {
+    try {
+      const raw = globalScope.localStorage.getItem(getPlayersPageSizeAccountKey());
+      if (raw != null) return normalizePlayersPageSize(raw);
+    } catch (_) {}
+    return 10;
+  }
+
+  function savePlayersPageSize(size) {
+    const norm = normalizePlayersPageSize(size);
+    try {
+      globalScope.localStorage.setItem(getPlayersPageSizeAccountKey(), String(norm));
+    } catch (_) {}
+    return norm;
+  }
+
   // Server-agnostic default filters persisted per serverId in memory
   const stateByServer = new Map();
   const datasetCache = new Map();
@@ -49,6 +87,10 @@
   let currentCtx = null;
   let currentServerId = null;
   let keydownHandler = null;
+  let scrollTargetEl = null;
+  let scrollHandler = null;
+  let resizeHandler = null;
+  let scrollRafId = null;
   let tooltipEl = null;
   let lastComputed = null;
 
@@ -61,6 +103,10 @@
     activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
     radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    arrowUp: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
+    arrowDown: '<path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/>',
+    chevLeft: '<path d="M15 18l-6-6 6-6"/>',
+    chevRight: '<path d="M9 6l6 6-6 6"/>',
     trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/><path d="M9 7V4h6v3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     arrowRight: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>'
@@ -268,6 +314,8 @@
       },
       sortBy: 'totalPlayMin',
       sortDir: 'desc',
+      overviewPlayersExpanded: false,
+      playersPage: 1,
       selectedPlayerId: null
     };
   }
@@ -1712,34 +1760,116 @@
         </section>
       </div>
 
-      <section class="pa-card">
-        <div class="pa-card-head">
-          <div class="pa-card-title-wrap">
-            <h3 class="pa-card-title">Топ активных игроков по фильтрам</h3>
-            <span class="pa-card-sub">Показано ${topPlayers.length} из ${computed.filteredPlayers.length} игроков · Нажмите на строку для деталей сессий</span>
-          </div>
-          <button type="button" class="pa-action-btn" data-pa-tab="players">
-            <span>Открыть всех (${computed.filteredPlayers.length})</span>
-            ${icon('arrowRight', 13)}
+      <section class="pa-card pa-players-card" data-pa-players-card="1">
+        ${(() => {
+          const allPlayers = computed.filteredPlayers;
+          const total = allPlayers.length;
+          const expanded = Boolean(ui.overviewPlayersExpanded);
+          const pageSize = loadPlayersPageSize();
+          const totalPages = Math.max(1, Math.ceil(total / pageSize));
+          const page = clamp(ui.playersPage || 1, 1, totalPages);
+          ui.playersPage = page;
+          const rowsSlice = expanded
+            ? allPlayers.slice((page - 1) * pageSize, page * pageSize)
+            : topPlayers;
+          const sortArrow = (key) => (ui.sortBy === key ? (ui.sortDir === 'asc' ? ' ▲' : ' ▼') : '');
+          const sortCls = (key) => (expanded ? `is-sortable ${ui.sortBy === key ? 'is-sorted' : ''}` : '');
+          const sortAttr = (key) => (expanded ? ` data-pa-sort="${key}"` : '');
+          const rangeLabel = expanded && total > 0
+            ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} из ${total}`
+            : `${rowsSlice.length} из ${total}`;
+          return `
+            <div class="pa-card-head">
+              <div class="pa-card-title-wrap">
+                <h3 class="pa-card-title">${expanded ? `Все игроки по фильтрам (${total})` : 'Топ активных игроков по фильтрам'}</h3>
+                <span class="pa-card-sub">Показано ${rangeLabel} игроков · Нажмите на строку для деталей сессий</span>
+              </div>
+              <div class="pa-players-head-controls">
+                ${expanded ? renderPageSizeControl(pageSize) : ''}
+                <button type="button" class="pa-action-btn ${expanded ? 'is-active' : ''}" data-pa-toggle-all-players="1">
+                  <span>${expanded ? 'Скрыть список' : `Открыть всех (${total})`}</span>
+                  ${expanded ? icon('arrowUp', 13) : icon('arrowRight', 13)}
+                </button>
+              </div>
+            </div>
+            <div class="pa-table-wrap">
+              <table class="pa-table">
+                <thead>
+                  <tr>
+                    <th class="${sortCls('nick')}"${sortAttr('nick')}>Игрок${expanded ? sortArrow('nick') : ''}</th>
+                    <th class="${sortCls('segment')}"${sortAttr('segment')}>Сегмент${expanded ? sortArrow('segment') : ''}</th>
+                    <th class="${sortCls('sessionsCount')}"${sortAttr('sessionsCount')}>Сессий${expanded ? sortArrow('sessionsCount') : ''}</th>
+                    <th class="${sortCls('totalPlayMin')}"${sortAttr('totalPlayMin')}>Время в игре${expanded ? sortArrow('totalPlayMin') : ''}</th>
+                    <th class="${sortCls('qualifyingDays')}"${sortAttr('qualifyingDays')}>Дней ≥ ${esc(tLabel)}${expanded ? sortArrow('qualifyingDays') : ''}</th>
+                    <th class="${sortCls('streakDays')}"${sortAttr('streakDays')}>Серия${expanded ? sortArrow('streakDays') : ''}</th>
+                    <th class="${sortCls('daysAgoLastSeen')}"${sortAttr('daysAgoLastSeen')}>Статус${expanded ? sortArrow('daysAgoLastSeen') : ''}</th>
+                  </tr>
+                </thead>
+                <tbody>${renderPlayersTableRows(rowsSlice, computed.thresholdMin)}</tbody>
+              </table>
+            </div>
+            ${expanded ? renderPlayersPaginationBar(total, page, pageSize) : ''}
+          `;
+        })()}
+      </section>
+    `;
+  }
+
+  function buildPageItems(current, total) {
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const items = [1];
+    if (current > 3) items.push('...');
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    for (let p = start; p <= end; p++) items.push(p);
+    if (current < total - 2) items.push('...');
+    items.push(total);
+    return items;
+  }
+
+  function renderPageSizeControl(pageSize) {
+    return `
+      <div class="pa-pagesize-wrap">
+        <span>Показывать:</span>
+        <div class="pa-seg pa-pagesize-seg" role="group" aria-label="Игроков на странице">
+          ${PLAYERS_PAGE_SIZES.map(
+            (sz) => `<button type="button" class="pa-seg-btn ${pageSize === sz ? 'is-active' : ''}" data-pa-page-size="${sz}" aria-pressed="${pageSize === sz}">${sz}</button>`
+          ).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPlayersPaginationBar(totalCount, page, pageSize) {
+    const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+    const safePage = clamp(page, 1, totalPages);
+    const startIdx = totalCount === 0 ? 0 : (safePage - 1) * pageSize + 1;
+    const endIdx = Math.min(safePage * pageSize, totalCount);
+    const items = buildPageItems(safePage, totalPages);
+
+    return `
+      <div class="pa-pagination-bar" role="navigation" aria-label="Страницы списка игроков">
+        <span class="pa-pag-info">Показано <strong>${startIdx}–${endIdx}</strong> из <strong>${totalCount}</strong></span>
+        <div class="pa-pag-pages">
+          <button type="button" class="pa-pag-btn" data-pa-page="${safePage - 1}" ${safePage <= 1 ? 'disabled' : ''} title="Предыдущая страница" aria-label="Предыдущая страница">
+            ${icon('chevLeft', 14)}
+          </button>
+          ${items.map((it) =>
+            it === '...'
+              ? '<span class="pa-pag-ellipsis" aria-hidden="true">…</span>'
+              : `<button type="button" class="pa-pag-btn ${it === safePage ? 'is-active' : ''}" data-pa-page="${it}" aria-current="${it === safePage ? 'page' : 'false'}">${it}</button>`
+          ).join('')}
+          <button type="button" class="pa-pag-btn" data-pa-page="${safePage + 1}" ${safePage >= totalPages ? 'disabled' : ''} title="Следующая страница" aria-label="Следующая страница">
+            ${icon('chevRight', 14)}
           </button>
         </div>
-        <div class="pa-table-wrap">
-          <table class="pa-table">
-            <thead>
-              <tr>
-                <th>Игрок</th>
-                <th>Сегмент</th>
-                <th>Сессий</th>
-                <th>Время в игре</th>
-                <th>Дней ≥ ${esc(tLabel)}</th>
-                <th>Серия</th>
-                <th>Статус</th>
-              </tr>
-            </thead>
-            <tbody>${renderPlayersTableRows(topPlayers, computed.thresholdMin)}</tbody>
-          </table>
+        <div class="pa-scroll-jump-group">
+          <button type="button" class="pa-scroll-jump-btn is-hidden" data-pa-scroll-jump="top" title="В начало списка" aria-label="Прокрутить в начало списка">${icon('arrowUp', 14)}</button>
+          <button type="button" class="pa-scroll-jump-btn is-hidden" data-pa-scroll-jump="bottom" title="В конец списка" aria-label="Прокрутить в конец списка">${icon('arrowDown', 14)}</button>
         </div>
-      </section>
+      </div>
     `;
   }
 
@@ -1747,15 +1877,26 @@
     const tLabel = formatThresholdLabel(computed.thresholdMin);
     const sortArrow = (key) => (ui.sortBy === key ? (ui.sortDir === 'asc' ? ' ▲' : ' ▼') : '');
     const sortCls = (key) => `is-sortable ${ui.sortBy === key ? 'is-sorted' : ''}`;
+    const total = computed.filteredPlayers.length;
+    const pageSize = loadPlayersPageSize();
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = clamp(ui.playersPage || 1, 1, totalPages);
+    ui.playersPage = page;
+    const pageSlice = computed.filteredPlayers.slice((page - 1) * pageSize, page * pageSize);
 
     return `
-      <section class="pa-card">
+      <section class="pa-card pa-players-card" data-pa-players-card="1">
         <div class="pa-card-head">
           <div class="pa-card-title-wrap">
-            <h3 class="pa-card-title">Справочник игроков и сессий (${computed.filteredPlayers.length})</h3>
-            <span class="pa-card-sub">Репрезентативная выборка из 72 отслеживаемых профилей · Нажмите на игрока, чтобы открыть журнал сессий</span>
+            <h3 class="pa-card-title">Справочник игроков и сессий (${total})</h3>
+            <span class="pa-card-sub">Показано ${total ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)}` : '0'} из ${total} · Порог активности ≥ ${esc(tLabel)} · Нажмите на игрока для журнала сессий</span>
           </div>
-          <span class="pa-note-pill">${icon('clock', 12)} Порог активности: ≥ ${esc(tLabel)}</span>
+          <div class="pa-players-head-controls">
+            ${renderPageSizeControl(pageSize)}
+            <button type="button" class="pa-action-btn" data-pa-tab="overview">
+              <span>К обзору</span>
+            </button>
+          </div>
         </div>
         <div class="pa-table-wrap">
           <table class="pa-table">
@@ -1770,9 +1911,10 @@
                 <th class="${sortCls('daysAgoLastSeen')}" data-pa-sort="daysAgoLastSeen">Последний вход${sortArrow('daysAgoLastSeen')}</th>
               </tr>
             </thead>
-            <tbody>${renderPlayersTableRows(computed.filteredPlayers, computed.thresholdMin)}</tbody>
+            <tbody>${renderPlayersTableRows(pageSlice, computed.thresholdMin)}</tbody>
           </table>
         </div>
+        ${renderPlayersPaginationBar(total, page, pageSize)}
       </section>
     `;
   }
@@ -1976,6 +2118,84 @@
     });
   }
 
+  function findScrollContainer(el) {
+    let cur = el ? el.parentElement : null;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      try {
+        const cs = globalScope.getComputedStyle(cur);
+        if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight + 2) {
+          return cur;
+        }
+      } catch (_) {}
+      cur = cur.parentElement;
+    }
+    return globalScope;
+  }
+
+  function scrollPlayersCardTo(edge) {
+    if (!mountedContainer) return;
+    const card = mountedContainer.querySelector('[data-pa-players-card]');
+    if (!card) return;
+    const scroller = findScrollContainer(card);
+    const cardRect = card.getBoundingClientRect();
+    if (scroller === globalScope) {
+      const targetY = edge === 'bottom'
+        ? Math.max(0, globalScope.scrollY + cardRect.bottom - globalScope.innerHeight + 16)
+        : Math.max(0, globalScope.scrollY + cardRect.top - 12);
+      globalScope.scrollTo({ top: targetY, behavior: 'smooth' });
+    } else {
+      const sRect = scroller.getBoundingClientRect();
+      const targetTop = edge === 'bottom'
+        ? scroller.scrollTop + (cardRect.bottom - sRect.bottom) + 16
+        : scroller.scrollTop + (cardRect.top - sRect.top) - 12;
+      scroller.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+    }
+  }
+
+  function syncScrollJumpArrows() {
+    if (!mountedContainer) return;
+    const card = mountedContainer.querySelector('[data-pa-players-card]');
+    if (!card) return;
+    const upBtn = card.querySelector('[data-pa-scroll-jump="top"]');
+    const downBtn = card.querySelector('[data-pa-scroll-jump="bottom"]');
+    if (!upBtn && !downBtn) return;
+
+    const scroller = findScrollContainer(card);
+    const cardRect = card.getBoundingClientRect();
+    const sRect = scroller === globalScope
+      ? { top: 0, bottom: globalScope.innerHeight }
+      : scroller.getBoundingClientRect();
+    const viewTop = Math.max(0, sRect.top);
+    const viewBottom = Math.min(globalScope.innerHeight, sRect.bottom);
+    const atScrollerBottom = scroller === globalScope
+      ? (globalScope.scrollY + globalScope.innerHeight >= document.documentElement.scrollHeight - 4)
+      : (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4);
+
+    const canGoUp = cardRect.top < viewTop - 24;
+    const canGoDown = !atScrollerBottom && cardRect.bottom > viewBottom + 24;
+    if (upBtn) upBtn.classList.toggle('is-hidden', !canGoUp);
+    if (downBtn) downBtn.classList.toggle('is-hidden', !canGoDown);
+  }
+
+  function ensureScrollWatcher() {
+    if (!mountedContainer) return;
+    if (!scrollHandler) {
+      scrollHandler = () => {
+        if (scrollRafId != null) return;
+        scrollRafId = globalScope.requestAnimationFrame(() => {
+          scrollRafId = null;
+          syncScrollJumpArrows();
+        });
+      };
+      document.addEventListener('scroll', scrollHandler, { passive: true, capture: true });
+      scrollTargetEl = document;
+    }
+    if (!resizeHandler) {
+      resizeHandler = () => syncScrollJumpArrows();
+      globalScope.addEventListener('resize', resizeHandler, { passive: true });
+    }
+  }
+
   // =========================================================================
   // 8. Main Render & Partial Update
   // =========================================================================
@@ -2056,6 +2276,8 @@
     }
 
     syncHeatmapHighlight(mountedContainer, ui);
+    ensureScrollWatcher();
+    syncScrollJumpArrows();
   }
 
   // =========================================================================
@@ -2078,6 +2300,7 @@
     const periodBtn = target.closest('[data-pa-period]');
     if (periodBtn) {
       ui.period = periodBtn.dataset.paPeriod;
+      ui.playersPage = 1;
       renderView();
       return;
     }
@@ -2085,24 +2308,28 @@
     const threshBtn = target.closest('[data-pa-threshold]');
     if (threshBtn) {
       ui.thresholdMin = Number(threshBtn.dataset.paThreshold) || 60;
+      ui.playersPage = 1;
       renderView();
       return;
     }
 
     if (target.closest('[data-pa-toggle-online]')) {
       ui.onlineOnly = !ui.onlineOnly;
+      ui.playersPage = 1;
       renderView();
       return;
     }
 
     if (target.closest('[data-pa-clear-bucket]')) {
       ui.bucketFilter = null;
+      ui.playersPage = 1;
       renderView();
       return;
     }
 
     if (target.closest('[data-pa-clear-segment]')) {
       ui.segment = 'all';
+      ui.playersPage = 1;
       renderView();
       return;
     }
@@ -2163,10 +2390,47 @@
       return;
     }
 
+    if (target.closest('[data-pa-toggle-all-players]')) {
+      ui.overviewPlayersExpanded = !ui.overviewPlayersExpanded;
+      ui.playersPage = 1;
+      renderView();
+      return;
+    }
+
+    const pageSizeBtn = target.closest('[data-pa-page-size]');
+    if (pageSizeBtn) {
+      savePlayersPageSize(Number(pageSizeBtn.dataset.paPageSize));
+      ui.playersPage = 1;
+      renderView();
+      return;
+    }
+
+    const pageBtn = target.closest('[data-pa-page]');
+    if (pageBtn && !pageBtn.disabled) {
+      ui.playersPage = Number(pageBtn.dataset.paPage) || 1;
+      renderView();
+      const card = mountedContainer.querySelector('[data-pa-players-card]');
+      if (card) {
+        const scroller = findScrollContainer(card);
+        const viewTop = scroller === globalScope ? 0 : scroller.getBoundingClientRect().top;
+        if (card.getBoundingClientRect().top < viewTop) {
+          scrollPlayersCardTo('top');
+        }
+      }
+      return;
+    }
+
+    const scrollJumpBtn = target.closest('[data-pa-scroll-jump]');
+    if (scrollJumpBtn) {
+      scrollPlayersCardTo(scrollJumpBtn.dataset.paScrollJump === 'bottom' ? 'bottom' : 'top');
+      return;
+    }
+
     const bucketBtn = target.closest('[data-pa-bucket]');
     if (bucketBtn) {
       const bId = bucketBtn.dataset.paBucket;
       ui.bucketFilter = ui.bucketFilter === bId ? null : bId;
+      ui.playersPage = 1;
       renderView();
       return;
     }
@@ -2179,6 +2443,7 @@
         ui.sortBy = key;
         ui.sortDir = key === 'nick' || key === 'segment' ? 'asc' : 'desc';
       }
+      ui.playersPage = 1;
       renderView();
       return;
     }
@@ -2262,6 +2527,7 @@
 
     if (target.id === 'pa-search-input') {
       ui.search = target.value;
+      ui.playersPage = 1;
       renderView({ preserveSearch: true });
     }
   }
@@ -2274,13 +2540,16 @@
 
     if (target.id === 'pa-segment-select') {
       ui.segment = target.value;
+      ui.playersPage = 1;
       renderView();
     } else if (target.id === 'pa-min-sessions') {
       ui.minSessions = Number(target.value) || 0;
+      ui.playersPage = 1;
       renderView();
     } else if (target.id === 'pa-threshold-input') {
       const v = clamp(Math.round(Number(target.value) || 60), 5, 600);
       ui.thresholdMin = v;
+      ui.playersPage = 1;
       renderView();
     } else if (target.id === 'pa-date-from') {
       ui.customFrom = target.value;
@@ -2467,6 +2736,19 @@
 
   function destroy() {
     hideTooltip();
+    if (scrollRafId != null) {
+      globalScope.cancelAnimationFrame(scrollRafId);
+      scrollRafId = null;
+    }
+    if (scrollTargetEl && scrollHandler) {
+      scrollTargetEl.removeEventListener('scroll', scrollHandler, { capture: true });
+      scrollTargetEl = null;
+      scrollHandler = null;
+    }
+    if (resizeHandler) {
+      globalScope.removeEventListener('resize', resizeHandler);
+      resizeHandler = null;
+    }
     if (mountedContainer) {
       unbindContainer(mountedContainer);
       mountedContainer = null;
