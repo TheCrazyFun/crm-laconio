@@ -60,6 +60,8 @@
 
   const THEME_STORAGE_KEY = 'crm_laconio_theme_v1';
   const DENSITY_STORAGE_KEY = 'crm_laconio_density_v1';
+  const HOME_GRID_COLS_STORAGE_PREFIX = 'crm_laconio_home_grid_cols_v1_';
+  const HOME_GRID_COL_OPTIONS = [2, 3, 4, 5, 6];
   const RAIL_EXPANDED_STORAGE_KEY = 'crm_laconio_rail_expanded_v1';
   const SPACES_PANEL_STORAGE_KEY = 'crm_laconio_spaces_panel_open_v1';
   const CHAT_HUB_MODE_STORAGE_KEY = 'crm_laconio_chat_hub_mode_v1';
@@ -185,6 +187,61 @@
       if (rootEl) {
         rootEl.style.setProperty('--user-font-size', `${saved.fontSizePx}px`);
       }
+    }
+    return norm;
+  }
+
+  function normalizeHomeGridCols(val) {
+    const n = parseInt(val, 10);
+    return HOME_GRID_COL_OPTIONS.includes(n) ? n : 4;
+  }
+
+  function getHomeGridColsStorageKey(accIdOverride) {
+    try {
+      const keys = typeof getActiveStorageKeys === 'function' ? getActiveStorageKeys(accIdOverride) : null;
+      const accKey = (keys && keys.accountId) || 'default';
+      return `${HOME_GRID_COLS_STORAGE_PREFIX}${accKey}`;
+    } catch (_) {
+      return `${HOME_GRID_COLS_STORAGE_PREFIX}default`;
+    }
+  }
+
+  function loadHomeGridColsPreference() {
+    if (
+      typeof state !== 'undefined' &&
+      state.userProfile &&
+      state.userProfile.prefs &&
+      state.userProfile.prefs.homeGridCols != null
+    ) {
+      return normalizeHomeGridCols(state.userProfile.prefs.homeGridCols);
+    }
+    try {
+      const saved = window.localStorage.getItem(getHomeGridColsStorageKey());
+      if (saved != null) return normalizeHomeGridCols(saved);
+    } catch (_) {}
+    return 4;
+  }
+
+  function applyHomeGridCols(cols, opts) {
+    const norm = normalizeHomeGridCols(cols);
+    if (typeof state !== 'undefined' && state.userProfile) {
+      if (!state.userProfile.prefs) state.userProfile.prefs = {};
+      state.userProfile.prefs.homeGridCols = norm;
+    }
+    try {
+      window.localStorage.setItem(getHomeGridColsStorageKey(), String(norm));
+    } catch (_) {}
+    const wrap = document.querySelector('.cu-home-wrap');
+    if (wrap) {
+      wrap.setAttribute('data-home-cols', String(norm));
+    }
+    document.querySelectorAll('[data-home-grid-cols]').forEach((btn) => {
+      const active = parseInt(btn.getAttribute('data-home-grid-cols'), 10) === norm;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    if ((!opts || !opts.skipPersist) && typeof persistProfileState === 'function') {
+      persistProfileState({ markCustomized: true });
     }
     return norm;
   }
@@ -1360,7 +1417,7 @@
           googleVerified: false,
           defaultModelId: 'gemini-4-neon',
           defaultEffort: 'Medium',
-          prefs: { notifyAiApproval: true, notifyChatSound: true, compactCards: false }
+          prefs: { notifyAiApproval: true, notifyChatSound: true, compactCards: false, homeGridCols: 4 }
         }
       )
     );
@@ -1811,7 +1868,7 @@
             googleVerified: false,
             defaultModelId: 'gemini-4-neon',
             defaultEffort: 'Medium',
-            prefs: { notifyAiApproval: true, notifyChatSound: true, compactCards: false }
+            prefs: { notifyAiApproval: true, notifyChatSound: true, compactCards: false, homeGridCols: 4 }
           }
         )
       ),
@@ -7500,18 +7557,37 @@
       })
       .join('');
 
+    const homeGridCols = loadHomeGridColsPreference();
+    const homeScaleMeta = {
+      2: L('2 в ряд — Крупные', '2 в ряд — Великі', '2 per row — Large'),
+      3: L('3 в ряд — Большие', '3 в ряд — Більші', '3 per row — Big'),
+      4: L('4 в ряд — Стандарт', '4 в ряд — Стандарт', '4 per row — Default'),
+      5: L('5 в ряд — Компактные', '5 в ряд — Компактні', '5 per row — Compact'),
+      6: L('6 в ряд — Мелкие', '6 в ряд — Дрібні', '6 per row — Small')
+    };
+
     container.innerHTML = `
-      <div class="cu-home-wrap">
+      <div class="cu-home-wrap" data-home-cols="${homeGridCols}">
         <header class="cu-home-hero">
-          <h1 class="cu-home-title">
-            <span>${esc(L('Добро пожаловать', 'Вітаємо', 'Welcome'))}, ${esc(firstName)}</span>
-            ${colorIconSvg('sparkles', 22, 'purple')}
-          </h1>
-          <p class="cu-home-subtitle">
-            ${esc(L('Рабочая область', 'Робоча область', 'Workspace'))} <strong>${esc(state.workspace.name || 'Hub Laconio')} · ${esc(srv.shortName)}</strong>.
-            ${esc(L('Ваша роль —', 'Ваша роль —', 'Your role is'))} <strong>${esc(tr(role.name).toLowerCase())}</strong>.<br/>
-            ${esc(role.description || L('Выберите нужный раздел или пространство ниже для быстрого перехода.', 'Оберіть потрібний розділ або простір нижче для швидкого переходу.', 'Choose a section or space below to jump right in.'))}
-          </p>
+          <div class="cu-home-hero-copy">
+            <h1 class="cu-home-title">
+              <span>${esc(L('Добро пожаловать', 'Вітаємо', 'Welcome'))}, ${esc(firstName)}</span>
+              ${colorIconSvg('sparkles', 22, 'purple')}
+            </h1>
+            <p class="cu-home-subtitle">
+              ${esc(L('Рабочая область', 'Робоча область', 'Workspace'))} <strong>${esc(state.workspace.name || 'Hub Laconio')} · ${esc(srv.shortName)}</strong>.
+              ${esc(L('Ваша роль —', 'Ваша роль —', 'Your role is'))} <strong>${esc(tr(role.name).toLowerCase())}</strong>.<br/>
+              ${esc(role.description || L('Выберите нужный раздел или пространство ниже для быстрого перехода.', 'Оберіть потрібний розділ або простір нижче для швидкого переходу.', 'Choose a section or space below to jump right in.'))}
+            </p>
+          </div>
+          <div class="cu-home-scale-bar" role="group" aria-label="${esc(L('Масштаб сетки плиток', 'Масштаб сітки плиток', 'Tile grid scale'))}">
+            <span class="cu-home-scale-label" aria-hidden="true">${iconSvg('boards', 13)}<span>${esc(L('Сетка', 'Сітка', 'Grid'))}</span></span>
+            <div class="cu-home-scale-pills">
+              ${HOME_GRID_COL_OPTIONS.map(
+                (n) => `<button type="button" class="cu-home-scale-btn ${homeGridCols === n ? 'is-active' : ''}" data-home-grid-cols="${n}" aria-pressed="${homeGridCols === n}" title="${esc(homeScaleMeta[n] || `${n}`)}">${n}</button>`
+              ).join('')}
+            </div>
+          </div>
         </header>
 
         ${window.LaconioGuide && typeof window.LaconioGuide.renderHomeBannerHtml === 'function' ? window.LaconioGuide.renderHomeBannerHtml() : ''}
@@ -15219,6 +15295,11 @@
     }
 
     // Special Views (Home / Server Analytics / Obsidian Graph / Chat Hub / Tickets / Finance)
+    const homeColsBtn = target.closest('[data-home-grid-cols]');
+    if (homeColsBtn) {
+      applyHomeGridCols(homeColsBtn.dataset.homeGridCols);
+      return;
+    }
     const specBtn = target.closest('[data-open-special]');
     if (specBtn) {
       openSpecialView(specBtn.dataset.openSpecial);
