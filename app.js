@@ -7282,19 +7282,65 @@
       }
     ];
 
-    const spacesHtml = (srv.spaces || [])
+    const pluralRu = (n, one, few, many) =>
+      n % 10 === 1 && n % 100 !== 11
+        ? one
+        : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)
+          ? few
+          : many;
+    const formatFolders = (n) =>
+      isEn
+        ? `${n} ${n === 1 ? 'folder' : 'folders'}`
+        : isUk
+          ? `${n} ${pluralRu(n, 'папка', 'папки', 'папок')}`
+          : `${n} ${pluralRu(n, 'папка', 'папки', 'папок')}`;
+    const formatLists = (n) =>
+      isEn
+        ? `${n} ${n === 1 ? 'list' : 'lists'}`
+        : isUk
+          ? `${n} ${pluralRu(n, 'лист', 'листи', 'листів')}`
+          : `${n} ${pluralRu(n, 'лист', 'листа', 'листов')}`;
+
+    const visibleSpaces = (srv.spaces || []).filter((sp) => {
+      const acc = getEffectiveAccess(sp, state.activeRoleId);
+      const locked = acc === 'none';
+      return !locked || state.showLockedItems;
+    });
+
+    const spacesHtml = visibleSpaces
       .map((sp) => {
         const acc = getEffectiveAccess(sp, state.activeRoleId);
         const locked = acc === 'none';
-        if (locked && !state.showLockedItems) return '';
+        const folders = Array.isArray(sp.folders) ? sp.folders : [];
+        const directLists = Array.isArray(sp.lists) ? sp.lists : [];
+        const foldersCount = folders.length;
+        const listsCount = directLists.length + folders.reduce((sum, fl) => sum + getFolderLists(fl).length, 0);
+        const statsHtml = locked
+          ? `<span class="cu-home-space-stat is-locked-stat">${iconSvg('lock', 11)}<span>${esc(L('Нет доступа', 'Немає доступу', 'No access'))}</span></span>`
+          : [
+              foldersCount > 0
+                ? `<span class="cu-home-space-stat">${iconSvg('folder', 11)}<span>${esc(formatFolders(foldersCount))}</span></span>`
+                : '',
+              listsCount > 0
+                ? `<span class="cu-home-space-stat">${iconSvg('list', 11)}<span>${esc(formatLists(listsCount))}</span></span>`
+                : '',
+              foldersCount === 0 && listsCount === 0
+                ? `<span class="cu-home-space-stat">${iconSvg('layers', 11)}<span>${esc(L('Пустое пространство', 'Порожній простір', 'Empty space'))}</span></span>`
+                : ''
+            ].join('');
         return `
           <button type="button" class="cu-home-space-card ${locked ? 'is-locked' : ''}" data-open-home-space="${esc(sp.id)}" style="--home-accent:${esc(sp.color || '#7b68ee')}" ${locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
-            <div class="cu-home-space-head">
-              ${renderSpaceAvatarHtml(sp, 22)}
-              <span class="cu-home-space-name">${esc(tr(sp.name))}</span>
-              ${locked ? `<span style="margin-left:auto;color:var(--cu-red)">${iconSvg('lock', 12)}</span>` : ''}
+            <div class="cu-home-space-top">
+              ${renderSpaceAvatarHtml(sp, 32)}
+              ${locked ? `<span class="cu-home-space-lock" aria-hidden="true">${iconSvg('lock', 12)}</span>` : `<span class="cu-home-space-go" aria-hidden="true">${iconSvg('chevron-right', 13)}</span>`}
             </div>
-            ${sp.description ? `<p class="cu-home-space-desc">${esc(sp.description)}</p>` : ''}
+            <div class="cu-home-space-body">
+              <span class="cu-home-space-name">${esc(tr(sp.name))}</span>
+              ${sp.description ? `<p class="cu-home-space-desc">${esc(sp.description)}</p>` : ''}
+            </div>
+            <div class="cu-home-space-footer">
+              <div class="cu-home-space-stats">${statsHtml}</div>
+            </div>
           </button>
         `;
       })
@@ -7335,8 +7381,12 @@
 
         ${
           spacesHtml
-            ? `<section class="cu-home-section">
-                 <div class="cu-home-section-label">${esc(t('nav.spaces'))} · ${esc(srv.shortName)}</div>
+            ? `<section class="cu-home-section cu-home-section--spaces">
+                 <div class="cu-home-section-head">
+                   <span class="cu-home-section-icon" aria-hidden="true">${iconSvg('layers', 12)}</span>
+                   <div class="cu-home-section-label">${esc(t('nav.spaces'))} · ${esc(srv.shortName)}</div>
+                   <span class="cu-home-section-count">${visibleSpaces.length}</span>
+                 </div>
                  <div class="cu-home-spaces-grid">${spacesHtml}</div>
                </section>`
             : ''
