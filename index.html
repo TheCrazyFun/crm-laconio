@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="light">
+<html lang="ru" data-theme="light" data-density="comfort">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#fbfbfa" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,6 +19,12 @@
         document.documentElement.setAttribute('data-theme', t);
       } catch (_) {}
       try {
+        var d = window.localStorage.getItem('crm_laconio_density_v1');
+        document.documentElement.setAttribute('data-density', d === 'compact' ? 'compact' : 'comfort');
+      } catch (_) {
+        document.documentElement.setAttribute('data-density', 'comfort');
+      }
+      try {
         var hasPersistentSession = !!window.localStorage.getItem('crm_laconio_auth_session_v1');
         var hasTabSession = !!window.sessionStorage.getItem('crm_laconio_auth_session_tab_v1');
         if (!hasPersistentSession && !hasTabSession) {
@@ -33,34 +39,31 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./tokens.css?v=0.37.1" />
-  <link rel="stylesheet" href="./styles.css?v=0.37.1" />
-  <link rel="stylesheet" href="./tasks-clickup.css?v=0.37.0" />
-  <link rel="stylesheet" href="./tasks-docs.css?v=0.37.0" />
-  <link rel="stylesheet" href="./discord-ui.css?v=0.31.0" />
-  <link rel="stylesheet" href="./auth.css?v=0.31.0" />
-  <link rel="stylesheet" href="./quick-task.css?v=0.31.0" />
-  <link rel="stylesheet" href="./tickets.css?v=0.31.0" />
-  <link rel="stylesheet" href="./finance.css?v=0.32.0" />
-  <link rel="stylesheet" href="./finance-docs.css?v=0.32.0" />
-  <link rel="stylesheet" href="./moderation.css?v=0.35.0" />
-  <link rel="stylesheet" href="./boards.css?v=0.31.0" />
-  <link rel="stylesheet" href="./call-stage.css?v=0.31.0" />
-  <link rel="stylesheet" href="./graph-studio.css?v=0.31.0" />
-  <link rel="stylesheet" href="./server-vault.css?v=0.31.0" />
-  <link rel="stylesheet" href="./player-analytics.css?v=0.31.0" />
-  <link rel="stylesheet" href="./telegram-messenger.css?v=0.31.0" />
-  <link rel="stylesheet" href="./studio.css?v=0.31.0" />
-  <link rel="stylesheet" href="./ai-split-workspace.css?v=0.32.1" />
-  <link rel="stylesheet" href="./inbox.css?v=0.36.0" />
-  <link rel="stylesheet" href="./guide.css?v=0.34.0" />
+  <link rel="stylesheet" href="./tokens.css?v=0.38.0" />
+  <link rel="stylesheet" href="./styles.css?v=0.38.0" />
+  <link rel="stylesheet" href="./tasks-clickup.css?v=0.38.0" />
+  <link rel="stylesheet" href="./tasks-docs.css?v=0.38.0" />
+  <link rel="stylesheet" href="./discord-ui.css?v=0.38.0" />
+  <link rel="stylesheet" href="./auth.css?v=0.38.0" />
+  <link rel="stylesheet" href="./quick-task.css?v=0.38.0" />
+  <link rel="stylesheet" href="./tickets.css?v=0.38.0" />
+  <link rel="stylesheet" href="./finance.css?v=0.38.0" />
+  <link rel="stylesheet" href="./finance-docs.css?v=0.38.0" />
+  <link rel="stylesheet" href="./moderation.css?v=0.38.0" />
+  <link rel="stylesheet" href="./boards.css?v=0.38.0" />
+  <link rel="stylesheet" href="./call-stage.css?v=0.38.0" />
+  <link rel="stylesheet" href="./graph-studio.css?v=0.38.0" />
+  <link rel="stylesheet" href="./server-vault.css?v=0.38.0" />
+  <link rel="stylesheet" href="./player-analytics.css?v=0.38.0" />
+  <link rel="stylesheet" href="./telegram-messenger.css?v=0.38.0" />
+  <link rel="stylesheet" href="./studio.css?v=0.38.0" />
+  <link rel="stylesheet" href="./ai-split-workspace.css?v=0.38.0" />
+  <link rel="stylesheet" href="./inbox.css?v=0.38.0" />
+  <link rel="stylesheet" href="./guide.css?v=0.38.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- ClickUp Desktop Application Menu Bar (File | Edit | View | History | Window) -->
-    <nav id="desktop-menubar" class="cu-menubar" role="menubar" aria-label="Меню приложения"></nav>
-
-    <!-- Hub Laconio Global Top Bar (44px) -->
+    <!-- Hub Laconio Global Top Bar (48px) -->
     <header class="cu-topbar">
       <div class="cu-topbar-left">
         <button id="mobile-nav-toggle-btn" class="cu-top-btn cu-icon-only cu-mobile-nav-trigger" type="button" aria-label="Открыть навигацию" title="Меню и пространства">
@@ -83,6 +86,9 @@
           <input id="workspace-snapshot-import-file" type="file" accept=".json,application/json" class="hidden" />
           <span id="workspace-name" class="cu-workspace-name">Hub Laconio</span>
         </div>
+
+        <!-- Compact App Menu Dropdown (File / Edit / View / History / Window) -->
+        <div id="desktop-menubar" class="cu-app-menu-anchor popover-anchor" role="menubar" aria-label="Меню приложения"></div>
 
         <!-- Multi-Server Project Switcher Dropdown -->
         <div class="popover-anchor">
@@ -158,7 +164,7 @@
           <div id="role-dropdown-menu" class="cu-popover cu-role-menu hidden"></div>
         </div>
 
-        <button id="toggle-right-panel-btn" class="cu-top-btn cu-brain-btn active" type="button" title="Открыть или скрыть ИИ-Агент Antigravity">
+        <button id="toggle-right-panel-btn" class="cu-top-btn cu-brain-btn" type="button" title="Открыть или скрыть ИИ-Агент Antigravity">
           <span class="cu-sparkle-grad">✦</span>
           <span data-i18n="topbar.aiAgent">ИИ-Агент</span>
         </button>
@@ -230,7 +236,7 @@
       <div id="right-panel-edge-dock" class="cu-ai-edge-dock" role="button" tabindex="-1" aria-label="Открыть панель ИИ-Агента (Ctrl + Shift + \)" title="Открыть панель ИИ-Агента (Ctrl + Shift + \)"></div>
 
       <!-- Right Hub Laconio AI / Antigravity Drawer (336px) -->
-      <aside id="right-panel" class="cu-brain-drawer" aria-label="ИИ-Агент Antigravity и чат команды">
+      <aside id="right-panel" class="cu-brain-drawer collapsed" aria-label="ИИ-Агент Antigravity и чат команды">
         <div class="cu-brain-gradient-bar"></div>
 
         <div class="cu-brain-header">
@@ -324,34 +330,34 @@
   <!-- Toast Notifications (capped to max 2) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="./emojis.js?v=0.31.0"></script>
-  <script src="./i18n.js?v=0.34.0"></script>
-  <script src="./data.js?v=0.31.0"></script>
-  <script src="./auth-core.js?v=0.31.0"></script>
-  <script src="./auth-ui.js?v=0.31.0"></script>
-  <script src="./quick-task.js?v=0.31.0"></script>
-  <script src="./tickets.js?v=0.31.0"></script>
-  <script src="./finance-docs.js?v=0.32.0"></script>
-  <script src="./finance.js?v=0.32.0"></script>
-  <script src="./moderation.js?v=0.35.0"></script>
-  <script src="./boards-core.js?v=0.31.0"></script>
-  <script src="./boards-nodes.js?v=0.31.0"></script>
-  <script src="./boards-edges.js?v=0.31.0"></script>
-  <script src="./boards-studio.js?v=0.31.0"></script>
-  <script src="./boards.js?v=0.31.0"></script>
-  <script src="./call-stage.js?v=0.31.0"></script>
-  <script src="./graph-studio.js?v=0.31.0"></script>
-  <script src="./server-vault.js?v=0.31.0"></script>
-  <script src="./player-analytics.js?v=0.31.0"></script>
-  <script src="./telegram-core.js?v=0.31.0"></script>
-  <script src="./telegram-messenger.js?v=0.31.0"></script>
-  <script src="./ai-split-workspace.js?v=0.32.1"></script>
-  <script src="./studio-data.js?v=0.31.0"></script>
-  <script src="./studio.js?v=0.31.0"></script>
-  <script src="./tasks-docs.js?v=0.37.0"></script>
-  <script src="./tasks-clickup.js?v=0.37.0"></script>
-  <script src="./inbox.js?v=0.36.0"></script>
-  <script src="./guide.js?v=0.34.0"></script>
-  <script src="./app.js?v=0.37.1"></script>
+  <script src="./emojis.js?v=0.38.0"></script>
+  <script src="./i18n.js?v=0.38.0"></script>
+  <script src="./data.js?v=0.38.0"></script>
+  <script src="./auth-core.js?v=0.38.0"></script>
+  <script src="./auth-ui.js?v=0.38.0"></script>
+  <script src="./quick-task.js?v=0.38.0"></script>
+  <script src="./tickets.js?v=0.38.0"></script>
+  <script src="./finance-docs.js?v=0.38.0"></script>
+  <script src="./finance.js?v=0.38.0"></script>
+  <script src="./moderation.js?v=0.38.0"></script>
+  <script src="./boards-core.js?v=0.38.0"></script>
+  <script src="./boards-nodes.js?v=0.38.0"></script>
+  <script src="./boards-edges.js?v=0.38.0"></script>
+  <script src="./boards-studio.js?v=0.38.0"></script>
+  <script src="./boards.js?v=0.38.0"></script>
+  <script src="./call-stage.js?v=0.38.0"></script>
+  <script src="./graph-studio.js?v=0.38.0"></script>
+  <script src="./server-vault.js?v=0.38.0"></script>
+  <script src="./player-analytics.js?v=0.38.0"></script>
+  <script src="./telegram-core.js?v=0.38.0"></script>
+  <script src="./telegram-messenger.js?v=0.38.0"></script>
+  <script src="./ai-split-workspace.js?v=0.38.0"></script>
+  <script src="./studio-data.js?v=0.38.0"></script>
+  <script src="./studio.js?v=0.38.0"></script>
+  <script src="./tasks-docs.js?v=0.38.0"></script>
+  <script src="./tasks-clickup.js?v=0.38.0"></script>
+  <script src="./inbox.js?v=0.38.0"></script>
+  <script src="./guide.js?v=0.38.0"></script>
+  <script src="./app.js?v=0.38.0"></script>
 </body>
 </html>

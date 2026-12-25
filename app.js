@@ -59,6 +59,7 @@
   );
 
   const THEME_STORAGE_KEY = 'crm_laconio_theme_v1';
+  const DENSITY_STORAGE_KEY = 'crm_laconio_density_v1';
   const RAIL_EXPANDED_STORAGE_KEY = 'crm_laconio_rail_expanded_v1';
   const SPACES_PANEL_STORAGE_KEY = 'crm_laconio_spaces_panel_open_v1';
   const CHAT_HUB_MODE_STORAGE_KEY = 'crm_laconio_chat_hub_mode_v1';
@@ -133,6 +134,59 @@
     try {
       window.localStorage.setItem(CHAT_HUB_MODE_STORAGE_KEY, mode === 'dms' ? 'dms' : 'servers');
     } catch (_) {}
+  }
+
+  function normalizeDisplayDensity(mode) {
+    return mode === 'compact' ? 'compact' : 'comfort';
+  }
+
+  function loadDisplayDensityPreference() {
+    try {
+      const saved = window.localStorage.getItem(DENSITY_STORAGE_KEY);
+      if (saved === 'compact' || saved === 'comfort') return saved;
+      if (saved === 'cozy') return 'comfort';
+    } catch (_) {}
+    if (typeof state !== 'undefined' && state.userProfile && state.userProfile.chatSettings) {
+      return normalizeDisplayDensity(state.userProfile.chatSettings.displayDensity);
+    }
+    return 'comfort';
+  }
+
+  function saveDisplayDensityPreference(mode) {
+    const norm = normalizeDisplayDensity(mode);
+    try {
+      window.localStorage.setItem(DENSITY_STORAGE_KEY, norm);
+    } catch (_) {}
+    return norm;
+  }
+
+  function applyDisplayDensity(mode, opts) {
+    const norm = saveDisplayDensityPreference(mode);
+    const chatDensityVal = norm === 'compact' ? 'compact' : 'cozy';
+    if (typeof state !== 'undefined' && state.userProfile) {
+      if (!state.userProfile.chatSettings) state.userProfile.chatSettings = {};
+      state.userProfile.chatSettings.displayDensity = chatDensityVal;
+      if (state.modal && state.modal.draftChat) {
+        state.modal.draftChat.displayDensity = chatDensityVal;
+      }
+    }
+    const rootEl = document.documentElement;
+    if (rootEl) {
+      rootEl.setAttribute('data-density', norm);
+    }
+    if (!opts || !opts.skipFontSync) {
+      const targetFontPx = norm === 'compact' ? 13 : 14;
+      const uid = typeof getCurrentSimUser === 'function' ? getCurrentSimUser().id : 'u-alexey';
+      const cur = getActiveUserPrefs();
+      const saved = saveUserRegionalPrefs(uid, Object.assign({}, cur, { fontSizePx: targetFontPx }));
+      if (typeof state !== 'undefined' && state.modal && state.modal.type === 'profile') {
+        state.modal.draftAppearance = Object.assign({}, saved);
+      }
+      if (rootEl) {
+        rootEl.style.setProperty('--user-font-size', `${saved.fontSizePx}px`);
+      }
+    }
+    return norm;
   }
 
   function isGraphStudioMounted() {
@@ -245,7 +299,7 @@
       dateFormat: 'dd.mm.yyyy',
       weekStart: 'monday',
       notifyTimezoneChange: true,
-      fontSizePx: 13,
+      fontSizePx: 14,
       uiScale: 1.0
     };
   }
@@ -268,7 +322,7 @@
       dateFormat: validDates.includes(p.dateFormat) ? p.dateFormat : def.dateFormat,
       weekStart: p.weekStart === 'sunday' || p.weekStart === 'monday' ? p.weekStart : def.weekStart,
       notifyTimezoneChange: typeof p.notifyTimezoneChange === 'boolean' ? p.notifyTimezoneChange : true,
-      fontSizePx: Number.isFinite(fontPxNum) ? Math.min(18, Math.max(12, Math.round(fontPxNum * 2) / 2)) : 13,
+      fontSizePx: Number.isFinite(fontPxNum) ? Math.min(18, Math.max(12, Math.round(fontPxNum * 2) / 2)) : 14,
       uiScale: Number.isFinite(scaleNum) ? Math.min(1.2, Math.max(0.85, Math.round(scaleNum * 100) / 100)) : 1.0
     };
   }
@@ -344,7 +398,9 @@
       : 'ru';
     const rootEl = document.documentElement;
     if (rootEl) {
+      const densityMode = loadDisplayDensityPreference();
       rootEl.setAttribute('lang', lang);
+      rootEl.setAttribute('data-density', densityMode);
       rootEl.style.setProperty('--user-font-size', `${prefs.fontSizePx}px`);
       rootEl.style.setProperty('--ui-scale', String(prefs.uiScale));
     }
@@ -1895,9 +1951,10 @@
     },
     state.userProfile.voiceSettings || {}
   );
+  const initialSavedDensity = loadDisplayDensityPreference();
   state.userProfile.chatSettings = Object.assign(
     {
-      displayDensity: 'cozy',
+      displayDensity: initialSavedDensity === 'compact' ? 'compact' : 'cozy',
       showEmbeds: true,
       enterToSend: true,
       notifyLevel: 'mentions',
@@ -1905,6 +1962,9 @@
     },
     state.userProfile.chatSettings || {}
   );
+  if (window.localStorage && window.localStorage.getItem(DENSITY_STORAGE_KEY)) {
+    state.userProfile.chatSettings.displayDensity = initialSavedDensity === 'compact' ? 'compact' : 'cozy';
+  }
 
   // Synchronously hydrate saved full profile, users, nicknames & space logos before first render
   if (initialSavedProfileState) {
@@ -4254,6 +4314,9 @@
           label: `${L('Тема:', 'Тема:', 'Theme:')} ${tr(opt.label)}`
         })),
         { type: 'sep' },
+        { action: 'set-density', val: 'comfort', checked: loadDisplayDensityPreference() === 'comfort', label: `${L('Плотность:', 'Щільність:', 'Density:')} ${t('settings.scale.densityComfort')}` },
+        { action: 'set-density', val: 'compact', checked: loadDisplayDensityPreference() === 'compact', label: `${L('Плотность:', 'Щільність:', 'Density:')} ${t('settings.scale.densityCompact')}` },
+        { type: 'sep' },
         { action: 'toggle-fullscreen', checked: isFullscreen, label: L('Полноэкранный режим', 'Повноекранний режим', 'Toggle Full Screen'), kbd: 'F11' },
         { action: 'reload-app', icon: 'refresh', tone: 'slate', label: L('Обновить окно', 'Оновити вікно', 'Force Reload'), kbd: 'Ctrl+R' }
       ];
@@ -4423,10 +4486,16 @@
         nextScale = [...steps].reverse().find((s) => s < (prefs.uiScale || 1) - 0.001) || 0.85;
       }
       const nextPrefs = Object.assign({}, prefs, { uiScale: nextScale });
-      if (action === 'zoom-reset') nextPrefs.fontSizePx = 13.5;
+      if (action === 'zoom-reset') nextPrefs.fontSizePx = loadDisplayDensityPreference() === 'compact' ? 13 : 14;
       saveUserRegionalPrefs(uid, nextPrefs);
       renderAll();
       showToast(`Масштаб интерфейса: ${Math.round(nextScale * 100)}%`, 'info');
+      return;
+    }
+    if (action === 'set-density') {
+      const norm = applyDisplayDensity(val);
+      renderAll();
+      showToast(norm === 'compact' ? t('settings.scale.densityCompact') : t('settings.scale.densityComfort'), 'info');
       return;
     }
     if (action === 'set-theme') {
@@ -5140,40 +5209,52 @@
       { id: 'history', label: t('menu.history') },
       { id: 'window', label: t('menu.window') }
     ];
-    bar.innerHTML = `
-      <div class="cu-menubar-items">
-        ${menus
-          .map((m) => {
-            const isOpen = state.openMenuBarId === m.id;
-            const items = isOpen ? buildMenubarDropdownItems(m.id) : [];
-            const ddHtml = isOpen
-              ? items
-                  .map((it) => {
-                    if (it.type === 'sep') return '<div class="cu-menubar-sep"></div>';
-                    if (it.type === 'section') return `<div class="cu-menubar-section-lbl">${esc(it.label)}</div>`;
-                    const leftVisual =
-                      it.checked !== undefined
-                        ? `<span class="cu-menubar-check">${it.checked ? iconSvg('check', 12) : ''}</span>`
-                        : it.icon
-                        ? colorIconSvg(it.icon, 12, it.tone || 'slate')
-                        : `<span class="cu-menubar-check"></span>`;
-                    return `
-                      <button type="button" class="cu-menubar-item ${it.checked ? 'is-checked' : ''}" data-menubar-action="${esc(it.action)}" ${it.val !== undefined ? `data-menubar-val="${esc(it.val)}"` : ''} role="menuitem" ${it.disabled ? 'disabled' : ''}>
-                        <span class="cu-menubar-item-left">${leftVisual}<span class="cu-menubar-item-label">${esc(it.label)}</span></span>
-                        ${it.kbd ? `<span class="cu-menubar-kbd">${esc(it.kbd)}</span>` : ''}
-                      </button>
-                    `;
-                  })
-                  .join('')
-              : '';
+    const isOpen = Boolean(state.openMenuBarId);
+    const activeId = isOpen && menus.some((m) => m.id === state.openMenuBarId) ? state.openMenuBarId : 'file';
+    const items = isOpen ? buildMenubarDropdownItems(activeId) : [];
+    const ddHtml = isOpen
+      ? items
+          .map((it) => {
+            if (it.type === 'sep') return '<div class="cu-menubar-sep"></div>';
+            if (it.type === 'section') return `<div class="cu-menubar-section-lbl">${esc(it.label)}</div>`;
+            const leftVisual =
+              it.checked !== undefined
+                ? `<span class="cu-menubar-check">${it.checked ? iconSvg('check', 12) : ''}</span>`
+                : it.icon
+                ? colorIconSvg(it.icon, 12, it.tone || 'slate')
+                : `<span class="cu-menubar-check"></span>`;
             return `
-              <div class="cu-menubar-group" data-menubar-id="${m.id}">
-                <button type="button" class="cu-menubar-trigger ${isOpen ? 'open' : ''}" role="menuitem" aria-haspopup="menu" aria-expanded="${isOpen ? 'true' : 'false'}" data-menubar-trigger="${m.id}">${esc(m.label)}</button>
-                <div class="cu-menubar-dropdown ${isOpen ? '' : 'hidden'}" role="menu" data-menubar-menu="${m.id}">${ddHtml}</div>
-              </div>
+              <button type="button" class="cu-menubar-item ${it.checked ? 'is-checked' : ''}" data-menubar-action="${esc(it.action)}" ${it.val !== undefined ? `data-menubar-val="${esc(it.val)}"` : ''} role="menuitem" ${it.disabled ? 'disabled' : ''}>
+                <span class="cu-menubar-item-left">${leftVisual}<span class="cu-menubar-item-label">${esc(it.label)}</span></span>
+                ${it.kbd ? `<span class="cu-menubar-kbd">${esc(it.kbd)}</span>` : ''}
+              </button>
             `;
           })
-          .join('')}
+          .join('')
+      : '';
+
+    const menuTitle = menus.map((m) => m.label).join(' · ');
+    bar.innerHTML = `
+      <button type="button" id="app-menu-toggle-btn" class="cu-app-menu-trigger ${isOpen ? 'open' : ''}" data-app-menu-toggle="1" aria-haspopup="menu" aria-expanded="${isOpen ? 'true' : 'false'}" title="${esc(menuTitle)}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <svg class="cu-app-menu-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      <div class="cu-app-menu-popover ${isOpen ? '' : 'hidden'}" role="menu" aria-label="Меню приложения">
+        <div class="cu-app-menu-tabs" role="tablist">
+          ${menus
+            .map((m) => {
+              const tabActive = isOpen && activeId === m.id;
+              return `<button type="button" class="cu-menubar-trigger ${tabActive ? 'open' : ''}" role="menuitem" aria-haspopup="menu" aria-expanded="${tabActive ? 'true' : 'false'}" data-menubar-trigger="${m.id}">${esc(m.label)}</button>`;
+            })
+            .join('')}
+        </div>
+        <div class="cu-menubar-dropdown cu-menubar-dropdown-inline" role="menu" data-menubar-menu="${activeId}">${ddHtml}</div>
       </div>
     `;
   }
@@ -5196,7 +5277,7 @@
       window.LaconioTelegramUI.setTheme(effTheme);
     }
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) metaThemeColor.setAttribute('content', effTheme === 'dark' ? '#141519' : '#ffffff');
+    if (metaThemeColor) metaThemeColor.setAttribute('content', effTheme === 'dark' ? '#16171b' : '#fbfbfa');
     document.body.classList.toggle('compact-cards', Boolean(state.userProfile.prefs && state.userProfile.prefs.compactCards));
 
     const srv = getActiveServer();
@@ -12859,8 +12940,8 @@
             <label class="dc-field-label" for="cs-density">Плотность сообщений чата</label>
             <div class="dc-select-wrap">
               <select id="cs-density" class="dc-select">
-                <option value="cozy" ${cs.displayDensity === 'cozy' ? 'selected' : ''}>Уютный (Cozy)</option>
-                <option value="compact" ${cs.displayDensity === 'compact' ? 'selected' : ''}>Компактный (Compact)</option>
+                <option value="cozy" ${cs.displayDensity !== 'compact' ? 'selected' : ''}>${esc(t('settings.scale.densityComfort'))}</option>
+                <option value="compact" ${cs.displayDensity === 'compact' ? 'selected' : ''}>${esc(t('settings.scale.densityCompact'))}</option>
               </select>
               ${dcChevronSvg}
             </div>
@@ -12929,10 +13010,11 @@
             { id: 'mm/dd/yyyy', label: 'mm/dd/yyyy' },
             { id: 'yyyy-mm-dd', label: 'yyyy-mm-dd' }
           ];
+      const activeDensity = loadDisplayDensityPreference();
       const fontPresets = [
         { val: 12, label: '12px' },
-        { val: 13.5, label: `13.5px (${t('settings.scale.presetDefault')})` },
-        { val: 15, label: '15px' },
+        { val: 13, label: '13px' },
+        { val: 14, label: `14px (${t('settings.scale.presetDefault')})` },
         { val: 16, label: '16px' },
         { val: 18, label: '18px' }
       ];
@@ -12960,6 +13042,16 @@
               <button type="button" class="dc-btn-link" style="font-size:12px" id="pref-reset-scale-btn">${esc(t('settings.scale.reset'))}</button>
             </div>
             <div class="cu-settings-card">
+              <div class="cu-settings-row">
+                <div class="cu-settings-row-info">
+                  <div class="cu-settings-row-title">${esc(t('settings.scale.density'))}</div>
+                  <div class="cu-settings-row-desc">${esc(t('settings.scale.densityHint'))}</div>
+                </div>
+                <div class="cu-density-toggle" role="group" aria-label="${esc(t('settings.scale.density'))}">
+                  <button type="button" class="cu-density-btn ${activeDensity === 'comfort' ? 'active' : ''}" data-set-density="comfort" aria-pressed="${activeDensity === 'comfort' ? 'true' : 'false'}">${esc(t('settings.scale.densityComfort'))}</button>
+                  <button type="button" class="cu-density-btn ${activeDensity === 'compact' ? 'active' : ''}" data-set-density="compact" aria-pressed="${activeDensity === 'compact' ? 'true' : 'false'}">${esc(t('settings.scale.densityCompact'))}</button>
+                </div>
+              </div>
               <div class="cu-settings-row align-top">
                 <div class="cu-settings-row-info">
                   <div class="cu-settings-row-title">${esc(t('settings.scale.fontSize'))}</div>
@@ -14751,15 +14843,24 @@
       return;
     }
 
-    // ClickUp-Style Desktop Menu Bar (File | Edit | View | History | Window)
+    // Topbar Compact App Menu Dropdown (File | Edit | View | History | Window)
+    const appMenuToggle = target.closest('[data-app-menu-toggle]');
+    if (appMenuToggle) {
+      e.preventDefault();
+      e.stopPropagation();
+      state.openPopover = null;
+      state.openMenuBarId = state.openMenuBarId ? null : 'file';
+      renderTopbar();
+      return;
+    }
     const menubarTrigger = target.closest('[data-menubar-trigger]');
     if (menubarTrigger) {
       e.preventDefault();
       e.stopPropagation();
       const mid = menubarTrigger.dataset.menubarTrigger;
       state.openPopover = null;
-      state.openMenuBarId = state.openMenuBarId === mid ? null : mid;
-      renderTopbar();
+      state.openMenuBarId = mid;
+      renderDesktopMenubar();
       return;
     }
     const menubarAction = target.closest('[data-menubar-action]');
@@ -15604,6 +15705,15 @@
       renderModal();
       return;
     }
+    const densityPresetBtn = target.closest('[data-set-density]');
+    if (densityPresetBtn) {
+      const norm = applyDisplayDensity(densityPresetBtn.dataset.setDensity);
+      applyUserAppearanceAndLocale();
+      renderAll();
+      if (state.modal && state.modal.type === 'profile') renderModal();
+      showToast(norm === 'compact' ? t('settings.scale.densityCompact') : t('settings.scale.densityComfort'), 'info');
+      return;
+    }
     const fontPresetBtn = target.closest('[data-set-font-size]');
     if (fontPresetBtn && state.modal && state.modal.type === 'profile') {
       const uid = getCurrentSimUser().id;
@@ -15626,7 +15736,8 @@
     }
     if (target.closest('#pref-reset-scale-btn') && state.modal && state.modal.type === 'profile') {
       const uid = getCurrentSimUser().id;
-      const next = Object.assign({}, getActiveUserPrefs(), { fontSizePx: 13.5, uiScale: 1.0 });
+      applyDisplayDensity('comfort', { skipFontSync: true });
+      const next = Object.assign({}, getActiveUserPrefs(), { fontSizePx: 14, uiScale: 1.0 });
       const saved = saveUserRegionalPrefs(uid, next);
       state.modal.draftAppearance = Object.assign({}, saved);
       applyUserAppearanceAndLocale(saved);
@@ -16864,8 +16975,8 @@
     }
     if (e.target.id === 'cs-density' && state.modal && state.modal.type === 'profile') {
       captureActiveProfileModalTabDrafts();
-      state.userProfile.chatSettings.displayDensity = e.target.value;
-      if (state.modal.draftChat) state.modal.draftChat.displayDensity = e.target.value;
+      applyDisplayDensity(e.target.value);
+      applyUserAppearanceAndLocale();
       markProfileModalDirty();
       renderMainCanvas();
       return;

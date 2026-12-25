@@ -28,22 +28,22 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 22px;
-  padding: 0 6px;
+  height: 24px;
+  padding: 0 7px;
   border: 1px solid var(--border-hairline);
   border-radius: var(--r-2xs, 4px);
   background: var(--bg-card);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .lfd-new-folder-btn:hover {
-  background: var(--cu-purple-soft);
-  border-color: var(--cu-callout-border);
-  color: var(--cu-purple-text, var(--cu-purple));
+  background: var(--accent-primary-soft, var(--cu-purple-soft));
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .lfd-folder-tree {
@@ -172,12 +172,12 @@
 
 .lfd-page-item.is-active {
   background: var(--bg-active);
-  color: var(--cu-purple-text, var(--cu-purple));
+  color: var(--text-primary);
   font-weight: 600;
 }
 
 .lfd-page-ico {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1;
   flex-shrink: 0;
 }
@@ -192,7 +192,7 @@
 
 .lfd-folder-empty {
   padding: 4px 8px;
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
   font-style: italic;
 }
@@ -292,22 +292,22 @@
 }
 
 .lfd-cover.is-purple {
-  background: linear-gradient(125deg, #5f55ee 0%, #8b5cf6 48%, #c084fc 100%);
+  background: linear-gradient(125deg, #272830 0%, #3d404b 52%, #5c606c 100%);
 }
 .lfd-cover.is-emerald {
-  background: linear-gradient(125deg, #059669 0%, #10b981 52%, #34d399 100%);
+  background: linear-gradient(125deg, #1b4332 0%, #2d6a4f 52%, #52b788 100%);
 }
 .lfd-cover.is-ocean {
-  background: linear-gradient(125deg, #1d4ed8 0%, #2563eb 50%, #38bdf8 100%);
+  background: linear-gradient(125deg, #1e3a5f 0%, #2b547e 50%, #5b8fb9 100%);
 }
 .lfd-cover.is-amber {
-  background: linear-gradient(125deg, #b45309 0%, #d97706 50%, #fbbf24 100%);
+  background: linear-gradient(125deg, #784718 0%, #9c6224 50%, #c88d42 100%);
 }
 .lfd-cover.is-sunset {
-  background: linear-gradient(125deg, #be185d 0%, #ec4899 50%, #fb923c 100%);
+  background: linear-gradient(125deg, #6b2d44 0%, #8c415c 50%, #b56c6a 100%);
 }
 .lfd-cover.is-slate {
-  background: linear-gradient(125deg, #1e293b 0%, #334155 55%, #64748b 100%);
+  background: linear-gradient(125deg, #1c1d21 0%, #32353d 55%, #5c606c 100%);
 }
 
 [data-theme="dark"] .lfd-cover {
@@ -394,13 +394,13 @@
   background: var(--bg-subtle);
   border-color: var(--border-strong);
 }
-.lfd-cover-swatch.is-purple { background: linear-gradient(135deg, #5f55ee, #c084fc); }
-.lfd-cover-swatch.is-emerald { background: linear-gradient(135deg, #059669, #34d399); }
-.lfd-cover-swatch.is-ocean { background: linear-gradient(135deg, #1d4ed8, #38bdf8); }
-.lfd-cover-swatch.is-amber { background: linear-gradient(135deg, #b45309, #fbbf24); }
-.lfd-cover-swatch.is-sunset { background: linear-gradient(135deg, #be185d, #fb923c); }
-.lfd-cover-swatch.is-slate { background: linear-gradient(135deg, #1e293b, #64748b); }
-.lfd-cover-swatch.is-active { box-shadow: 0 0 0 2px var(--cu-purple); }
+.lfd-cover-swatch.is-purple { background: linear-gradient(135deg, #272830, #5c606c); }
+.lfd-cover-swatch.is-emerald { background: linear-gradient(135deg, #1b4332, #52b788); }
+.lfd-cover-swatch.is-ocean { background: linear-gradient(135deg, #1e3a5f, #5b8fb9); }
+.lfd-cover-swatch.is-amber { background: linear-gradient(135deg, #784718, #c88d42); }
+.lfd-cover-swatch.is-sunset { background: linear-gradient(135deg, #6b2d44, #b56c6a); }
+.lfd-cover-swatch.is-slate { background: linear-gradient(135deg, #1c1d21, #5c606c); }
+.lfd-cover-swatch.is-active { box-shadow: 0 0 0 2px var(--accent-primary, var(--cu-purple)); }
 
 .lfd-doc-title,
 .lfd-doc-title-in {
@@ -467,7 +467,8 @@
   flex-wrap: wrap;
   gap: 7px;
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -476,11 +477,11 @@
 }
 
 .lfd-status-select {
-  height: 22px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 9px;
   border: 1px solid transparent;
   border-radius: var(--r-pill, 999px);
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   cursor: pointer;
   outline: none;
@@ -561,8 +562,8 @@
 }
 
 .lfd-tool-btn.is-active {
-  background: var(--cu-purple-soft);
-  color: var(--cu-purple-text, var(--cu-purple));
+  background: var(--accent-primary-soft, var(--cu-purple-soft));
+  color: var(--text-primary);
 }
 
 .lfd-tool-btn.is-danger:hover:not(:disabled) {
@@ -635,21 +636,21 @@
 }
 
 .lfd-lvl-btn {
-  height: 20px;
-  padding: 0 5px;
+  height: 22px;
+  padding: 0 6px;
   border: 1px solid var(--border-hairline);
   border-radius: 4px;
   background: var(--bg-card);
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   cursor: pointer;
 }
 
 .lfd-lvl-btn.is-active {
-  background: var(--cu-purple-soft);
-  border-color: var(--cu-callout-border);
-  color: var(--cu-purple-text, var(--cu-purple));
+  background: var(--accent-primary-soft, var(--cu-purple-soft));
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .lfd-callout-text-in {
@@ -666,20 +667,20 @@
   border-radius: var(--r-sm, 8px);
   background: var(--bg-card);
   color: var(--text-primary);
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: var(--text-base, 14px);
+  line-height: 1.58;
   resize: vertical;
   outline: none;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .lfd-text-input:focus {
-  border-color: var(--cu-purple);
-  box-shadow: 0 0 0 2px var(--cu-purple-soft);
+  border-color: var(--accent-primary, var(--cu-purple));
+  box-shadow: 0 0 0 2px var(--accent-primary-soft, var(--cu-purple-soft));
 }
 
 .lfd-prose {
-  font-size: 13.5px;
+  font-size: var(--text-base, 14px);
   line-height: 1.62;
   color: var(--text-secondary);
   padding: 2px 4px;
@@ -692,12 +693,12 @@
 .lfd-prose strong { color: var(--text-primary); font-weight: 600; }
 .lfd-prose code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-xs, 12px);
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
-  color: var(--cu-purple-text, var(--cu-purple));
+  color: var(--text-primary);
 }
 .lfd-prose-empty { color: var(--text-muted); font-style: italic; }
 
@@ -706,10 +707,10 @@
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  padding: 12px 14px;
+  padding: var(--density-card-pad, 14px);
   border-radius: var(--r-sm, 8px);
-  border: 1px solid var(--cu-callout-border);
-  background: var(--cu-callout-bg);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
 }
 
 .lfd-callout.is-green {
@@ -801,20 +802,20 @@
   border: 2px solid transparent;
   cursor: pointer;
 }
-.lfd-tone-dot.is-purple { background: #5f55ee; }
-.lfd-tone-dot.is-green { background: #16a34a; }
-.lfd-tone-dot.is-amber { background: #d97706; }
-.lfd-tone-dot.is-red { background: #dc2626; }
-.lfd-tone-dot.is-neutral { background: #64748b; }
+.lfd-tone-dot.is-purple { background: var(--accent-primary, #1c1d21); }
+.lfd-tone-dot.is-green { background: var(--cu-green); }
+.lfd-tone-dot.is-amber { background: var(--cu-amber); }
+.lfd-tone-dot.is-red { background: var(--cu-red); }
+.lfd-tone-dot.is-neutral { background: var(--text-muted); }
 .lfd-tone-dot.is-active { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 3.5px var(--text-primary); }
 
 /* Checklist */
 .lfd-checklist-card {
-  padding: 12px 14px;
+  padding: var(--density-card-pad, 16px);
   border-radius: var(--r-md, 10px);
   background: var(--bg-card);
   border: 1px solid var(--border-card);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -959,7 +960,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -971,13 +972,13 @@
 .lfd-charts-wrap.is-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--density-gap, 16px);
 }
 
 .lfd-charts-wrap.is-single {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--density-gap, 16px);
 }
 
 .lfd-chart-wrap {
@@ -1003,26 +1004,27 @@
 .lfd-bar-val {
   fill: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .lfd-line-path {
   fill: none;
-  stroke: var(--cu-purple);
-  stroke-width: 2.4;
+  stroke: var(--accent-primary, var(--cu-purple));
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .lfd-line-area {
-  fill: var(--cu-purple-soft);
+  fill: var(--accent-primary-soft, var(--cu-purple-soft));
 }
 
 .lfd-line-dot {
   fill: var(--bg-card);
-  stroke: var(--cu-purple);
-  stroke-width: 2.2;
+  stroke: var(--accent-primary, var(--cu-purple));
+  stroke-width: 2;
 }
 
 .lfd-chart-tooltip {
@@ -1037,7 +1039,8 @@
   border: 1px solid var(--border-card);
   box-shadow: var(--shadow-pop);
   z-index: 20;
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   white-space: nowrap;
 }
@@ -1048,7 +1051,7 @@
 }
 
 .lf-tt-sub {
-  font-size: 10.5px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
 }
 
@@ -1089,6 +1092,7 @@
 .lfd-goal-collected {
   font-size: 20px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
@@ -1146,7 +1150,8 @@
 }
 
 .lfd-goal-chip-pct {
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -1229,8 +1234,8 @@
   background: transparent;
   outline: none;
   color: var(--text-primary);
-  font-size: 11.5px;
-  width: 125px;
+  font-size: var(--text-xs, 12px);
+  width: 132px;
 }
 
 .lfd-table-scroll {
@@ -1241,19 +1246,19 @@
 .lfd-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: var(--text-sm, 13px);
 }
 
 .lfd-table thead th {
   padding: 8px 10px;
   text-align: left;
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--text-muted);
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border-hairline);
+  background: transparent;
+  border-bottom: 1px solid var(--border-card);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -1269,13 +1274,14 @@
 
 .lfd-sort-ind {
   margin-left: 3px;
-  color: var(--cu-purple);
+  color: var(--text-primary);
 }
 
 .lfd-table tbody td {
-  padding: 5px 8px;
+  padding: calc(var(--density-row-py, 10px) - 3px) 10px;
   border-bottom: 1px solid var(--border-hairline);
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
   vertical-align: middle;
 }
 
@@ -1324,14 +1330,14 @@
 }
 
 .lfd-cell-select {
-  height: 24px;
-  padding: 0 8px;
+  height: 26px;
+  padding: 0 9px;
   border-radius: var(--r-pill, 999px);
-  border: 1px solid color-mix(in srgb, var(--pill-c, #64748b) 35%, transparent);
-  background: color-mix(in srgb, var(--pill-c, #64748b) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pill-c, #64748b) 30%, transparent);
+  background: color-mix(in srgb, var(--pill-c, #64748b) 12%, transparent);
   color: var(--text-primary);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
   cursor: pointer;
   outline: none;
 }
@@ -1344,14 +1350,14 @@
 .lfd-select-pill {
   display: inline-flex;
   align-items: center;
-  height: 22px;
+  height: 24px;
   padding: 0 9px;
   border-radius: var(--r-pill, 999px);
-  border: 1px solid color-mix(in srgb, var(--pill-c, #64748b) 32%, transparent);
-  background: color-mix(in srgb, var(--pill-c, #64748b) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pill-c, #64748b) 28%, transparent);
+  background: color-mix(in srgb, var(--pill-c, #64748b) 12%, transparent);
   color: var(--text-primary);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -1364,12 +1370,12 @@
 }
 
 .lfd-person-ava {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   color: #ffffff;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: var(--text-xs, 12px);
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1379,7 +1385,7 @@
 .lfd-person-ava.is-lg {
   width: 28px;
   height: 28px;
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
 }
 
 .lfd-cell-chk {
@@ -1434,8 +1440,8 @@
 }
 
 .lfd-tfoot-lbl {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-xs, 12px);
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
@@ -1457,7 +1463,7 @@
 }
 
 .lfd-add-label {
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   color: var(--text-muted);
   margin-right: 4px;
@@ -1467,22 +1473,22 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
-  padding: 0 9px;
+  height: 28px;
+  padding: 0 10px;
   border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-card);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--text-xs, 12px);
   font-weight: 500;
   cursor: pointer;
   transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
 }
 
 .lfd-add-chip:hover {
-  border-color: var(--cu-purple);
-  color: var(--cu-purple-text, var(--cu-purple));
-  background: var(--cu-purple-soft);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 /* --------------------------------------------------------------------------
@@ -1491,7 +1497,7 @@
 
 .lfd-comments {
   margin-top: 8px;
-  padding: 14px 16px;
+  padding: var(--density-card-pad, 16px);
   border-radius: var(--r-md, 10px);
   background: var(--bg-card);
   border: 1px solid var(--border-card);
@@ -1537,7 +1543,8 @@
 }
 
 .lfd-comment-time {
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -1694,8 +1701,8 @@
 }
 
 .lfd-tpl-info span {
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: var(--text-xs, 12px);
+  line-height: 1.38;
   color: var(--text-muted);
 }
 

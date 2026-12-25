@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Hub Laconio — Server Governance, Security & Live Backup Vault (v0.22.0)
-   ClickUp 4.0 Light & Dark Design System · Inter + JetBrains Mono · Tabular
+   Hub Laconio — Server Governance, Security & Live Backup Vault
+   Linear / Notion Calm Monochrome Design · Inter + JetBrains Mono · Tabular
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -95,9 +95,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: var(--cu-purple-soft);
-  color: var(--cu-purple-text);
-  border: 1px solid color-mix(in srgb, var(--cu-purple) 22%, transparent);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-card);
 }
 
 .sv-modal-icon-badge.danger {
@@ -149,11 +149,11 @@
 }
 
 .sv-modal-body {
-  padding: 16px 20px;
+  padding: var(--density-card-pad, 18px) 20px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--density-gap, 14px);
   flex: 1;
   min-height: 0;
 }
@@ -230,33 +230,33 @@
 }
 
 .sv-btn-sm {
-  height: 27px;
-  padding: 0 9px;
-  font-size: 11.5px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--text-xs, 12px);
 }
 
 .sv-btn-xs {
-  height: 24px;
+  height: 26px;
   padding: 0 8px;
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   gap: 4px;
 }
 
 .sv-btn-primary {
-  background: var(--cu-purple);
-  border-color: var(--cu-purple);
-  color: #ffffff;
+  background: var(--accent-primary, var(--cu-purple));
+  border-color: var(--accent-primary, var(--cu-purple));
+  color: var(--accent-primary-ink);
 }
 
 .sv-btn-primary:hover:not(:disabled) {
-  background: var(--cu-purple-hover);
-  border-color: var(--cu-purple-hover);
-  color: #ffffff;
+  background: var(--accent-primary-hover, var(--cu-purple-hover));
+  border-color: var(--accent-primary-hover, var(--cu-purple-hover));
+  color: var(--accent-primary-ink);
 }
 
 .sv-btn-danger {
-  background: var(--cu-red);
-  border-color: var(--cu-red);
+  background: #dc2626;
+  border-color: #dc2626;
   color: #ffffff;
 }
 
@@ -316,7 +316,7 @@
 }
 
 .sv-label-hint {
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -326,14 +326,14 @@
 .sv-select {
   width: 100%;
   box-sizing: border-box;
-  height: 34px;
+  height: 36px;
   padding: 0 10px;
   border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-input);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-base, 14px);
   outline: none;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
@@ -434,12 +434,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: 28px;
   padding: 0 8px 0 4px;
   border-radius: var(--r-xs, 6px);
   border: 1px solid var(--border-card);
   background: var(--bg-subtle);
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-family: var(--font-mono);
   color: var(--text-secondary);
   cursor: pointer;
@@ -461,8 +461,8 @@
   gap: 5px;
   padding: 2px 8px;
   border-radius: var(--r-pill, 999px);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
   line-height: 1.4;
   white-space: nowrap;
   border: 1px solid transparent;
@@ -475,9 +475,9 @@
 }
 
 .sv-badge-purple {
-  background: var(--cu-purple-soft);
-  color: var(--cu-purple-text);
-  border-color: color-mix(in srgb, var(--cu-purple) 24%, transparent);
+  background: var(--accent-primary-soft, var(--cu-purple-soft));
+  color: var(--text-primary);
+  border-color: var(--border-card);
 }
 
 .sv-badge-green {
@@ -580,8 +580,8 @@
 }
 
 .sv-callout.purple {
-  background: var(--cu-callout-bg);
-  border-color: var(--cu-callout-border);
+  background: var(--bg-subtle);
+  border-color: var(--border-card);
   color: var(--text-secondary);
 }
 
@@ -619,17 +619,18 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--bg-card);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.16s ease;
 }
 
 .sv-switch input:checked + .sv-switch-track {
-  background: var(--cu-purple);
+  background: var(--accent-primary, var(--cu-purple));
 }
 
 .sv-switch input:checked + .sv-switch-track::after {
   transform: translateX(16px);
+  background: var(--accent-primary-ink);
 }
 
 .sv-switch input:disabled + .sv-switch-track {
@@ -682,7 +683,7 @@
 }
 
 .sv-impact-lbl {
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
 }
 
@@ -736,13 +737,13 @@
 }
 
 .sv-step-num {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--bg-subtle);
   border: 1px solid var(--border-strong);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -751,9 +752,9 @@
 }
 
 .sv-guard-step.verified .sv-step-num {
-  background: var(--cu-green);
-  border-color: var(--cu-green);
-  color: #ffffff;
+  background: var(--cu-green-soft);
+  border-color: color-mix(in srgb, var(--cu-green) 42%, transparent);
+  color: var(--cu-green-text);
 }
 
 .sv-otp-demo-box {
@@ -761,19 +762,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 11px;
+  padding: 9px 12px;
   border-radius: var(--r-xs, 6px);
-  border: 1px dashed color-mix(in srgb, var(--cu-purple) 45%, transparent);
-  background: var(--cu-callout-bg);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-subtle);
 }
 
 .sv-otp-code-pill {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.22em;
-  color: var(--cu-purple-text);
+  color: var(--text-primary);
   padding: 2px 8px;
   border-radius: var(--r-2xs, 4px);
   background: var(--bg-card);
@@ -848,15 +849,15 @@
 }
 
 .sv-filter-tab.active {
-  background: var(--cu-purple-soft);
-  color: var(--cu-purple-text);
-  border-color: color-mix(in srgb, var(--cu-purple) 26%, transparent);
+  background: var(--bg-active);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
 }
 
 .sv-filter-count {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
+  font-size: var(--text-xs, 12px);
   padding: 0 5px;
   border-radius: var(--r-pill, 999px);
   background: var(--bg-subtle);
@@ -864,8 +865,8 @@
 }
 
 .sv-filter-tab.active .sv-filter-count {
-  background: color-mix(in srgb, var(--cu-purple) 20%, transparent);
-  color: var(--cu-purple-text);
+  background: var(--accent-primary-soft, var(--cu-purple-soft));
+  color: var(--text-primary);
 }
 
 .sv-search-box {
@@ -899,16 +900,16 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
-  padding: 12px 14px;
+  padding: var(--density-card-pad, 14px);
   border-radius: var(--r-md, 10px);
   border: 1px solid var(--border-card);
   background: var(--bg-canvas);
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
 .sv-backup-card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-card);
+  background: var(--bg-card-hover);
 }
 
 .sv-backup-card.kind-pre-delete {
@@ -916,7 +917,7 @@
 }
 
 .sv-backup-card.kind-template {
-  border-left: 3px solid var(--cu-purple);
+  border-left: 3px solid var(--accent-primary, var(--cu-purple));
 }
 
 .sv-backup-card.kind-auto {
@@ -943,8 +944,8 @@
 }
 
 .sv-backup-name {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--text-base, 14px);
+  font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -952,7 +953,7 @@
 }
 
 .sv-backup-label {
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-secondary);
   margin-top: 1px;
 }
@@ -960,8 +961,8 @@
 .sv-backup-time {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
   color: var(--text-secondary);
   white-space: nowrap;
   flex-shrink: 0;
@@ -972,7 +973,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -986,7 +987,7 @@
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
 }
 
 .sv-backup-actions {
@@ -1038,7 +1039,7 @@
 .sv-settings-pane {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--density-gap, 16px);
 }
 
 .sv-settings-card {
@@ -1053,7 +1054,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 12px var(--density-card-pad, 16px);
   border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-subtle);
 }
@@ -1073,8 +1074,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: var(--cu-purple-soft);
-  color: var(--cu-purple-text);
+  background: var(--accent-primary-soft, var(--cu-purple-soft));
+  color: var(--text-primary);
 }
 
 .sv-settings-card-icon.green {
@@ -1094,23 +1095,23 @@
 
 .sv-settings-card-title {
   margin: 0;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-base, 14px);
+  font-weight: 600;
   color: var(--text-primary);
 }
 
 .sv-settings-card-sub {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-secondary);
-  line-height: 1.38;
+  line-height: 1.4;
 }
 
 .sv-settings-card-body {
-  padding: 13px 14px;
+  padding: var(--density-card-pad, 16px);
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
 }
 
 .sv-setting-row {
@@ -1126,21 +1127,21 @@
 }
 
 .sv-setting-row-title {
-  font-size: 12.5px;
+  font-size: var(--text-sm, 13px);
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .sv-setting-row-desc {
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
   margin-top: 2px;
 }
 
 /* Trusted Admins Chips */
 .sv-trust-group-label {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-xs, 12px);
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
@@ -1218,9 +1219,9 @@
 .sv-strength-seg.lvl-4 { background: var(--cu-green); }
 
 .sv-strength-lbl {
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
-  min-width: 72px;
+  min-width: 76px;
   text-align: right;
   color: var(--text-muted);
 }
@@ -1240,8 +1241,9 @@
   background: var(--bg-input);
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: all 0.12s ease;
 }
@@ -1252,15 +1254,15 @@
 }
 
 .sv-interval-pill.active {
-  background: var(--cu-purple);
-  border-color: var(--cu-purple);
-  color: #ffffff;
+  background: var(--accent-primary, var(--cu-purple));
+  border-color: var(--accent-primary, var(--cu-purple));
+  color: var(--accent-primary-ink);
 }
 
 .sv-interval-pill.live-pill.active {
-  background: var(--cu-green);
-  border-color: var(--cu-green);
-  color: #ffffff;
+  background: var(--cu-green-soft);
+  border-color: color-mix(in srgb, var(--cu-green) 42%, transparent);
+  color: var(--cu-green-text);
 }
 
 .sv-interval-pill:disabled {
@@ -1326,9 +1328,9 @@
 }
 
 .sv-seg-btn.active {
-  background: var(--cu-purple);
-  color: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  background: var(--accent-primary, var(--cu-purple));
+  color: var(--accent-primary-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10);
 }
 
 .sv-ns-backup-panel {
@@ -1396,7 +1398,7 @@
 }
 
 .sv-ns-item-meta {
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Hub Laconio — Classic Telegram Desktop 2017–2018 Messenger Styles
+   Hub Laconio — Calm Monochrome Messenger Styles
    100% scoped under .tg-app / .tgm-shell / .tgm-*
-   Supports Light (Classic 2017-2018) & Dark (Night Blue 2018) themes
+   Supports Light & Dark Linear/Notion monochrome themes via tokens.css
    ========================================================================== */
 
 /* Full-bleed Canvas Integration (zero leakage to other CRM views) */
@@ -18,114 +18,117 @@
 }
 
 /* ==========================================================================
-   Theme Tokens — Classic Telegram Desktop 2017–2018 (Light Default)
+   Theme Tokens — Calm Monochrome (Light Default, mapped to tokens.css)
    ========================================================================== */
 .tg-app,
 .tgm-shell,
 .tgm-ctx-menu,
 .tgm-modal-backdrop,
 .tgm-lightbox {
-  --tgm-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, Helvetica, Arial, sans-serif;
+  --tgm-font: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
   --tgm-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  --tgm-msg-font-size: 13.5px;
-  --tgm-msg-line-height: 1.42;
+  --tgm-msg-font-size: var(--text-base, 14px);
+  --tgm-msg-line-height: 1.5;
 
   /* Surfaces */
-  --tgm-bg: #ffffff;
-  --tgm-sidebar-bg: #ffffff;
-  --tgm-header-bg: #ffffff;
-  --tgm-composer-bg: #ffffff;
-  --tgm-panel-bg: #ffffff;
-  --tgm-modal-bg: #ffffff;
-  --tgm-popover-bg: #ffffff;
-  --tgm-section-gap: #f1f1f1;
-  --tgm-hover: #f1f1f1;
-  --tgm-hover-subtle: #f5f5f5;
-  --tgm-search-bg: #f1f1f1;
-  --tgm-search-focus-bg: #ffffff;
-  --tgm-search-border: #e5e5e5;
+  --tgm-bg: var(--bg-canvas, #fbfbfa);
+  --tgm-sidebar-bg: var(--bg-sidebar, #f4f4f2);
+  --tgm-header-bg: var(--bg-canvas, #fbfbfa);
+  --tgm-composer-bg: var(--bg-canvas, #fbfbfa);
+  --tgm-panel-bg: var(--bg-sidebar, #f4f4f2);
+  --tgm-modal-bg: var(--bg-popover, #ffffff);
+  --tgm-popover-bg: var(--bg-popover, #ffffff);
+  --tgm-section-gap: var(--bg-subtle, #f1f1ee);
+  --tgm-hover: var(--bg-hover, rgba(15, 23, 42, 0.04));
+  --tgm-hover-subtle: var(--bg-subtle, #f1f1ee);
+  --tgm-search-bg: var(--bg-input, rgba(15, 23, 42, 0.035));
+  --tgm-search-focus-bg: var(--bg-card, #ffffff);
+  --tgm-search-border: var(--border-card, rgba(15, 23, 42, 0.075));
 
   /* Hairlines & Borders */
-  --tgm-border: #e7e7e7;
-  --tgm-border-soft: #efefef;
-  --tgm-border-strong: #d6dbe0;
+  --tgm-border: var(--border-hairline, rgba(15, 23, 42, 0.06));
+  --tgm-border-soft: var(--border-hairline, rgba(15, 23, 42, 0.06));
+  --tgm-border-strong: var(--border-strong, rgba(15, 23, 42, 0.14));
 
-  /* Classic Telegram Blues & Brand */
-  --tgm-accent: #40a7e3;
-  --tgm-accent-strong: #168acd;
-  --tgm-accent-hover: #2d97d6;
-  --tgm-accent-soft: rgba(64, 167, 227, 0.13);
-  --tgm-active-row: #419fd9;
-  --tgm-active-row-hover: #3a96cf;
-  --tgm-drawer-head-bg: #5288c1;
-  --tgm-saved-bg: #40a7e3;
+  /* Monochrome Accent & Tone-Based Active Row */
+  --tgm-accent: var(--accent-primary, #1c1d21);
+  --tgm-accent-strong: var(--accent-primary, #1c1d21);
+  --tgm-accent-hover: var(--accent-primary-hover, #32353d);
+  --tgm-accent-ink: var(--accent-primary-ink, #fbfbfa);
+  --tgm-accent-soft: var(--accent-primary-soft, rgba(28, 29, 33, 0.08));
+  --tgm-active-row: var(--bg-active, rgba(15, 23, 42, 0.065));
+  --tgm-active-row-hover: var(--bg-active, rgba(15, 23, 42, 0.085));
+  --tgm-drawer-head-bg: var(--bg-subtle, #f1f1ee);
+  --tgm-saved-bg: var(--accent-primary, #1c1d21);
 
   /* Text */
-  --tgm-text: #1c2228;
-  --tgm-text-strong: #000000;
-  --tgm-text-secondary: #707579;
-  --tgm-text-muted: #999999;
-  --tgm-icon: #8d969e;
-  --tgm-icon-hover: #40a7e3;
+  --tgm-text: var(--text-primary, #1c1d21);
+  --tgm-text-strong: var(--text-primary, #1c1d21);
+  --tgm-text-secondary: var(--text-secondary, #5c606c);
+  --tgm-text-muted: var(--text-muted, #8a8f9c);
+  --tgm-icon: var(--text-secondary, #5c606c);
+  --tgm-icon-hover: var(--text-primary, #1c1d21);
 
   /* Semantics */
-  --tgm-online: #4dcd5e;
-  --tgm-draft: #dd4b39;
-  --tgm-danger: #e53935;
-  --tgm-danger-soft: rgba(229, 57, 53, 0.10);
-  --tgm-badge-bg: #40a7e3;
-  --tgm-badge-text: #ffffff;
-  --tgm-badge-muted-bg: #c4c9cc;
-  --tgm-badge-muted-text: #ffffff;
+  --tgm-online: var(--cu-green, #16a34a);
+  --tgm-draft: var(--cu-red-text, #b91c1c);
+  --tgm-danger: var(--cu-red-text, #b91c1c);
+  --tgm-danger-soft: var(--cu-red-soft, rgba(220, 38, 38, 0.09));
+  --tgm-badge-bg: var(--accent-primary, #1c1d21);
+  --tgm-badge-text: var(--accent-primary-ink, #fbfbfa);
+  --tgm-badge-muted-bg: var(--bg-subtle, #f1f1ee);
+  --tgm-badge-muted-text: var(--text-secondary, #5c606c);
 
-  /* Message Bubbles — Classic Telegram 2017 Light */
-  --tgm-bubble-in: #ffffff;
-  --tgm-bubble-in-shadow: 0 1px 2px rgba(90, 120, 146, 0.24);
-  --tgm-bubble-in-meta: #a0acb6;
-  --tgm-bubble-out: #effdde;
-  --tgm-bubble-out-shadow: 0 1px 2px rgba(93, 140, 82, 0.22);
-  --tgm-bubble-out-meta: #62ac55;
-  --tgm-bubble-out-tick: #59b34d;
-  --tgm-bubble-selected-row: rgba(65, 159, 217, 0.18);
-  --tgm-bubble-flash: rgba(64, 167, 227, 0.32);
+  /* Calm Monochrome Message Bubbles */
+  --tgm-bubble-in: var(--bg-card, #ffffff);
+  --tgm-bubble-in-border: var(--border-card, rgba(15, 23, 42, 0.075));
+  --tgm-bubble-in-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+  --tgm-bubble-in-meta: var(--text-muted, #8a8f9c);
+  --tgm-bubble-out: var(--bg-subtle, #f1f1ee);
+  --tgm-bubble-out-border: var(--border-card, rgba(15, 23, 42, 0.085));
+  --tgm-bubble-out-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --tgm-bubble-out-meta: var(--text-muted, #8a8f9c);
+  --tgm-bubble-out-tick: var(--cu-green-text, #15803d);
+  --tgm-bubble-selected-row: var(--bg-active, rgba(15, 23, 42, 0.065));
+  --tgm-bubble-flash: var(--accent-primary-soft, rgba(28, 29, 33, 0.12));
 
   /* Quotes & Links */
-  --tgm-reply-bar-in: #40a7e3;
-  --tgm-reply-bg-in: rgba(64, 167, 227, 0.08);
-  --tgm-reply-bar-out: #5fb053;
-  --tgm-reply-bg-out: rgba(95, 176, 83, 0.12);
-  --tgm-link: #168acd;
-  --tgm-code-bg: rgba(22, 138, 205, 0.09);
-  --tgm-code-text: #1c4e75;
-  --tgm-pre-bg: rgba(20, 44, 66, 0.06);
-  --tgm-search-hl-bg: #ffe57f;
-  --tgm-search-hl-text: #1c2228;
+  --tgm-reply-bar-in: var(--text-secondary, #5c606c);
+  --tgm-reply-bg-in: var(--bg-hover, rgba(15, 23, 42, 0.04));
+  --tgm-reply-bar-out: var(--text-primary, #1c1d21);
+  --tgm-reply-bg-out: var(--bg-active, rgba(15, 23, 42, 0.06));
+  --tgm-link: var(--cu-blue, #2563eb);
+  --tgm-code-bg: var(--bg-hover, rgba(15, 23, 42, 0.05));
+  --tgm-code-text: var(--text-primary, #1c1d21);
+  --tgm-pre-bg: var(--bg-subtle, #f1f1ee);
+  --tgm-search-hl-bg: var(--cu-amber-soft, rgba(217, 119, 6, 0.16));
+  --tgm-search-hl-text: var(--text-primary, #1c1d21);
 
   /* Voice & Media */
-  --tgm-voice-btn-in: #40a7e3;
-  --tgm-voice-bar-in: #cde6f6;
-  --tgm-voice-bar-in-played: #40a7e3;
-  --tgm-voice-btn-out: #5fb053;
-  --tgm-voice-bar-out: #bce3b4;
-  --tgm-voice-bar-out-played: #5fb053;
+  --tgm-voice-btn-in: var(--accent-primary, #1c1d21);
+  --tgm-voice-bar-in: var(--border-strong, rgba(15, 23, 42, 0.16));
+  --tgm-voice-bar-in-played: var(--accent-primary, #1c1d21);
+  --tgm-voice-btn-out: var(--accent-primary, #1c1d21);
+  --tgm-voice-bar-out: var(--border-strong, rgba(15, 23, 42, 0.16));
+  --tgm-voice-bar-out-played: var(--accent-primary, #1c1d21);
 
   /* Canvas & Pills */
-  --tgm-canvas-bg: #c6dbe8;
-  --tgm-date-pill-bg: rgba(93, 121, 147, 0.44);
-  --tgm-date-pill-text: #ffffff;
-  --tgm-meta-pill-bg: rgba(24, 34, 44, 0.48);
+  --tgm-canvas-bg: var(--bg-canvas, #fbfbfa);
+  --tgm-date-pill-bg: var(--bg-subtle, #f1f1ee);
+  --tgm-date-pill-text: var(--text-secondary, #5c606c);
+  --tgm-meta-pill-bg: rgba(18, 19, 23, 0.62);
   --tgm-meta-pill-text: #ffffff;
-  --tgm-scroll-btn-bg: #ffffff;
-  --tgm-scroll-btn-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
-  --tgm-shadow-pop: 0 4px 18px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
-  --tgm-shadow-modal: 0 12px 36px rgba(0, 0, 0, 0.24);
-  --tgm-backdrop: rgba(0, 0, 0, 0.42);
-  --tgm-scrollbar: rgba(112, 117, 121, 0.26);
-  --tgm-scrollbar-hover: rgba(112, 117, 121, 0.44);
+  --tgm-scroll-btn-bg: var(--bg-card, #ffffff);
+  --tgm-scroll-btn-shadow: var(--shadow-card-hover, 0 4px 12px -2px rgba(16, 24, 40, 0.08));
+  --tgm-shadow-pop: var(--shadow-pop, 0 10px 28px -4px rgba(16, 24, 40, 0.14));
+  --tgm-shadow-modal: var(--shadow-modal, 0 20px 56px -10px rgba(16, 24, 40, 0.22));
+  --tgm-backdrop: var(--modal-backdrop, rgba(15, 23, 42, 0.42));
+  --tgm-scrollbar: var(--border-strong, rgba(15, 23, 42, 0.16));
+  --tgm-scrollbar-hover: var(--text-muted, #8a8f9c);
 }
 
 /* ==========================================================================
-   Theme Tokens — Telegram Desktop Night Blue 2018 (Dark)
+   Theme Tokens — Calm Monochrome Dark (matches tokens.css [data-theme="dark"])
    ========================================================================== */
 [data-theme="dark"] .tg-app,
 [data-theme="dark"] .tgm-shell,
@@ -134,106 +137,109 @@
 [data-theme="dark"] .tgm-lightbox,
 .tg-app[data-tg-theme="dark"],
 .tgm-shell[data-tg-theme="dark"] {
-  --tgm-bg: #17212b;
-  --tgm-sidebar-bg: #17212b;
-  --tgm-header-bg: #17212b;
-  --tgm-composer-bg: #17212b;
-  --tgm-panel-bg: #17212b;
-  --tgm-modal-bg: #17212b;
-  --tgm-popover-bg: #17212b;
-  --tgm-section-gap: #101921;
-  --tgm-hover: #202b36;
-  --tgm-hover-subtle: #1c2733;
-  --tgm-search-bg: #242f3d;
-  --tgm-search-focus-bg: #242f3d;
-  --tgm-search-border: #2c3b4c;
+  --tgm-bg: #16171b;
+  --tgm-sidebar-bg: #121317;
+  --tgm-header-bg: #16171b;
+  --tgm-composer-bg: #16171b;
+  --tgm-panel-bg: #121317;
+  --tgm-modal-bg: #20222a;
+  --tgm-popover-bg: #20222a;
+  --tgm-section-gap: #141519;
+  --tgm-hover: rgba(255, 255, 255, 0.045);
+  --tgm-hover-subtle: #1a1c22;
+  --tgm-search-bg: rgba(255, 255, 255, 0.045);
+  --tgm-search-focus-bg: #1c1e24;
+  --tgm-search-border: rgba(255, 255, 255, 0.075);
 
-  --tgm-border: #101921;
-  --tgm-border-soft: #1f2c3a;
-  --tgm-border-strong: #2b3b4c;
+  --tgm-border: rgba(255, 255, 255, 0.06);
+  --tgm-border-soft: rgba(255, 255, 255, 0.06);
+  --tgm-border-strong: rgba(255, 255, 255, 0.14);
 
-  --tgm-accent: #64b5ef;
-  --tgm-accent-strong: #5288c1;
-  --tgm-accent-hover: #74bff5;
-  --tgm-accent-soft: rgba(100, 181, 239, 0.14);
-  --tgm-active-row: #2b5278;
-  --tgm-active-row-hover: #305b84;
-  --tgm-drawer-head-bg: #1f2c3a;
-  --tgm-saved-bg: #5288c1;
+  --tgm-accent: #eceef2;
+  --tgm-accent-strong: #eceef2;
+  --tgm-accent-hover: #ffffff;
+  --tgm-accent-ink: #121317;
+  --tgm-accent-soft: rgba(255, 255, 255, 0.10);
+  --tgm-active-row: rgba(255, 255, 255, 0.08);
+  --tgm-active-row-hover: rgba(255, 255, 255, 0.11);
+  --tgm-drawer-head-bg: #1a1c22;
+  --tgm-saved-bg: #eceef2;
 
-  --tgm-text: #f5f5f5;
-  --tgm-text-strong: #ffffff;
-  --tgm-text-secondary: #7f91a4;
-  --tgm-text-muted: #6c7883;
-  --tgm-icon: #6c7883;
-  --tgm-icon-hover: #64b5ef;
+  --tgm-text: #eceef2;
+  --tgm-text-strong: #eceef2;
+  --tgm-text-secondary: #9ca2b0;
+  --tgm-text-muted: #6c7280;
+  --tgm-icon: #9ca2b0;
+  --tgm-icon-hover: #eceef2;
 
-  --tgm-online: #4dcd5e;
-  --tgm-draft: #ef5b5b;
-  --tgm-danger: #ef5b5b;
-  --tgm-danger-soft: rgba(239, 91, 91, 0.14);
-  --tgm-badge-bg: #5288c1;
-  --tgm-badge-text: #ffffff;
-  --tgm-badge-muted-bg: #3e546a;
-  --tgm-badge-muted-text: #d7e3ee;
+  --tgm-online: #4ade80;
+  --tgm-draft: #f87171;
+  --tgm-danger: #f87171;
+  --tgm-danger-soft: rgba(248, 113, 113, 0.12);
+  --tgm-badge-bg: #eceef2;
+  --tgm-badge-text: #121317;
+  --tgm-badge-muted-bg: #1a1c22;
+  --tgm-badge-muted-text: #9ca2b0;
 
-  --tgm-bubble-in: #182533;
-  --tgm-bubble-in-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
-  --tgm-bubble-in-meta: #6d7f8f;
-  --tgm-bubble-out: #2b5278;
-  --tgm-bubble-out-shadow: 0 1px 2px rgba(0, 0, 0, 0.36);
-  --tgm-bubble-out-meta: #7fa6c9;
-  --tgm-bubble-out-tick: #73bce8;
-  --tgm-bubble-selected-row: rgba(82, 136, 193, 0.24);
-  --tgm-bubble-flash: rgba(100, 181, 239, 0.30);
+  --tgm-bubble-in: #1c1e24;
+  --tgm-bubble-in-border: rgba(255, 255, 255, 0.07);
+  --tgm-bubble-in-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --tgm-bubble-in-meta: #6c7280;
+  --tgm-bubble-out: #23262f;
+  --tgm-bubble-out-border: rgba(255, 255, 255, 0.09);
+  --tgm-bubble-out-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --tgm-bubble-out-meta: #8b91a0;
+  --tgm-bubble-out-tick: #4ade80;
+  --tgm-bubble-selected-row: rgba(255, 255, 255, 0.08);
+  --tgm-bubble-flash: rgba(255, 255, 255, 0.14);
 
-  --tgm-reply-bar-in: #64b5ef;
-  --tgm-reply-bg-in: rgba(100, 181, 239, 0.11);
-  --tgm-reply-bar-out: #73bce8;
-  --tgm-reply-bg-out: rgba(255, 255, 255, 0.08);
-  --tgm-link: #6ab2f2;
-  --tgm-code-bg: rgba(106, 178, 242, 0.15);
-  --tgm-code-text: #9bd0ff;
-  --tgm-pre-bg: rgba(8, 15, 23, 0.45);
-  --tgm-search-hl-bg: #5c7fa3;
-  --tgm-search-hl-text: #ffffff;
+  --tgm-reply-bar-in: #9ca2b0;
+  --tgm-reply-bg-in: rgba(255, 255, 255, 0.05);
+  --tgm-reply-bar-out: #eceef2;
+  --tgm-reply-bg-out: rgba(255, 255, 255, 0.06);
+  --tgm-link: #60a5fa;
+  --tgm-code-bg: rgba(255, 255, 255, 0.07);
+  --tgm-code-text: #eceef2;
+  --tgm-pre-bg: #121317;
+  --tgm-search-hl-bg: rgba(251, 191, 36, 0.22);
+  --tgm-search-hl-text: #eceef2;
 
-  --tgm-voice-btn-in: #5288c1;
-  --tgm-voice-bar-in: #32485e;
-  --tgm-voice-bar-in-played: #64b5ef;
-  --tgm-voice-btn-out: #5288c1;
-  --tgm-voice-bar-out: #4b7398;
-  --tgm-voice-bar-out-played: #93cef8;
+  --tgm-voice-btn-in: #eceef2;
+  --tgm-voice-bar-in: rgba(255, 255, 255, 0.16);
+  --tgm-voice-bar-in-played: #eceef2;
+  --tgm-voice-btn-out: #eceef2;
+  --tgm-voice-bar-out: rgba(255, 255, 255, 0.18);
+  --tgm-voice-bar-out-played: #eceef2;
 
-  --tgm-canvas-bg: #0e1621;
-  --tgm-date-pill-bg: rgba(24, 37, 51, 0.80);
-  --tgm-date-pill-text: #d0deeb;
-  --tgm-meta-pill-bg: rgba(14, 22, 33, 0.62);
-  --tgm-meta-pill-text: #ffffff;
-  --tgm-scroll-btn-bg: #202b36;
-  --tgm-scroll-btn-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
-  --tgm-shadow-pop: 0 6px 24px rgba(0, 0, 0, 0.48), 0 1px 4px rgba(0, 0, 0, 0.32);
-  --tgm-shadow-modal: 0 16px 44px rgba(0, 0, 0, 0.62);
-  --tgm-backdrop: rgba(5, 10, 16, 0.64);
-  --tgm-scrollbar: rgba(127, 145, 164, 0.24);
-  --tgm-scrollbar-hover: rgba(127, 145, 164, 0.42);
+  --tgm-canvas-bg: #16171b;
+  --tgm-date-pill-bg: #1c1e24;
+  --tgm-date-pill-text: #9ca2b0;
+  --tgm-meta-pill-bg: rgba(16, 17, 20, 0.72);
+  --tgm-meta-pill-text: #eceef2;
+  --tgm-scroll-btn-bg: #1c1e24;
+  --tgm-scroll-btn-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+  --tgm-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.52), 0 1px 4px rgba(0, 0, 0, 0.28);
+  --tgm-shadow-modal: 0 20px 56px rgba(0, 0, 0, 0.64);
+  --tgm-backdrop: rgba(6, 7, 10, 0.66);
+  --tgm-scrollbar: rgba(255, 255, 255, 0.14);
+  --tgm-scrollbar-hover: rgba(255, 255, 255, 0.26);
 }
 
 /* Text Size Setting Modifiers */
 .tgm-shell.tgm-text-sm,
 .tg-app.tgm-text-sm {
-  --tgm-msg-font-size: 12.5px;
-  --tgm-msg-line-height: 1.38;
+  --tgm-msg-font-size: 13px;
+  --tgm-msg-line-height: 1.44;
 }
 .tgm-shell.tgm-text-md,
 .tg-app.tgm-text-md {
-  --tgm-msg-font-size: 13.5px;
-  --tgm-msg-line-height: 1.42;
+  --tgm-msg-font-size: var(--text-base, 14px);
+  --tgm-msg-line-height: 1.5;
 }
 .tgm-shell.tgm-text-lg,
 .tg-app.tgm-text-lg {
-  --tgm-msg-font-size: 15px;
-  --tgm-msg-line-height: 1.46;
+  --tgm-msg-font-size: 15.5px;
+  --tgm-msg-line-height: 1.54;
 }
 
 /* ==========================================================================
@@ -349,23 +355,22 @@
 .tgm-switch-track {
   position: relative;
   width: 36px;
-  height: 16px;
+  height: 18px;
   border-radius: 999px;
-  background: var(--tgm-badge-muted-bg);
+  background: var(--tgm-border-strong);
   transition: background 0.18s ease;
 }
 .tgm-switch-track::after {
   content: '';
   position: absolute;
-  top: -2px;
-  left: -1px;
-  width: 20px;
-  height: 20px;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #ffffff;
-  border: 2px solid var(--tgm-badge-muted-bg);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-  transition: transform 0.18s ease, border-color 0.18s ease;
+  background: var(--tgm-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: transform 0.18s ease, background 0.18s ease;
 }
 .tgm-switch input:checked + .tgm-switch-track,
 .tgm-switch.is-on .tgm-switch-track {
@@ -374,27 +379,23 @@
 .tgm-switch input:checked + .tgm-switch-track::after,
 .tgm-switch.is-on .tgm-switch-track::after {
   transform: translateX(18px);
-  border-color: var(--tgm-accent);
-}
-[data-theme="dark"] .tgm-switch-track::after,
-.tg-app[data-tg-theme="dark"] .tgm-switch-track::after {
-  background: #17212b;
+  background: var(--tgm-accent-ink);
 }
 
 /* Shared Avatars */
 .tgm-avatar {
   position: relative;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  color: #ffffff;
-  background: #5ca7e2;
+  color: var(--tgm-text-strong);
+  background: var(--tgm-section-gap);
   user-select: none;
   line-height: 1;
 }
@@ -432,8 +433,8 @@
   font-size: 26px;
 }
 .tgm-avatar.is-saved {
-  background: linear-gradient(180deg, #54b2ec 0%, #3797d6 100%);
-  color: #ffffff;
+  background: var(--tgm-saved-bg);
+  color: var(--tgm-accent-ink);
 }
 .tgm-avatar.is-saved svg {
   width: 22px;
@@ -625,7 +626,9 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 8px 11px 8px 10px;
+  margin: 1px 6px;
+  padding: calc(var(--density-row-py, 10px) * 0.85) 10px;
+  border-radius: 8px;
   cursor: pointer;
   user-select: none;
   background: transparent;
@@ -641,7 +644,7 @@
   background: var(--tgm-active-row-hover);
 }
 .tgm-chat-item.is-active .tgm-online-dot {
-  border-color: var(--tgm-active-row);
+  border-color: var(--tgm-sidebar-bg);
 }
 
 .tgm-chat-body {
@@ -706,7 +709,7 @@
   flex-shrink: 0;
 }
 .tgm-chat-time {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tgm-text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -767,8 +770,8 @@
   border-radius: 999px;
   background: var(--tgm-badge-bg);
   color: var(--tgm-badge-text);
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -780,32 +783,37 @@
   color: var(--tgm-badge-muted-text);
 }
 
-/* Active Chat Row Inverted Classic Telegram Colors */
-.tgm-chat-item.is-active .tgm-chat-title,
+/* Tone-Based Active Chat Row (calm Linear/Notion selection) */
+.tgm-chat-item.is-active .tgm-chat-title {
+  color: var(--tgm-text-strong);
+  font-weight: 600;
+}
 .tgm-chat-item.is-active .tgm-chat-group-icon,
-.tgm-chat-item.is-active .tgm-chat-time,
-.tgm-chat-item.is-active .tgm-chat-preview,
 .tgm-chat-item.is-active .tgm-preview-sender,
-.tgm-chat-item.is-active .tgm-typing-inline,
-.tgm-chat-item.is-active .tgm-mute-icon,
-.tgm-chat-item.is-active .tgm-pin-icon,
-.tgm-chat-item.is-active .tgm-ticks {
-  color: #ffffff;
+.tgm-chat-item.is-active .tgm-typing-inline {
+  color: var(--tgm-text);
 }
 .tgm-chat-item.is-active .tgm-chat-time,
+.tgm-chat-item.is-active .tgm-mute-icon,
+.tgm-chat-item.is-active .tgm-pin-icon {
+  color: var(--tgm-text-muted);
+}
 .tgm-chat-item.is-active .tgm-chat-preview {
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--tgm-text-secondary);
+}
+.tgm-chat-item.is-active .tgm-ticks {
+  color: var(--tgm-bubble-out-tick);
 }
 .tgm-chat-item.is-active .tgm-draft-label {
-  color: #ffd0cc;
+  color: var(--tgm-draft);
 }
 .tgm-chat-item.is-active .tgm-unread-badge {
-  background: #ffffff;
-  color: var(--tgm-active-row);
+  background: var(--tgm-badge-bg);
+  color: var(--tgm-badge-text);
 }
 .tgm-chat-item.is-active .tgm-unread-badge.is-muted {
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--tgm-active-row);
+  background: var(--tgm-badge-muted-bg);
+  color: var(--tgm-badge-muted-text);
 }
 
 /* ==========================================================================
@@ -852,7 +860,8 @@
 
 .tgm-drawer-head {
   background: var(--tgm-drawer-head-bg);
-  color: #ffffff;
+  color: var(--tgm-text-strong);
+  border-bottom: 1px solid var(--tgm-border);
   padding: 18px 16px 15px;
   display: flex;
   flex-direction: column;
@@ -867,21 +876,21 @@
   gap: 10px;
 }
 .tgm-drawer-head .tgm-icon-btn {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--tgm-icon);
 }
 .tgm-drawer-head .tgm-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: var(--tgm-hover);
+  color: var(--tgm-text-strong);
 }
 .tgm-drawer-name {
   font-size: 14.5px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--tgm-text-strong);
   line-height: 1.25;
 }
 .tgm-drawer-handle {
   font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--tgm-text-secondary);
   margin-top: 2px;
 }
 
@@ -934,7 +943,7 @@
 }
 .tgm-drawer-footer {
   padding: 12px 18px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tgm-text-muted);
   border-top: 1px solid var(--tgm-border-soft);
   flex-shrink: 0;
@@ -1233,7 +1242,7 @@
 }
 
 /* ==========================================================================
-   Message Canvas & Classic Telegram Wallpapers (Pure Inline SVG Data URIs)
+   Message Canvas & Calm Monochrome Surfaces / Subtle Presets
    ========================================================================== */
 .tgm-messages-wrap {
   position: relative;
@@ -1243,68 +1252,52 @@
   flex-direction: column;
   overflow: hidden;
   background-color: var(--tgm-canvas-bg);
-  /* Classic Telegram Desktop 2017 Light Blue-Sage Wallpaper + Subtle Doodle Tile */
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%232e5874' stroke-opacity='0.10' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 30l16-6-6 16-3-7-7-3z'/%3E%3Ccircle cx='88' cy='26' r='7'/%3E%3Cpath d='M88 22v4l3 2'/%3E%3Cpath d='M138 24h18a5 5 0 015 5v8a5 5 0 01-5 5h-9l-5 4v-4h-4a5 5 0 01-5-5v-8a5 5 0 015-5z'/%3E%3Cpath d='M36 92l4-8 4 8 8 1-6 5 2 8-8-4-8 4 2-8-6-5z'/%3E%3Cpath d='M100 94a9 9 0 0117-3 6 6 0 011 12H99a6 6 0 011-9z'/%3E%3Cpath d='M154 88c0 6-6 11-6 11s-6-5-6-11a6 6 0 1112 0z'/%3E%3Ccircle cx='148' cy='88' r='2'/%3E%3Cpath d='M26 150c0-5 4-9 9-9s9 4 9 9-4 9-9 9'/%3E%3Cpath d='M78 148h16v10a6 6 0 01-6 6h-4a6 6 0 01-6-6v-10zm16 2h3a3 3 0 010 6h-3'/%3E%3Cpath d='M138 148l16-6-6 16-3-7-7-3z'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(150deg, #c6dbe9 0%, #bdd6dd 52%, #c9dfc9 100%);
-  background-repeat: repeat, no-repeat;
-  background-size: 180px 180px, cover;
+  background-image: none;
 }
 
 [data-theme="dark"] .tgm-messages-wrap,
 .tg-app[data-tg-theme="dark"] .tgm-messages-wrap,
 .tgm-shell[data-tg-theme="dark"] .tgm-messages-wrap {
-  background-color: #0e1621;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%2388b8dc' stroke-opacity='0.065' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 30l16-6-6 16-3-7-7-3z'/%3E%3Ccircle cx='88' cy='26' r='7'/%3E%3Cpath d='M88 22v4l3 2'/%3E%3Cpath d='M138 24h18a5 5 0 015 5v8a5 5 0 01-5 5h-9l-5 4v-4h-4a5 5 0 01-5-5v-8a5 5 0 015-5z'/%3E%3Cpath d='M36 92l4-8 4 8 8 1-6 5 2 8-8-4-8 4 2-8-6-5z'/%3E%3Cpath d='M100 94a9 9 0 0117-3 6 6 0 011 12H99a6 6 0 011-9z'/%3E%3Cpath d='M154 88c0 6-6 11-6 11s-6-5-6-11a6 6 0 1112 0z'/%3E%3Cpath d='M78 148h16v10a6 6 0 01-6 6h-4a6 6 0 01-6-6v-10zm16 2h3a3 3 0 010 6h-3'/%3E%3Cpath d='M138 148l16-6-6 16-3-7-7-3z'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(160deg, #0e1621 0%, #101926 55%, #0d1520 100%);
-  background-repeat: repeat, no-repeat;
-  background-size: 180px 180px, cover;
+  background-color: var(--tgm-canvas-bg);
+  background-image: none;
 }
 
-/* Wallpaper Preset: Doodle (Classic 2017 Mint-Sage) */
+/* Wallpaper Preset: Doodle (Subtle Neutral Micro-Pattern) */
 .tgm-wp-doodle .tgm-messages-wrap,
 .tgm-messages-wrap.tgm-wp-doodle {
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%232f6246' stroke-opacity='0.12' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M18 28c6-10 18-10 24 0'/%3E%3Ccircle cx='30' cy='34' r='3'/%3E%3Crect x='74' y='16' width='18' height='14' rx='4'/%3E%3Cpath d='M78 23h10'/%3E%3Cpath d='M124 22l12 12m0-12l-12 12'/%3E%3Cpolygon points='34,76 42,92 26,92'/%3E%3Ccircle cx='96' cy='84' r='9'/%3E%3Cpath d='M92 84l3 3 5-6'/%3E%3Cpath d='M134 84a8 8 0 1012-7'/%3E%3Cpath d='M22 134h20M26 140h12'/%3E%3Cpath d='M84 130l6 12 6-12'/%3E%3Ccircle cx='138' cy='136' r='6'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(140deg, #d6e6c5 0%, #c1dbbe 52%, #cfe1ca 100%);
-  background-size: 160px 160px, cover;
+  background-color: var(--tgm-canvas-bg);
+  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 [data-theme="dark"] .tgm-wp-doodle .tgm-messages-wrap,
 [data-theme="dark"] .tgm-messages-wrap.tgm-wp-doodle,
 .tg-app[data-tg-theme="dark"].tgm-wp-doodle .tgm-messages-wrap {
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%2372b29d' stroke-opacity='0.075' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M18 28c6-10 18-10 24 0'/%3E%3Crect x='74' y='16' width='18' height='14' rx='4'/%3E%3Cpolygon points='34,76 42,92 26,92'/%3E%3Ccircle cx='96' cy='84' r='9'/%3E%3Cpath d='M22 134h20M26 140h12'/%3E%3Ccircle cx='138' cy='136' r='6'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(145deg, #0d1820 0%, #102029 55%, #0c171e 100%);
-  background-size: 160px 160px, cover;
+  background-color: var(--tgm-canvas-bg);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
-/* Wallpaper Preset: Minimal (Clean Soft Sky / Slate Micro-Grid) */
+/* Wallpaper Preset: Minimal (Clean Soft Monochrome Micro-Grid) */
 .tgm-wp-minimal .tgm-messages-wrap,
 .tgm-messages-wrap.tgm-wp-minimal {
-  background-image:
-    radial-gradient(rgba(64, 108, 145, 0.14) 1px, transparent 1px),
-    linear-gradient(180deg, #d7e4ef 0%, #dce7f0 100%);
-  background-size: 22px 22px, cover;
+  background-color: var(--tgm-canvas-bg);
+  background-image: radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 [data-theme="dark"] .tgm-wp-minimal .tgm-messages-wrap,
 [data-theme="dark"] .tgm-messages-wrap.tgm-wp-minimal,
 .tg-app[data-tg-theme="dark"].tgm-wp-minimal .tgm-messages-wrap {
-  background-image:
-    radial-gradient(rgba(120, 165, 205, 0.08) 1px, transparent 1px),
-    linear-gradient(180deg, #0e1621 0%, #101a26 100%);
-  background-size: 22px 22px, cover;
+  background-color: var(--tgm-canvas-bg);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-/* Wallpaper Preset: Night (Starry Deep Night Blue — dark canvas in both themes) */
+/* Wallpaper Preset: Night (Deep Charcoal Monochrome) */
 .tgm-wp-night .tgm-messages-wrap,
 .tgm-messages-wrap.tgm-wp-night {
-  background-color: #0b131e;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='%238bc4f0' fill-opacity='0.14'%3E%3Ccircle cx='28' cy='34' r='1.3'/%3E%3Ccircle cx='112' cy='22' r='1'/%3E%3Ccircle cx='172' cy='58' r='1.6'/%3E%3Ccircle cx='66' cy='96' r='1.2'/%3E%3Ccircle cx='144' cy='128' r='1'/%3E%3Ccircle cx='34' cy='162' r='1.5'/%3E%3Ccircle cx='98' cy='174' r='1.1'/%3E%3Ccircle cx='182' cy='168' r='1.2'/%3E%3C/g%3E%3Cpath d='M120 74a10 10 0 01-12 12 9 9 0 1012-12z' fill='none' stroke='%238bc4f0' stroke-opacity='0.11' stroke-width='1.3'/%3E%3C/svg%3E"),
-    linear-gradient(160deg, #0a121d 0%, #101f31 55%, #0c1726 100%);
-  background-repeat: repeat, no-repeat;
-  background-size: 200px 200px, cover;
+  background-color: #121317;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
 /* Drag & Drop File Upload Overlay */
@@ -1312,9 +1305,9 @@
   position: absolute;
   inset: 12px;
   border-radius: 12px;
-  border: 2px dashed var(--tgm-accent);
-  background: rgba(255, 255, 255, 0.88);
-  color: var(--tgm-accent-strong);
+  border: 1.5px dashed var(--tgm-border-strong);
+  background: rgba(251, 251, 250, 0.92);
+  color: var(--tgm-text-strong);
   z-index: 25;
   display: none;
   flex-direction: column;
@@ -1327,8 +1320,8 @@
 }
 [data-theme="dark"] .tgm-drop-overlay,
 .tg-app[data-tg-theme="dark"] .tgm-drop-overlay {
-  background: rgba(23, 33, 43, 0.90);
-  color: var(--tgm-accent);
+  background: rgba(22, 23, 27, 0.92);
+  color: var(--tgm-text-strong);
 }
 .tgm-drop-overlay.is-visible {
   display: flex;
@@ -1409,14 +1402,14 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.88);
-  background: rgba(0, 0, 0, 0.18);
+  border: 1.5px solid var(--tgm-border-strong);
+  background: transparent;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   align-self: center;
   margin-right: 4px;
-  color: #ffffff;
+  color: var(--tgm-accent-ink);
   cursor: pointer;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
@@ -1433,6 +1426,7 @@
 .tgm-msg-row.is-selected .tgm-msg-checkbox {
   background: var(--tgm-accent);
   border-color: var(--tgm-accent);
+  color: var(--tgm-accent-ink);
 }
 .tgm-msg-checkbox svg {
   width: 12px;
@@ -1456,13 +1450,13 @@
 }
 
 /* ==========================================================================
-   Classic Telegram Message Bubbles & Curved Tails
+   Calm Monochrome Message Bubbles
    ========================================================================== */
 .tgm-bubble {
   position: relative;
   max-width: min(68%, 540px);
   min-width: 72px;
-  padding: 7px 11px 7px 11px;
+  padding: 8px 12px;
   border-radius: 12px;
   font-size: var(--tgm-msg-font-size);
   line-height: var(--tgm-msg-line-height);
@@ -1473,11 +1467,13 @@
 
 .tgm-msg-row.is-in .tgm-bubble {
   background: var(--tgm-bubble-in);
+  border: 1px solid var(--tgm-bubble-in-border);
   box-shadow: var(--tgm-bubble-in-shadow);
   border-bottom-left-radius: 12px;
 }
 .tgm-msg-row.is-out .tgm-bubble {
   background: var(--tgm-bubble-out);
+  border: 1px solid var(--tgm-bubble-out-border);
   box-shadow: var(--tgm-bubble-out-shadow);
   border-bottom-right-radius: 12px;
 }
@@ -1490,42 +1486,29 @@
   border-top-right-radius: 6px;
 }
 
-/* Classic Concave Telegram Bubble Tail on last message of a group */
+/* Subtle corner anchor on last message of a group */
 .tgm-msg-row.is-in .tgm-bubble.has-tail,
 .tgm-msg-row.is-in.is-last-in-group .tgm-bubble:not(.is-sticker) {
-  border-bottom-left-radius: 2px;
+  border-bottom-left-radius: 4px;
 }
 .tgm-msg-row.is-in .tgm-bubble.has-tail::before,
 .tgm-msg-row.is-in.is-last-in-group .tgm-bubble:not(.is-sticker)::before {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: -8px;
-  width: 8px;
-  height: 13px;
-  background: radial-gradient(circle at 0 0, transparent 8px, var(--tgm-bubble-in) 8.4px);
-  pointer-events: none;
+  display: none;
 }
 
 .tgm-msg-row.is-out .tgm-bubble.has-tail,
 .tgm-msg-row.is-out.is-last-in-group .tgm-bubble:not(.is-sticker) {
-  border-bottom-right-radius: 2px;
+  border-bottom-right-radius: 4px;
 }
 .tgm-msg-row.is-out .tgm-bubble.has-tail::before,
 .tgm-msg-row.is-out.is-last-in-group .tgm-bubble:not(.is-sticker)::before {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  right: -8px;
-  width: 8px;
-  height: 13px;
-  background: radial-gradient(circle at 100% 0, transparent 8px, var(--tgm-bubble-out) 8.4px);
-  pointer-events: none;
+  display: none;
 }
 
 /* Borderless Sticker Bubble */
 .tgm-bubble.is-sticker {
   background: transparent !important;
+  border: none !important;
   box-shadow: none !important;
   padding: 2px 4px;
   min-width: auto;
@@ -1677,8 +1660,8 @@ mark.tgm-search-hl {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin: 4px 0 -3px 10px;
-  font-size: 11px;
+  margin: 4px 0 -2px 10px;
+  font-size: 12px;
   line-height: 1;
   color: var(--tgm-bubble-in-meta);
   font-variant-numeric: tabular-nums;
@@ -1757,7 +1740,7 @@ mark.tgm-search-hl {
   height: 42px;
   border-radius: 50%;
   background: var(--tgm-voice-btn-in);
-  color: #ffffff;
+  color: var(--tgm-accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1765,6 +1748,7 @@ mark.tgm-search-hl {
 }
 .tgm-msg-row.is-out .tgm-file-icon {
   background: var(--tgm-voice-btn-out);
+  color: var(--tgm-accent-ink);
 }
 .tgm-file-icon svg {
   width: 20px;
@@ -1786,7 +1770,7 @@ mark.tgm-search-hl {
   text-overflow: ellipsis;
 }
 .tgm-file-size {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tgm-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -1806,7 +1790,7 @@ mark.tgm-search-hl {
   border: none;
   border-radius: 50%;
   background: var(--tgm-voice-btn-in);
-  color: #ffffff;
+  color: var(--tgm-accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1816,6 +1800,7 @@ mark.tgm-search-hl {
 }
 .tgm-msg-row.is-out .tgm-voice-play-btn {
   background: var(--tgm-voice-btn-out);
+  color: var(--tgm-accent-ink);
 }
 .tgm-voice-play-btn:hover {
   filter: brightness(1.06);
@@ -1865,7 +1850,7 @@ mark.tgm-search-hl {
   gap: 7px;
 }
 .tgm-voice-dur {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tgm-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -1875,22 +1860,22 @@ mark.tgm-search-hl {
 .tgm-voice-speed {
   border: none;
   border-radius: 4px;
-  padding: 1px 5px;
-  font-size: 10.5px;
-  font-weight: 700;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 600;
   background: var(--tgm-accent-soft);
-  color: var(--tgm-accent-strong);
+  color: var(--tgm-text);
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
 .tgm-msg-row.is-out .tgm-voice-speed {
-  background: rgba(95, 176, 83, 0.16);
-  color: var(--tgm-bubble-out-meta);
+  background: var(--tgm-accent-soft);
+  color: var(--tgm-text);
 }
 [data-theme="dark"] .tgm-voice-speed,
 .tg-app[data-tg-theme="dark"] .tgm-voice-speed {
-  background: rgba(100, 181, 239, 0.18);
-  color: var(--tgm-accent);
+  background: var(--tgm-accent-soft);
+  color: var(--tgm-text);
 }
 
 /* Sticker Display */
@@ -1914,8 +1899,8 @@ mark.tgm-search-hl {
 .tgm-invite-card {
   border: 1px solid var(--tgm-border-strong);
   border-radius: 8px;
-  padding: 9px 11px;
-  background: rgba(64, 167, 227, 0.06);
+  padding: 10px 12px;
+  background: var(--tgm-hover-subtle);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1934,16 +1919,17 @@ mark.tgm-search-hl {
   align-self: flex-start;
   margin-top: 2px;
   border: none;
-  border-radius: 5px;
-  padding: 5px 11px;
+  border-radius: 6px;
+  padding: 5px 12px;
   background: var(--tgm-accent);
-  color: #ffffff;
+  color: var(--tgm-accent-ink);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 .tgm-invite-btn:hover {
   background: var(--tgm-accent-hover);
+  color: var(--tgm-accent-ink);
 }
 
 /* Floating Scroll-to-Bottom Button */
@@ -1985,9 +1971,9 @@ mark.tgm-search-hl {
   padding: 0 5px;
   border-radius: 999px;
   background: var(--tgm-accent);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
+  color: var(--tgm-accent-ink);
+  font-size: 12px;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2111,8 +2097,8 @@ mark.tgm-search-hl {
   border: none;
   background: transparent;
   color: var(--tgm-text);
-  font-size: 13.5px;
-  line-height: 1.42;
+  font-size: var(--text-base, 14px);
+  line-height: 1.45;
   padding: 8px 6px;
   resize: none;
   outline: none;
@@ -2227,7 +2213,7 @@ mark.tgm-search-hl {
   border: none;
   border-radius: 50%;
   background: var(--tgm-accent);
-  color: #ffffff;
+  color: var(--tgm-accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2235,6 +2221,7 @@ mark.tgm-search-hl {
 }
 .tgm-rec-send:hover {
   background: var(--tgm-accent-hover);
+  color: var(--tgm-accent-ink);
 }
 
 /* Emoji & Sticker Popover */
@@ -2311,7 +2298,7 @@ mark.tgm-search-hl {
 }
 .tgm-emoji-cat-title,
 .tgm-sticker-pack-title {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--tgm-text-secondary);
   padding: 6px 2px 4px;
@@ -2378,7 +2365,7 @@ mark.tgm-search-hl {
   height: 66px;
 }
 .tgm-sticker-caption {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--tgm-text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -2497,7 +2484,7 @@ mark.tgm-search-hl {
   word-break: break-word;
 }
 .tgm-info-label {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tgm-text-muted);
 }
 
@@ -2638,28 +2625,28 @@ mark.tgm-search-hl {
   text-overflow: ellipsis;
 }
 .tgm-member-status {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tgm-text-secondary);
 }
 .tgm-member-status.is-online {
-  color: var(--tgm-accent-strong);
+  color: var(--tgm-online);
 }
 [data-theme="dark"] .tgm-member-status.is-online,
 .tg-app[data-tg-theme="dark"] .tgm-member-status.is-online {
-  color: var(--tgm-accent);
+  color: var(--tgm-online);
 }
 .tgm-member-badge {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--tgm-accent-strong);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tgm-text-secondary);
   background: var(--tgm-accent-soft);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
   flex-shrink: 0;
 }
 [data-theme="dark"] .tgm-member-badge,
 .tg-app[data-tg-theme="dark"] .tgm-member-badge {
-  color: var(--tgm-accent);
+  color: var(--tgm-text-secondary);
 }
 .tgm-member-remove {
   width: 24px;
@@ -2676,7 +2663,8 @@ mark.tgm-search-hl {
   flex-shrink: 0;
   transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
-.tgm-member-item:hover .tgm-member-remove {
+.tgm-member-item:hover .tgm-member-remove,
+.tgm-member-item:focus-within .tgm-member-remove {
   opacity: 1;
 }
 .tgm-member-remove:hover {
@@ -2875,10 +2863,11 @@ mark.tgm-search-hl {
 }
 .tgm-btn-primary {
   background: var(--tgm-accent);
-  color: #ffffff;
+  color: var(--tgm-accent-ink);
 }
 .tgm-btn-primary:hover {
   background: var(--tgm-accent-hover);
+  color: var(--tgm-accent-ink);
 }
 .tgm-btn-danger {
   background: transparent;
@@ -3008,15 +2997,15 @@ mark.tgm-search-hl {
 .tgm-wp-card {
   height: 66px;
   border-radius: 8px;
-  border: 2px solid var(--tgm-border-strong);
+  border: 1.5px solid var(--tgm-border-strong);
   cursor: pointer;
   display: flex;
   align-items: flex-end;
   padding: 6px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: var(--tgm-text-strong);
+  text-shadow: none;
   transition: border-color 0.12s ease, transform 0.12s ease;
 }
 .tgm-wp-card:hover {
@@ -3027,16 +3016,20 @@ mark.tgm-search-hl {
   box-shadow: 0 0 0 2px var(--tgm-accent-soft);
 }
 .tgm-wp-card[data-wp="classic"] {
-  background: linear-gradient(145deg, #c6dbe9 0%, #bdd6dd 52%, #c9dfc9 100%);
+  background: #f4f4f2;
+  color: #1c1d21;
 }
 .tgm-wp-card[data-wp="doodle"] {
-  background: linear-gradient(140deg, #d6e6c5 0%, #b5d5b1 55%, #cfe1ca 100%);
+  background: radial-gradient(rgba(15, 23, 42, 0.12) 1px, transparent 1px) 0 0 / 12px 12px, #efefe9;
+  color: #1c1d21;
 }
 .tgm-wp-card[data-wp="minimal"] {
-  background: linear-gradient(180deg, #d7e4ef 0%, #c6d7e6 100%);
+  background: #fbfbfa;
+  color: #1c1d21;
 }
 .tgm-wp-card[data-wp="night"] {
-  background: linear-gradient(160deg, #0a121d 0%, #15283d 60%, #0c1726 100%);
+  background: #121317;
+  color: #eceef2;
 }
 
 .tgm-seg-control {
@@ -3058,7 +3051,7 @@ mark.tgm-search-hl {
 }
 .tgm-seg-btn.is-active {
   background: var(--tgm-accent);
-  color: #ffffff;
+  color: var(--tgm-accent-ink);
 }
 
 /* Calls History Row */
@@ -3243,17 +3236,24 @@ mark.tgm-search-hl {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 2px solid var(--tgm-border-strong);
+  border: 1.5px solid var(--tgm-border-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: var(--tgm-accent-ink);
   flex-shrink: 0;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 .tgm-pick-item.is-selected .tgm-pick-check {
   background: var(--tgm-accent);
   border-color: var(--tgm-accent);
+  color: var(--tgm-accent-ink);
+}
+
+@media (hover: none) {
+  .tgm-member-remove {
+    opacity: 1;
+  }
 }
 
 .tgm-call-meta {

@@ -1,6 +1,6 @@
 (function () {
   const DEFAULT_FALLBACK_TIMEZONE = 'Europe/Kyiv';
-  const DEFAULT_FONT_SIZE_PX = 13;
+  const DEFAULT_FONT_SIZE_PX = 14;
   const DEFAULT_UI_SCALE = 1.0;
 
   const SUPPORTED_LANGUAGES = [
@@ -529,7 +529,11 @@
       'settings.scale.title': 'Размер шрифта и интерфейса',
       'settings.scale.subtitle': 'Настройте плотность и масштаб интерфейса под ваш экран (индивидуально для аккаунта).',
       'settings.scale.fontSize': 'Размер шрифта',
-      'settings.scale.fontSizeHint': 'Базовый размер текста интерфейса (стандарт 13px).',
+      'settings.scale.fontSizeHint': 'Базовый размер текста интерфейса (стандарт 14px).',
+      'settings.scale.density': 'Плотность интерфейса',
+      'settings.scale.densityHint': 'Комфортный (14px) для спокойной работы или Компактный (13px) для высокой плотности данных.',
+      'settings.scale.densityComfort': 'Комфортный (14px)',
+      'settings.scale.densityCompact': 'Компактный (13px)',
       'settings.scale.uiScale': 'Масштаб интерфейса',
       'settings.scale.uiScaleHint': 'Пропорционально изменяет панели, кнопки и карточки.',
       'settings.scale.presetDefault': 'Стандарт',
@@ -855,7 +859,11 @@
       'settings.scale.title': 'Розмір шрифту та інтерфейсу',
       'settings.scale.subtitle': 'Налаштуйте щільність і масштаб інтерфейсу під ваш екран (індивідуально для акаунту).',
       'settings.scale.fontSize': 'Розмір шрифту',
-      'settings.scale.fontSizeHint': 'Базовий розмір тексту інтерфейсу (стандарт 13px).',
+      'settings.scale.fontSizeHint': 'Базовий розмір тексту інтерфейсу (стандарт 14px).',
+      'settings.scale.density': 'Щільність інтерфейсу',
+      'settings.scale.densityHint': 'Комфортний (14px) для спокійної роботи або Компактний (13px) для високої щільності даних.',
+      'settings.scale.densityComfort': 'Комфортний (14px)',
+      'settings.scale.densityCompact': 'Компактний (13px)',
       'settings.scale.uiScale': 'Масштаб інтерфейсу',
       'settings.scale.uiScaleHint': 'Пропорційно змінює панелі, кнопки та картки.',
       'settings.scale.presetDefault': 'Стандарт',
@@ -1181,7 +1189,11 @@
       'settings.scale.title': 'Font Size & Interface Scale',
       'settings.scale.subtitle': 'Customize text density and workspace scale for your screen (saved per account).',
       'settings.scale.fontSize': 'Font size',
-      'settings.scale.fontSizeHint': 'Base UI font size (standard 13px).',
+      'settings.scale.fontSizeHint': 'Base UI font size (standard 14px).',
+      'settings.scale.density': 'Interface density',
+      'settings.scale.densityHint': 'Comfort (14px) for calm reading or Compact (13px) for dense views.',
+      'settings.scale.densityComfort': 'Comfort (14px)',
+      'settings.scale.densityCompact': 'Compact (13px)',
       'settings.scale.uiScale': 'Interface scale',
       'settings.scale.uiScaleHint': 'Proportionally scales panels, buttons, and cards.',
       'settings.scale.presetDefault': 'Standard',

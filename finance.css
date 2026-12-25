@@ -1,6 +1,6 @@
 /* ==========================================================================
    Hub Laconio — Financial Report, Analytics & Access Control Panel
-   ClickUp 3.0 / 4.0 Analytics Design System (Inter + JetBrains Mono)
+   Linear / Notion Calm Monochrome Design System (Inter + JetBrains Mono)
    All selectors strictly scoped with .lf- prefix · Light & Dark via tokens.css
    ========================================================================== */
 
@@ -15,8 +15,8 @@
   font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
   font-optical-sizing: auto;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  font-size: var(--text-base, 13px);
-  line-height: 1.45;
+  font-size: var(--text-base, 14px);
+  line-height: 1.48;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -57,7 +57,7 @@
 }
 
 /* --------------------------------------------------------------------------
-   Top Minimalist Toolbar (ClickUp 44px Compact Bar)
+   Top Minimalist Toolbar
    -------------------------------------------------------------------------- */
 
 .lf-toolbar {
@@ -66,9 +66,9 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 10px;
-  min-height: 44px;
-  padding: 6px 18px;
-  background: var(--bg-card);
+  min-height: 46px;
+  padding: 7px 20px;
+  background: var(--bg-canvas);
   border-bottom: 1px solid var(--border-hairline);
   flex-shrink: 0;
   z-index: 5;
@@ -142,9 +142,9 @@
   outline: none;
   color: var(--text-primary);
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 11.5px;
+  font-size: var(--text-xs, 12px);
   font-variant-numeric: tabular-nums;
-  width: 110px;
+  width: 114px;
   cursor: pointer;
 }
 
@@ -174,13 +174,13 @@
 }
 
 .lf-select-wrap:focus-within {
-  border-color: var(--cu-purple);
-  box-shadow: 0 0 0 2px var(--cu-purple-soft);
+  border-color: var(--accent-primary, var(--cu-purple));
+  box-shadow: 0 0 0 2px var(--accent-primary-soft, var(--cu-purple-soft));
 }
 
 .lf-select-wrap.is-role-pill {
-  background: var(--cu-purple-soft);
-  border-color: var(--cu-callout-border, rgba(95, 85, 238, 0.24));
+  background: var(--accent-primary-soft, var(--cu-purple-soft));
+  border-color: var(--border-strong);
 }
 
 .lf-select-icon {
@@ -198,7 +198,7 @@
 }
 
 .lf-select-label {
-  font-size: var(--text-2xs, 11px);
+  font-size: var(--text-xs, 12px);
   font-weight: 500;
   color: var(--text-muted);
   white-space: nowrap;
@@ -263,16 +263,16 @@
 }
 
 .lf-btn-primary {
-  background: var(--cu-purple);
+  background: var(--accent-primary, var(--cu-purple));
   border-color: transparent;
-  color: #ffffff;
+  color: var(--accent-primary-ink);
   font-weight: 600;
 }
 
 .lf-btn-primary:hover {
-  background: var(--cu-purple-hover);
+  background: var(--accent-primary-hover, var(--cu-purple-hover));
   border-color: transparent;
-  color: #ffffff;
+  color: var(--accent-primary-ink);
 }
 
 .lf-btn-ghost {
@@ -295,14 +295,15 @@
 }
 
 .lf-btn-danger:hover {
-  background: var(--cu-red);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--cu-red) 18%, transparent);
+  border-color: color-mix(in srgb, var(--cu-red) 32%, transparent);
+  color: var(--cu-red-text, var(--cu-red));
 }
 
 .lf-btn-sm {
-  height: 24px;
-  padding: 0 8px;
-  font-size: var(--text-2xs, 11px);
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--text-xs, 12px);
 }
 
 /* Export Dropdown */
@@ -379,7 +380,7 @@
 
 .lf-nav-section-title {
   padding: 4px 8px 6px;
-  font-size: var(--text-2xs, 11px);
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -397,7 +398,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 30px;
+  min-height: 32px;
   padding: 5px 8px;
   border: 1px solid transparent;
   border-radius: var(--r-xs, 6px);
@@ -417,13 +418,13 @@
 
 .lf-nav-item.is-active {
   background: var(--bg-active);
-  color: var(--cu-purple-text, var(--cu-purple));
+  color: var(--text-primary);
   font-weight: 600;
   border-color: transparent;
 }
 
 .lf-nav-item.is-active .lf-nav-icon {
-  color: var(--cu-purple);
+  color: var(--text-primary);
 }
 
 .lf-nav-item.is-locked {
@@ -448,7 +449,7 @@
 
 .lf-nav-count {
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   padding: 1px 6px;
@@ -458,8 +459,8 @@
 }
 
 .lf-nav-item.is-active .lf-nav-count {
-  background: var(--cu-purple-soft);
-  color: var(--cu-purple-text, var(--cu-purple));
+  background: var(--accent-primary-soft, var(--cu-purple-soft));
+  color: var(--text-primary);
 }
 
 .lf-nav-lock {
@@ -504,9 +505,9 @@
 }
 
 .lf-role-summary-meta {
-  font-size: var(--text-2xs, 11px);
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 /* Main Content Area */
@@ -515,10 +516,10 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 20px 28px;
+  padding: var(--density-card-pad, 18px) 22px 28px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--density-gap, 16px);
 }
 
 .lf-main > * {
@@ -557,10 +558,10 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 9px 13px;
   border-radius: var(--r-sm, 8px);
-  background: var(--cu-callout-bg);
-  border: 1px solid var(--cu-callout-border);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
   font-size: var(--text-xs, 12px);
   color: var(--text-secondary);
 }
@@ -573,7 +574,7 @@
 
 .lf-banner-amber {
   background: var(--cu-amber-soft);
-  border-color: rgba(217, 119, 6, 0.24);
+  border-color: color-mix(in srgb, var(--cu-amber) 24%, transparent);
   color: var(--cu-amber-text, var(--cu-amber));
 }
 
@@ -627,7 +628,7 @@
 .lf-kpi-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--density-gap, 14px);
 }
 
 .lf-kpi-grid.is-4 {
@@ -638,18 +639,18 @@
   background: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: var(--r-sm, 8px);
-  padding: 12px 14px;
-  box-shadow: var(--shadow-card);
+  padding: var(--density-card-pad, 16px);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .lf-kpi-card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-card-hover);
+  background: var(--bg-card-hover);
 }
 
 .lf-kpi-head {
@@ -674,13 +675,13 @@
 
 .lf-kpi-icon.is-green { background: var(--cu-green-soft); color: var(--cu-green-text, var(--cu-green)); }
 .lf-kpi-icon.is-red { background: var(--cu-red-soft); color: var(--cu-red-text, var(--cu-red)); }
-.lf-kpi-icon.is-purple { background: var(--cu-purple-soft); color: var(--cu-purple-text, var(--cu-purple)); }
+.lf-kpi-icon.is-purple { background: var(--accent-primary-soft, var(--cu-purple-soft)); color: var(--text-primary); }
 .lf-kpi-icon.is-blue { background: var(--cu-blue-soft); color: var(--cu-blue); }
 .lf-kpi-icon.is-amber { background: var(--cu-amber-soft); color: var(--cu-amber-text, var(--cu-amber)); }
 
 .lf-kpi-val {
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.025em;
@@ -701,7 +702,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: var(--text-2xs, 11px);
+  font-size: var(--text-xs, 12px);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -713,7 +714,7 @@
   padding: 1px 6px;
   border-radius: var(--r-2xs, 4px);
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -727,7 +728,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border-card);
   border-radius: var(--r-md, 10px);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -741,13 +742,13 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 12px var(--density-card-pad, 18px);
   border-bottom: 1px solid var(--border-hairline);
 }
 
 .lf-card-title {
   margin: 0;
-  font-size: var(--text-sm, 13px);
+  font-size: var(--text-base, 14px);
   font-weight: 600;
   color: var(--text-primary);
   display: inline-flex;
@@ -762,7 +763,7 @@
 }
 
 .lf-card-body {
-  padding: 14px;
+  padding: var(--density-card-pad, 18px);
 }
 
 /* --------------------------------------------------------------------------
@@ -772,7 +773,7 @@
 .lf-charts-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--density-gap, 16px);
 }
 
 .lf-chart-wrap {
@@ -796,7 +797,7 @@
 .lf-chart-axis-text {
   fill: var(--text-muted);
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 10.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -942,7 +943,7 @@
 }
 
 .lf-donut-label {
-  font-size: 10.5px;
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
 }
 
@@ -1006,9 +1007,9 @@
 
 .lf-breakdown-pct {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-variant-numeric: tabular-nums;
-  min-width: 34px;
+  min-width: 36px;
   text-align: right;
 }
 
@@ -1102,22 +1103,22 @@
 }
 
 .lf-pill-btn.is-active {
-  background: var(--cu-purple-soft);
-  border-color: var(--cu-callout-border, rgba(95, 85, 238, 0.24));
-  color: var(--cu-purple-text, var(--cu-purple));
+  background: var(--bg-active);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
 .lf-pill-count {
   font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  font-size: 10.5px;
+  font-size: var(--text-xs, 12px);
   font-variant-numeric: tabular-nums;
   opacity: 0.78;
 }
 
 /* --------------------------------------------------------------------------
    Tables (Ledger, SKU Catalog, Players, Dates, Expenses)
-   ClickUp 30px Headers + 36px Data Rows
+   Calm Hairline Rows & Tabular Numerals
    -------------------------------------------------------------------------- */
 
 .lf-table-wrap {
@@ -1128,20 +1129,20 @@
 .lf-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm, 13px);
+  font-size: var(--text-base, 14px);
   text-align: left;
 }
 
 .lf-table th {
-  height: 30px;
-  padding: 6px 12px;
-  font-size: var(--text-2xs, 11px);
+  height: 34px;
+  padding: 7px 14px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border-hairline);
+  background: transparent;
+  border-bottom: 1px solid var(--border-card);
   white-space: nowrap;
   user-select: none;
 }
@@ -1163,13 +1164,13 @@
 .lf-sort-ind {
   display: inline-block;
   margin-left: 4px;
-  font-size: 10px;
-  color: var(--cu-purple);
+  font-size: var(--text-xs, 12px);
+  color: var(--text-primary);
 }
 
 .lf-table td {
-  height: 36px;
-  padding: 7px 12px;
+  min-height: 38px;
+  padding: var(--density-row-py, 10px) 14px;
   border-bottom: 1px solid var(--border-hairline);
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
@@ -1202,11 +1203,11 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 20px;
-  padding: 0 7px;
+  height: 22px;
+  padding: 0 8px;
   border-radius: var(--r-2xs, 4px);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -1220,7 +1221,7 @@
 .lf-badge.is-green { background: var(--cu-green-soft); color: var(--cu-green-text, var(--cu-green)); }
 .lf-badge.is-red { background: var(--cu-red-soft); color: var(--cu-red-text, var(--cu-red)); }
 .lf-badge.is-amber { background: var(--cu-amber-soft); color: var(--cu-amber-text, var(--cu-amber)); }
-.lf-badge.is-purple { background: var(--cu-purple-soft); color: var(--cu-purple-text, var(--cu-purple)); }
+.lf-badge.is-purple { background: var(--accent-primary-soft, var(--cu-purple-soft)); color: var(--text-primary); }
 .lf-badge.is-blue { background: var(--cu-blue-soft); color: var(--cu-blue); }
 .lf-badge.is-neutral { background: var(--bg-subtle); color: var(--text-secondary); }
 
@@ -1245,7 +1246,7 @@
 }
 
 .lf-cell-sub {
-  font-size: 11px;
+  font-size: var(--text-xs, 12px);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   margin-top: 1px;
@@ -1269,7 +1270,7 @@
 .lf-share-mini-fill {
   height: 100%;
   border-radius: 99px;
-  background: var(--cu-purple);
+  background: var(--accent-primary, var(--cu-purple));
 }
 
 /* Avatar Chip */
@@ -1280,8 +1281,8 @@
   width: 26px;
   height: 26px;
   border-radius: var(--r-xs, 6px);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-xs, 12px);
+  font-weight: 600;
   color: #ffffff;
   flex-shrink: 0;
   text-transform: uppercase;
@@ -1310,8 +1311,8 @@
   grid-template-columns: 28px minmax(140px, 1.3fr) 90px repeat(3, minmax(110px, 1fr));
   align-items: center;
   gap: 10px;
-  min-height: 36px;
-  padding: 8px 14px;
+  min-height: 38px;
+  padding: var(--density-row-py, 10px) 14px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background-color 0.12s ease;
@@ -1322,11 +1323,11 @@
 }
 
 .lf-date-row.is-head {
-  background: var(--bg-subtle);
+  background: transparent;
   cursor: default;
-  min-height: 30px;
-  padding: 6px 14px;
-  font-size: var(--text-2xs, 11px);
+  min-height: 32px;
+  padding: 7px 14px;
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1475,13 +1476,13 @@
 }
 
 .lf-switch.is-on {
-  background: var(--cu-purple);
-  border-color: var(--cu-purple);
+  background: var(--accent-primary, var(--cu-purple));
+  border-color: var(--accent-primary, var(--cu-purple));
 }
 
 .lf-switch.is-on .lf-switch-knob {
   transform: translateX(14px);
-  background: #ffffff;
+  background: var(--accent-primary-ink);
 }
 
 .lf-switch:disabled {
@@ -1640,7 +1641,7 @@
 }
 
 .lf-field-label {
-  font-size: var(--text-2xs, 11px);
+  font-size: var(--text-xs, 12px);
   font-weight: 600;
   color: var(--text-secondary);
 }

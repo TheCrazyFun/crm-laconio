@@ -1,59 +1,62 @@
 /* ==========================================================================
-   Hub Laconio — Classic Discord (2015–2018) Server UI Redesign
-   Strictly scoped under `.dc-workspace` so DM mode (`.tg-workspace`) and
-   all other CRM views remain 100% untouched.
+   Hub Laconio — Calm Monochrome Server Channels & Settings UI
+   Strictly scoped under `.dc-workspace` & `.dc-settings-shell` so DM mode
+   (`.tg-workspace`) and all other CRM views remain 100% untouched.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Classic Discord (2015–2018) Theme Tokens
+   1. Shared Monochrome Theme Tokens (mapped to tokens.css)
    -------------------------------------------------------------------------- */
 
 .dc-workspace {
-  /* Dark Theme (Default / Classic Discord 2015–2018) */
-  --dc-bg-tertiary: #202225;
-  --dc-bg-secondary: #2f3136;
-  --dc-bg-secondary-alt: #292b2f;
-  --dc-bg-primary: #36393f;
-  --dc-bg-floating: #18191c;
-  --dc-bg-composer: #40444b;
-  --dc-bg-button: #36393f;
-  --dc-bg-button-hover: #40444b;
-  --dc-bg-hover: rgba(79, 84, 92, 0.32);
-  --dc-bg-active: rgba(79, 84, 92, 0.48);
-  --dc-bg-msg-hover: rgba(4, 4, 5, 0.07);
+  --dc-bg-tertiary: var(--bg-rail, #efefec);
+  --dc-bg-secondary: var(--bg-sidebar, #f4f4f2);
+  --dc-bg-secondary-alt: var(--bg-subtle, #f1f1ee);
+  --dc-bg-primary: var(--bg-canvas, #fbfbfa);
+  --dc-bg-floating: var(--bg-popover, #ffffff);
+  --dc-bg-composer: var(--bg-card, #ffffff);
+  --dc-bg-button: var(--bg-card, #ffffff);
+  --dc-bg-button-hover: var(--bg-hover, rgba(15, 23, 42, 0.04));
+  --dc-bg-hover: var(--bg-hover, rgba(15, 23, 42, 0.04));
+  --dc-bg-active: var(--bg-active, rgba(15, 23, 42, 0.065));
+  --dc-bg-msg-hover: var(--bg-hover, rgba(15, 23, 42, 0.035));
 
-  --dc-text-normal: #dcddde;
-  --dc-text-bright: #ffffff;
-  --dc-text-muted: #8e9297;
-  --dc-text-channel: #8e9297;
-  --dc-text-faint: #72767d;
+  --dc-text-normal: var(--text-primary, #1c1d21);
+  --dc-text-bright: var(--text-primary, #1c1d21);
+  --dc-text-muted: var(--text-muted, #8a8f9c);
+  --dc-text-channel: var(--text-secondary, #5c606c);
+  --dc-text-faint: var(--text-muted, #8a8f9c);
 
-  --dc-blurple: #7289da;
-  --dc-blurple-hover: #677bc4;
-  --dc-blurple-soft: rgba(114, 137, 218, 0.18);
-  --dc-blurple-mention: #dee0fc;
+  --dc-blurple: var(--accent-primary, #1c1d21);
+  --dc-blurple-hover: var(--accent-primary-hover, #32353d);
+  --dc-blurple-ink: var(--accent-primary-ink, #fbfbfa);
+  --dc-blurple-soft: var(--accent-primary-soft, rgba(28, 29, 33, 0.08));
+  --dc-blurple-mention: var(--text-primary, #1c1d21);
 
-  --dc-green: #43b581;
-  --dc-green-text: #43b581;
-  --dc-green-soft: rgba(67, 181, 129, 0.16);
-  --dc-amber: #faa61a;
-  --dc-red: #f04747;
-  --dc-red-soft: rgba(240, 71, 71, 0.16);
-  --dc-offline: #747f8d;
+  --dc-green: var(--cu-green, #16a34a);
+  --dc-green-solid: #15803d;
+  --dc-green-text: var(--cu-green-text, #15803d);
+  --dc-green-soft: var(--cu-green-soft, rgba(22, 163, 74, 0.09));
+  --dc-amber: var(--cu-amber, #d97706);
+  --dc-red: var(--cu-red, #dc2626);
+  --dc-red-solid: #dc2626;
+  --dc-red-text: var(--cu-red-text, #b91c1c);
+  --dc-red-soft: var(--cu-red-soft, rgba(220, 38, 38, 0.09));
+  --dc-offline: var(--text-muted, #8a8f9c);
 
-  --dc-hairline: rgba(4, 4, 5, 0.24);
-  --dc-hairline-subtle: rgba(255, 255, 255, 0.06);
-  --dc-divider: rgba(255, 255, 255, 0.08);
-  --dc-header-shadow: 0 1px 0 rgba(4, 4, 5, 0.2), 0 1.5px 0 rgba(6, 6, 7, 0.05), 0 2px 0 rgba(4, 4, 5, 0.05);
-  --dc-floating-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(4, 4, 5, 0.36);
+  --dc-hairline: var(--border-hairline, rgba(15, 23, 42, 0.06));
+  --dc-hairline-subtle: var(--border-hairline, rgba(15, 23, 42, 0.06));
+  --dc-divider: var(--border-card, rgba(15, 23, 42, 0.075));
+  --dc-header-shadow: none;
+  --dc-floating-shadow: var(--shadow-pop, 0 10px 28px -4px rgba(16, 24, 40, 0.14));
 
-  --dc-scrollbar-thumb: #202225;
+  --dc-scrollbar-thumb: var(--border-strong, rgba(15, 23, 42, 0.14));
   --dc-scrollbar-track: transparent;
-  --dc-welcome-icon-bg: rgba(79, 84, 92, 0.55);
-  --dc-welcome-icon-color: #ffffff;
-  --dc-embed-bg: #2f3136;
-  --dc-code-bg: #2f3136;
-  --dc-code-border: rgba(4, 4, 5, 0.3);
+  --dc-welcome-icon-bg: var(--bg-subtle, #f1f1ee);
+  --dc-welcome-icon-color: var(--text-secondary, #5c606c);
+  --dc-embed-bg: var(--bg-card, #ffffff);
+  --dc-code-bg: var(--bg-subtle, #f1f1ee);
+  --dc-code-border: var(--border-hairline, rgba(15, 23, 42, 0.06));
 
   flex: 1;
   display: flex;
@@ -66,56 +69,8 @@
   border-radius: 0;
   background: var(--dc-bg-primary);
   color: var(--dc-text-normal);
-  font-family: 'Inter', 'Whitney', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif);
   -webkit-font-smoothing: antialiased;
-}
-
-[data-theme="light"] .dc-workspace {
-  /* Classic Discord Light Theme */
-  --dc-bg-tertiary: #e3e5e8;
-  --dc-bg-secondary: #f2f3f5;
-  --dc-bg-secondary-alt: #ebedef;
-  --dc-bg-primary: #ffffff;
-  --dc-bg-floating: #ffffff;
-  --dc-bg-composer: #ebedef;
-  --dc-bg-button: #ffffff;
-  --dc-bg-button-hover: #e3e5e8;
-  --dc-bg-hover: rgba(116, 127, 141, 0.12);
-  --dc-bg-active: rgba(116, 127, 141, 0.2);
-  --dc-bg-msg-hover: rgba(6, 6, 7, 0.03);
-
-  --dc-text-normal: #2e3338;
-  --dc-text-bright: #060607;
-  --dc-text-muted: #747f8d;
-  --dc-text-channel: #6a7480;
-  --dc-text-faint: #747f8d;
-
-  --dc-blurple: #7289da;
-  --dc-blurple-hover: #677bc4;
-  --dc-blurple-soft: rgba(114, 137, 218, 0.14);
-  --dc-blurple-mention: #5567b5;
-
-  --dc-green: #43b581;
-  --dc-green-text: #2d8a5e;
-  --dc-green-soft: rgba(67, 181, 129, 0.14);
-  --dc-amber: #e69514;
-  --dc-red: #f04747;
-  --dc-red-soft: rgba(240, 71, 71, 0.12);
-  --dc-offline: #747f8d;
-
-  --dc-hairline: rgba(6, 6, 7, 0.08);
-  --dc-hairline-subtle: rgba(6, 6, 7, 0.07);
-  --dc-divider: rgba(6, 6, 7, 0.12);
-  --dc-header-shadow: 0 1px 0 rgba(6, 6, 7, 0.08), 0 1.5px 0 rgba(6, 6, 7, 0.025), 0 2px 0 rgba(6, 6, 7, 0.025);
-  --dc-floating-shadow: 0 8px 24px rgba(6, 6, 7, 0.14), 0 0 0 1px rgba(6, 6, 7, 0.12);
-
-  --dc-scrollbar-thumb: #c7ccd1;
-  --dc-scrollbar-track: transparent;
-  --dc-welcome-icon-bg: #e3e5e8;
-  --dc-welcome-icon-color: #4f5660;
-  --dc-embed-bg: #f2f3f5;
-  --dc-code-bg: #f2f3f5;
-  --dc-code-border: rgba(6, 6, 7, 0.08);
 }
 
 /* Defense-in-depth: legacy top voice bars never appear in Classic Discord Server Mode */
@@ -166,7 +121,7 @@
 
 .dc-workspace .dc-server-rail,
 [data-theme="light"] .dc-workspace .dc-server-rail {
-  width: 72px;
+  width: 68px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -174,7 +129,7 @@
   gap: 8px;
   padding: 12px 0;
   background: var(--dc-bg-tertiary);
-  border-right: none;
+  border-right: 1px solid var(--dc-hairline);
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
@@ -232,36 +187,36 @@
 
 .dc-workspace .dc-srv-btn {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: none;
+  border: 1px solid var(--dc-hairline);
   border-radius: 50%;
-  background: var(--dc-bg-primary);
-  color: var(--dc-text-normal);
+  background: var(--dc-bg-button);
+  color: var(--dc-text-channel);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   overflow: visible;
   box-shadow: none;
-  transition: border-radius 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+  transition: border-radius 0.16s ease, background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
 }
 
 .dc-workspace .dc-srv-btn .cu-space-avatar,
 .dc-workspace .dc-srv-btn img {
   border-radius: inherit !important;
-  width: 48px !important;
-  height: 48px !important;
+  width: 44px !important;
+  height: 44px !important;
   object-fit: cover;
   transition: border-radius 0.16s ease;
 }
 
 .dc-workspace .dc-srv-btn:hover,
 .dc-workspace .dc-srv-btn.active {
-  border-radius: 16px;
-  background: var(--dc-blurple);
-  color: #ffffff;
+  border-radius: 14px;
+  background: var(--accent-primary, var(--dc-blurple));
+  color: var(--accent-primary-ink, var(--dc-blurple-ink));
   border-color: transparent;
   box-shadow: none;
 }
@@ -275,45 +230,46 @@
 }
 
 .dc-workspace .dc-srv-divider {
-  width: 32px;
-  height: 2px;
+  width: 28px;
+  height: 1px;
   border-radius: 1px;
   background: var(--dc-divider);
-  margin: 0;
+  margin: 2px 0;
   flex-shrink: 0;
 }
 
 .dc-workspace .dc-srv-add-btn {
-  background: var(--dc-bg-primary);
-  color: var(--dc-green);
-  border: none;
+  background: var(--dc-bg-button);
+  color: var(--dc-text-channel);
+  border: 1px solid var(--dc-hairline);
 }
 
 .dc-workspace .dc-srv-add-btn:hover {
-  background: var(--dc-green);
-  color: #ffffff;
-  border-radius: 16px;
-  border: none;
+  background: var(--dc-green-soft);
+  color: var(--dc-green-text);
+  border-radius: 14px;
+  border-color: transparent;
 }
 
 .dc-workspace .dc-srv-unread-badge {
   position: absolute;
-  bottom: -3px;
-  right: -3px;
-  min-width: 18px;
-  height: 18px;
+  bottom: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--dc-red);
+  background: var(--dc-red-solid);
   color: #ffffff;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  border: 3px solid var(--dc-bg-tertiary);
+  border: 2px solid var(--dc-bg-tertiary);
   box-shadow: none;
   box-sizing: border-box;
   pointer-events: none;
@@ -326,7 +282,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--dc-red);
+  background: var(--dc-red-solid);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -345,16 +301,16 @@
 }
 
 .dc-workspace .dc-srv-settings-btn {
-  width: 44px;
-  height: 44px;
-  background: var(--dc-bg-primary);
+  width: 42px;
+  height: 42px;
+  background: var(--dc-bg-button);
   color: var(--dc-text-muted);
 }
 
 .dc-workspace .dc-srv-settings-btn:hover {
-  background: var(--dc-blurple);
-  color: #ffffff;
-  border-radius: 16px;
+  background: var(--accent-primary, var(--dc-blurple));
+  color: var(--accent-primary-ink, var(--dc-blurple-ink));
+  border-radius: 14px;
 }
 
 /* --------------------------------------------------------------------------
@@ -365,7 +321,7 @@
   width: 240px;
   flex-shrink: 0;
   background: var(--dc-bg-secondary);
-  border-right: none;
+  border-right: 1px solid var(--dc-hairline);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -374,15 +330,15 @@
 
 .dc-workspace .dc-guild-header {
   height: 48px;
-  padding: 0 16px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-shrink: 0;
   background: var(--dc-bg-secondary);
-  border-bottom: none;
-  box-shadow: var(--dc-header-shadow);
+  border-bottom: 1px solid var(--dc-hairline);
+  box-shadow: none;
   position: relative;
   z-index: 16;
   transition: background-color 0.12s ease;
@@ -450,12 +406,12 @@
 
 .dc-workspace .dc-guild-header .ch-srv-menu-item {
   color: var(--dc-text-normal);
-  border-radius: 3px;
+  border-radius: 5px;
 }
 
 .dc-workspace .dc-guild-header .ch-srv-menu-item:hover {
-  background: var(--dc-blurple);
-  color: #ffffff;
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-bright);
 }
 
 .dc-workspace .dc-guild-header .ch-srv-menu-item.active {
@@ -485,10 +441,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 16px 8px 4px 4px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  padding: 14px 8px 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--dc-text-muted);
   cursor: pointer;
@@ -573,15 +529,15 @@
 .dc-workspace .dc-ch-row {
   position: relative;
   margin: 1px 8px;
-  padding: 6px 8px;
-  border-radius: 4px;
+  padding: calc(var(--density-row-py, 10px) * 0.65) 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   color: var(--dc-text-channel);
-  font-size: 14px;
+  font-size: var(--text-base, 14px);
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.3;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.1s ease, color 0.1s ease;
@@ -660,8 +616,9 @@
 }
 
 .dc-workspace .dc-ch-vcount {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--dc-text-muted);
   background: var(--dc-bg-tertiary);
   padding: 1px 6px;
@@ -840,9 +797,9 @@
 }
 
 .dc-workspace .dc-voice-status-text {
-  font-size: 11.2px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--dc-green-text);
   line-height: 1.2;
   white-space: nowrap;
@@ -859,7 +816,7 @@
 }
 
 .dc-workspace .dc-voice-timer {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--dc-text-muted);
   flex-shrink: 0;
@@ -867,7 +824,7 @@
 }
 
 .dc-workspace .dc-voice-channel-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--dc-text-muted);
   line-height: 1.25;
   white-space: nowrap;
@@ -905,12 +862,12 @@
   height: auto;
   min-height: 40px;
   padding: 5px 2px;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  border: 1px solid var(--dc-hairline);
+  border-radius: 6px;
   background: var(--dc-bg-button);
   color: var(--dc-text-normal);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1.15;
   display: flex;
   flex-direction: column;
@@ -935,24 +892,20 @@
   flex-shrink: 0;
 }
 
-[data-theme="light"] .dc-workspace .dc-voice-action-grid button {
-  border-color: var(--dc-hairline);
-}
-
 .dc-workspace .dc-voice-action-grid button:hover:not(:disabled) {
   background: var(--dc-bg-button-hover);
   color: var(--dc-text-bright);
 }
 
 .dc-workspace .dc-voice-action-grid button.is-on {
-  background: var(--dc-green);
-  color: #ffffff;
+  background: var(--dc-green-soft);
+  color: var(--dc-green-text);
   border-color: transparent;
 }
 
 .dc-workspace .dc-voice-action-grid button.is-on:hover:not(:disabled) {
-  filter: brightness(0.94);
-  color: #ffffff;
+  filter: brightness(0.96);
+  color: var(--dc-green-text);
 }
 
 .dc-workspace .dc-voice-action-grid button:disabled {
@@ -991,9 +944,10 @@
 }
 
 .dc-workspace .dc-voice-idle-count {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 1px 5px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
   border-radius: 10px;
   background: var(--dc-green-soft);
   color: var(--dc-green-text);
@@ -1109,7 +1063,7 @@
 }
 
 .dc-workspace .dc-user-tag {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--dc-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1146,17 +1100,18 @@
 }
 
 .dc-workspace .dc-dock-icon-btn.is-off {
-  color: var(--dc-red);
+  color: var(--dc-red-text);
   background: var(--dc-red-soft);
 }
 
 .dc-workspace .dc-dock-icon-btn.is-off:hover {
-  color: var(--dc-red);
-  background: rgba(240, 71, 71, 0.24);
+  color: var(--dc-red-text);
+  background: var(--dc-red-soft);
+  filter: brightness(0.96);
 }
 
 .dc-workspace .dc-dock-icon-btn.is-disconnect:hover {
-  color: var(--dc-red);
+  color: var(--dc-red-text);
   background: var(--dc-red-soft);
 }
 
@@ -1230,8 +1185,8 @@
   height: 48px;
   padding: 0 16px;
   background: var(--dc-bg-primary);
-  border-bottom: none;
-  box-shadow: var(--dc-header-shadow);
+  border-bottom: 1px solid var(--dc-hairline);
+  box-shadow: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1296,10 +1251,10 @@
 }
 
 .dc-workspace .dc-header-access-pill {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 5px;
   background: var(--dc-bg-hover);
   color: var(--dc-text-muted);
   white-space: nowrap;
@@ -1387,16 +1342,17 @@
 .dc-workspace .dc-hv-more {
   position: relative;
   z-index: 3;
-  height: 22px;
+  height: 24px;
   min-width: 24px;
-  padding: 0 5px;
+  padding: 0 6px;
   margin-left: -3px;
-  border-radius: 11px;
-  background: var(--dc-bg-composer);
+  border-radius: 12px;
+  background: var(--dc-bg-secondary-alt);
   border: 2px solid var(--dc-bg-primary);
   color: var(--dc-text-bright);
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -1466,8 +1422,9 @@
 }
 
 .dc-workspace .dc-hv-dd-count {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   padding: 1px 6px;
   border-radius: 10px;
   background: var(--dc-bg-hover);
@@ -1550,7 +1507,7 @@
 
 .dc-workspace .dc-hv-dd-mod button.is-kick:hover {
   color: #ffffff;
-  background: var(--dc-red);
+  background: var(--dc-red-solid);
 }
 
 .dc-workspace .dc-hv-dd-foot {
@@ -1589,7 +1546,7 @@
 }
 
 .dc-workspace .dc-hv-dd-btn.is-primary {
-  background: var(--dc-green);
+  background: var(--dc-green-solid);
   color: #ffffff;
 }
 
@@ -1599,11 +1556,11 @@
 
 .dc-workspace .dc-hv-dd-btn.is-danger {
   background: var(--dc-red-soft);
-  color: var(--dc-red);
+  color: var(--dc-red-text);
 }
 
 .dc-workspace .dc-hv-dd-btn.is-danger:hover {
-  background: var(--dc-red);
+  background: var(--dc-red-solid);
   color: #ffffff;
 }
 
@@ -1731,8 +1688,9 @@
 }
 
 .dc-workspace .dc-msg-gutter-time {
-  font-size: 10px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   color: var(--dc-text-faint);
   opacity: 0;
   white-space: nowrap;
@@ -1773,14 +1731,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: var(--dc-blurple);
-  color: #ffffff;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--accent-primary, var(--dc-blurple));
+  color: var(--accent-primary-ink, var(--dc-blurple-ink));
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   line-height: 1;
   vertical-align: middle;
@@ -1788,23 +1746,24 @@
 }
 
 .dc-workspace .ch-nick-tag {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 4px;
   background: var(--dc-bg-hover);
   color: var(--dc-text-muted);
 }
 
 .dc-workspace .chat-time {
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   color: var(--dc-text-faint);
 }
 
 .dc-workspace .chat-text {
-  font-size: 14.5px;
-  line-height: 1.42;
+  font-size: var(--text-base, 14px);
+  line-height: 1.5;
   color: var(--dc-text-normal);
   word-break: break-word;
 }
@@ -1812,28 +1771,28 @@
 .dc-workspace .chat-text code {
   background: var(--dc-code-bg);
   border: 1px solid var(--dc-code-border);
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.9em;
 }
 
 .dc-workspace .mention-chip {
   background: var(--dc-blurple-soft);
   color: var(--dc-blurple-mention);
-  border-radius: 3px;
-  padding: 0 4px;
+  border-radius: 4px;
+  padding: 0 5px;
   font-weight: 600;
 }
 
 .dc-workspace .mention-chip:hover {
-  background: var(--dc-blurple);
-  color: #ffffff;
+  background: var(--accent-primary, var(--dc-blurple));
+  color: var(--accent-primary-ink, var(--dc-blurple-ink));
 }
 
 .dc-workspace .chat-invite-card {
   background: var(--dc-embed-bg);
-  border: 1px solid var(--dc-hairline);
-  border-radius: 4px;
+  border: 1px solid var(--dc-divider);
+  border-radius: 8px;
 }
 
 .dc-workspace .chat-invite-title {
@@ -1846,10 +1805,10 @@
 }
 
 .dc-workspace .chat-invite-card [data-accept-invite] {
-  background: var(--dc-green);
+  background: var(--dc-green-solid);
   color: #ffffff;
   border: none;
-  border-radius: 3px;
+  border-radius: 6px;
 }
 
 .dc-workspace .chat-invite-card [data-accept-invite]:hover {
@@ -1897,10 +1856,15 @@
   gap: 10px;
   min-height: 44px;
   padding: 4px 10px 4px 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--dc-bg-composer);
-  border: none;
+  border: 1px solid var(--dc-divider);
   box-shadow: none;
+  transition: border-color 0.14s ease;
+}
+
+.dc-workspace .dc-composer-box:focus-within {
+  border-color: var(--border-strong, var(--dc-divider));
 }
 
 .dc-workspace .dc-composer-box.is-disabled {
@@ -1913,18 +1877,19 @@
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: var(--dc-text-muted);
-  color: var(--dc-bg-composer);
+  background: var(--dc-bg-hover);
+  color: var(--dc-text-channel);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.12s ease, transform 0.1s ease;
+  transition: background-color 0.12s ease, color 0.12s ease, transform 0.1s ease;
 }
 
 .dc-workspace .dc-composer-plus-btn:hover {
-  background: var(--dc-text-bright);
+  background: var(--dc-bg-active);
+  color: var(--dc-text-bright);
 }
 
 .dc-workspace .dc-composer-box input,
@@ -1935,8 +1900,8 @@
   border: none;
   background: transparent;
   padding: 6px 0;
-  font-size: 14.5px;
-  line-height: 1.4;
+  font-size: var(--text-base, 14px);
+  line-height: 1.45;
   color: var(--dc-text-normal);
   outline: none;
   box-shadow: none;
@@ -1960,9 +1925,9 @@
   padding: 0;
   border: none;
   border-radius: 6px;
-  background: var(--dc-blurple);
-  color: #ffffff;
-  font-size: 12.5px;
+  background: var(--accent-primary, var(--dc-blurple));
+  color: var(--accent-primary-ink, var(--dc-blurple-ink));
+  font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -1973,7 +1938,8 @@
 }
 
 .dc-workspace .dc-composer-send-btn:hover:not(:disabled) {
-  background: var(--dc-blurple-hover);
+  background: var(--accent-primary-hover, var(--dc-blurple-hover));
+  color: var(--accent-primary-ink, var(--dc-blurple-ink));
 }
 
 .dc-workspace .dc-composer-send-btn:disabled {
@@ -2020,7 +1986,7 @@
   width: 240px;
   flex-shrink: 0;
   background: var(--dc-bg-secondary);
-  border-left: none;
+  border-left: 1px solid var(--dc-hairline);
   padding: 8px 8px 12px;
   overflow-y: auto;
   display: flex;
@@ -2039,10 +2005,10 @@
 }
 
 .dc-workspace .dc-members-group-title {
-  padding: 16px 8px 4px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  padding: 14px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--dc-text-muted);
   user-select: none;
@@ -2116,7 +2082,7 @@
 }
 
 .dc-workspace .dc-member-sub {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--dc-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -2134,9 +2100,9 @@
 .dc-workspace .dc-members-footer > button {
   width: 100%;
   padding: 7px 10px;
-  border: none;
-  border-radius: 4px;
-  background: var(--dc-bg-hover);
+  border: 1px solid var(--dc-divider);
+  border-radius: 6px;
+  background: var(--dc-bg-button);
   color: var(--dc-text-normal);
   font-size: 12px;
   font-weight: 600;
@@ -2145,13 +2111,21 @@
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .dc-workspace .dc-members-footer #open-register-user-btn:hover,
 .dc-workspace .dc-members-footer > button:hover {
-  background: var(--dc-blurple);
-  color: #ffffff;
+  background: var(--accent-primary, var(--dc-blurple));
+  border-color: transparent;
+  color: var(--accent-primary-ink, var(--dc-blurple-ink));
+}
+
+@media (hover: none) {
+  .dc-workspace .dc-ch-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -2306,35 +2280,36 @@
 }
 
 .dc-settings-shell {
-  /* Dark Theme (Default Discord Modern Palette) */
-  --dcs-sidebar-bg: #2b2d31;
-  --dcs-content-bg: #313338;
-  --dcs-well-bg: #1e1f22;
-  --dcs-card-bg: #2b2d31;
-  --dcs-card-elevated: #232428;
-  --dcs-floating-bg: #111214;
-  --dcs-nav-hover: rgba(128, 132, 142, 0.16);
-  --dcs-nav-active: rgba(128, 132, 142, 0.32);
-  --dcs-divider: rgba(255, 255, 255, 0.08);
-  --dcs-border-subtle: rgba(255, 255, 255, 0.06);
-  --dcs-heading: #f2f3f5;
-  --dcs-text: #dbdee1;
-  --dcs-text-secondary: #b5bac1;
-  --dcs-text-muted: #949ba4;
-  --dcs-blurple: #5865f2;
-  --dcs-blurple-hover: #4752c4;
-  --dcs-green: #23a55a;
-  --dcs-green-btn: #248046;
-  --dcs-green-btn-hover: #1a6334;
-  --dcs-amber: #f0b232;
-  --dcs-red: #da373c;
-  --dcs-red-hover: #a12828;
-  --dcs-track-bg: #4e5058;
-  --dcs-switch-off: #80848e;
-  --dcs-scrollbar: #1a1b1e;
-  --dcs-shadow-floating: 0 2px 10px 0 rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --dcs-thumb-bg: #f2f3f5;
-  --dcs-thumb-shadow: 0 2px 5px rgba(0, 0, 0, 0.38);
+  /* Calm Monochrome Settings Palette (mapped to tokens.css) */
+  --dcs-sidebar-bg: var(--bg-sidebar, #f4f4f2);
+  --dcs-content-bg: var(--bg-canvas, #fbfbfa);
+  --dcs-well-bg: var(--bg-subtle, #f1f1ee);
+  --dcs-card-bg: var(--bg-card, #ffffff);
+  --dcs-card-elevated: var(--bg-subtle, #f1f1ee);
+  --dcs-floating-bg: var(--bg-popover, #ffffff);
+  --dcs-nav-hover: var(--bg-hover, rgba(15, 23, 42, 0.04));
+  --dcs-nav-active: var(--bg-active, rgba(15, 23, 42, 0.065));
+  --dcs-divider: var(--border-hairline, rgba(15, 23, 42, 0.06));
+  --dcs-border-subtle: var(--border-card, rgba(15, 23, 42, 0.075));
+  --dcs-heading: var(--text-primary, #1c1d21);
+  --dcs-text: var(--text-primary, #1c1d21);
+  --dcs-text-secondary: var(--text-secondary, #5c606c);
+  --dcs-text-muted: var(--text-muted, #8a8f9c);
+  --dcs-blurple: var(--accent-primary, #1c1d21);
+  --dcs-blurple-hover: var(--accent-primary-hover, #32353d);
+  --dcs-blurple-ink: var(--accent-primary-ink, #fbfbfa);
+  --dcs-green: var(--cu-green, #16a34a);
+  --dcs-green-btn: #15803d;
+  --dcs-green-btn-hover: #166534;
+  --dcs-amber: var(--cu-amber, #d97706);
+  --dcs-red: #dc2626;
+  --dcs-red-hover: #b91c1c;
+  --dcs-track-bg: var(--border-strong, rgba(15, 23, 42, 0.14));
+  --dcs-switch-off: var(--text-muted, #8a8f9c);
+  --dcs-scrollbar: var(--border-strong, rgba(15, 23, 42, 0.14));
+  --dcs-shadow-floating: var(--shadow-pop, 0 10px 28px -4px rgba(16, 24, 40, 0.14));
+  --dcs-thumb-bg: var(--bg-card, #ffffff);
+  --dcs-thumb-shadow: 0 1px 4px rgba(0, 0, 0, 0.24), 0 0 0 1px var(--border-card, rgba(15, 23, 42, 0.08));
 
   position: relative;
   display: flex;
@@ -2347,7 +2322,7 @@
   padding: 0;
   background: var(--dcs-content-bg);
   color: var(--dcs-text);
-  font-family: 'Inter', 'gg sans', 'Whitney', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
@@ -2365,29 +2340,6 @@
     opacity: 1;
     transform: scale(1);
   }
-}
-
-[data-theme="light"] .dc-settings-shell {
-  --dcs-sidebar-bg: #f2f3f5;
-  --dcs-content-bg: #ffffff;
-  --dcs-well-bg: #e3e5e8;
-  --dcs-card-bg: #f2f3f5;
-  --dcs-card-elevated: #ebedef;
-  --dcs-floating-bg: #ffffff;
-  --dcs-nav-hover: rgba(116, 127, 141, 0.12);
-  --dcs-nav-active: rgba(116, 127, 141, 0.22);
-  --dcs-divider: rgba(6, 6, 7, 0.08);
-  --dcs-border-subtle: rgba(6, 6, 7, 0.09);
-  --dcs-heading: #060607;
-  --dcs-text: #313338;
-  --dcs-text-secondary: #4e5058;
-  --dcs-text-muted: #5c5e66;
-  --dcs-track-bg: #c4c9ce;
-  --dcs-switch-off: #80848e;
-  --dcs-scrollbar: #c4c9ce;
-  --dcs-shadow-floating: 0 4px 16px rgba(6, 6, 7, 0.14), 0 0 0 1px rgba(6, 6, 7, 0.08);
-  --dcs-thumb-bg: #ffffff;
-  --dcs-thumb-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 
 /* Scrollbars inside Discord Settings */
@@ -2435,10 +2387,10 @@
 }
 
 .dc-settings-cat-label {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   color: var(--dcs-text-muted);
   padding: 6px 10px 6px;
   line-height: 16px;
@@ -2510,7 +2462,7 @@
 }
 
 .dc-settings-sidebar-user-name {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--dcs-heading);
   white-space: nowrap;
@@ -2519,7 +2471,7 @@
 }
 
 .dc-settings-sidebar-user-handle {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--dcs-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -2528,7 +2480,7 @@
 
 .dc-settings-version {
   padding: 6px 10px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--dcs-text-muted);
   user-select: none;
@@ -2676,8 +2628,9 @@
 
 .dc-field-label-val {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-transform: none;
   color: var(--dcs-text-muted);
 }
@@ -2908,14 +2861,15 @@
   align-items: center;
   justify-content: space-between;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--dcs-text-muted);
   font-family: var(--font-mono);
 }
 
 /* --------------------------------------------------------------------------
-   Discord Buttons (Blurple, Green Save, Red Danger, Link Reset)
+   Monochrome Settings Buttons (Primary, Save, Danger, Secondary, Link)
    -------------------------------------------------------------------------- */
 .dc-btn-blurple,
 .dc-btn-green,
@@ -2928,12 +2882,11 @@
   height: 38px;
   padding: 0 18px;
   border: none;
-  border-radius: 3px;
+  border-radius: 6px;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
   line-height: 16px;
-  color: #ffffff;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -2941,14 +2894,17 @@
 }
 
 .dc-btn-blurple {
-  background: var(--dcs-blurple);
+  background: var(--accent-primary, var(--dcs-blurple));
+  color: var(--accent-primary-ink, var(--dcs-blurple-ink));
 }
 .dc-btn-blurple:hover {
-  background: var(--dcs-blurple-hover);
+  background: var(--accent-primary-hover, var(--dcs-blurple-hover));
+  color: var(--accent-primary-ink, var(--dcs-blurple-ink));
 }
 
 .dc-btn-green {
   background: var(--dcs-green-btn);
+  color: #ffffff;
   height: 32px;
   padding: 0 16px;
   font-size: 13px;
@@ -2959,21 +2915,19 @@
 
 .dc-btn-danger {
   background: var(--dcs-red);
+  color: #ffffff;
 }
 .dc-btn-danger:hover {
   background: var(--dcs-red-hover);
 }
 
 .dc-btn-secondary {
-  background: #4e5058;
-  color: #f2f3f5;
+  background: var(--dcs-well-bg);
+  color: var(--dcs-heading);
+  border: 1px solid var(--dcs-border-subtle);
 }
 .dc-btn-secondary:hover {
-  background: #6d6f78;
-}
-[data-theme="light"] .dc-btn-secondary {
-  background: #6d6f78;
-  color: #ffffff;
+  background: var(--dcs-nav-active);
 }
 
 .dc-btn-link {
@@ -3042,6 +2996,7 @@
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--dcs-text-secondary);
 }
 
@@ -3285,17 +3240,17 @@
 }
 
 .dc-ptt-bind-btn.is-listening {
-  border-color: var(--dcs-red);
-  background: rgba(218, 55, 60, 0.16);
-  color: #ffb8b8;
+  border-color: var(--cu-red, #dc2626);
+  background: var(--cu-red-soft, rgba(220, 38, 38, 0.10));
+  color: var(--cu-red-text, #b91c1c);
 }
 
 .dc-ptt-bind-pill {
   padding: 2px 7px;
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--dcs-card-bg);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   color: var(--dcs-text-secondary);
 }
@@ -3523,9 +3478,10 @@
   background: var(--dcs-well-bg);
   border-color: var(--dcs-border-subtle);
   color: var(--dcs-text-secondary);
-  border-radius: 4px;
+  border-radius: 5px;
   padding: 4px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -3559,9 +3515,9 @@
 }
 
 .dc-settings-shell .cu-scale-chip.active {
-  background: var(--dcs-blurple);
-  border-color: var(--dcs-blurple);
-  color: #ffffff;
+  background: var(--accent-primary, var(--dcs-blurple));
+  border-color: var(--accent-primary, var(--dcs-blurple));
+  color: var(--accent-primary-ink, var(--dcs-blurple-ink));
 }
 
 .dc-settings-shell .cu-scale-val-pill {

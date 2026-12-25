@@ -6,8 +6,8 @@
 
 :root {
   --aisw-pane-w: 44vw;
-  --aisw-accent: var(--cu-purple);
-  --aisw-header-h: 46px;
+  --aisw-accent: var(--accent-primary, var(--cu-purple));
+  --aisw-header-h: var(--topbar-h, 48px);
 }
 
 /* --------------------------------------------------------------------------
@@ -67,7 +67,7 @@ html.ai-split-left .cu-role-prefix {
 }
 
 .aisw-drawer-expand-btn:hover {
-  color: var(--cu-purple-text);
+  color: var(--text-primary);
 }
 
 /* --------------------------------------------------------------------------
@@ -96,8 +96,8 @@ html.ai-split-left .cu-role-prefix {
   left: auto;
   width: var(--aisw-pane-w, 44vw);
   z-index: 88;
-  border-left: 1px solid var(--border-strong);
-  box-shadow: -8px 0 28px -12px rgba(15, 23, 42, 0.22);
+  border-left: 1px solid var(--border-card);
+  box-shadow: -6px 0 20px -12px rgba(15, 23, 42, 0.14);
 }
 
 .aisw-workspace.is-mode-split-left {
@@ -107,8 +107,8 @@ html.ai-split-left .cu-role-prefix {
   right: auto;
   width: var(--aisw-pane-w, 44vw);
   z-index: 88;
-  border-right: 1px solid var(--border-strong);
-  box-shadow: 8px 0 28px -12px rgba(15, 23, 42, 0.22);
+  border-right: 1px solid var(--border-card);
+  box-shadow: 6px 0 20px -12px rgba(15, 23, 42, 0.14);
 }
 
 .aisw-workspace.is-mode-fullscreen {
@@ -121,16 +121,16 @@ html.ai-split-left .cu-role-prefix {
   box-shadow: none;
 }
 
-/* Top Accent Stripe */
+/* Top Accent Stripe — calm 1px monochrome hairline */
 .aisw-accent-bar {
-  height: 2px;
+  height: 1px;
   width: 100%;
   flex-shrink: 0;
-  background: var(--cu-brain-grad);
+  background: var(--border-hairline);
 }
 
 .aisw-workspace.is-tool-mode .aisw-accent-bar {
-  background: var(--aisw-accent, var(--cu-purple));
+  background: var(--border-card);
 }
 
 /* --------------------------------------------------------------------------
@@ -173,7 +173,7 @@ html.ai-split-left .cu-role-prefix {
 .aisw-splitter:hover::before,
 html.ai-split-resizing .aisw-splitter::before {
   opacity: 1;
-  background: var(--cu-purple);
+  background: var(--accent-primary);
   height: 64px;
 }
 
@@ -223,14 +223,16 @@ html.ai-split-resizing .aisw-drag-shield {
   justify-content: center;
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 700;
-  background: var(--cu-purple-soft);
-  color: var(--cu-purple-text);
+  font-weight: 600;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
 }
 
 .aisw-workspace.is-ai-mode .aisw-title-icon {
-  background: var(--cu-brain-grad);
-  color: #ffffff;
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border-color: transparent;
 }
 
 .aisw-title-meta {
@@ -257,9 +259,9 @@ html.ai-split-resizing .aisw-drag-shield {
 }
 
 .aisw-mode-pill {
-  font-size: var(--text-micro);
-  font-weight: 600;
-  padding: 2px 6px;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
+  padding: 2px 7px;
   border-radius: var(--r-pill);
   background: var(--bg-subtle);
   color: var(--text-secondary);
@@ -269,7 +271,7 @@ html.ai-split-resizing .aisw-drag-shield {
 }
 
 .aisw-subtitle {
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -326,16 +328,17 @@ html.ai-split-resizing .aisw-drag-shield {
 
 .aisw-mode-btn {
   height: 24px;
-  padding: 0 7px;
-  font-size: var(--text-2xs);
-  font-weight: 600;
+  padding: 0 8px;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
 }
 
 .aisw-mode-btn.is-active {
   background: var(--bg-card);
-  color: var(--cu-purple-text);
+  color: var(--text-primary);
   border-color: var(--border-card);
   box-shadow: var(--shadow-card);
+  font-weight: 600;
 }
 
 .aisw-btn-outline {
@@ -350,15 +353,15 @@ html.ai-split-resizing .aisw-drag-shield {
 }
 
 .aisw-btn-primary {
-  background: var(--cu-purple);
-  color: #ffffff;
-  border-color: var(--cu-purple);
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border-color: var(--accent-primary);
 }
 
 .aisw-btn-primary:hover {
-  background: var(--cu-purple-hover);
-  border-color: var(--cu-purple-hover);
-  color: #ffffff;
+  background: var(--accent-primary-hover);
+  border-color: var(--accent-primary-hover);
+  color: var(--accent-primary-ink);
 }
 
 .aisw-btn-close:hover {
@@ -411,8 +414,8 @@ html.ai-split-resizing .aisw-drag-shield {
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: var(--text-2xs);
-  font-weight: 600;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -427,6 +430,7 @@ html.ai-split-resizing .aisw-drag-shield {
 .aisw-ai-tab.is-active {
   background: var(--bg-card);
   color: var(--text-primary);
+  font-weight: 600;
   box-shadow: var(--shadow-card);
 }
 
@@ -453,21 +457,21 @@ html.ai-split-resizing .aisw-drag-shield {
   background: var(--bg-input);
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs, 12px);
   outline: none;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .aisw-url-input:focus {
-  border-color: var(--cu-purple);
-  box-shadow: 0 0 0 2px var(--cu-purple-soft);
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 2px var(--accent-primary-soft);
 }
 
 .aisw-ai-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs, 12px);
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -485,11 +489,11 @@ html.ai-split-resizing .aisw-drag-shield {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 12px;
-  background: var(--cu-callout-bg);
-  border-bottom: 1px solid var(--cu-callout-border);
+  padding: 8px 12px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-hairline);
   color: var(--text-secondary);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs, 12px);
   line-height: 1.4;
   flex-shrink: 0;
 }
@@ -507,7 +511,7 @@ html.ai-split-resizing .aisw-drag-shield {
 }
 
 .aisw-info-icon {
-  color: var(--cu-purple-text);
+  color: var(--text-secondary);
   flex-shrink: 0;
   display: inline-flex;
 }
@@ -606,14 +610,14 @@ html.ai-split-resizing .aisw-drag-shield {
 .aisw-docked-placeholder-badge {
   width: 38px;
   height: 38px;
-  border-radius: 12px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--cu-brain-grad);
-  color: #ffffff;
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
   font-size: 18px;
-  box-shadow: 0 6px 18px rgba(123, 104, 238, 0.30);
+  box-shadow: none;
 }
 
 .aisw-docked-placeholder-title {
@@ -646,7 +650,7 @@ html.ai-split-resizing .aisw-drag-shield {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px;
+  padding: var(--density-card-pad, 18px);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -656,11 +660,11 @@ html.ai-split-resizing .aisw-drag-shield {
 }
 
 .aisw-fallback-msg {
-  padding: 10px 12px;
+  padding: 10px 14px;
   border-radius: var(--r-md);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  border: 1px solid var(--border-card);
+  font-size: var(--text-base, 14px);
+  line-height: 1.52;
+  border: 1px solid var(--border-hairline);
   background: var(--bg-card);
   color: var(--text-primary);
   max-width: 86%;
@@ -668,19 +672,20 @@ html.ai-split-resizing .aisw-drag-shield {
 
 .aisw-fallback-msg.is-user {
   align-self: flex-end;
-  background: var(--cu-purple-soft);
-  border-color: var(--cu-callout-border);
+  background: var(--bg-subtle);
+  border-color: var(--border-card);
 }
 
 .aisw-fallback-msg-meta {
-  font-size: var(--text-micro);
+  font-size: var(--text-xs, 12px);
   color: var(--text-muted);
   margin-bottom: 4px;
-  font-weight: 600;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .aisw-fallback-dock {
-  padding: 10px 14px 12px;
+  padding: 12px var(--density-card-pad, 16px) 14px;
   border-top: 1px solid var(--border-hairline);
   background: var(--bg-canvas);
   display: flex;
@@ -698,22 +703,22 @@ html.ai-split-resizing .aisw-drag-shield {
 }
 
 .aisw-chip {
-  height: 24px;
-  padding: 0 9px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: var(--r-pill);
   border: 1px solid var(--border-card);
   background: var(--bg-subtle);
   color: var(--text-secondary);
-  font-size: var(--text-2xs);
-  font-weight: 600;
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
   cursor: pointer;
   transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
 }
 
 .aisw-chip:hover {
-  border-color: var(--cu-purple);
-  color: var(--cu-purple-text);
-  background: var(--cu-purple-soft);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-active);
 }
 
 .aisw-fallback-form {
@@ -724,22 +729,23 @@ html.ai-split-resizing .aisw-drag-shield {
 
 .aisw-fallback-input {
   flex: 1 1 auto;
-  min-height: 38px;
+  min-height: 40px;
   max-height: 120px;
   resize: vertical;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: var(--r-sm);
   border: 1px solid var(--border-card);
   background: var(--bg-input);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  font-size: var(--text-base, 14px);
+  line-height: 1.45;
   outline: none;
 }
 
 .aisw-fallback-input:focus {
-  border-color: var(--cu-purple);
-  box-shadow: 0 0 0 2px var(--cu-purple-soft);
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 2px var(--accent-primary-soft);
 }
 
 /* Embedded Tool / Web URL Iframe Container */
@@ -762,7 +768,7 @@ html.ai-split-resizing .aisw-drag-shield {
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--cu-purple), transparent);
+  background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
   background-size: 200% 100%;
   animation: aiswLoadingBar 1.2s linear infinite;
   z-index: 4;
@@ -805,12 +811,13 @@ html.ai-split-resizing .aisw-drag-shield {
 .aisw-empty-url-icon {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--cu-purple-soft);
-  color: var(--cu-purple-text);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
 }
 
 .aisw-empty-url-title {
