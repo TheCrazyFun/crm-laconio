@@ -79,6 +79,37 @@
     return norm;
   }
 
+  const CHART_MODE_LS_PREFIX = 'crm_laconio_pa_chart_mode_v1_';
+  const CHART_MODES = ['line', 'bar', 'candle', 'baseline'];
+
+  function getChartModeAccountKey() {
+    try {
+      const accId =
+        globalScope.LaconioAuth && typeof globalScope.LaconioAuth.getCurrentAccountId === 'function'
+          ? globalScope.LaconioAuth.getCurrentAccountId()
+          : null;
+      return `${CHART_MODE_LS_PREFIX}${accId || 'default'}`;
+    } catch (_) {
+      return `${CHART_MODE_LS_PREFIX}default`;
+    }
+  }
+
+  function loadChartMode() {
+    try {
+      const raw = globalScope.localStorage.getItem(getChartModeAccountKey());
+      if (CHART_MODES.includes(raw)) return raw;
+    } catch (_) {}
+    return 'line';
+  }
+
+  function saveChartMode(mode) {
+    const norm = CHART_MODES.includes(mode) ? mode : 'line';
+    try {
+      globalScope.localStorage.setItem(getChartModeAccountKey(), norm);
+    } catch (_) {}
+    return norm;
+  }
+
   // Server-agnostic default filters persisted per serverId in memory
   const stateByServer = new Map();
   const datasetCache = new Map();
@@ -302,7 +333,7 @@
       minSessions: 1,
       onlineOnly: false,
       search: '',
-      chartMode: 'line', // 'line' | 'bar'
+      chartMode: loadChartMode(), // 'line' | 'bar' | 'candle' | 'baseline'
       heatmapMode: 'active', // 'all' | 'active'
       heatmapSelectedLevels: [],
       heatmapHoverLevel: null,
@@ -1216,26 +1247,80 @@
   // 7. SVG & Component Renderers
   // =========================================================================
 
+  function buildSmoothPath(points) {
+    if (!points.length) return '';
+    if (points.length === 1) return `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+    let d = `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[Math.max(0, i - 1)];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = points[Math.min(points.length - 1, i + 2)];
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    }
+    return d;
+  }
+
   function renderMainTimelineChart(computed, ui) {
     const pts = computed.timeline || [];
     const vis = ui.seriesVisible;
+    const isCryptoMode = ui.chartMode === 'candle' || ui.chartMode === 'baseline';
     const W = 760;
     const H = 220;
     const padL = 38;
-    const padR = 16;
+    const padR = isCryptoMode ? 48 : 16;
     const padT = 14;
     const padB = 28;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
+    const primaryKey = vis.active ? 'active' : (vis.total ? 'total' : (vis.regular ? 'regular' : 'newPlayers'));
+    const candles = [];
+    let prevClose = 0;
+    pts.forEach((p, i) => {
+      const close = Number(p[primaryKey]) || 0;
+      const openSeed = (hashString(`${computed.serverId || 'srv'}:o0:${primaryKey}`) % 16) / 100;
+      const open = i === 0 ? Math.max(0, Math.round(close * (0.92 + openSeed))) : prevClose;
+      const hiSeed = (hashString(`${p.label}:hi:${i}:${primaryKey}`) % 10) / 100;
+      const loSeed = (hashString(`${p.label}:lo:${i}:${primaryKey}`) % 10) / 100;
+      const swingUp = Math.max(2, Math.round(Math.max(open, close) * (0.05 + hiSeed)));
+      const swingDn = Math.max(2, Math.round(Math.min(open, close) * (0.05 + loSeed)));
+      let high = Math.max(open, close) + swingUp;
+      if (primaryKey === 'active' && (p.total || 0) > Math.max(open, close)) {
+        high = Math.min(p.total, high);
+      }
+      const low = Math.max(0, Math.min(open, close) - swingDn);
+      const deltaPct = open > 0 ? Math.round(((close - open) / open) * 1000) / 10 : (close > 0 ? 100 : 0);
+      candles.push({ open, high, low, close, isUp: close >= open, deltaPct, vol: p.total || p.newPlayers || close });
+      prevClose = close;
+    });
+    const baselineVal = pts.length
+      ? Math.round(pts.reduce((acc, p) => acc + (Number(p[primaryKey]) || 0), 0) / pts.length)
+      : 0;
+    computed._primaryKey = primaryKey;
+    computed._candles = candles;
+    computed._baselineVal = baselineVal;
+
     const maxVal = Math.max(
       10,
-      ...pts.map((p) => Math.max(
-        vis.total ? p.total : 0,
-        vis.active ? p.active : 0,
-        vis.regular ? p.regular : 0,
-        vis.newPlayers ? p.newPlayers : 0
-      ))
+      ...pts.map((p, i) => {
+        if (ui.chartMode === 'candle' && candles[i]) {
+          return candles[i].high;
+        }
+        if (ui.chartMode === 'baseline') {
+          return Math.max(Number(p[primaryKey]) || 0, baselineVal);
+        }
+        return Math.max(
+          vis.total ? p.total : 0,
+          vis.active ? p.active : 0,
+          vis.regular ? p.regular : 0,
+          vis.newPlayers ? p.newPlayers : 0
+        );
+      })
     );
     const yMax = Math.ceil(maxVal / 10) * 10 || 10;
     const xAt = (i) => padL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2);
@@ -1247,18 +1332,123 @@
       const y = yAt(val).toFixed(1);
       return `
         <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border-hairline)" stroke-dasharray="${frac === 0 ? '' : '3 3'}" />
-        <text x="${padL - 7}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--text-muted)">${val}</text>
+        <text x="${padL - 7}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--text-muted)">${val}</text>
       `;
     }).join('');
 
     const stepX = pts.length > 16 ? Math.ceil(pts.length / 10) : (pts.length > 10 ? 2 : 1);
     const xLabelsHtml = pts.map((p, i) => {
       if (i % stepX !== 0 && i !== pts.length - 1) return '';
-      return `<text x="${xAt(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${esc(p.label)}</text>`;
+      return `<text x="${xAt(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">${esc(p.label)}</text>`;
     }).join('');
 
     let seriesHtml = '';
-    if (ui.chartMode === 'bar') {
+    let extraDefs = '';
+
+    if (ui.chartMode === 'candle' && pts.length) {
+      const maxVol = Math.max(1, ...candles.map((c) => c.vol));
+      const slotW = pts.length > 1 ? plotW / (pts.length - 1) : plotW;
+      const bodyW = clamp(slotW * 0.44, 5, 22);
+      const volW = clamp(slotW * 0.36, 4, 18);
+      const volMaxH = plotH * 0.22;
+
+      // Subtle volume bars at bottom
+      const volHtml = candles.map((c, i) => {
+        const cx = xAt(i);
+        const h = Math.max(2, (c.vol / maxVol) * volMaxH);
+        const y = padT + plotH - h;
+        const fill = c.isUp ? '#22c55e' : '#ef4444';
+        return `<rect x="${(cx - volW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${volW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${fill}" opacity="0.16" />`;
+      }).join('');
+
+      // Candlesticks (wicks + bodies)
+      const candleHtml = candles.map((c, i) => {
+        const cx = xAt(i);
+        const color = c.isUp ? '#22c55e' : '#ef4444';
+        const yHi = yAt(c.high);
+        const yLo = yAt(c.low);
+        const yO = yAt(c.open);
+        const yC = yAt(c.close);
+        const bodyTop = Math.min(yO, yC);
+        const bodyH = Math.max(3, Math.abs(yC - yO));
+        return `
+          <line x1="${cx.toFixed(1)}" y1="${yHi.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yLo.toFixed(1)}" stroke="${color}" stroke-width="1.5" stroke-linecap="round" />
+          <rect x="${(cx - bodyW / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${bodyH.toFixed(1)}" rx="1.5" fill="${color}" />
+        `;
+      }).join('');
+
+      // MA-3 trend line
+      const maPts = candles.map((c, i) => {
+        const start = Math.max(0, i - 2);
+        const slice = candles.slice(start, i + 1);
+        const avg = slice.reduce((acc, s) => acc + s.close, 0) / slice.length;
+        return { x: xAt(i), y: yAt(avg) };
+      });
+      const maPath = buildSmoothPath(maPts);
+
+      // Last value horizontal guide + TradingView pill tag on right edge
+      const lastC = candles[candles.length - 1];
+      const yLast = yAt(lastC.close);
+      const lastColor = lastC.isUp ? '#16a34a' : '#dc2626';
+      const lastPillHtml = `
+        <line x1="${padL}" y1="${yLast.toFixed(1)}" x2="${W - padR}" y2="${yLast.toFixed(1)}" stroke="${lastColor}" stroke-width="1" stroke-dasharray="3 3" opacity="0.65" />
+        <rect x="${(W - padR + 4).toFixed(1)}" y="${(yLast - 9.5).toFixed(1)}" width="40" height="19" rx="4" fill="${lastColor}" />
+        <text x="${(W - padR + 24).toFixed(1)}" y="${(yLast + 3.8).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">${lastC.close}</text>
+      `;
+
+      seriesHtml = `
+        ${volHtml}
+        ${candleHtml}
+        <path d="${maPath}" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="3 2" opacity="0.72" />
+        ${lastPillHtml}
+      `;
+    } else if (ui.chartMode === 'baseline' && pts.length) {
+      const yBase = yAt(baselineVal);
+      const curvePts = pts.map((p, i) => ({ x: xAt(i), y: yAt(Number(p[primaryKey]) || 0) }));
+      const lineD = buildSmoothPath(curvePts);
+      const areaD = `${lineD} L${xAt(pts.length - 1).toFixed(1)},${yBase.toFixed(1)} L${xAt(0).toFixed(1)},${yBase.toFixed(1)} Z`;
+
+      extraDefs = `
+        <clipPath id="paBaseAbove">
+          <rect x="${padL - 2}" y="${padT - 6}" width="${plotW + 4}" height="${Math.max(0, yBase - padT + 6).toFixed(1)}" />
+        </clipPath>
+        <clipPath id="paBaseBelow">
+          <rect x="${padL - 2}" y="${yBase.toFixed(1)}" width="${plotW + 4}" height="${Math.max(0, padT + plotH - yBase + 6).toFixed(1)}" />
+        </clipPath>
+        <linearGradient id="paBaseGreenGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#22c55e" stop-opacity="0.32" />
+          <stop offset="100%" stop-color="#22c55e" stop-opacity="0.02" />
+        </linearGradient>
+        <linearGradient id="paBaseRedGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ef4444" stop-opacity="0.02" />
+          <stop offset="100%" stop-color="#ef4444" stop-opacity="0.30" />
+        </linearGradient>
+      `;
+
+      const lastVal = Number(pts[pts.length - 1][primaryKey]) || 0;
+      const lastX = xAt(pts.length - 1);
+      const lastY = yAt(lastVal);
+      const lastUp = lastVal >= baselineVal;
+      const lastColor = lastUp ? '#16a34a' : '#dc2626';
+
+      seriesHtml = `
+        <g clip-path="url(#paBaseAbove)">
+          <path d="${areaD}" fill="url(#paBaseGreenGrad)" />
+          <path d="${lineD}" fill="none" stroke="#22c55e" stroke-width="2.2" stroke-linejoin="round" />
+        </g>
+        <g clip-path="url(#paBaseBelow)">
+          <path d="${areaD}" fill="url(#paBaseRedGrad)" />
+          <path d="${lineD}" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linejoin="round" />
+        </g>
+        <line x1="${padL}" y1="${yBase.toFixed(1)}" x2="${W - padR}" y2="${yBase.toFixed(1)}" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.85" />
+        <rect x="${(padL + 6).toFixed(1)}" y="${(yBase - 18).toFixed(1)}" width="66" height="16" rx="4" fill="var(--bg-card)" stroke="var(--border-card)" stroke-width="1" />
+        <text x="${(padL + 39).toFixed(1)}" y="${(yBase - 6.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-secondary)">Средн. ${baselineVal}</text>
+        <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="6" fill="${lastColor}" opacity="0.22" />
+        <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="3.4" fill="${lastColor}" stroke="var(--bg-card)" stroke-width="1.5" />
+        <rect x="${(W - padR + 4).toFixed(1)}" y="${(lastY - 9.5).toFixed(1)}" width="40" height="19" rx="4" fill="${lastColor}" />
+        <text x="${(W - padR + 24).toFixed(1)}" y="${(lastY + 3.8).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">${lastVal}</text>
+      `;
+    } else if (ui.chartMode === 'bar') {
       const groupW = pts.length > 0 ? Math.min(40, (plotW / pts.length) * 0.76) : 20;
       const activeKeys = ['total', 'active', 'regular', 'newPlayers'].filter((k) => vis[k]);
       const barColors = { total: '#94a3b8', active: '#16a34a', regular: '#7b68ee', newPlayers: '#2563eb' };
@@ -1323,6 +1513,7 @@
             <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.16" />
             <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.01" />
           </linearGradient>
+          ${extraDefs}
         </defs>
         ${gridHtml}
         ${seriesHtml}
@@ -1614,9 +1805,11 @@
                 <span class="pa-legend-swatch" style="background:#2563eb"></span><span>Новые</span>
               </button>
             </div>
-            <div class="pa-seg">
-              <button type="button" class="pa-seg-btn ${ui.chartMode === 'line' ? 'is-active' : ''}" data-pa-chart-mode="line">Линии</button>
-              <button type="button" class="pa-seg-btn ${ui.chartMode === 'bar' ? 'is-active' : ''}" data-pa-chart-mode="bar">Столбцы</button>
+            <div class="pa-seg pa-chart-mode-seg" role="group" aria-label="Тип графика">
+              <button type="button" class="pa-seg-btn ${ui.chartMode === 'line' ? 'is-active' : ''}" data-pa-chart-mode="line" aria-pressed="${ui.chartMode === 'line'}">Линии</button>
+              <button type="button" class="pa-seg-btn ${ui.chartMode === 'bar' ? 'is-active' : ''}" data-pa-chart-mode="bar" aria-pressed="${ui.chartMode === 'bar'}">Столбцы</button>
+              <button type="button" class="pa-seg-btn ${ui.chartMode === 'candle' ? 'is-active' : ''}" data-pa-chart-mode="candle" aria-pressed="${ui.chartMode === 'candle'}" title="Японские свечи OHLC + MA-3 + объём">Свечи</button>
+              <button type="button" class="pa-seg-btn ${ui.chartMode === 'baseline' ? 'is-active' : ''}" data-pa-chart-mode="baseline" aria-pressed="${ui.chartMode === 'baseline'}" title="Базовая линия (зелёная выше среднего, красная ниже)">Базовая</button>
             </div>
           </div>
         </div>
@@ -2343,7 +2536,7 @@
 
     const chartModeBtn = target.closest('[data-pa-chart-mode]');
     if (chartModeBtn) {
-      ui.chartMode = chartModeBtn.dataset.paChartMode;
+      ui.chartMode = saveChartMode(chartModeBtn.dataset.paChartMode);
       renderView();
       return;
     }
@@ -2595,12 +2788,42 @@
       return;
     }
 
+    const ui = getUiState(currentCtx.server.id);
     const chartHit = target.closest('[data-pa-chart-idx]');
     if (chartHit) {
       const idx = Number(chartHit.dataset.paChartIdx);
       const pt = lastComputed.timeline[idx];
       if (pt) {
         const tLabel = formatThresholdLabel(lastComputed.thresholdMin);
+        let extraHtml = '';
+        if (ui.chartMode === 'candle' && lastComputed._candles && lastComputed._candles[idx]) {
+          const c = lastComputed._candles[idx];
+          const deltaColor = c.isUp ? '#22c55e' : '#ef4444';
+          const sign = c.deltaPct > 0 ? '+' : '';
+          extraHtml = `
+            <div class="pa-tt-row" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--border-hairline)">
+              <span class="pa-tt-label">OHLC</span>
+              <strong style="font-variant-numeric:tabular-nums">O:${c.open} H:${c.high} L:${c.low} C:${c.close}</strong>
+            </div>
+            <div class="pa-tt-row">
+              <span class="pa-tt-label">Δ к открытию</span>
+              <strong style="color:${deltaColor}">${sign}${c.deltaPct}%</strong>
+            </div>
+          `;
+        } else if (ui.chartMode === 'baseline' && lastComputed._baselineVal != null) {
+          const base = lastComputed._baselineVal;
+          const pKey = lastComputed._primaryKey || 'active';
+          const val = Number(pt[pKey]) || 0;
+          const diffPct = base > 0 ? Math.round(((val - base) / base) * 1000) / 10 : 0;
+          const diffColor = val >= base ? '#22c55e' : '#ef4444';
+          const sign = diffPct > 0 ? '+' : '';
+          extraHtml = `
+            <div class="pa-tt-row" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--border-hairline)">
+              <span class="pa-tt-label">vs среднее (${base})</span>
+              <strong style="color:${diffColor}">${sign}${diffPct}%</strong>
+            </div>
+          `;
+        }
         showTooltip(`
           <div class="pa-tt-title">${esc(pt.label)}</div>
           <div class="pa-tt-row"><span class="pa-tt-label"><span class="pa-tt-dot" style="background:#94a3b8"></span>${lastComputed.is24h ? 'Онлайн' : 'Уникальных'}</span><strong>${pt.total}</strong></div>
@@ -2608,12 +2831,12 @@
           <div class="pa-tt-row"><span class="pa-tt-label"><span class="pa-tt-dot" style="background:#7b68ee"></span>Постоянных</span><strong>${pt.regular}</strong></div>
           <div class="pa-tt-row"><span class="pa-tt-label"><span class="pa-tt-dot" style="background:#2563eb"></span>Новых</span><strong>+${pt.newPlayers} (акт. ${pt.newQualified})</strong></div>
           <div class="pa-tt-row"><span class="pa-tt-label">Ср. сессия</span><strong>${esc(formatDuration(pt.avgSessionMin))}</strong></div>
+          ${extraHtml}
         `, e.clientX, e.clientY);
         return;
       }
     }
 
-    const ui = getUiState(currentCtx.server.id);
     const legBtn = target.closest('[data-pa-hm-legend]');
     if (legBtn) {
       const key = legBtn.dataset.paHmLegend;

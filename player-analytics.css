@@ -662,6 +662,15 @@
   display: block;
 }
 
+.pa-chart-stage svg text {
+  font-variant-numeric: tabular-nums;
+}
+
+.pa-chart-mode-seg {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
 .pa-tooltip {
   position: fixed;
   pointer-events: none;
