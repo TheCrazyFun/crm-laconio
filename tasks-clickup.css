@@ -3006,3 +3006,31 @@
     display: none;
   }
 }
+
+.cut-views-bar {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-right: 0;
+}
+
+.cut-view-tab-wrap {
+  flex-shrink: 0;
+}
+
+.cut-views-bar .cut-add-view-btn {
+  position: sticky;
+  right: 0;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 12px;
+  height: 100%;
+  border-radius: 0;
+  border-left: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  box-shadow: -10px 0 12px -6px var(--bg-canvas);
+  z-index: 3;
+}
+
+.cut-views-bar .cut-add-view-btn:hover {
+  background: var(--bg-subtle);
+}

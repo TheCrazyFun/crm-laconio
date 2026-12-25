@@ -27,12 +27,14 @@
   const PRIORITY_ORDER = ['critical', 'high', 'medium', 'low'];
 
   const VIEW_CATALOG = [
-    { type: 'board', label: 'Доска', icon: 'kanban', desc: 'Канбан-колонки с Drag & Drop как в ClickUp и Trello' },
-    { type: 'list', label: 'Список', icon: 'list', desc: 'Сворачиваемые группы, подзадачи и массовые действия' },
-    { type: 'overview', label: 'Обзор', icon: 'grid', desc: 'Виджеты, сводка списков, нагрузка и аналитика' },
-    { type: 'table', label: 'Таблица', icon: 'table', desc: 'Плоская таблица со всеми полями и экспортом CSV' },
-    { type: 'calendar', label: 'Календарь', icon: 'calendar', desc: 'Месячная сетка сроков с перетаскиванием по дням' },
-    { type: 'timeline', label: 'Таймлайн', icon: 'clock', desc: 'Диаграмма Ганта и шкала длительности задач' }
+    { type: 'board', label: 'Доска', icon: 'kanban', desc: 'Канбан-колонки с Drag & Drop как в ClickUp и Trello', group: 'tasks' },
+    { type: 'list', label: 'Список', icon: 'list', desc: 'Сворачиваемые группы, подзадачи и массовые действия', group: 'tasks' },
+    { type: 'overview', label: 'Обзор', icon: 'grid', desc: 'Виджеты, сводка списков, нагрузка и аналитика', group: 'tasks' },
+    { type: 'table', label: 'Таблица', icon: 'table', desc: 'Плоская таблица со всеми полями и экспортом CSV', group: 'tasks' },
+    { type: 'calendar', label: 'Календарь', icon: 'calendar', desc: 'Месячная сетка сроков с перетаскиванием по дням', group: 'tasks' },
+    { type: 'timeline', label: 'Таймлайн', icon: 'clock', desc: 'Диаграмма Ганта и шкала длительности задач', group: 'tasks' },
+    { type: 'doc', label: 'Документ', icon: 'file-text', desc: 'Многостраничный документ с блоками, таблицами, кодом и файлами', group: 'docs' },
+    { type: 'sheet', label: 'Таблица данных', icon: 'spreadsheet', desc: 'Свободная таблица с типизированными колонками, сортировкой и CSV', group: 'docs' }
   ];
 
   const WIDGET_CATALOG = [
@@ -163,7 +165,10 @@
       'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
       'play': '<polygon points="5 3 19 12 5 21 5 3"></polygon>',
       'square': '<rect x="6" y="6" width="12" height="12" rx="1"></rect>',
-      'sparkles': '<path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9L12 3z"></path>'
+      'sparkles': '<path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9L12 3z"></path>',
+      'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line>',
+      'spreadsheet': '<rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="9" x2="15" y2="21"></line>',
+      'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>'
     };
     return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.list}</svg>`;
   }
@@ -270,6 +275,7 @@
   function scopeKey(scope) {
     const s = scope || rt.scope;
     if (!s || s.kind === 'all') return 'all';
+    if (s.kind === 'docs_hub') return 'docs_hub';
     if (s.kind === 'space') return `space:${s.spaceId}`;
     if (s.kind === 'folder') return `folder:${s.spaceId}:${s.folderId}`;
     if (s.kind === 'list') return `list:${s.listId}`;
@@ -424,6 +430,10 @@
       if (typeof task.order !== 'number') task.order = (idx + 1) * 10;
     });
 
+    if (window.LaconioTasksDocs && typeof window.LaconioTasksDocs.ensureConfig === 'function') {
+      window.LaconioTasksDocs.ensureConfig(cfg, srv, getCurrentUser());
+    }
+
     return cfg;
   }
 
@@ -468,6 +478,30 @@
           ? [makeDefaultView('overview', 'Обзор'), makeDefaultView('board', 'Доска'), makeDefaultView('list', 'Список'), makeDefaultView('table', 'Таблица'), makeDefaultView('calendar', 'Календарь'), makeDefaultView('timeline', 'Таймлайн')]
           : [makeDefaultView('board', 'Доска'), makeDefaultView('list', 'Список'), makeDefaultView('overview', 'Обзор'), makeDefaultView('calendar', 'Календарь'), makeDefaultView('timeline', 'Таймлайн')];
       cfg.viewsByScope[key] = def;
+    }
+    if (scope && scope.kind === 'list' && scope.listId) {
+      (cfg.docs || []).forEach((d) => {
+        if (d.listId === scope.listId && !cfg.viewsByScope[key].some((v) => v.type === 'doc' && v.docId === d.id)) {
+          const vid = d.viewId || `v-doc-${Math.random().toString(36).slice(2, 7)}`;
+          d.viewId = vid;
+          d.scopeKey = key;
+          const vw = makeDefaultView('doc', d.title || 'Документ');
+          vw.id = vid;
+          vw.docId = d.id;
+          cfg.viewsByScope[key].push(vw);
+        }
+      });
+      (cfg.sheets || []).forEach((sh) => {
+        if (sh.listId === scope.listId && !cfg.viewsByScope[key].some((v) => v.type === 'sheet' && v.sheetId === sh.id)) {
+          const vid = sh.viewId || `v-sheet-${Math.random().toString(36).slice(2, 7)}`;
+          sh.viewId = vid;
+          sh.scopeKey = key;
+          const vw = makeDefaultView('sheet', sh.title || 'Таблица данных');
+          vw.id = vid;
+          vw.sheetId = sh.id;
+          cfg.viewsByScope[key].push(vw);
+        }
+      });
     }
     let activeId = cfg.activeViewByScope[key];
     if (!activeId || !cfg.viewsByScope[key].some((v) => v.id === activeId)) {
@@ -545,6 +579,7 @@
     const srv = getSrv();
     if (!srv) return { kind: 'all', spaceId: null, folderId: null, listId: null };
     if (!raw || raw.kind === 'all') return { kind: 'all', spaceId: null, folderId: null, listId: null };
+    if (raw.kind === 'docs_hub') return { kind: 'docs_hub', spaceId: null, folderId: null, listId: null };
     if (raw.kind === 'list' && raw.listId) {
       const info = findListInfo(raw.listId);
       if (info) return { kind: 'list', spaceId: info.space.id, folderId: info.folder ? info.folder.id : null, listId: info.list.id };
@@ -611,6 +646,9 @@
 
   function getScopeMeta(scope) {
     const s = normalizeScope(scope || rt.scope);
+    if (s.kind === 'docs_hub') {
+      return { title: 'Документы и таблицы', description: 'Общее пространство документов, таблиц и материалов листов.', color: '#5f55ee', icon: 'book-open' };
+    }
     if (s.kind === 'all') {
       return { title: 'Все задачи', description: 'Единый обзор задач всех пространств, папок и списков проекта.', color: '#5f55ee', icon: 'layers' };
     }
@@ -1145,6 +1183,11 @@
             <span class="cut-sb-label">Все задачи</span>
             <span class="cut-sb-count">${allCount}</span>
           </button>
+          <button type="button" class="cut-sb-item is-docs-hub ${rt.scope.kind === 'docs_hub' ? 'is-active' : ''}" data-cu-nav-scope='{"kind":"docs_hub"}'>
+            <span style="color:#10b981;display:inline-flex">${svg('book-open', 14)}</span>
+            <span class="cut-sb-label">Документы и таблицы</span>
+            <span class="cut-sb-count">${window.LaconioTasksDocs ? window.LaconioTasksDocs.getHubBadgeCount(docsApi()) : 0}</span>
+          </button>
           ${favHtml}
           <div class="cut-sb-section-label">
             <span>Spaces</span>
@@ -1169,7 +1212,15 @@
     const fav = isFav(s);
     const crumbs = [];
 
-    if (s.kind === 'all') {
+    if (s.kind === 'docs_hub') {
+      crumbs.push(`
+        <div class="cut-crumb-group">
+          <button type="button" class="cut-crumb-link is-current" data-cu-nav-scope='{"kind":"docs_hub"}'>
+            <span class="cut-space-badge is-sm" style="background:#10b981">${svg('book-open', 10)}</span>
+            <span class="cut-crumb-text">Документы и таблицы</span>
+          </button>
+        </div>`);
+    } else if (s.kind === 'all') {
       crumbs.push(`
         <div class="cut-crumb-group">
           <button type="button" class="cut-crumb-link is-current" data-cu-nav-scope='{"kind":"all"}'>
@@ -1917,13 +1968,73 @@
   // Main Workspace Render
   // =========================================================================
 
+  function createViewOfType(type) {
+    const views = ensureScopeViews(rt.scope);
+    let vw = makeDefaultView(type);
+    if ((type === 'doc' || type === 'sheet') && window.LaconioTasksDocs) {
+      const created = window.LaconioTasksDocs.createLinkedItemForView(type, rt.scope, docsApi());
+      if (created) {
+        vw.name = created.name;
+        if (created.docId) vw.docId = created.docId;
+        if (created.sheetId) vw.sheetId = created.sheetId;
+        window.LaconioTasksDocs.attachViewIdToItem(type, created.docId || created.sheetId, vw.id, docsApi());
+      }
+    }
+    views.push(vw);
+    ensureConfig().activeViewByScope[scopeKey(rt.scope)] = vw.id;
+    closePopover();
+    saveAll(true);
+    renderWorkspace();
+    toast(`Добавлен вид «${vw.name}»`, 'success');
+    return vw;
+  }
+
+  function docsApi() {
+    return {
+      getConfig: () => ensureConfig(),
+      getSrv: () => getSrv(),
+      getCurrentUser: () => getCurrentUser(),
+      getUser: (uid) => getUser(uid),
+      getHumanUsers: () => getHumanUsers(),
+      getStatusMeta: (stId) => getStatusMeta(stId, rt.scope),
+      avatarHtml: (u, sm) => avatarHtml(u, sm),
+      findListInfo: (lid) => findListInfo(lid),
+      getAllTaskLists: () => getAllTaskLists(),
+      scopeKey: (s) => scopeKey(s),
+      saveAll: (skipSync) => saveAll(skipSync),
+      renderWorkspace: () => renderWorkspace(),
+      navigateToScope: (next) => navigateToScope(next),
+      openTaskModal: (taskId) => openModal('task', { taskId }),
+      createViewOfType: (type) => createViewOfType(type),
+      toast: (msg, tp) => toast(msg, tp)
+    };
+  }
+
   function renderWorkspace() {
     if (!rt.container) return;
     ensureConfig();
     rt.scope = normalizeScope(rt.scope);
+
+    // Dedicated Space: Документы и таблицы
+    if (rt.scope.kind === 'docs_hub') {
+      const hubHtml = window.LaconioTasksDocs
+        ? window.LaconioTasksDocs.renderDocsHubHtml(docsApi())
+        : `<div style="padding:24px;color:var(--text-muted)">Модуль документов не загружен.</div>`;
+      rt.container.innerHTML = `
+        <div class="cut-shell">
+          ${renderSidebarHtml()}
+          <div class="cut-main">
+            ${renderHeaderBarHtml(rt.scope)}
+            <div class="cut-content" style="overflow:hidden;display:flex;flex-direction:column">${hubHtml}</div>
+          </div>
+        </div>`;
+      return;
+    }
+
     const activeView = getActiveView(rt.scope);
     const editable = canEditCurrent();
-    const tasks = getVisibleTasks(rt.scope, activeView);
+    const isDocOrSheetView = activeView.type === 'doc' || activeView.type === 'sheet';
+    const tasks = isDocOrSheetView ? [] : getVisibleTasks(rt.scope, activeView);
 
     let viewHtml = '';
     if (activeView.type === 'board') viewHtml = renderBoardViewHtml(tasks, rt.scope, activeView, editable);
@@ -1932,9 +2043,15 @@
     else if (activeView.type === 'overview') viewHtml = renderOverviewHtml(tasks, rt.scope);
     else if (activeView.type === 'calendar') viewHtml = renderCalendarViewHtml(tasks);
     else if (activeView.type === 'timeline') viewHtml = renderTimelineViewHtml(tasks);
+    else if (activeView.type === 'doc' && window.LaconioTasksDocs) viewHtml = window.LaconioTasksDocs.renderDocViewHtml(activeView, rt.scope, docsApi());
+    else if (activeView.type === 'sheet' && window.LaconioTasksDocs) viewHtml = window.LaconioTasksDocs.renderSheetViewHtml(activeView, rt.scope, docsApi());
 
     const readonlyBanner = !editable
       ? `<div class="cut-readonly-banner"><span>Режим только чтения для текущей роли — изменения задач отключены.</span></div>`
+      : '';
+
+    const listEnrichHtml = (!isDocOrSheetView && rt.scope.kind === 'list' && window.LaconioTasksDocs)
+      ? window.LaconioTasksDocs.renderListEnrichmentHtml(findListInfo(rt.scope.listId), docsApi())
       : '';
 
     rt.container.innerHTML = `
@@ -1943,9 +2060,10 @@
         <div class="cut-main">
           ${renderHeaderBarHtml(rt.scope)}
           ${renderViewsBarHtml(rt.scope, activeView)}
-          ${renderToolbarHtml(activeView, editable)}
+          ${isDocOrSheetView ? '' : renderToolbarHtml(activeView, editable)}
           ${readonlyBanner}
-          <div class="cut-content">${viewHtml}</div>
+          ${listEnrichHtml}
+          <div class="cut-content" ${isDocOrSheetView ? 'style="overflow:hidden;display:flex;flex-direction:column"' : ''}>${viewHtml}</div>
         </div>
       </div>`;
 
@@ -2069,8 +2187,12 @@
         <button type="button" class="cut-pop-item is-danger" data-cu-delete-list="${esc(p.listId)}">${svg('trash', 13)} Удалить список</button>`;
     }
     if (kind === 'add-view') {
-      return `<div class="cut-pop-title">Добавить вид</div>` +
-        VIEW_CATALOG.map((vc) => `<button type="button" class="cut-pop-item" data-cu-create-view="${vc.type}">${svg(vc.icon, 14)} <div><div style="font-weight:600">${esc(vc.label)}</div><div style="font-size:11px;color:var(--text-muted)">${esc(vc.desc)}</div></div></button>`).join('');
+      const taskViews = VIEW_CATALOG.filter((vc) => vc.group !== 'docs');
+      const docViews = VIEW_CATALOG.filter((vc) => vc.group === 'docs');
+      return `<div class="cut-pop-title">Виды задач</div>` +
+        taskViews.map((vc) => `<button type="button" class="cut-pop-item" data-cu-create-view="${vc.type}">${svg(vc.icon, 14)} <div><div style="font-weight:600">${esc(vc.label)}</div><div style="font-size:11px;color:var(--text-muted)">${esc(vc.desc)}</div></div></button>`).join('') +
+        `<div class="cut-pop-sep"></div><div class="cut-pop-title">Документы и таблицы</div>` +
+        docViews.map((vc) => `<button type="button" class="cut-pop-item" data-cu-create-view="${vc.type}">${svg(vc.icon, 14)} <div><div style="font-weight:600">${esc(vc.label)}</div><div style="font-size:11px;color:var(--text-muted)">${esc(vc.desc)}</div></div></button>`).join('');
     }
     if (kind === 'view-menu') {
       return `
@@ -2148,6 +2270,9 @@
       return `
         <button type="button" class="cut-pop-item" data-cu-action="quick-add-task">${svg('plus', 13)} Новая задача</button>
         <button type="button" class="cut-pop-item" data-cu-action="new-mcp-task">${svg('zap', 13)} Симулировать MCP-задачу</button>
+        <div class="cut-pop-sep"></div>
+        <button type="button" class="cut-pop-item" data-cu-create-view="doc">${svg('file-text', 13)} Новый документ (вид)</button>
+        <button type="button" class="cut-pop-item" data-cu-create-view="sheet">${svg('spreadsheet', 13)} Новая таблица данных</button>
         <div class="cut-pop-sep"></div>
         ${rt.scope.spaceId ? `<button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(rt.scope.spaceId)}" data-cu-folder-id="${esc(rt.scope.folderId || '')}">${svg('list', 13)} Новый список</button>` : ''}
         ${rt.scope.spaceId ? `<button type="button" class="cut-pop-item" data-cu-new-folder-in="${esc(rt.scope.spaceId)}">${svg('folder', 13)} Новая папка</button>` : ''}
@@ -2506,6 +2631,11 @@
       return;
     }
 
+    // Delegate Docs / Sheets / List Enrichment clicks
+    if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleClick(e, docsApi())) {
+      return;
+    }
+
     // Popover trigger
     const popBtn = t.closest('[data-cu-pop]');
     if (popBtn) {
@@ -2684,15 +2814,7 @@
     }
     const createViewBtn = t.closest('[data-cu-create-view]');
     if (createViewBtn) {
-      const type = createViewBtn.dataset.cuCreateView;
-      const vw = makeDefaultView(type);
-      const views = ensureScopeViews(rt.scope);
-      views.push(vw);
-      ensureConfig().activeViewByScope[scopeKey(rt.scope)] = vw.id;
-      closePopover();
-      saveAll(true);
-      renderWorkspace();
-      toast(`Добавлен вид «${vw.name}»`, 'success');
+      createViewOfType(createViewBtn.dataset.cuCreateView);
       return;
     }
     const renView = t.closest('[data-cu-rename-view]');
@@ -2701,7 +2823,12 @@
       const vw = views.find((v) => v.id === renView.dataset.cuRenameView);
       if (vw) {
         const n = window.prompt('Новое имя вида:', vw.name);
-        if (n && n.trim()) { vw.name = n.trim(); saveAll(true); renderWorkspace(); }
+        if (n && n.trim()) {
+          vw.name = n.trim();
+          if (window.LaconioTasksDocs) window.LaconioTasksDocs.syncViewRename(vw, vw.name, docsApi());
+          saveAll(true);
+          renderWorkspace();
+        }
       }
       closePopover();
       return;
@@ -2714,6 +2841,7 @@
         const copy = JSON.parse(JSON.stringify(vw));
         copy.id = `v-${vw.type}-${Math.random().toString(36).slice(2, 7)}`;
         copy.name = `${vw.name} (копия)`;
+        if (window.LaconioTasksDocs) window.LaconioTasksDocs.syncViewDuplicate(vw, copy, docsApi());
         views.push(copy);
         ensureConfig().activeViewByScope[scopeKey(rt.scope)] = copy.id;
         saveAll(true);
@@ -2727,7 +2855,11 @@
       const views = ensureScopeViews(rt.scope);
       if (views.length <= 1) { toast('Должен остаться хотя бы один вид', 'warning'); closePopover(); return; }
       const idx = views.findIndex((v) => v.id === delView.dataset.cuDeleteView);
-      if (idx >= 0) views.splice(idx, 1);
+      if (idx >= 0) {
+        const removed = views[idx];
+        if (window.LaconioTasksDocs) window.LaconioTasksDocs.syncViewDelete(removed, docsApi());
+        views.splice(idx, 1);
+      }
       ensureConfig().activeViewByScope[scopeKey(rt.scope)] = views[0].id;
       closePopover();
       saveAll(true);
@@ -3156,6 +3288,10 @@
     const srv = getSrv();
     if (!srv) return;
 
+    if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleChange(e, docsApi())) {
+      return;
+    }
+
     if (t.matches('[data-cu-toggle-empty-groups]')) {
       getActiveView().hideEmptyGroups = t.checked;
       saveAll(true);
@@ -3323,6 +3459,9 @@
 
   function onInput(e) {
     const t = e.target;
+    if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleInput(e, docsApi())) {
+      return;
+    }
     if (t.id === 'cut-sb-search-input') {
       rt.sidebarSearch = t.value;
       const pos = t.selectionStart;
@@ -3349,6 +3488,10 @@
   function onSubmit(e) {
     const form = e.target;
     if (!form) return;
+
+    if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleSubmit(e, docsApi())) {
+      return;
+    }
 
     if (form.matches('[data-cu-inline-create]')) {
       e.preventDefault();
@@ -3529,6 +3672,7 @@
     if (e.key === 'Escape') {
       if (rt.popover) { closePopover(); return; }
       if (rt.modal) { closeModal(); return; }
+      if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleKeydown(e)) { renderWorkspace(); return; }
       if (rt.inlineComposerCol || rt.addGroupOpen || rt.editingCardTitleId) {
         rt.inlineComposerCol = null; rt.addGroupOpen = false; rt.editingCardTitleId = null;
         renderWorkspace();
