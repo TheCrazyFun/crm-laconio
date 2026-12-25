@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Hub Laconio — Moderation Center (moderation-hub · v0.30.0)
+   Hub Laconio — Moderation Center (moderation-hub · v0.35.0)
    Scoped strictly with .lm- prefix · Aligned with tokens.css (Light & Dark)
    ClickUp 3.0 / 4.0 Design System (Inter + JetBrains Mono)
    ========================================================================== */
@@ -477,6 +477,57 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--cu-purple) 30%, transparent);
 }
 
+.lm-call-card.is-last-selected {
+  border-color: color-mix(in srgb, var(--cu-purple) 52%, var(--border-card));
+  background: color-mix(in srgb, var(--cu-purple-soft) 24%, var(--bg-card));
+}
+
+.lm-call-thread-preview {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.lm-call-thread-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lm-call-unread-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--cu-purple);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.lm-call-thread-last {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
 .lm-call-card.is-urgent {
   border-left: 3px solid var(--lm-danger);
 }
@@ -666,6 +717,11 @@
   background: var(--lm-dc-soft);
   color: var(--lm-dc-text);
 }
+.lm-badge.is-isolated {
+  background: var(--cu-purple-soft);
+  color: var(--cu-purple-text);
+  border: 1px solid color-mix(in srgb, var(--cu-purple) 26%, transparent);
+}
 
 /* 2. Center Active Chat & Moderation Control Panel */
 .lm-chat-col {
@@ -758,6 +814,49 @@
   border-color: var(--cu-purple);
 }
 
+.lm-chat-head.is-call-dialog {
+  background: color-mix(in srgb, var(--cu-purple-soft) 24%, var(--bg-canvas));
+}
+
+.lm-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.lm-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s;
+}
+
+.lm-mode-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.lm-mode-btn.active {
+  background: var(--bg-card);
+  color: var(--cu-purple-text);
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+}
+
 /* Active Call Context Banner */
 .lm-active-call-banner {
   display: flex;
@@ -769,6 +868,34 @@
   border-bottom: 1px solid var(--cu-callout-border);
   flex-shrink: 0;
   flex-wrap: wrap;
+}
+
+.lm-active-call-banner.is-call-entity {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 9px 14px;
+}
+
+.lm-call-entity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lm-channel-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: var(--cu-purple-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--cu-purple) 22%, transparent);
+  color: var(--cu-purple-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  flex-shrink: 0;
 }
 
 .lm-banner-info {
@@ -828,6 +955,11 @@
 .lm-msg-card.is-call {
   border-color: color-mix(in srgb, var(--lm-warn) 46%, transparent);
   background: color-mix(in srgb, var(--lm-warn-soft) 50%, var(--bg-card));
+}
+
+.lm-msg-card.is-context-quote {
+  border-left: 3px solid var(--text-muted);
+  background: var(--bg-subtle);
 }
 
 .lm-msg-card.is-highlighted {
@@ -1065,6 +1197,18 @@
   flex-wrap: wrap;
 }
 
+.lm-route-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--cu-purple-text);
+  background: var(--cu-purple-soft);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
 .lm-composer-form {
   display: flex;
   align-items: flex-end;
@@ -1258,6 +1402,7 @@
 .lm-rail-ico-btn.active.plat-telegram { color: var(--lm-tg-text); border-color: color-mix(in srgb, var(--lm-tg) 42%, transparent); }
 .lm-rail-ico-btn.active.plat-tg-bot { color: var(--lm-bot-text); border-color: color-mix(in srgb, var(--lm-bot) 42%, transparent); }
 .lm-rail-ico-btn.active.plat-discord { color: var(--lm-dc-text); border-color: color-mix(in srgb, var(--lm-dc) 42%, transparent); }
+.lm-rail-dialog-btn.active { color: var(--cu-purple-text); border-color: color-mix(in srgb, var(--cu-purple) 48%, transparent); background: var(--cu-purple-soft); }
 
 .lm-rail-ico-btn.is-pinned::after {
   content: '';

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Hub Laconio — Moderation Center (moderation-hub · v0.30.0)
+   Hub Laconio — Moderation Center (moderation-hub · v0.35.0)
    Exposes: window.LaconioModeration = { render, destroy, getPendingCount, getSummary }
    ========================================================================== */
 
@@ -34,7 +34,9 @@
     pin: '<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>',
     refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
     reply: '<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
-    zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>'
+    zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>'
   };
 
   function ico(name, size) {
@@ -266,19 +268,6 @@
               isCall: true,
               callCommand: 'Сессия бота',
               callId: 'call-6'
-            },
-            {
-              id: 'm-tb-3',
-              author: 'Максим Громов',
-              authorHandle: 'Модератор',
-              avatarColor: '#5f55ee',
-              time: '06:15',
-              text: 'Да, авто-фермы разрешены, если не нарушают лимит 16 поршней на чанк.',
-              linkLabel: 'Бот · @LaconioModBot · Ответ #S-908',
-              linkUrl: 'https://t.me/LaconioModBot?start=sess_908',
-              isModReply: true,
-              viaModerator: 'Максим Громов',
-              viaSystem: '@LaconioModBot'
             }
           ]
         },
@@ -409,11 +398,42 @@
           priority: 'urgent',
           status: 'new',
           time: '06:55',
+          unread: 1,
           text: 'DarkGriefer99 разлил лаву рядом с приватом на X:-412 Y:68 Z:1290',
           linkLabel: 'Игра · /tp DarkGriefer99',
           linkUrl: '/tp DarkGriefer99',
           linkAction: 'rcon-tp',
-          avatarColor: '#ec4899'
+          avatarColor: '#ec4899',
+          messages: [
+            {
+              id: 'cm-call-1-1',
+              sourceMsgId: 'm-gh-1',
+              author: 'AlinaBuilder',
+              authorHandle: 'AlinaBuilder',
+              avatarColor: '#ec4899',
+              time: '06:55',
+              text: '/helpop СРОЧНО! DarkGriefer99 разлил лаву рядом с моим приватом на X:-412 Y:68 Z:1290',
+              linkLabel: 'Игра · /tp DarkGriefer99 · X:-412 Y:68 Z:1290',
+              linkUrl: '/tp DarkGriefer99',
+              linkAction: 'rcon-tp',
+              isCall: true,
+              callCommand: '/helpop',
+              callId: 'call-1'
+            },
+            {
+              id: 'cm-call-1-2',
+              author: 'LaconioGuard',
+              authorHandle: 'RCON Console',
+              avatarColor: '#5f55ee',
+              time: '06:55',
+              text: 'Авто-система зафиксировала триггер [гриферство / лава] в регионе spawn_west (X:-412 Y:68 Z:1290).',
+              linkLabel: 'Игра · RCON · event #88412',
+              linkUrl: '/tp -412 68 1290',
+              linkAction: 'rcon-tp',
+              isSystem: true,
+              callId: 'call-1'
+            }
+          ]
         },
         {
           id: 'call-2',
@@ -426,10 +446,38 @@
           priority: 'urgent',
           status: 'new',
           time: '06:56',
+          unread: 0,
           text: 'Обман при обмене элитры на ключи в игре. Есть скриншоты в боте.',
           linkLabel: 'Бот · @LaconioModBot?start=sess_914',
           linkUrl: 'https://t.me/LaconioModBot?start=sess_914',
-          avatarColor: '#7c3aed'
+          avatarColor: '#7c3aed',
+          messages: [
+            {
+              id: 'cm-call-2-1',
+              sourceMsgId: 'm-tb-1',
+              author: 'ValkyrieMC',
+              authorHandle: '@valkyrie_mc',
+              avatarColor: '#7c3aed',
+              time: '06:56',
+              text: 'Сессия #S-914: Игрок ScamTrader88 обманул при обмене элитры на ключи. У меня есть скриншот чека и переписки!',
+              linkLabel: 'Бот · @LaconioModBot · Сессия #S-914',
+              linkUrl: 'https://t.me/LaconioModBot?start=sess_914',
+              isCall: true,
+              callCommand: 'Сессия #S-914',
+              callId: 'call-2'
+            },
+            {
+              id: 'cm-call-2-2',
+              author: 'ValkyrieMC',
+              authorHandle: '@valkyrie_mc',
+              avatarColor: '#7c3aed',
+              time: '06:57',
+              text: 'Прикрепила скриншот сделки и переписки в боте — игрок сразу вышел после передачи элитры.',
+              linkLabel: 'Бот · @LaconioModBot · Сессия #S-914',
+              linkUrl: 'https://t.me/LaconioModBot?start=sess_914',
+              callId: 'call-2'
+            }
+          ]
         },
         {
           id: 'call-3',
@@ -442,10 +490,27 @@
           priority: 'high',
           status: 'new',
           time: '06:53',
+          unread: 1,
           text: 'Фишинговая ссылка на бесплатный нитро и оскорбления в войс-канале.',
           linkLabel: 'Discord · #жалобы / 129844102',
           linkUrl: 'https://discord.com/channels/1094827164/1094827501/129844102',
-          avatarColor: '#f97316'
+          avatarColor: '#f97316',
+          messages: [
+            {
+              id: 'cm-call-3-1',
+              sourceMsgId: 'm-dr-1',
+              author: 'Deniska_Pro',
+              authorHandle: 'deniska_pro',
+              avatarColor: '#f97316',
+              time: '06:53',
+              text: '!mod Пользователь ToxicWave#4410 кидает фишинговую ссылку на «бесплатный нитро» и оскорбляет всех в войсе.',
+              linkLabel: 'Discord · #жалобы / msg 129844102',
+              linkUrl: 'https://discord.com/channels/1094827164/1094827501/129844102',
+              isCall: true,
+              callCommand: '!mod',
+              callId: 'call-3'
+            }
+          ]
         },
         {
           id: 'call-4',
@@ -458,10 +523,40 @@
           priority: 'high',
           status: 'new',
           time: '06:53',
+          unread: 1,
           text: 'Реклама стороннего Minecraft-сервера в основном Telegram-чате.',
           linkLabel: 'Telegram · t.me/laconio_chat/48219',
           linkUrl: 'https://t.me/laconio_chat/48219',
-          avatarColor: '#229ed9'
+          avatarColor: '#229ed9',
+          messages: [
+            {
+              id: 'cm-call-4-1',
+              sourceMsgId: 'm-tg-1',
+              author: 'spam_craft_ru',
+              authorHandle: '@spam_craft_ru',
+              avatarColor: '#ef4444',
+              time: '06:52',
+              text: 'Залетайте на бесплатный анархо-сервер bestcraft.ru/free — донат всем новичкам!',
+              linkLabel: 'Telegram · t.me/laconio_chat/48218',
+              linkUrl: 'https://t.me/laconio_chat/48218',
+              isContextQuote: true,
+              callId: 'call-4'
+            },
+            {
+              id: 'cm-call-4-2',
+              sourceMsgId: 'm-tg-2',
+              author: 'Илья Соколов',
+              authorHandle: '@ilya_sokolov',
+              avatarColor: '#229ed9',
+              time: '06:53',
+              text: '@модератор тут спамят рекламой чужого сервера в чате, уберите пожалуйста.',
+              linkLabel: 'Telegram · t.me/laconio_chat/48219',
+              linkUrl: 'https://t.me/laconio_chat/48219',
+              isCall: true,
+              callCommand: '@модератор',
+              callId: 'call-4'
+            }
+          ]
         },
         {
           id: 'call-5',
@@ -474,11 +569,43 @@
           priority: 'medium',
           status: 'in_progress',
           time: '06:48',
+          unread: 0,
           text: 'Подозрение на KillAura на PvP-арене #2.',
           linkLabel: 'Игра · /tp ShadowBlade77',
           linkUrl: '/tp ShadowBlade77',
           linkAction: 'rcon-tp',
-          avatarColor: '#f59e0b'
+          avatarColor: '#f59e0b',
+          messages: [
+            {
+              id: 'cm-call-5-1',
+              sourceMsgId: 'm-gh-2',
+              author: 'KiraPvP',
+              authorHandle: 'KiraPvP',
+              avatarColor: '#f59e0b',
+              time: '06:48',
+              text: '/report ShadowBlade77 подозреваю KillAura на PvP-арене #2, бьёт спиной.',
+              linkLabel: 'Игра · PvP-арена #2 · /tp ShadowBlade77',
+              linkUrl: '/tp ShadowBlade77',
+              linkAction: 'rcon-tp',
+              isCall: true,
+              callCommand: '/report',
+              callId: 'call-5'
+            },
+            {
+              id: 'cm-call-5-2',
+              author: 'Максим Громов',
+              authorHandle: 'Модератор',
+              avatarColor: '#5f55ee',
+              time: '06:49',
+              text: 'Взял жалобу в работу, перехожу в режим наблюдения за PvP-ареной #2.',
+              linkLabel: 'Игра · ЛС /msg KiraPvP',
+              linkUrl: '/msg KiraPvP',
+              isModReply: true,
+              viaModerator: 'Максим Громов',
+              viaSystem: 'RCON /msg KiraPvP',
+              callId: 'call-5'
+            }
+          ]
         },
         {
           id: 'call-6',
@@ -491,10 +618,52 @@
           priority: 'low',
           status: 'resolved',
           time: '06:12',
+          unread: 0,
           text: 'Вопрос по лимитам авто-ферм в клан-зоне.',
           linkLabel: 'Бот · @LaconioModBot?start=sess_908',
           linkUrl: 'https://t.me/LaconioModBot?start=sess_908',
-          avatarColor: '#0ea5e9'
+          avatarColor: '#0ea5e9',
+          messages: [
+            {
+              id: 'cm-call-6-1',
+              sourceMsgId: 'm-tb-2',
+              author: 'FrostFox',
+              authorHandle: '@frost_fox_ua',
+              avatarColor: '#0ea5e9',
+              time: '06:12',
+              text: 'Сессия #S-908: Подскажите, разрешено ли ставить авто-фермы в клан-зоне?',
+              linkLabel: 'Бот · @LaconioModBot · Сессия #S-908',
+              linkUrl: 'https://t.me/LaconioModBot?start=sess_908',
+              isCall: true,
+              callCommand: 'Сессия #S-908',
+              callId: 'call-6'
+            },
+            {
+              id: 'cm-call-6-2',
+              author: 'Максим Громов',
+              authorHandle: 'Модератор',
+              avatarColor: '#5f55ee',
+              time: '06:15',
+              text: 'Да, авто-фермы разрешены, если не нарушают лимит 16 поршней на чанк.',
+              linkLabel: 'Бот · @LaconioModBot · Ответ #S-908',
+              linkUrl: 'https://t.me/LaconioModBot?start=sess_908',
+              isModReply: true,
+              viaModerator: 'Максим Громов',
+              viaSystem: '@LaconioModBot · Сессия #S-908',
+              callId: 'call-6'
+            },
+            {
+              id: 'cm-call-6-3',
+              author: 'FrostFox',
+              authorHandle: '@frost_fox_ua',
+              avatarColor: '#0ea5e9',
+              time: '06:16',
+              text: 'Спасибо, всё понятно! Вопрос решён.',
+              linkLabel: 'Бот · @LaconioModBot · Сессия #S-908',
+              linkUrl: 'https://t.me/LaconioModBot?start=sess_908',
+              callId: 'call-6'
+            }
+          ]
         }
       ],
       punishments: [
@@ -556,6 +725,7 @@
       ],
       settings: {
         activeView: 'workspace', // 'workspace' | 'punishments' | 'console'
+        centerMode: 'call', // 'call' | 'channel'
         activeChannelId: 'tg-bot',
         rightChannelId: 'game-global',
         rightOpen: true,
@@ -579,27 +749,89 @@
     sanctionReason: '',
     showTemplates: false,
     punishFilter: 'all',
-    draftCenter: '',
+    draftsByKey: {},
     draftRight: '',
     draftConsole: '',
-    highlightMsgId: 'm-tb-1',
-    simIndex: 0
+    highlightMsgId: null,
+    simIndex: 0,
+    simReplyIndex: 0
   };
 
+  if (data.settings.centerMode === 'call' && data.settings.selectedCallId) {
+    const initCall = data.calls.find((c) => c.id === data.settings.selectedCallId);
+    if (initCall && initCall.target) {
+      ui.targetPlayer = initCall.target;
+    }
+  }
+
+  function cloneDeep(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function migrateState(state, seed) {
+    const seedCallsById = {};
+    (seed.calls || []).forEach((sc) => { seedCallsById[sc.id] = sc; });
+
+    state.calls.forEach((c) => {
+      if (!Array.isArray(c.messages) || c.messages.length === 0) {
+        const sc = seedCallsById[c.id];
+        if (sc && Array.isArray(sc.messages)) {
+          c.messages = cloneDeep(sc.messages);
+        } else {
+          c.messages = [{
+            id: `cm-${c.id}-1`,
+            sourceMsgId: c.messageId || null,
+            author: c.caller,
+            authorHandle: c.command || '',
+            avatarColor: c.avatarColor || '#5f55ee',
+            time: c.time || nowTime(),
+            text: c.text || '',
+            linkLabel: c.linkLabel || 'Открыть источник',
+            linkUrl: c.linkUrl || '',
+            linkAction: c.linkAction,
+            isCall: true,
+            callCommand: c.command,
+            callId: c.id
+          }];
+        }
+      }
+      if (typeof c.unread !== 'number') {
+        c.unread = 0;
+      }
+    });
+
+    // Remove legacy mixed-in moderator reply from shared tg-bot channel
+    const tgBot = state.channels.find((ch) => ch.id === 'tg-bot');
+    if (tgBot && Array.isArray(tgBot.messages)) {
+      tgBot.messages = tgBot.messages.filter((m) => m.id !== 'm-tb-3');
+    }
+
+    if (state.settings.centerMode !== 'call' && state.settings.centerMode !== 'channel') {
+      state.settings.centerMode = 'call';
+    }
+    if (state.settings.centerMode === 'call' && !state.calls.some((c) => c.id === state.settings.selectedCallId)) {
+      const firstOpen = state.calls.find((c) => c.status !== 'resolved') || state.calls[0];
+      state.settings.selectedCallId = firstOpen ? firstOpen.id : null;
+    }
+
+    return state;
+  }
+
   function loadData() {
+    const seed = createSeedState();
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.channels) && Array.isArray(parsed.calls)) {
-          const seed = createSeedState();
-          return Object.assign({}, seed, parsed, {
+          const merged = Object.assign({}, seed, parsed, {
             settings: Object.assign({}, seed.settings, parsed.settings || {})
           });
+          return migrateState(merged, seed);
         }
       }
     } catch (_) {}
-    return createSeedState();
+    return seed;
   }
 
   function saveData() {
@@ -639,6 +871,65 @@
 
   function getCall(id) {
     return data.calls.find((c) => c.id === id) || null;
+  }
+
+  function getActiveCenterTarget() {
+    if (data.settings.centerMode === 'call') {
+      const call = getCall(data.settings.selectedCallId);
+      if (call) {
+        return { mode: 'call', call, sourceCh: getChannel(call.channelId) };
+      }
+    }
+    return { mode: 'channel', channel: getChannel(data.settings.activeChannelId) };
+  }
+
+  function getCenterDraftKey() {
+    const t = getActiveCenterTarget();
+    return t.mode === 'call' ? `call:${t.call.id}` : `ch:${t.channel.id}`;
+  }
+
+  function getCenterDraft(explicitKey) {
+    const k = explicitKey || getCenterDraftKey();
+    return ui.draftsByKey[k] || '';
+  }
+
+  function setCenterDraft(val, explicitKey) {
+    const k = explicitKey || getCenterDraftKey();
+    ui.draftsByKey[k] = val;
+  }
+
+  function getCallRoutingMeta(call, sourceCh) {
+    const ch = sourceCh || getChannel(call.channelId);
+    if (call.platform === 'game') {
+      return {
+        viaLabel: `RCON /msg ${call.caller}`,
+        linkLabel: `Игра · ЛС /msg ${call.caller}`,
+        routeHint: `Личный ответ ${call.caller} (/msg) · изолирован от общего чата`,
+        bridgeSrc: 'rcon'
+      };
+    }
+    if (call.platform === 'tg-bot') {
+      return {
+        viaLabel: `@LaconioModBot · ${call.command}`,
+        linkLabel: `Бот · ${call.command} · ответ`,
+        routeHint: `Только ${call.command} (${call.caller}) · другие сессии не увидят`,
+        bridgeSrc: 'tg'
+      };
+    }
+    if (call.platform === 'discord') {
+      return {
+        viaLabel: `Discord Thread · ${call.command}`,
+        linkLabel: `Discord · ветка ${call.caller}`,
+        routeHint: `Отдельная ветка жалобы ${call.caller} в Discord (${ch.shortLabel})`,
+        bridgeSrc: 'dc'
+      };
+    }
+    return {
+      viaLabel: `@LaconioModBot · ЛС ${call.caller}`,
+      linkLabel: `Telegram · диалог ${call.caller}`,
+      routeHint: `Отдельный диалог с ${call.caller} · без смешивания с общим чатом`,
+      bridgeSrc: 'tg'
+    };
   }
 
   function getPendingCount() {
@@ -706,13 +997,14 @@
     return `/${type} ${safeTarget} ${safeReason}`;
   }
 
-  function dispatchRemoteSanction({ type, target, duration, reason, channelId, crossSync }) {
+  function dispatchRemoteSanction({ type, target, duration, reason, channelId, callId, crossSync }) {
     const cleanTarget = String(target || '').trim();
     if (!cleanTarget) {
       notify('Укажите ник или @username цели', 'warning');
       return;
     }
-    const ch = getChannel(channelId || data.settings.activeChannelId);
+    const call = callId ? getCall(callId) : null;
+    const ch = call ? getChannel(call.channelId) : getChannel(channelId || data.settings.activeChannelId);
     const modName = getModeratorName();
     const dur = duration || '1h';
     const rsn = String(reason || '').trim() || 'Нарушение правил сервера';
@@ -759,37 +1051,66 @@
 
     const syncNote = crossSync ? ' [СИНХР: Игра + TG + Discord]' : '';
     const durNote = (type === 'ban' || type === 'mute') ? ` (${dur === 'perm' ? 'навсегда' : dur})` : '';
-    const logLine = `[${typeLabels[type] || type.toUpperCase()}${durNote}] Цель: ${cleanTarget} · Причина: ${rsn} · Модератор: ${modName}${syncNote}`;
+    const scopeNote = call ? ` · Диалог: ${call.command}` : '';
+    const logLine = `[${typeLabels[type] || type.toUpperCase()}${durNote}] Цель: ${cleanTarget} · Причина: ${rsn} · Модератор: ${modName}${scopeNote}${syncNote}`;
 
-    ch.messages.push({
+    const sysMsg = {
       id: `m-act-${Date.now()}`,
       author: 'LaconioGuard',
       authorHandle: ch.bridgeName,
       avatarColor: '#5f55ee',
       time: nowTime(),
       text: `${logLine}\nКоманда: ${cmd}`,
-      linkLabel: `${PLAT_LABELS[ch.platform]} · ${ch.bridgeTarget}`,
-      linkUrl: ch.externalUrl || cmd,
+      linkLabel: call ? `${PLAT_LABELS[ch.platform]} · ${call.command} · ${ch.bridgeName}` : `${PLAT_LABELS[ch.platform]} · ${ch.bridgeTarget}`,
+      linkUrl: (call && call.linkUrl) || ch.externalUrl || cmd,
       linkAction: ch.platform === 'game' ? 'rcon-tp' : undefined,
-      isSystem: true
-    });
+      isSystem: true,
+      callId: call ? call.id : undefined
+    };
+
+    if (call) {
+      if (!Array.isArray(call.messages)) call.messages = [];
+      call.messages.push(sysMsg);
+    } else {
+      ch.messages.push(sysMsg);
+    }
 
     addModLogEntry(logLine);
-    pushBridgeLog(srcKey, `OK ← ${typeLabels[type]} ${cleanTarget}`);
+    pushBridgeLog(srcKey, `OK ← ${typeLabels[type]} ${cleanTarget}${call ? ` (call=${call.id})` : ''}`);
 
     ui.sanctionMode = null;
     ui.sanctionReason = '';
     saveData();
     refreshHostBadges();
     notify(`Отправлено в ${ch.bridgeName}: ${cmd}`, 'success');
-    rerender(ch.id);
+    rerender(call ? `call:${call.id}` : `ch:${ch.id}`);
   }
 
-  function handleComposerSubmit(channelId, rawText) {
+  function handleComposerSubmit(targetSpec, rawText) {
     const text = String(rawText || '').trim();
     if (!text) return;
-    const ch = getChannel(channelId);
     const modName = getModeratorName();
+
+    let mode = 'channel';
+    let call = null;
+    let ch = null;
+    if (typeof targetSpec === 'string') {
+      mode = 'channel';
+      ch = getChannel(targetSpec);
+    } else if (targetSpec && targetSpec.mode === 'call') {
+      call = getCall(targetSpec.callId || (targetSpec.call && targetSpec.call.id));
+      if (call) {
+        mode = 'call';
+        ch = getChannel(call.channelId);
+      } else {
+        ch = getChannel(data.settings.activeChannelId);
+      }
+    } else if (targetSpec && targetSpec.mode === 'channel') {
+      mode = 'channel';
+      ch = getChannel(targetSpec.channelId || (targetSpec.channel && targetSpec.channel.id));
+    } else {
+      ch = getChannel(data.settings.activeChannelId);
+    }
 
     // Parse slash moderation commands directly from composer!
     if (/^\/(ban|mute|kick|warn|unban|unmute|tp)\s+/i.test(text)) {
@@ -797,10 +1118,26 @@
       const cmdName = parts[0].toLowerCase();
       const target = parts[1];
       if (cmdName === 'tp') {
-        pushBridgeLog('rcon', `DISPATCH → /tp ${modName} ${target}`);
+        pushBridgeLog('rcon', `DISPATCH → /tp ${modName} ${target}${call ? ` (call=${call.id})` : ''}`);
+        if (call) {
+          if (!Array.isArray(call.messages)) call.messages = [];
+          call.messages.push({
+            id: `m-tp-${Date.now()}`,
+            author: 'LaconioGuard',
+            authorHandle: 'RCON',
+            avatarColor: '#5f55ee',
+            time: nowTime(),
+            text: `Выполнен телепорт модератора ${modName} к ${target}.`,
+            linkLabel: `Игра · /tp ${target}`,
+            linkUrl: `/tp ${target}`,
+            linkAction: 'rcon-tp',
+            isSystem: true,
+            callId: call.id
+          });
+        }
         notify(`RCON: телепорт к ${target}`, 'success');
         saveData();
-        rerender();
+        rerender(call ? `call:${call.id}` : `ch:${ch.id}`);
         return;
       }
       let duration = '1h';
@@ -816,8 +1153,39 @@
         duration,
         reason,
         channelId: ch.id,
+        callId: mode === 'call' && call ? call.id : null,
         crossSync: data.settings.crossSync
       });
+      return;
+    }
+
+    if (mode === 'call' && call) {
+      const route = getCallRoutingMeta(call, ch);
+      if (!Array.isArray(call.messages)) call.messages = [];
+      call.messages.push({
+        id: `m-rep-${Date.now()}`,
+        author: modName,
+        authorHandle: 'Модератор',
+        avatarColor: '#5f55ee',
+        time: nowTime(),
+        text,
+        linkLabel: route.linkLabel,
+        linkUrl: call.linkUrl || ch.externalUrl || `/msg ${call.caller} ${text}`,
+        linkAction: call.platform === 'game' ? 'rcon-tp' : undefined,
+        isModReply: true,
+        viaModerator: data.settings.includeSignature ? modName : null,
+        viaSystem: data.settings.includeSignature ? route.viaLabel : null,
+        callId: call.id
+      });
+      const sigPrefix = data.settings.includeSignature ? `[Мод ${modName} · Hub Laconio] ` : '';
+      pushBridgeLog(route.bridgeSrc, `SEND [Диалог ${call.id} · ${call.command} → ${call.caller}] → ${sigPrefix}${text}`);
+      if (call.status === 'new') {
+        call.status = 'in_progress';
+      }
+      saveData();
+      refreshHostBadges();
+      notify(`Ответ отправлен в диалог: ${route.viaLabel}`, 'success');
+      rerender(`call:${call.id}`);
       return;
     }
 
@@ -853,16 +1221,10 @@
     const sigPrefix = data.settings.includeSignature ? `[Мод ${modName} · Hub Laconio] ` : '';
     pushBridgeLog(srcKey, `SEND (${ch.shortLabel}) → ${sigPrefix}${text}`);
 
-    // Move active new call in this channel to in_progress on reply
-    const selCall = getCall(data.settings.selectedCallId);
-    if (selCall && selCall.channelId === ch.id && selCall.status === 'new') {
-      selCall.status = 'in_progress';
-    }
-
     saveData();
     refreshHostBadges();
     notify(`Ответ отправлен через ${viaLabel}`, 'success');
-    rerender(ch.id);
+    rerender(`ch:${ch.id}`);
   }
 
   function simulateIncomingCall() {
@@ -938,7 +1300,7 @@
       callCommand: pick.command,
       callId
     });
-    if (data.settings.activeChannelId !== ch.id) {
+    if (data.settings.activeView !== 'workspace' || data.settings.centerMode !== 'channel' || data.settings.activeChannelId !== ch.id) {
       ch.unread = (ch.unread || 0) + 1;
     }
 
@@ -953,11 +1315,29 @@
       priority: pick.priority,
       status: 'new',
       time: nowTime(),
+      unread: 1,
       text: pick.text,
       linkLabel: pick.linkLabel,
       linkUrl: pick.linkUrl,
       linkAction: pick.linkAction,
-      avatarColor: pick.avatarColor
+      avatarColor: pick.avatarColor,
+      messages: [
+        {
+          id: `cm-${callId}-1`,
+          sourceMsgId: msgId,
+          author: pick.caller,
+          authorHandle: pick.command,
+          avatarColor: pick.avatarColor,
+          time: nowTime(),
+          text: pick.text,
+          linkLabel: pick.linkLabel,
+          linkUrl: pick.linkUrl,
+          linkAction: pick.linkAction,
+          isCall: true,
+          callCommand: pick.command,
+          callId
+        }
+      ]
     });
 
     pushBridgeLog(pick.platform === 'game' ? 'rcon' : pick.platform === 'discord' ? 'dc' : 'tg', `NEW CALL [${pick.command}] from ${pick.caller} → ${pick.target}`);
@@ -965,6 +1345,45 @@
     refreshHostBadges();
     notify(`Новый вызов: ${pick.command} от ${pick.caller}`, 'info');
     rerender();
+  }
+
+  function simulateCallFollowUp(callId) {
+    const call = getCall(callId);
+    if (!call) return;
+    const replies = [
+      'Добавлю детали: это произошло буквально пару минут назад, могу скинуть ещё доказательства.',
+      'Он только что снова написал в чат и продолжил нарушать правила!',
+      'Подскажите, пожалуйста, какие меры будут приняты и нужно ли мне оставаться на месте?',
+      'Сохранил логи и скрин — жду ответа модератора прямо в этом диалоге.'
+    ];
+    const text = replies[ui.simReplyIndex % replies.length];
+    ui.simReplyIndex += 1;
+
+    if (!Array.isArray(call.messages)) call.messages = [];
+    call.messages.push({
+      id: `cm-fu-${Date.now()}`,
+      author: call.caller,
+      authorHandle: call.command,
+      avatarColor: call.avatarColor || '#5f55ee',
+      time: nowTime(),
+      text,
+      linkLabel: call.linkLabel,
+      linkUrl: call.linkUrl,
+      linkAction: call.linkAction,
+      callId: call.id
+    });
+    const isViewing =
+      data.settings.activeView === 'workspace' &&
+      data.settings.centerMode === 'call' &&
+      data.settings.selectedCallId === call.id;
+    if (!isViewing) {
+      call.unread = (call.unread || 0) + 1;
+    }
+    const srcKey = call.platform === 'game' ? 'rcon' : call.platform === 'discord' ? 'dc' : 'tg';
+    pushBridgeLog(srcKey, `REPLY IN [Диалог ${call.id} · ${call.command}] ← ${call.caller}: ${text}`);
+    saveData();
+    notify(`Новое сообщение в диалоге от ${call.caller}`, 'info');
+    rerender(`call:${call.id}`);
   }
 
   function renderTopLinkBar(item, platform) {
@@ -998,11 +1417,17 @@
     const cardsHtml = filtered.length
       ? filtered
           .map((c) => {
-            const isActive = c.id === data.settings.selectedCallId;
+            const isActive = data.settings.centerMode === 'call' && c.id === data.settings.selectedCallId;
+            const isLastSelected = data.settings.centerMode === 'channel' && c.id === data.settings.selectedCallId;
             const stLabel = c.status === 'new' ? 'Новый' : c.status === 'in_progress' ? 'В работе' : 'Решён';
             const stCls = c.status === 'new' ? 'is-new' : c.status === 'in_progress' ? 'is-in-progress' : 'is-resolved';
+            const threadMsgs = Array.isArray(c.messages) ? c.messages : [];
+            const lastMsg = threadMsgs.length > 0 ? threadMsgs[threadMsgs.length - 1] : null;
+            const lastPreview = lastMsg
+              ? `${lastMsg.isModReply ? 'Мод' : lastMsg.isSystem ? 'Система' : lastMsg.author}: ${lastMsg.deleted ? 'удалено' : lastMsg.text}`
+              : '';
             return `
-              <article class="lm-call-card ${isActive ? 'active' : ''} is-${esc(c.priority)} ${c.status === 'resolved' ? 'is-resolved' : ''}" data-lm-select-call="${esc(c.id)}">
+              <article class="lm-call-card ${isActive ? 'active' : ''} ${isLastSelected ? 'is-last-selected' : ''} is-${esc(c.priority)} ${c.status === 'resolved' ? 'is-resolved' : ''}" data-lm-select-call="${esc(c.id)}">
                 ${renderTopLinkBar(c, c.platform)}
                 <div class="lm-call-meta">
                   <span class="lm-call-user">
@@ -1012,6 +1437,11 @@
                   <span class="lm-call-time">${esc(c.time)}</span>
                 </div>
                 <div class="lm-call-snippet">${esc(c.text)}</div>
+                <div class="lm-call-thread-preview">
+                  <span class="lm-call-thread-count">${ico('chat', 10)} ${threadMsgs.length} сообщ.</span>
+                  ${c.unread > 0 ? `<span class="lm-call-unread-pill">+${c.unread}</span>` : ''}
+                  ${threadMsgs.length > 1 && lastPreview ? `<span class="lm-call-thread-last">${esc(lastPreview)}</span>` : ''}
+                </div>
                 <div class="lm-call-foot">
                   <span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap">
                     <span class="lm-badge is-cmd">${esc(c.command)}</span>
@@ -1052,7 +1482,7 @@
     `;
   }
 
-  function renderSanctionDrawer(ch) {
+  function renderSanctionDrawer(ch, call) {
     if (!ui.sanctionMode) return '';
     const titles = {
       ban: 'Дистанционный БАН',
@@ -1062,11 +1492,12 @@
     };
     const showDur = ui.sanctionMode === 'ban' || ui.sanctionMode === 'mute';
     const preview = buildPlatformCommand(ui.sanctionMode, ui.targetPlayer, ui.sanctionDuration, ui.sanctionReason, ch.platform);
+    const scopeSuffix = call ? ` · ${call.command}` : '';
 
     return `
       <div class="lm-sanction-drawer is-${esc(ui.sanctionMode)}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <strong style="font-size:12px">${esc(titles[ui.sanctionMode])} · ${esc(ch.bridgeName)}</strong>
+          <strong style="font-size:12px">${esc(titles[ui.sanctionMode])} · ${esc(ch.bridgeName)}${esc(scopeSuffix)}</strong>
           <button type="button" class="lm-btn is-xs" data-lm-sanction-cancel="1">Отмена</button>
         </div>
         <div class="lm-sanction-grid">
@@ -1101,12 +1532,165 @@
     `;
   }
 
-  function renderCenterChat() {
-    const ch = getChannel(data.settings.activeChannelId);
-    const activeCall = getCall(data.settings.selectedCallId);
-    const showBanner = activeCall && activeCall.channelId === ch.id;
+  function renderMessageCard(m, platform, sourceChId, callCtxId, modName) {
+    const hl = ui.highlightMsgId && ui.highlightMsgId === m.id;
+    const linkedCall = !callCtxId && m.callId ? getCall(m.callId) : null;
+    const callAttr = callCtxId ? ` data-lm-call-id="${esc(callCtxId)}"` : '';
+    return `
+      <article class="lm-msg-card ${m.isCall ? 'is-call' : ''} ${m.isContextQuote ? 'is-context-quote' : ''} ${hl ? 'is-highlighted' : ''} ${m.isModReply ? 'is-mod-reply' : ''} ${m.isSystem ? 'is-system' : ''} ${m.deleted ? 'is-deleted' : ''}" data-lm-msg-id="${esc(m.id)}">
+        ${renderTopLinkBar(m, platform)}
+        <div class="lm-msg-head">
+          <div class="lm-msg-author-row">
+            <span class="lm-avatar-mini" style="background:${esc(m.avatarColor || '#5f55ee')}">${esc(initials(m.author))}</span>
+            <span class="lm-msg-author">${esc(m.author)}</span>
+            ${m.authorHandle ? `<span class="lm-msg-handle">${esc(m.authorHandle)}</span>` : ''}
+            ${m.isContextQuote ? `<span class="lm-badge is-cmd">Прикреплённый контекст</span>` : ''}
+            ${m.callCommand ? `<span class="lm-badge is-cmd">${esc(m.callCommand)}</span>` : ''}
+          </div>
+          <span class="lm-msg-time">${esc(m.time)}</span>
+        </div>
+        <div class="lm-msg-text">${esc(m.deleted ? 'Сообщение удалено модератором' : m.text)}</div>
+        ${
+          m.viaSystem
+            ? `<span class="lm-msg-attribution">${ico('shield', 10)} Ответ от ${esc(m.viaModerator || modName)} · через ${esc(m.viaSystem)}</span>`
+            : ''
+        }
+        ${
+          !m.isSystem && !m.deleted
+            ? `<div class="lm-msg-actions">
+                ${
+                  linkedCall
+                    ? `<button type="button" class="lm-btn is-xs is-accent" data-lm-select-call="${esc(m.callId)}">${ico('chat', 11)} Чат жалобы (${(linkedCall.messages || []).length})</button>`
+                    : ''
+                }
+                <button type="button" class="lm-btn is-xs" data-lm-msg-action="reply" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('reply', 11)} Ответить</button>
+                <button type="button" class="lm-btn is-xs is-warn" data-lm-msg-action="mute" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('mute', 11)} Мут</button>
+                <button type="button" class="lm-btn is-xs is-danger" data-lm-msg-action="ban" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('ban', 11)} Бан</button>
+                <button type="button" class="lm-btn is-xs" data-lm-msg-action="kick" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('kick', 11)} Кик</button>
+                <button type="button" class="lm-btn is-xs" data-lm-msg-action="warn" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('alert', 11)} Варн</button>
+                <button type="button" class="lm-btn is-xs" data-lm-msg-action="delete" data-lm-del-id="${esc(m.id)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('trash', 11)} Удалить</button>
+              </div>`
+            : ''
+        }
+      </article>
+    `;
+  }
+
+  function renderCenterCallDialog(call, sourceCh) {
+    const modName = getModeratorName();
+    const route = getCallRoutingMeta(call, sourceCh);
+    const q = ui.searchQuery.trim().toLowerCase();
+    const allMsgs = Array.isArray(call.messages) ? call.messages : [];
+    const msgs = q
+      ? allMsgs.filter((m) => `${m.author} ${m.text} ${m.authorHandle || ''}`.toLowerCase().includes(q))
+      : allMsgs;
+
+    const stLabel = call.status === 'new' ? 'Новый' : call.status === 'in_progress' ? 'В работе' : 'Решён';
+    const stCls = call.status === 'new' ? 'is-new' : call.status === 'in_progress' ? 'is-in-progress' : 'is-resolved';
+    const draftKey = `call:${call.id}`;
+
+    const msgsHtml = msgs.length
+      ? msgs.map((m) => renderMessageCard(m, call.platform, sourceCh.id, call.id, modName)).join('')
+      : `<div class="lm-empty-state">${ico('chat', 22)}<span>В этом диалоге пока нет сообщений по фильтру</span></div>`;
+
+    return `
+      <section class="lm-chat-col" aria-label="Отдельный чат жалобы">
+        <header class="lm-chat-head is-call-dialog">
+          <div class="lm-chat-head-left">
+            <span class="lm-chan-ico-badge plat-${esc(call.platform)}">${ico(sourceCh.icon, 15)}</span>
+            <div class="lm-chat-title-wrap">
+              <div class="lm-chat-title">
+                <span>Диалог жалобы · ${esc(call.caller)}</span>
+                <span class="lm-badge ${stCls}">${esc(stLabel)}</span>
+                <span class="lm-badge is-isolated">${ico('chat', 10)} Отдельный чат</span>
+              </div>
+              <div class="lm-chat-endpoint lm-mono">${esc(call.command)} · Цель: ${esc(call.target)} · Источник: ${esc(sourceCh.shortLabel)}</div>
+            </div>
+          </div>
+          <div class="lm-chat-head-actions">
+            <input type="search" class="lm-search-input" id="lm-msg-search" value="${esc(ui.searchQuery)}" placeholder="Поиск в диалоге..." />
+            <div class="lm-mode-switch" role="group" aria-label="Переключение чат жалобы / канал">
+              <button type="button" class="lm-mode-btn active" data-lm-focus-call="1">Чат жалобы (${allMsgs.length})</button>
+              <button type="button" class="lm-mode-btn" data-lm-open-channel="${esc(sourceCh.id)}">Канал (${esc(sourceCh.shortLabel)})</button>
+            </div>
+            <button type="button" class="lm-btn is-xs" data-lm-pin-right="${esc(sourceCh.id)}" title="Закрепить исходный канал справа">${ico('pin', 11)} Канал справа</button>
+            <button type="button" class="lm-btn is-xs is-accent" data-lm-sim-call-reply="${esc(call.id)}" title="Симулировать новое сообщение от автора в этот диалог">${ico('plus', 11)} Ответ автора</button>
+          </div>
+        </header>
+
+        <div class="lm-active-call-banner is-call-entity">
+          ${renderTopLinkBar(call, call.platform)}
+          <div class="lm-call-entity-row">
+            <div class="lm-banner-info">
+              <div class="lm-banner-head">
+                <span class="lm-badge is-cmd">${esc(call.command)}</span>
+                <strong>${esc(call.caller)}</strong>
+                <span style="color:var(--text-muted)">→ цель:</span>
+                <strong class="lm-mono">${esc(call.target)}</strong>
+                <span class="lm-badge plat-${esc(call.platform)}">${esc(PLAT_LABELS[call.platform])}</span>
+              </div>
+              <div class="lm-banner-reason">${esc(call.text)}</div>
+            </div>
+            <div class="lm-banner-actions">
+              ${
+                call.status === 'new'
+                  ? `<button type="button" class="lm-btn is-xs is-primary" data-lm-call-set="in_progress" data-lm-cid="${esc(call.id)}">Взять в работу</button>`
+                  : ''
+              }
+              ${
+                call.status !== 'resolved'
+                  ? `<button type="button" class="lm-btn is-xs is-game" data-lm-call-set="resolved" data-lm-cid="${esc(call.id)}">${ico('check', 11)} Решено</button>`
+                  : `<button type="button" class="lm-btn is-xs" data-lm-call-set="in_progress" data-lm-cid="${esc(call.id)}">Переоткрыть</button>`
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="lm-msg-feed lm-scroll" id="lm-center-feed">${msgsHtml}</div>
+
+        <footer class="lm-composer-dock">
+          <div class="lm-quick-actions-row">
+            <span class="lm-target-pill">Цель: <strong class="lm-mono">${esc(ui.targetPlayer || 'не выбрана')}</strong></span>
+            <div class="lm-sanction-btn-group">
+              <button type="button" class="lm-btn is-xs is-danger ${ui.sanctionMode === 'ban' ? 'active' : ''}" data-lm-open-sanction="ban">${ico('ban', 11)} Бан</button>
+              <button type="button" class="lm-btn is-xs is-warn ${ui.sanctionMode === 'mute' ? 'active' : ''}" data-lm-open-sanction="mute">${ico('mute', 11)} Мут</button>
+              <button type="button" class="lm-btn is-xs ${ui.sanctionMode === 'kick' ? 'active' : ''}" data-lm-open-sanction="kick">${ico('kick', 11)} Кик</button>
+              <button type="button" class="lm-btn is-xs ${ui.sanctionMode === 'warn' ? 'active' : ''}" data-lm-open-sanction="warn">${ico('alert', 11)} Варн</button>
+              <button type="button" class="lm-btn is-xs ${ui.showTemplates ? 'active' : ''}" data-lm-toggle-templates="1">Шаблоны</button>
+            </div>
+          </div>
+
+          ${
+            ui.showTemplates
+              ? `<div class="lm-templates-pop">${QUICK_TEMPLATES.map((t, i) => `<button type="button" class="lm-chip" data-lm-tpl-idx="${i}">${esc(t.label)}</button>`).join('')}</div>`
+              : ''
+          }
+
+          ${renderSanctionDrawer(sourceCh, call)}
+
+          <div class="lm-attribution-bar">
+            <label class="lm-checkbox-label">
+              <input type="checkbox" id="lm-sig-toggle" ${data.settings.includeSignature ? 'checked' : ''} />
+              <span>Приписка модератора: <strong class="lm-mono">${esc(`[Модератор ${modName} · ${route.viaLabel}]`)}</strong></span>
+            </label>
+            <span class="lm-route-hint">${ico('shield', 11)} ${esc(route.routeHint)}</span>
+          </div>
+
+          <form class="lm-composer-form" id="lm-center-form">
+            <textarea class="lm-composer-textarea" id="lm-center-input" rows="2" placeholder="Напишите ответ в диалог ${esc(call.caller)} (${esc(call.command)}) или команду (/mute ${esc(call.target)} 1h причина)...">${esc(getCenterDraft(draftKey))}</textarea>
+            <button type="submit" class="lm-btn is-primary" style="height:36px;padding:0 14px">${ico('send', 13)} Отправить</button>
+          </form>
+        </footer>
+      </section>
+    `;
+  }
+
+  function renderCenterChannel(ch) {
+    const selectedCall = getCall(data.settings.selectedCallId);
     const modName = getModeratorName();
     const q = ui.searchQuery.trim().toLowerCase();
+    const isTriggerChannel = ch.id === 'game-helpop' || ch.id === 'tg-bot' || ch.id === 'dc-reports';
+    const draftKey = `ch:${ch.id}`;
 
     const msgs = q
       ? ch.messages.filter((m) => `${m.author} ${m.text} ${m.authorHandle || ''}`.toLowerCase().includes(q))
@@ -1120,47 +1704,11 @@
         : `[Модератор ${modName} · @LaconioModBot]`;
 
     const msgsHtml = msgs.length
-      ? msgs
-          .map((m) => {
-            const hl = ui.highlightMsgId && ui.highlightMsgId === m.id;
-            return `
-              <article class="lm-msg-card ${m.isCall ? 'is-call' : ''} ${hl ? 'is-highlighted' : ''} ${m.isModReply ? 'is-mod-reply' : ''} ${m.isSystem ? 'is-system' : ''} ${m.deleted ? 'is-deleted' : ''}" data-lm-msg-id="${esc(m.id)}">
-                ${renderTopLinkBar(m, ch.platform)}
-                <div class="lm-msg-head">
-                  <div class="lm-msg-author-row">
-                    <span class="lm-avatar-mini" style="background:${esc(m.avatarColor || '#5f55ee')}">${esc(initials(m.author))}</span>
-                    <span class="lm-msg-author">${esc(m.author)}</span>
-                    ${m.authorHandle ? `<span class="lm-msg-handle">${esc(m.authorHandle)}</span>` : ''}
-                    ${m.callCommand ? `<span class="lm-badge is-cmd">${esc(m.callCommand)}</span>` : ''}
-                  </div>
-                  <span class="lm-msg-time">${esc(m.time)}</span>
-                </div>
-                <div class="lm-msg-text">${esc(m.deleted ? 'Сообщение удалено модератором' : m.text)}</div>
-                ${
-                  m.viaSystem
-                    ? `<span class="lm-msg-attribution">${ico('shield', 10)} Ответ от ${esc(m.viaModerator || modName)} · через ${esc(m.viaSystem)}</span>`
-                    : ''
-                }
-                ${
-                  !m.isSystem && !m.deleted
-                    ? `<div class="lm-msg-actions">
-                        <button type="button" class="lm-btn is-xs" data-lm-msg-action="reply" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(ch.id)}">${ico('reply', 11)} Ответить</button>
-                        <button type="button" class="lm-btn is-xs is-warn" data-lm-msg-action="mute" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(ch.id)}">${ico('mute', 11)} Мут</button>
-                        <button type="button" class="lm-btn is-xs is-danger" data-lm-msg-action="ban" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(ch.id)}">${ico('ban', 11)} Бан</button>
-                        <button type="button" class="lm-btn is-xs" data-lm-msg-action="kick" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(ch.id)}">${ico('kick', 11)} Кик</button>
-                        <button type="button" class="lm-btn is-xs" data-lm-msg-action="warn" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(ch.id)}">${ico('alert', 11)} Варн</button>
-                        <button type="button" class="lm-btn is-xs" data-lm-msg-action="delete" data-lm-del-id="${esc(m.id)}" data-lm-ch="${esc(ch.id)}">${ico('trash', 11)} Удалить</button>
-                      </div>`
-                    : ''
-                }
-              </article>
-            `;
-          })
-          .join('')
+      ? msgs.map((m) => renderMessageCard(m, ch.platform, ch.id, null, modName)).join('')
       : `<div class="lm-empty-state">${ico('hash', 22)}<span>В этом канале пока нет сообщений</span></div>`;
 
     return `
-      <section class="lm-chat-col" aria-label="Активный чат и управление">
+      <section class="lm-chat-col" aria-label="Общий канал">
         <header class="lm-chat-head">
           <div class="lm-chat-head-left">
             <span class="lm-chan-ico-badge plat-${esc(ch.platform)}">${ico(ch.icon, 15)}</span>
@@ -1174,6 +1722,11 @@
             </div>
           </div>
           <div class="lm-chat-head-actions">
+            ${
+              selectedCall
+                ? `<button type="button" class="lm-btn is-xs is-accent" data-lm-focus-call="1" title="Вернуться к открытому диалогу жалобы">${ico('arrowLeft', 11)} К жалобе</button>`
+                : ''
+            }
             <input type="search" class="lm-search-input" id="lm-msg-search" value="${esc(ui.searchQuery)}" placeholder="Фильтр в чате..." />
             <button type="button" class="lm-btn is-xs ${ch.slowmode > 0 ? 'active' : ''}" data-lm-toggle-slow="${esc(ch.id)}" title="Медленный режим (Slowmode 10s)">${ico('clock', 11)} Slow</button>
             <button type="button" class="lm-btn is-xs ${ch.locked ? 'is-danger' : ''}" data-lm-toggle-lock="${esc(ch.id)}" title="Заблокировать / открыть чат">${ico(ch.locked ? 'lock' : 'unlock', 11)} ${ch.locked ? 'Открыть' : 'Лок'}</button>
@@ -1187,29 +1740,10 @@
         </header>
 
         ${
-          showBanner
-            ? `<div class="lm-active-call-banner">
-                <div class="lm-banner-info">
-                  <div class="lm-banner-head">
-                    <span class="lm-badge is-cmd">${esc(activeCall.command)}</span>
-                    <strong>${esc(activeCall.caller)}</strong>
-                    <span style="color:var(--text-muted)">→ цель:</span>
-                    <strong class="lm-mono">${esc(activeCall.target)}</strong>
-                  </div>
-                  <div class="lm-banner-reason">${esc(activeCall.text)}</div>
-                </div>
-                <div class="lm-banner-actions">
-                  ${
-                    activeCall.status === 'new'
-                      ? `<button type="button" class="lm-btn is-xs is-primary" data-lm-call-set="in_progress" data-lm-cid="${esc(activeCall.id)}">Взять в работу</button>`
-                      : ''
-                  }
-                  ${
-                    activeCall.status !== 'resolved'
-                      ? `<button type="button" class="lm-btn is-xs is-game" data-lm-call-set="resolved" data-lm-cid="${esc(activeCall.id)}">${ico('check', 11)} Решено</button>`
-                      : `<button type="button" class="lm-btn is-xs" data-lm-call-set="in_progress" data-lm-cid="${esc(activeCall.id)}">Переоткрыть</button>`
-                  }
-                </div>
+          isTriggerChannel
+            ? `<div class="lm-channel-notice">
+                ${ico('chat', 13)}
+                <span>Это общий поток входящих триггеров. Ответы модераторов ведутся внутри отдельного чата каждой жалобы, чтобы переписки не перемешивались.</span>
               </div>`
             : ''
         }
@@ -1234,7 +1768,7 @@
               : ''
           }
 
-          ${renderSanctionDrawer(ch)}
+          ${renderSanctionDrawer(ch, null)}
 
           <div class="lm-attribution-bar">
             <label class="lm-checkbox-label">
@@ -1245,12 +1779,20 @@
           </div>
 
           <form class="lm-composer-form" id="lm-center-form">
-            <textarea class="lm-composer-textarea" id="lm-center-input" rows="2" placeholder="Напишите ответ в ${esc(ch.shortLabel)} или команду (/mute nick 1h причина)...">${esc(ui.draftCenter)}</textarea>
+            <textarea class="lm-composer-textarea" id="lm-center-input" rows="2" placeholder="Напишите ответ в ${esc(ch.shortLabel)} или команду (/mute nick 1h причина)...">${esc(getCenterDraft(draftKey))}</textarea>
             <button type="submit" class="lm-btn is-primary" style="height:36px;padding:0 14px">${ico('send', 13)} Отправить</button>
           </form>
         </footer>
       </section>
     `;
+  }
+
+  function renderCenterChat() {
+    const target = getActiveCenterTarget();
+    if (target.mode === 'call') {
+      return renderCenterCallDialog(target.call, target.sourceCh);
+    }
+    return renderCenterChannel(target.channel);
   }
 
   function renderRightLiveDock() {
@@ -1312,9 +1854,15 @@
     const gameChans = data.channels.filter((c) => c.platform === 'game');
     const tgChans = data.channels.filter((c) => c.platform === 'telegram' || c.platform === 'tg-bot');
     const dcChans = data.channels.filter((c) => c.platform === 'discord');
+    const unreadCallTotal = data.calls.reduce((sum, c) => sum + (c.unread || 0), 0);
+    const pendingTotal = getPendingCount();
+    const callModeActive = data.settings.activeView === 'workspace' && data.settings.centerMode === 'call';
 
     const renderBtn = (c) => {
-      const active = c.id === data.settings.activeChannelId && data.settings.activeView === 'workspace';
+      const active =
+        data.settings.activeView === 'workspace' &&
+        data.settings.centerMode === 'channel' &&
+        c.id === data.settings.activeChannelId;
       const pinned = data.settings.rightOpen && c.id === data.settings.rightChannelId;
       const railShort =
         c.id === 'tg-main' ? 'TG' :
@@ -1334,6 +1882,18 @@
     return `
       <nav class="lm-channel-rail" aria-label="Иконки подключённых чатов">
         <div class="lm-rail-group">
+          <button type="button" class="lm-rail-ico-btn lm-rail-dialog-btn ${callModeActive ? 'active' : ''}" data-lm-focus-call="1" title="Открыть отдельный чат выбранной жалобы">
+            ${ico('chat', 16)}
+            <span class="lm-rail-lbl">Диалог</span>
+            ${
+              unreadCallTotal > 0
+                ? `<span class="lm-rail-badge">${unreadCallTotal > 99 ? '99+' : unreadCallTotal}</span>`
+                : pendingTotal > 0
+                ? `<span class="lm-rail-dot"></span>`
+                : ''
+            }
+          </button>
+          <div class="lm-rail-sep"></div>
           ${gameChans.map(renderBtn).join('')}
           <div class="lm-rail-sep"></div>
           ${tgChans.map(renderBtn).join('')}
@@ -1543,13 +2103,13 @@
     if (el) el.scrollTop = el.scrollHeight;
   }
 
-  function rerender(scrollChannelId) {
+  function rerender(scrollKey) {
     if (!mountContainer) return;
     mountContainer.innerHTML = renderHtml();
-    if (scrollChannelId === data.settings.activeChannelId) {
+    if (scrollKey && scrollKey === getCenterDraftKey()) {
       scrollFeedToBottom('lm-center-feed');
     }
-    if (scrollChannelId === data.settings.rightChannelId) {
+    if (scrollKey && scrollKey === `ch:${data.settings.rightChannelId}`) {
       scrollFeedToBottom('lm-right-feed');
     }
     if (data.settings.activeView === 'console') {
@@ -1613,6 +2173,32 @@
       return;
     }
 
+    // 5b. Focus active call dialog
+    if (t.closest('[data-lm-focus-call]')) {
+      data.settings.activeView = 'workspace';
+      data.settings.centerMode = 'call';
+      let c = getCall(data.settings.selectedCallId);
+      if (!c) {
+        c = data.calls.find((x) => x.status !== 'resolved') || data.calls[0] || null;
+        data.settings.selectedCallId = c ? c.id : null;
+      }
+      if (c) {
+        c.unread = 0;
+        ui.targetPlayer = c.target;
+      }
+      ui.highlightMsgId = null;
+      saveData();
+      rerender(c ? `call:${c.id}` : undefined);
+      return;
+    }
+
+    // 5c. Simulate incoming reply inside complaint dialog
+    const simReplyBtn = t.closest('[data-lm-sim-call-reply]');
+    if (simReplyBtn) {
+      simulateCallFollowUp(simReplyBtn.dataset.lmSimCallReply);
+      return;
+    }
+
     // 6. Channel Icon Rail / Open Channel
     const chBtn = t.closest('[data-lm-open-channel]');
     if (chBtn) {
@@ -1621,15 +2207,18 @@
         data.settings.rightChannelId = cid;
         data.settings.rightOpen = true;
         notify(`Закреплён справа: ${getChannel(cid).shortLabel}`, 'info');
+        saveData();
+        rerender(`ch:${cid}`);
       } else {
         data.settings.activeView = 'workspace';
+        data.settings.centerMode = 'channel';
         data.settings.activeChannelId = cid;
         const ch = getChannel(cid);
         if (ch) ch.unread = 0;
         ui.highlightMsgId = null;
+        saveData();
+        rerender(`ch:${cid}`);
       }
-      saveData();
-      rerender(cid);
       return;
     }
 
@@ -1641,7 +2230,7 @@
       data.settings.rightOpen = true;
       saveData();
       notify(`Чат закреплён справа: ${getChannel(cid).shortLabel}`, 'success');
-      rerender();
+      rerender(`ch:${cid}`);
       return;
     }
 
@@ -1650,25 +2239,24 @@
     if (rTab) {
       data.settings.rightChannelId = rTab.dataset.lmRightTab;
       saveData();
-      rerender(data.settings.rightChannelId);
+      rerender(`ch:${data.settings.rightChannelId}`);
       return;
     }
 
-    // 9. Select Call from Queue
+    // 9. Select Call from Queue (opens isolated complaint dialog)
     const callCard = t.closest('[data-lm-select-call]');
     if (callCard) {
       const c = getCall(callCard.dataset.lmSelectCall);
       if (c) {
+        data.settings.activeView = 'workspace';
+        data.settings.centerMode = 'call';
         data.settings.selectedCallId = c.id;
-        data.settings.activeChannelId = c.channelId;
-        const ch = getChannel(c.channelId);
-        if (ch) ch.unread = 0;
-        ui.highlightMsgId = c.messageId;
+        c.unread = 0;
+        ui.highlightMsgId = null;
         ui.targetPlayer = c.target;
+        ui.sanctionMode = null;
         saveData();
-        rerender();
-        const msgEl = mountContainer && mountContainer.querySelector(`[data-lm-msg-id="${c.messageId}"]`);
-        if (msgEl && msgEl.scrollIntoView) msgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        rerender(`call:${c.id}`);
       }
       return;
     }
@@ -1732,9 +2320,30 @@
       const action = actBtn.dataset.lmMsgAction;
       const author = actBtn.dataset.lmAuthor || '';
       const cid = actBtn.dataset.lmCh || data.settings.activeChannelId;
+      const callId = actBtn.dataset.lmCallId || '';
+      const call = callId ? getCall(callId) : null;
+
       if (action === 'delete') {
+        const delId = actBtn.dataset.lmDelId;
+        if (call) {
+          const m = (call.messages || []).find((x) => x.id === delId);
+          if (m) {
+            m.deleted = true;
+            const srcCh = getChannel(call.channelId);
+            if (m.sourceMsgId && srcCh) {
+              const srcMsg = srcCh.messages.find((x) => x.id === m.sourceMsgId);
+              if (srcMsg) srcMsg.deleted = true;
+            }
+            pushBridgeLog(srcCh.platform === 'game' ? 'rcon' : srcCh.platform === 'discord' ? 'dc' : 'tg', `DELETE msg=${m.id} in call=${call.id}`);
+            addModLogEntry(`[DELETE] Удалено сообщение от ${m.author} в диалоге ${call.command} (${call.caller}). Модератор: ${getModeratorName()}.`);
+            saveData();
+            notify('Сообщение удалено в диалоге и через мост', 'info');
+            rerender();
+          }
+          return;
+        }
         const ch = getChannel(cid);
-        const m = ch.messages.find((x) => x.id === actBtn.dataset.lmDelId);
+        const m = ch.messages.find((x) => x.id === delId);
         if (m) {
           m.deleted = true;
           pushBridgeLog(ch.platform === 'game' ? 'rcon' : ch.platform === 'discord' ? 'dc' : 'tg', `DELETE msg=${m.id} in ${ch.shortLabel}`);
@@ -1745,10 +2354,18 @@
         }
         return;
       }
-      data.settings.activeChannelId = cid;
+
+      if (call) {
+        data.settings.centerMode = 'call';
+        data.settings.selectedCallId = call.id;
+      } else {
+        data.settings.centerMode = 'channel';
+        data.settings.activeChannelId = cid;
+      }
       ui.targetPlayer = author;
       if (action === 'reply') {
-        ui.draftCenter = `${author}, `;
+        const key = call ? `call:${call.id}` : `ch:${cid}`;
+        setCenterDraft(`${author}, `, key);
         rerender();
         const inp = mountContainer && mountContainer.querySelector('#lm-center-input');
         if (inp) inp.focus();
@@ -1783,12 +2400,14 @@
       return;
     }
     if (t.closest('[data-lm-sanction-exec]')) {
+      const target = getActiveCenterTarget();
       dispatchRemoteSanction({
         type: ui.sanctionMode,
         target: ui.targetPlayer,
         duration: ui.sanctionDuration,
         reason: ui.sanctionReason,
-        channelId: data.settings.activeChannelId,
+        channelId: target.mode === 'call' ? target.sourceCh.id : target.channel.id,
+        callId: target.mode === 'call' ? target.call.id : null,
         crossSync: data.settings.crossSync
       });
       return;
@@ -1804,7 +2423,7 @@
     if (tplBtn) {
       const tpl = QUICK_TEMPLATES[Number(tplBtn.dataset.lmTplIdx)];
       if (tpl) {
-        ui.draftCenter = tpl.text;
+        setCenterDraft(tpl.text);
         ui.showTemplates = false;
         rerender();
         const inp = mountContainer && mountContainer.querySelector('#lm-center-input');
@@ -1854,18 +2473,20 @@
       if (el) { el.focus(); el.setSelectionRange(pos, pos); }
       return;
     }
-    if (t.id === 'lm-center-input') ui.draftCenter = t.value;
+    if (t.id === 'lm-center-input') setCenterDraft(t.value);
     if (t.id === 'lm-right-input') ui.draftRight = t.value;
     if (t.id === 'lm-console-input') ui.draftConsole = t.value;
     if (t.id === 'lm-sanction-target') {
       ui.targetPlayer = t.value;
-      const ch = getChannel(data.settings.activeChannelId);
+      const target = getActiveCenterTarget();
+      const ch = target.mode === 'call' ? target.sourceCh : target.channel;
       const pv = mountContainer && mountContainer.querySelector('.lm-cmd-preview');
       if (pv) pv.textContent = buildPlatformCommand(ui.sanctionMode, ui.targetPlayer, ui.sanctionDuration, ui.sanctionReason, ch.platform);
     }
     if (t.id === 'lm-sanction-reason') {
       ui.sanctionReason = t.value;
-      const ch = getChannel(data.settings.activeChannelId);
+      const target = getActiveCenterTarget();
+      const ch = target.mode === 'call' ? target.sourceCh : target.channel;
       const pv = mountContainer && mountContainer.querySelector('.lm-cmd-preview');
       if (pv) pv.textContent = buildPlatformCommand(ui.sanctionMode, ui.targetPlayer, ui.sanctionDuration, ui.sanctionReason, ch.platform);
     }
@@ -1886,21 +2507,23 @@
     const form = e.target;
     if (form.id === 'lm-center-form') {
       e.preventDefault();
-      const txt = ui.draftCenter;
-      ui.draftCenter = '';
-      handleComposerSubmit(data.settings.activeChannelId, txt);
+      const target = getActiveCenterTarget();
+      const key = getCenterDraftKey();
+      const txt = getCenterDraft(key);
+      setCenterDraft('', key);
+      handleComposerSubmit(target, txt);
     } else if (form.id === 'lm-right-form') {
       e.preventDefault();
       const txt = ui.draftRight;
       ui.draftRight = '';
-      handleComposerSubmit(data.settings.rightChannelId, txt);
+      handleComposerSubmit({ mode: 'channel', channelId: data.settings.rightChannelId }, txt);
     } else if (form.id === 'lm-console-form') {
       e.preventDefault();
       const txt = ui.draftConsole.trim();
       if (!txt) return;
       ui.draftConsole = '';
       if (/^\/(ban|mute|kick|warn|unban|unmute|tp)\s+/i.test(txt)) {
-        handleComposerSubmit('game-global', txt);
+        handleComposerSubmit({ mode: 'channel', channelId: 'game-global' }, txt);
       } else {
         pushBridgeLog('rcon', `EXEC → ${txt}`);
         pushBridgeLog('rcon', `RESP ← OK (${txt})`);
@@ -1914,9 +2537,11 @@
   function onKeydown(e) {
     if (e.target && e.target.id === 'lm-center-input' && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      const txt = ui.draftCenter;
-      ui.draftCenter = '';
-      handleComposerSubmit(data.settings.activeChannelId, txt);
+      const target = getActiveCenterTarget();
+      const key = getCenterDraftKey();
+      const txt = getCenterDraft(key);
+      setCenterDraft('', key);
+      handleComposerSubmit(target, txt);
     }
   }
 
