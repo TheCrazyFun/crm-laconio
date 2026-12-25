@@ -5456,6 +5456,40 @@
       : 'Antigravity AI · Split-Screen / Full-Screen';
   }
 
+  function ensureRightPanelEdgeDock() {
+    let dock = document.getElementById('right-panel-edge-dock');
+    if (!dock) {
+      const body = document.querySelector('.cu-body');
+      if (body) {
+        dock = document.createElement('div');
+        dock.id = 'right-panel-edge-dock';
+        dock.className = 'cu-ai-edge-dock';
+        dock.setAttribute('role', 'button');
+        dock.setAttribute('tabindex', '-1');
+        dock.setAttribute('aria-label', 'Открыть панель ИИ-Агента (Ctrl + Shift + \\)');
+        dock.setAttribute('title', 'Открыть панель ИИ-Агента (Ctrl + Shift + \\)');
+        const rightPanel = document.getElementById('right-panel');
+        if (rightPanel && rightPanel.parentElement === body) {
+          body.insertBefore(dock, rightPanel);
+        } else {
+          body.appendChild(dock);
+        }
+      }
+    }
+    if (dock && !dock.dataset.hoverBound) {
+      dock.dataset.hoverBound = '1';
+      dock.addEventListener('pointerenter', () => {
+        const tab = document.getElementById('right-panel-edge-tab');
+        if (tab) tab.classList.add('is-dock-hovered');
+      });
+      dock.addEventListener('pointerleave', () => {
+        const tab = document.getElementById('right-panel-edge-tab');
+        if (tab) tab.classList.remove('is-dock-hovered');
+      });
+    }
+    return dock;
+  }
+
   function ensureRightPanelEdgeTab() {
     let tab = document.getElementById('right-panel-edge-tab');
     if (!tab && document.body) {
@@ -5545,17 +5579,25 @@
   }
 
   function syncRightPanelEdgeTab() {
+    const dock = ensureRightPanelEdgeDock();
     const tab = ensureRightPanelEdgeTab();
     syncOverlayWindowPresence();
     if (!tab) return;
     const isOpen = Boolean(state.rightPanelOpen);
-    tab.classList.toggle('is-open', isOpen);
-    tab.setAttribute('aria-expanded', String(isOpen));
     const label = isOpen
       ? 'Свернуть панель ИИ-Агента'
       : 'Открыть панель ИИ-Агента (Ctrl + Shift + \\)';
+    tab.classList.toggle('is-open', isOpen);
+    tab.classList.remove('is-dock-hovered');
+    tab.setAttribute('aria-expanded', String(isOpen));
     tab.setAttribute('aria-label', label);
     tab.setAttribute('title', label);
+    if (dock) {
+      dock.classList.toggle('is-open', isOpen);
+      dock.setAttribute('aria-expanded', String(isOpen));
+      dock.setAttribute('aria-label', label);
+      dock.setAttribute('title', label);
+    }
   }
 
   function renderMobileBottomNav() {
@@ -16008,8 +16050,12 @@
       return;
     }
 
-    // Right Drawer Toggle (Topbar button & universal right-edge pull-tab)
-    if (target.closest('#toggle-right-panel-btn') || target.closest('#right-panel-edge-tab')) {
+    // Right Drawer Toggle (Topbar button, built-in dock rail & universal right-edge pull-tab)
+    if (
+      target.closest('#toggle-right-panel-btn') ||
+      target.closest('#right-panel-edge-tab') ||
+      target.closest('#right-panel-edge-dock')
+    ) {
       syncOverlayWindowPresence();
       state.rightPanelOpen = !state.rightPanelOpen;
       if (state.rightPanelOpen && window.innerWidth < 1120) {

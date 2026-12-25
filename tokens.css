@@ -47,6 +47,8 @@
   --rail-expanded-w: calc(252px * var(--ui-scale));
   --sidebar-w: calc(244px * var(--ui-scale));
   --brain-w: calc(336px * var(--ui-scale));
+  --ai-dock-w: 16px;
+  --ai-dock-open-w: 12px;
   --views-bar-h: 38px;
   --toolbar-h: 36px;
 

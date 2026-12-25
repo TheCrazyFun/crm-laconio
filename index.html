@@ -33,8 +33,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./tokens.css?v=0.31.0" />
-  <link rel="stylesheet" href="./styles.css?v=0.34.0" />
+  <link rel="stylesheet" href="./tokens.css?v=0.37.1" />
+  <link rel="stylesheet" href="./styles.css?v=0.37.1" />
   <link rel="stylesheet" href="./tasks-clickup.css?v=0.37.0" />
   <link rel="stylesheet" href="./tasks-docs.css?v=0.37.0" />
   <link rel="stylesheet" href="./discord-ui.css?v=0.31.0" />
@@ -226,6 +226,9 @@
         <div id="canvas-content" class="cu-canvas-content"></div>
       </main>
 
+      <!-- Built-in 16px Right AI Dock Rail (prevents edge-tab overlap across all views) -->
+      <div id="right-panel-edge-dock" class="cu-ai-edge-dock" role="button" tabindex="-1" aria-label="Открыть панель ИИ-Агента (Ctrl + Shift + \)" title="Открыть панель ИИ-Агента (Ctrl + Shift + \)"></div>
+
       <!-- Right Hub Laconio AI / Antigravity Drawer (336px) -->
       <aside id="right-panel" class="cu-brain-drawer" aria-label="ИИ-Агент Antigravity и чат команды">
         <div class="cu-brain-gradient-bar"></div>
@@ -349,6 +352,6 @@
   <script src="./tasks-clickup.js?v=0.37.0"></script>
   <script src="./inbox.js?v=0.36.0"></script>
   <script src="./guide.js?v=0.34.0"></script>
-  <script src="./app.js?v=0.34.0"></script>
+  <script src="./app.js?v=0.37.1"></script>
 </body>
 </html>
