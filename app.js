@@ -7518,6 +7518,8 @@
       return !locked || state.showLockedItems;
     });
 
+    const cardInfoLabel = L('Описание раздела', 'Опис розділу', 'Section description');
+
     const spacesHtml = visibleSpaces
       .map((sp) => {
         const acc = getEffectiveAccess(sp, state.activeRoleId);
@@ -7540,17 +7542,17 @@
                 : ''
             ].join('');
         return `
-          <button type="button" class="cu-home-space-card ${locked ? 'is-locked' : ''}" data-open-home-space="${esc(sp.id)}" style="--home-accent:${esc(sp.color || '#7b68ee')}" ${locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
+          <button type="button" class="cu-home-space-card ${locked ? 'is-locked' : ''}" data-open-home-space="${esc(sp.id)}" data-home-desc="${esc(sp.description || '')}" style="--home-accent:${esc(sp.color || '#7b68ee')}" ${locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
             <div class="cu-home-space-top">
               ${renderSpaceAvatarHtml(sp, 32)}
               ${locked ? `<span class="cu-home-space-lock" aria-hidden="true">${iconSvg('lock', 12)}</span>` : `<span class="cu-home-space-go" aria-hidden="true">${iconSvg('chevron-right', 13)}</span>`}
             </div>
             <div class="cu-home-space-body">
               <span class="cu-home-space-name">${esc(tr(sp.name))}</span>
-              ${sp.description ? `<p class="cu-home-space-desc">${esc(sp.description)}</p>` : ''}
             </div>
             <div class="cu-home-space-footer">
               <div class="cu-home-space-stats">${statsHtml}</div>
+              ${!locked && sp.description ? `<span role="button" tabindex="0" class="cu-home-card-info-btn is-inline" data-home-card-info="1" aria-expanded="false" aria-haspopup="dialog" aria-label="${esc(cardInfoLabel)}" title="${esc(cardInfoLabel)}">?</span>` : ''}
             </div>
           </button>
         `;
@@ -7597,15 +7599,13 @@
             ${cards
               .map(
                 (c) => `
-                <button type="button" class="cu-home-card ${c.locked ? 'is-locked' : ''}" data-home-accent="${esc(c.accent || 'boards')}" ${c.attrs} ${c.locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
+                <button type="button" class="cu-home-card ${c.locked ? 'is-locked' : ''}" data-home-accent="${esc(c.accent || 'boards')}" data-home-desc="${esc(c.desc || '')}" ${c.attrs} ${c.locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
                   ${c.pill ? `<div class="cu-home-card-badges">${c.pill}</div>` : ''}
                   <div class="cu-home-card-cover">
                     <span class="cu-home-card-icon-wrap" aria-hidden="true">${c.locked ? colorIconSvg('lock', 20, 'rose') : colorIconSvg(c.icon, 20, c.tone)}</span>
                     <span class="cu-home-card-title">${esc(c.title)}</span>
                   </div>
-                  <div class="cu-home-card-drawer">
-                    <p class="cu-home-card-desc">${esc(c.desc)}</p>
-                  </div>
+                  ${!c.locked && c.desc ? `<span role="button" tabindex="0" class="cu-home-card-info-btn" data-home-card-info="1" aria-expanded="false" aria-haspopup="dialog" aria-label="${esc(cardInfoLabel)}" title="${esc(cardInfoLabel)}">?</span>` : ''}
                 </button>
               `
               )
@@ -14896,6 +14896,8 @@
 
   let homePeekingCard = null;
   let homePeekingRect = null;
+  let homePeekPinned = false;
+  let homePeekTriggerBtn = null;
 
   function ensureHomePeekPopover() {
     let el = document.getElementById('cu-home-peek-popover');
@@ -14916,15 +14918,25 @@
       homePeekingCard = null;
       homePeekingRect = null;
     }
+    if (homePeekTriggerBtn) {
+      homePeekTriggerBtn.classList.remove('is-open');
+      homePeekTriggerBtn.setAttribute('aria-expanded', 'false');
+      homePeekTriggerBtn = null;
+    }
+    homePeekPinned = false;
     const el = document.getElementById('cu-home-peek-popover');
     if (el) {
       el.classList.add('hidden');
+      el.classList.remove('is-pinned', 'is-animating');
       el.setAttribute('aria-hidden', 'true');
     }
   }
 
-  function showHomeCardPeek(card, clientX, clientY) {
+  function showHomeCardPeek(card, opts) {
     if (!card) return;
+    const options = opts && typeof opts === 'object' ? opts : {};
+    const triggerBtn = options.triggerBtn || null;
+    const isPinned = !!triggerBtn;
     const isSpace = card.classList.contains('cu-home-space-card');
     const titleEl = card.querySelector(isSpace ? '.cu-home-space-name' : '.cu-home-card-title');
     const descEl = card.querySelector(isSpace ? '.cu-home-space-desc' : '.cu-home-card-desc');
@@ -14932,15 +14944,29 @@
     const badgesSrc = card.querySelector(isSpace ? '.cu-home-space-stats' : '.cu-home-card-badges');
 
     const title = titleEl ? titleEl.textContent.trim() : '';
-    const desc = descEl ? descEl.textContent.trim() : '';
+    const desc = (
+      (card.dataset && card.dataset.homeDesc ? card.dataset.homeDesc : '') ||
+      (descEl ? descEl.textContent : '')
+    ).trim();
     if (!title && !desc) return;
 
     if (homePeekingCard && homePeekingCard !== card) {
       homePeekingCard.classList.remove('is-peeking');
     }
+    if (homePeekTriggerBtn && homePeekTriggerBtn !== triggerBtn) {
+      homePeekTriggerBtn.classList.remove('is-open');
+      homePeekTriggerBtn.setAttribute('aria-expanded', 'false');
+    }
+
     homePeekingCard = card;
     homePeekingRect = card.getBoundingClientRect();
+    homePeekPinned = isPinned;
+    homePeekTriggerBtn = triggerBtn;
     card.classList.add('is-peeking');
+    if (triggerBtn) {
+      triggerBtn.classList.add('is-open');
+      triggerBtn.setAttribute('aria-expanded', 'true');
+    }
 
     const pop = ensureHomePeekPopover();
     const iconHtml = iconSrc ? iconSrc.outerHTML : '';
@@ -14949,11 +14975,18 @@
       window.LaconioI18n && typeof window.LaconioI18n.getLang === 'function'
         ? window.LaconioI18n.getLang()
         : 'ru';
-    const hintText = curLang === 'en'
-      ? 'Release RMB or move away to close · LMB to open'
-      : curLang === 'uk'
-        ? 'Відпустіть ПКМ або відведіть курсор, щоб сховати · ЛКМ — відкрити'
-        : 'Отпустите ПКМ или отведите курсор, чтобы скрыть · ЛКМ — открыть';
+    const closeLabel = curLang === 'en' ? 'Close' : curLang === 'uk' ? 'Закрити' : 'Закрыть';
+    const hintText = isPinned
+      ? curLang === 'en'
+        ? 'Click the card to open this section'
+        : curLang === 'uk'
+          ? 'Натисніть на картку, щоб відкрити розділ'
+          : 'Нажмите на карточку, чтобы открыть раздел'
+      : curLang === 'en'
+        ? 'Release RMB or move away to close · LMB to open'
+        : curLang === 'uk'
+          ? 'Відпустіть ПКМ або відведіть курсор, щоб сховати · ЛКМ — відкрити'
+          : 'Отпустите ПКМ или отведите курсор, чтобы скрыть · ЛКМ — открыть';
 
     pop.innerHTML = `
       <div class="cu-home-peek-head">
@@ -14962,45 +14995,166 @@
           <div class="cu-home-peek-title">${esc(title)}</div>
           ${badgesHtml ? `<div class="cu-home-peek-badges">${badgesHtml}</div>` : ''}
         </div>
+        ${isPinned ? `<button type="button" class="cu-home-peek-close" data-close-home-peek="1" aria-label="${esc(closeLabel)}" title="${esc(closeLabel)}">&times;</button>` : ''}
       </div>
       ${desc ? `<p class="cu-home-peek-desc">${esc(desc)}</p>` : ''}
       <div class="cu-home-peek-hint">${esc(hintText)}</div>
     `;
 
-    pop.classList.remove('hidden');
+    pop.setAttribute('role', isPinned ? 'dialog' : 'tooltip');
+    pop.classList.toggle('is-pinned', isPinned);
+    pop.classList.remove('hidden', 'is-animating');
     pop.setAttribute('aria-hidden', 'false');
 
     // Measure & safely position inside viewport (12px padding)
     const pRect = pop.getBoundingClientRect();
     const pad = 12;
-    let left = clientX + 16;
-    if (left + pRect.width > window.innerWidth - pad) {
-      left = Math.max(pad, clientX - pRect.width - 16);
+    let left;
+    let top;
+    let originX = 0;
+    let originY = 0;
+
+    if (triggerBtn) {
+      const aRect = triggerBtn.getBoundingClientRect();
+      const canvasEl = document.getElementById('canvas-content');
+      const canvasRect = canvasEl ? canvasEl.getBoundingClientRect() : null;
+      const minLeft = canvasRect && window.innerWidth >= 768 ? Math.max(pad, Math.round(canvasRect.left) + pad) : pad;
+      const maxRight = canvasRect && window.innerWidth >= 768 ? Math.min(window.innerWidth - pad, Math.round(canvasRect.right) - pad) : window.innerWidth - pad;
+      const gap = 8;
+      left = aRect.right - pRect.width;
+      if (left < minLeft && aRect.left + pRect.width <= maxRight) {
+        left = aRect.left;
+      }
+      top = aRect.top - pRect.height - gap;
+      let openedAbove = true;
+      if (top < pad) {
+        top = aRect.bottom + gap;
+        openedAbove = false;
+      }
+      left = Math.max(minLeft, Math.min(maxRight - pRect.width, left));
+      top = Math.max(pad, Math.min(window.innerHeight - pRect.height - pad, top));
+      originX = Math.max(14, Math.min(pRect.width - 14, aRect.left + aRect.width / 2 - left));
+      originY = openedAbove ? pRect.height : 0;
+      pop.style.transformOrigin = `${Math.round(originX)}px ${Math.round(originY)}px`;
+    } else {
+      const clientX = typeof options.clientX === 'number' ? options.clientX : 0;
+      const clientY = typeof options.clientY === 'number' ? options.clientY : 0;
+      left = clientX + 16;
+      if (left + pRect.width > window.innerWidth - pad) {
+        left = Math.max(pad, clientX - pRect.width - 16);
+      }
+      top = clientY + 14;
+      if (top + pRect.height > window.innerHeight - pad) {
+        top = Math.max(pad, window.innerHeight - pRect.height - pad);
+      }
+      pop.style.transformOrigin = 'top left';
     }
-    let top = clientY + 14;
-    if (top + pRect.height > window.innerHeight - pad) {
-      top = Math.max(pad, window.innerHeight - pRect.height - pad);
-    }
+
     pop.style.left = `${Math.round(left)}px`;
     pop.style.top = `${Math.round(top)}px`;
+    void pop.offsetWidth;
+    pop.classList.add('is-animating');
   }
+
+  // Capture-phase interception so clicking/activating "?" never triggers card navigation or guide actions
+  document.addEventListener(
+    'mousedown',
+    (e) => {
+      if (e.button === 0 && e.target && e.target.closest && e.target.closest('[data-home-card-info]')) {
+        e.stopPropagation();
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    'click',
+    (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('[data-close-home-peek]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        hideHomeCardPeek();
+        return;
+      }
+      const infoBtn = t.closest('[data-home-card-info]');
+      if (infoBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const card = infoBtn.closest('.cu-home-card, .cu-home-space-card');
+        if (homePeekPinned && homePeekTriggerBtn === infoBtn) {
+          hideHomeCardPeek();
+        } else if (card) {
+          showHomeCardPeek(card, { triggerBtn: infoBtn });
+        }
+        return;
+      }
+      if (homePeekPinned && !t.closest('#cu-home-peek-popover')) {
+        hideHomeCardPeek();
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      const active = document.activeElement;
+      if (
+        (e.key === 'Enter' || e.key === ' ') &&
+        active &&
+        active.matches &&
+        active.matches('[data-home-card-info]')
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const card = active.closest('.cu-home-card, .cu-home-space-card');
+        if (homePeekPinned && homePeekTriggerBtn === active) {
+          hideHomeCardPeek();
+        } else if (card) {
+          showHomeCardPeek(card, { triggerBtn: active });
+        }
+        return;
+      }
+      if (e.key === 'Escape' && homePeekingCard) {
+        hideHomeCardPeek();
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    'scroll',
+    () => {
+      if (homePeekPinned) hideHomeCardPeek();
+    },
+    { passive: true, capture: true }
+  );
+
+  window.addEventListener('resize', () => {
+    if (homePeekPinned) hideHomeCardPeek();
+  });
 
   document.addEventListener('mousedown', (e) => {
     if (e.button !== 2) return;
     const card = e.target && e.target.closest ? e.target.closest('.cu-home-card, .cu-home-space-card') : null;
     if (!card) return;
     closeContextMenu();
-    showHomeCardPeek(card, e.clientX, e.clientY);
+    showHomeCardPeek(card, { clientX: e.clientX, clientY: e.clientY });
   });
 
   document.addEventListener('mouseup', (e) => {
-    if (homePeekingCard && (e.button === 2 || (e.buttons & 2) === 0)) {
+    if (!homePeekingCard || homePeekPinned) return;
+    if (e.button === 2 || (e.buttons & 2) === 0) {
       hideHomeCardPeek();
     }
   });
 
   document.addEventListener('mousemove', (e) => {
-    if (!homePeekingCard) return;
+    if (!homePeekingCard || homePeekPinned) return;
     if ((e.buttons & 2) === 0) {
       hideHomeCardPeek();
       return;
@@ -15017,12 +15171,8 @@
     }
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && homePeekingCard) hideHomeCardPeek();
-  });
-
   window.addEventListener('blur', () => {
-    if (homePeekingCard) hideHomeCardPeek();
+    if (homePeekingCard && !homePeekPinned) hideHomeCardPeek();
   });
 
   document.addEventListener('contextmenu', (e) => {

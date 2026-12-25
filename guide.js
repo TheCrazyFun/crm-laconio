@@ -1017,6 +1017,8 @@
       }
     ];
 
+    const cardInfoLabel = L('Описание раздела', 'Опис розділу', 'Section description');
+
     return `
       <section class="cu-home-section lcg-home-cards-section" id="home-guide-section">
         <div class="lcg-home-section-head">
@@ -1032,15 +1034,13 @@
           ${guideCards
             .map(
               (c) => `
-              <button type="button" class="cu-home-card" data-home-accent="${esc(c.accent)}" data-guide-action="${esc(c.action)}">
+              <button type="button" class="cu-home-card" data-home-accent="${esc(c.accent)}" data-guide-action="${esc(c.action)}" data-home-desc="${esc(c.desc || '')}">
                 ${c.pill ? `<div class="cu-home-card-badges">${c.pill}</div>` : ''}
                 <div class="cu-home-card-cover">
                   <span class="cu-home-card-icon-wrap" aria-hidden="true">${icon(c.icon, 20)}</span>
                   <span class="cu-home-card-title">${esc(c.title)}</span>
                 </div>
-                <div class="cu-home-card-drawer">
-                  <p class="cu-home-card-desc">${esc(c.desc)}</p>
-                </div>
+                ${c.desc ? `<span role="button" tabindex="0" class="cu-home-card-info-btn" data-home-card-info="1" aria-expanded="false" aria-haspopup="dialog" aria-label="${esc(cardInfoLabel)}" title="${esc(cardInfoLabel)}">?</span>` : ''}
               </button>
             `
             )
