@@ -3554,6 +3554,9 @@ button:disabled {
 }
 
 .ai-feat-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 1px solid transparent;
   background: var(--bg-hover);
   color: var(--text-secondary);
@@ -3562,6 +3565,20 @@ button:disabled {
   font-size: var(--text-2xs);
   font-weight: 500;
   transition: background 0.12s ease, color 0.12s ease;
+}
+
+.cu-swarm-bee-ico {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.aisw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .ai-feat-toggle:hover {
@@ -6092,6 +6109,9 @@ body.compact-cards .ai-task-card {
 }
 
 .cu-sparkle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
   border: 1px solid var(--border-hairline);
   background: var(--bg-subtle);

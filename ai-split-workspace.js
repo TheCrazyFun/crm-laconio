@@ -396,7 +396,7 @@
           <div class="aisw-fallback-feed" id="aisw-fallback-feed"></div>
           <div class="aisw-fallback-dock">
             <div class="aisw-fallback-chips">
-              <button type="button" class="aisw-chip" data-aisw-prompt="/swarm Проверить задачи текущего спринта и статус серверов">✦ /swarm аудит</button>
+              <button type="button" class="aisw-chip" data-aisw-prompt="/swarm Проверить задачи текущего спринта и статус серверов"><img src="./swarm-bee.svg?v=0.38.2" class="cu-swarm-bee-ico" width="14" height="14" alt="" aria-hidden="true" /> <span>/swarm аудит</span></button>
               <button type="button" class="aisw-chip" data-aisw-prompt="Сформировать план разработки новой механики для Labs">✦ План для Labs</button>
               <button type="button" class="aisw-chip" data-aisw-prompt="Проверить конфиги плагинов и баланс экономики">✦ Проверка конфигов</button>
             </div>

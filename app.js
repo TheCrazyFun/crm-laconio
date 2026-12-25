@@ -2409,6 +2409,11 @@
     return map[name] || map.folder;
   }
 
+  function swarmBeeIconHtml(size = 15) {
+    const s = Number(size) || 15;
+    return `<img src="./swarm-bee.svg?v=0.38.2" class="cu-swarm-bee-ico" width="${s}" height="${s}" alt="" aria-hidden="true" />`;
+  }
+
   function colorIconSvg(name, size, tone) {
     return `<span class="ui-ico ui-ico-${esc(tone || 'slate')}">${iconSvg(name, size)}</span>`;
   }
@@ -10222,7 +10227,7 @@
         kb: colorIconSvg('book', 11, 'sky'),
         mcp: colorIconSvg('plug', 11, 'emerald'),
         web: colorIconSvg('globe', 11, 'amber'),
-        swarm: colorIconSvg('network', 11, 'purple')
+        swarm: swarmBeeIconHtml(15)
       };
       togglesBar.innerHTML = state.aiFeatureToggles
         .map((ft) => `<button type="button" class="ai-feat-toggle ${ft.enabled ? 'active' : ''}" data-toggle-ai-feat="${esc(ft.id)}">${icons[ft.id] || '•'} <span>${esc(ft.label)}</span></button>`)
@@ -10282,7 +10287,7 @@
               <div class="ag-widget-status-strip"><span class="status-dot online"></span><span>Подключён к ${esc(srv.serverStatus.repo)} · Swarm готов · MCP</span></div>
               <div style="font-size:11px;color:var(--text-muted)">Аккаунт: <strong style="color:var(--text-primary)">${esc(state.userProfile.email)}</strong></div>
               <div class="cu-sparkle-chips">
-                <button type="button" class="cu-sparkle-chip" data-widget-cmd="/swarm Проверить баланс сервера и обновить БЗ">/swarm</button>
+                <button type="button" class="cu-sparkle-chip" data-widget-cmd="/swarm Проверить баланс сервера и обновить БЗ">${swarmBeeIconHtml(14)}<span>/swarm</span></button>
                 <button type="button" class="cu-sparkle-chip" data-widget-cmd="Правка плагина на ${esc(srv.shortName)}">Правка плагина</button>
                 <button type="button" class="cu-sparkle-chip" data-widget-cmd="Синхронизировать всю Базу знаний с репозиторием">Обновить БЗ</button>
               </div>
