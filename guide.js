@@ -1033,12 +1033,14 @@
             .map(
               (c) => `
               <button type="button" class="cu-home-card" data-home-accent="${esc(c.accent)}" data-guide-action="${esc(c.action)}">
-                <div class="cu-home-card-head">
-                  <span class="ui-ico">${icon(c.icon, 15)}</span>
+                ${c.pill ? `<div class="cu-home-card-badges">${c.pill}</div>` : ''}
+                <div class="cu-home-card-cover">
+                  <span class="cu-home-card-icon-wrap" aria-hidden="true">${icon(c.icon, 20)}</span>
                   <span class="cu-home-card-title">${esc(c.title)}</span>
-                  ${c.pill}
                 </div>
-                <p class="cu-home-card-desc">${esc(c.desc)}</p>
+                <div class="cu-home-card-drawer">
+                  <p class="cu-home-card-desc">${esc(c.desc)}</p>
+                </div>
               </button>
             `
             )

@@ -7598,12 +7598,14 @@
               .map(
                 (c) => `
                 <button type="button" class="cu-home-card ${c.locked ? 'is-locked' : ''}" data-home-accent="${esc(c.accent || 'boards')}" ${c.attrs} ${c.locked ? 'disabled title="Нет доступа для текущей роли"' : ''}>
-                  <div class="cu-home-card-head">
-                    ${c.locked ? colorIconSvg('lock', 15, 'rose') : colorIconSvg(c.icon, 15, c.tone)}
+                  ${c.pill ? `<div class="cu-home-card-badges">${c.pill}</div>` : ''}
+                  <div class="cu-home-card-cover">
+                    <span class="cu-home-card-icon-wrap" aria-hidden="true">${c.locked ? colorIconSvg('lock', 20, 'rose') : colorIconSvg(c.icon, 20, c.tone)}</span>
                     <span class="cu-home-card-title">${esc(c.title)}</span>
-                    ${c.pill || ''}
                   </div>
-                  <p class="cu-home-card-desc">${esc(c.desc)}</p>
+                  <div class="cu-home-card-drawer">
+                    <p class="cu-home-card-desc">${esc(c.desc)}</p>
+                  </div>
                 </button>
               `
               )
@@ -14892,7 +14894,144 @@
     scheduleUserHoverClose();
   });
 
+  let homePeekingCard = null;
+  let homePeekingRect = null;
+
+  function ensureHomePeekPopover() {
+    let el = document.getElementById('cu-home-peek-popover');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cu-home-peek-popover';
+      el.className = 'cu-home-peek-popover hidden';
+      el.setAttribute('role', 'tooltip');
+      el.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function hideHomeCardPeek() {
+    if (homePeekingCard) {
+      homePeekingCard.classList.remove('is-peeking');
+      homePeekingCard = null;
+      homePeekingRect = null;
+    }
+    const el = document.getElementById('cu-home-peek-popover');
+    if (el) {
+      el.classList.add('hidden');
+      el.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function showHomeCardPeek(card, clientX, clientY) {
+    if (!card) return;
+    const isSpace = card.classList.contains('cu-home-space-card');
+    const titleEl = card.querySelector(isSpace ? '.cu-home-space-name' : '.cu-home-card-title');
+    const descEl = card.querySelector(isSpace ? '.cu-home-space-desc' : '.cu-home-card-desc');
+    const iconSrc = card.querySelector(isSpace ? '.cu-space-avatar' : '.cu-home-card-icon-wrap');
+    const badgesSrc = card.querySelector(isSpace ? '.cu-home-space-stats' : '.cu-home-card-badges');
+
+    const title = titleEl ? titleEl.textContent.trim() : '';
+    const desc = descEl ? descEl.textContent.trim() : '';
+    if (!title && !desc) return;
+
+    if (homePeekingCard && homePeekingCard !== card) {
+      homePeekingCard.classList.remove('is-peeking');
+    }
+    homePeekingCard = card;
+    homePeekingRect = card.getBoundingClientRect();
+    card.classList.add('is-peeking');
+
+    const pop = ensureHomePeekPopover();
+    const iconHtml = iconSrc ? iconSrc.outerHTML : '';
+    const badgesHtml = badgesSrc ? badgesSrc.innerHTML : '';
+    const curLang =
+      window.LaconioI18n && typeof window.LaconioI18n.getLang === 'function'
+        ? window.LaconioI18n.getLang()
+        : 'ru';
+    const hintText = curLang === 'en'
+      ? 'Release RMB or move away to close · LMB to open'
+      : curLang === 'uk'
+        ? 'Відпустіть ПКМ або відведіть курсор, щоб сховати · ЛКМ — відкрити'
+        : 'Отпустите ПКМ или отведите курсор, чтобы скрыть · ЛКМ — открыть';
+
+    pop.innerHTML = `
+      <div class="cu-home-peek-head">
+        ${iconHtml ? `<span class="cu-home-peek-icon" aria-hidden="true">${iconHtml}</span>` : ''}
+        <div class="cu-home-peek-title-wrap">
+          <div class="cu-home-peek-title">${esc(title)}</div>
+          ${badgesHtml ? `<div class="cu-home-peek-badges">${badgesHtml}</div>` : ''}
+        </div>
+      </div>
+      ${desc ? `<p class="cu-home-peek-desc">${esc(desc)}</p>` : ''}
+      <div class="cu-home-peek-hint">${esc(hintText)}</div>
+    `;
+
+    pop.classList.remove('hidden');
+    pop.setAttribute('aria-hidden', 'false');
+
+    // Measure & safely position inside viewport (12px padding)
+    const pRect = pop.getBoundingClientRect();
+    const pad = 12;
+    let left = clientX + 16;
+    if (left + pRect.width > window.innerWidth - pad) {
+      left = Math.max(pad, clientX - pRect.width - 16);
+    }
+    let top = clientY + 14;
+    if (top + pRect.height > window.innerHeight - pad) {
+      top = Math.max(pad, window.innerHeight - pRect.height - pad);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 2) return;
+    const card = e.target && e.target.closest ? e.target.closest('.cu-home-card, .cu-home-space-card') : null;
+    if (!card) return;
+    closeContextMenu();
+    showHomeCardPeek(card, e.clientX, e.clientY);
+  });
+
+  document.addEventListener('mouseup', (e) => {
+    if (homePeekingCard && (e.button === 2 || (e.buttons & 2) === 0)) {
+      hideHomeCardPeek();
+    }
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!homePeekingCard) return;
+    if ((e.buttons & 2) === 0) {
+      hideHomeCardPeek();
+      return;
+    }
+    const r = homePeekingRect || homePeekingCard.getBoundingClientRect();
+    const margin = 28;
+    const outside =
+      e.clientX < r.left - margin ||
+      e.clientX > r.right + margin ||
+      e.clientY < r.top - margin ||
+      e.clientY > r.bottom + margin;
+    if (outside) {
+      hideHomeCardPeek();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && homePeekingCard) hideHomeCardPeek();
+  });
+
+  window.addEventListener('blur', () => {
+    if (homePeekingCard) hideHomeCardPeek();
+  });
+
   document.addEventListener('contextmenu', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.cu-home-card, .cu-home-space-card')) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeContextMenu();
+      return;
+    }
     if (e.target && e.target.closest && e.target.closest('#laconio-server-vault-modal')) return;
     if (e.target && e.target.closest && e.target.closest('.tgm-shell')) {
       closeContextMenu();
