@@ -71,7 +71,9 @@
   gap: var(--density-gap, 16px);
   padding: var(--density-card-pad, 16px) var(--density-card-pad, 18px);
   border-radius: var(--r-lg);
-  background: var(--bg-card);
+  background:
+    linear-gradient(90deg, rgba(123, 104, 238, 0.075) 0%, rgba(73, 204, 249, 0.03) 12%, transparent 28%),
+    var(--bg-card);
   border: 1px solid var(--border-card);
   box-shadow: var(--shadow-card);
   overflow: hidden;
@@ -83,13 +85,31 @@
   left: 0;
   top: 0;
   bottom: 0;
-  width: 3px;
-  background: var(--accent-primary);
-  opacity: 0.78;
+  width: 4px;
+  background: linear-gradient(180deg, #49ccf9 0%, #7b68ee 34%, #ec4899 68%, #49ccf9 100%);
+  background-size: 100% 240%;
+  animation: lcg-banner-shimmer 7s ease-in-out infinite;
+}
+
+@keyframes lcg-banner-shimmer {
+  0%, 100% { background-position: 0% 0%; }
+  50% { background-position: 0% 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lcg-home-banner::before {
+    animation: none;
+  }
+}
+
+.lcg-home-banner.is-done {
+  background: var(--bg-card);
 }
 
 .lcg-home-banner.is-done::before {
   background: var(--cu-green);
+  background-size: auto;
+  animation: none;
 }
 
 .lcg-home-banner-main {
