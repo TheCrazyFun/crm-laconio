@@ -4842,7 +4842,7 @@ body.compact-cards .ai-task-card {
 
 .cu-home-wrap[data-home-cols="2"] .cu-home-card,
 .cu-home-wrap[data-home-cols="2"] .home-nav-card {
-  min-height: 236px;
+  min-height: 264px;
   border-radius: 16px;
 }
 
@@ -4863,7 +4863,7 @@ body.compact-cards .ai-task-card {
 
 .cu-home-wrap[data-home-cols="3"] .cu-home-card,
 .cu-home-wrap[data-home-cols="3"] .home-nav-card {
-  min-height: 184px;
+  min-height: 212px;
   border-radius: 14px;
 }
 
@@ -4884,7 +4884,7 @@ body.compact-cards .ai-task-card {
 
 .cu-home-wrap[data-home-cols="4"] .cu-home-card,
 .cu-home-wrap[data-home-cols="4"] .home-nav-card {
-  min-height: 152px;
+  min-height: 176px;
   border-radius: 12px;
 }
 
@@ -4907,7 +4907,7 @@ body.compact-cards .ai-task-card {
 
 .cu-home-wrap[data-home-cols="5"] .cu-home-card,
 .cu-home-wrap[data-home-cols="5"] .home-nav-card {
-  min-height: 124px;
+  min-height: 146px;
   border-radius: 10px;
 }
 
@@ -4925,12 +4925,12 @@ body.compact-cards .ai-task-card {
 
 .cu-home-wrap[data-home-cols="6"] .cu-home-card,
 .cu-home-wrap[data-home-cols="6"] .home-nav-card {
-  min-height: 114px;
+  min-height: 144px;
   border-radius: 9px;
 }
 
 .cu-home-wrap[data-home-cols="6"] .cu-home-card-cover {
-  padding: 12px 14px 28px;
+  padding: 34px 16px 26px;
 }
 
 .cu-home-card,
@@ -4947,7 +4947,7 @@ body.compact-cards .ai-task-card {
   border: 1px solid var(--border-card);
   border-radius: 12px;
   padding: 0;
-  min-height: 152px;
+  min-height: 176px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5001,8 +5001,17 @@ body.compact-cards .ai-task-card {
   opacity: 0.4;
 }
 
-.cu-home-card:not(.is-locked) .cu-home-card-icon-wrap .ui-ico {
-  color: var(--text-secondary);
+.cu-home-card:not(.is-locked) .cu-home-card-icon-wrap .ui-ico,
+.cu-home-card:not(.is-locked) .cu-home-card-icon-wrap > svg {
+  color: var(--text-primary);
+  opacity: 0.86;
+  transition: opacity 0.16s ease, transform 0.18s ease;
+}
+
+.cu-home-card:hover:not(:disabled) .cu-home-card-icon-wrap .ui-ico,
+.cu-home-card:hover:not(:disabled) .cu-home-card-icon-wrap > svg {
+  opacity: 1;
+  transform: scale(1.05);
 }
 
 /* Home Hub calm muted monochrome accents */
@@ -5046,9 +5055,9 @@ body.compact-cards .ai-task-card {
 }
 
 .cu-home-card-icon-wrap {
-  width: clamp(34px, 16cqi, 68px);
-  height: clamp(34px, 16cqi, 68px);
-  border-radius: clamp(9px, 4cqi, 16px);
+  width: clamp(48px, 26cqi, 112px);
+  height: clamp(48px, 26cqi, 112px);
+  border-radius: clamp(12px, 6cqi, 24px);
   background: var(--bg-subtle);
   border: 1px solid var(--border-hairline);
   display: inline-flex;
@@ -5058,11 +5067,20 @@ body.compact-cards .ai-task-card {
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.22s ease;
 }
 
-.cu-home-card-icon-wrap .ui-ico,
-.cu-home-card-icon-wrap svg {
-  width: 50%;
-  height: 50%;
+.cu-home-card-icon-wrap > .ui-ico,
+.cu-home-card-icon-wrap > svg {
+  width: 58%;
+  height: 58%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.cu-home-card-icon-wrap > .ui-ico > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .cu-home-card-title {
@@ -5420,10 +5438,10 @@ body.compact-cards .ai-task-card {
 }
 
 .cu-home-space-card .cu-space-avatar {
-  width: clamp(24px, 10.5cqi, 48px) !important;
-  height: clamp(24px, 10.5cqi, 48px) !important;
-  font-size: clamp(12px, 4.8cqi, 22px) !important;
-  border-radius: clamp(7px, 2.8cqi, 13px);
+  width: clamp(34px, 14cqi, 58px) !important;
+  height: clamp(34px, 14cqi, 58px) !important;
+  font-size: clamp(16px, 6.5cqi, 26px) !important;
+  border-radius: clamp(9px, 3.6cqi, 15px);
   flex-shrink: 0;
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--home-accent, var(--cu-purple)) 16%, transparent),
@@ -5657,14 +5675,14 @@ body.compact-cards .ai-task-card {
 
   .cu-home-card,
   .home-nav-card {
-    min-height: 104px;
+    min-height: 128px;
     padding: 0;
   }
 
   .cu-home-card-icon-wrap {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
+    width: 58px;
+    height: 58px;
+    border-radius: 15px;
   }
 
   .cu-home-card-title {
@@ -5690,9 +5708,9 @@ body.compact-cards .ai-task-card {
   }
 
   .cu-home-space-card .cu-space-avatar {
-    width: 30px !important;
-    height: 30px !important;
-    font-size: 13px !important;
+    width: 38px !important;
+    height: 38px !important;
+    font-size: 17px !important;
   }
 
   .cu-home-space-name {
