@@ -1,39 +1,53 @@
 /* ==========================================================================
-   Hub Laconio — Interactive Graph & Connections Studio (v0.38.0)
-   Calm Linear/Notion Monochrome · Light & Dark Stage · Presentation Polish
+   Hub Laconio — Graph Studio (v0.39.0)
+   Figma UI3 × Notion Monochrome × Obsidian Graph
+   Shared tokens.css contract · Crisp Light & Dark Stages · Figma Slides Mode
    ========================================================================== */
 
 .obs-workspace.gs-studio {
   --gs-bg: #16171b;
-  --gs-bg-grid: rgba(236, 238, 242, 0.08);
+  --gs-bg-grid: rgba(236, 238, 242, 0.085);
   --gs-panel-bg: #121317;
   --gs-panel-elev: #1c1e24;
   --gs-panel-hover: rgba(255, 255, 255, 0.045);
-  --gs-panel-active: rgba(255, 255, 255, 0.08);
+  --gs-panel-active: rgba(255, 255, 255, 0.085);
   --gs-border: rgba(255, 255, 255, 0.07);
   --gs-border-strong: rgba(255, 255, 255, 0.14);
   --gs-text: #eceef2;
   --gs-text-sec: #9ca2b0;
   --gs-text-muted: #6c7280;
-  --gs-input-bg: rgba(255, 255, 255, 0.045);
-  --gs-pill-bg: rgba(22, 23, 27, 0.88);
-  --gs-inspector-bg: rgba(22, 23, 27, 0.94);
-  --gs-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
-  --gs-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.26);
   --gs-accent: #eceef2;
   --gs-accent-hover: #ffffff;
   --gs-accent-ink: #121317;
   --gs-accent-soft: rgba(255, 255, 255, 0.10);
   --gs-accent-text: #eceef2;
+  --gs-input-bg: rgba(255, 255, 255, 0.045);
+  --gs-topbar-bg: rgba(18, 19, 23, 0.90);
+  --gs-pill-bg: rgba(22, 23, 27, 0.92);
+  --gs-dock-bg: rgba(28, 30, 36, 0.95);
+  --gs-card-bg: #1c1e24;
+  --gs-card-border: rgba(255, 255, 255, 0.11);
+  --gs-card-hover-border: rgba(255, 255, 255, 0.24);
   --gs-badge-bg: #1c1e24;
   --gs-node-stroke: #16171b;
   --gs-label-halo: #16171b;
-  --gs-edge-base: rgba(180, 188, 204, 0.34);
-  --gs-guide-stroke: rgba(156, 162, 176, 0.12);
+  --gs-edge-base: rgba(180, 188, 204, 0.36);
+  --gs-guide-stroke: rgba(156, 162, 176, 0.13);
+  --gs-path-color: #60a5fa;
+  --gs-path-soft: rgba(96, 165, 250, 0.15);
+  --gs-pin-color: #fbbf24;
+  --gs-pin-soft: rgba(251, 191, 36, 0.14);
+  --gs-laser-color: #f87171;
+  --gs-danger: #f87171;
+  --gs-danger-soft: rgba(248, 113, 113, 0.12);
+  --gs-shadow: 0 12px 32px rgba(0, 0, 0, 0.44), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --gs-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.30), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --gs-shadow-dock: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.08);
 
   position: relative;
   flex: 1;
   display: flex;
+  flex-direction: row;
   min-width: 0;
   min-height: 0;
   width: 100%;
@@ -48,31 +62,43 @@
 
 .obs-workspace.gs-studio.obs-light {
   --gs-bg: #fbfbfa;
-  --gs-bg-grid: rgba(15, 23, 42, 0.075);
+  --gs-bg-grid: rgba(15, 23, 42, 0.085);
   --gs-panel-bg: #f4f4f2;
   --gs-panel-elev: #ffffff;
   --gs-panel-hover: rgba(15, 23, 42, 0.04);
-  --gs-panel-active: rgba(15, 23, 42, 0.065);
+  --gs-panel-active: rgba(15, 23, 42, 0.07);
   --gs-border: rgba(15, 23, 42, 0.075);
   --gs-border-strong: rgba(15, 23, 42, 0.14);
   --gs-text: #1c1d21;
   --gs-text-sec: #5c606c;
   --gs-text-muted: #8a8f9c;
-  --gs-input-bg: rgba(15, 23, 42, 0.035);
-  --gs-pill-bg: rgba(255, 255, 255, 0.92);
-  --gs-inspector-bg: rgba(255, 255, 255, 0.96);
-  --gs-shadow: 0 10px 28px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.04);
-  --gs-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);
   --gs-accent: #1c1d21;
   --gs-accent-hover: #32353d;
   --gs-accent-ink: #fbfbfa;
   --gs-accent-soft: rgba(28, 29, 33, 0.08);
   --gs-accent-text: #1c1d21;
+  --gs-input-bg: rgba(15, 23, 42, 0.035);
+  --gs-topbar-bg: rgba(251, 251, 250, 0.92);
+  --gs-pill-bg: rgba(255, 255, 255, 0.94);
+  --gs-dock-bg: rgba(255, 255, 255, 0.96);
+  --gs-card-bg: #ffffff;
+  --gs-card-border: rgba(15, 23, 42, 0.11);
+  --gs-card-hover-border: rgba(15, 23, 42, 0.24);
   --gs-badge-bg: #ffffff;
   --gs-node-stroke: #ffffff;
   --gs-label-halo: #fbfbfa;
-  --gs-edge-base: rgba(92, 96, 108, 0.34);
+  --gs-edge-base: rgba(92, 96, 108, 0.36);
   --gs-guide-stroke: rgba(92, 96, 108, 0.13);
+  --gs-path-color: #2563eb;
+  --gs-path-soft: rgba(37, 99, 235, 0.11);
+  --gs-pin-color: #d97706;
+  --gs-pin-soft: rgba(217, 119, 6, 0.11);
+  --gs-laser-color: #ef4444;
+  --gs-danger: #dc2626;
+  --gs-danger-soft: rgba(220, 38, 38, 0.09);
+  --gs-shadow: 0 10px 28px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --gs-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --gs-shadow-dock: 0 8px 24px rgba(15, 23, 42, 0.11), 0 0 0 1px rgba(15, 23, 42, 0.08);
 }
 
 .gs-studio *,
@@ -90,23 +116,63 @@
   font-variant-numeric: tabular-nums;
 }
 
+.gs-hidden,
+.gs-hidden-el {
+  display: none !important;
+}
+
+/* Scrollbar polish inside docked panes */
+.gs-pane-body::-webkit-scrollbar,
+.gs-right-pane::-webkit-scrollbar,
+.gs-insp-body::-webkit-scrollbar,
+.gs-pres-notes::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.gs-pane-body::-webkit-scrollbar-track,
+.gs-right-pane::-webkit-scrollbar-track,
+.gs-insp-body::-webkit-scrollbar-track,
+.gs-pres-notes::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.gs-pane-body::-webkit-scrollbar-thumb,
+.gs-right-pane::-webkit-scrollbar-thumb,
+.gs-insp-body::-webkit-scrollbar-thumb,
+.gs-pres-notes::-webkit-scrollbar-thumb {
+  background: var(--gs-border-strong);
+  border-radius: 99px;
+}
+
 /* ==========================================================================
-   Left Panel (.obs-tree-pane) — 3-Tab Flexible Studio Sidebar
+   1. Left Docked Panel (.obs-tree-pane.gs-left-pane) — 268px Figma Layers
    ========================================================================== */
 
-.obs-workspace.gs-studio .obs-tree-pane {
-  width: 284px;
+.obs-workspace.gs-studio .obs-tree-pane,
+.obs-workspace.gs-studio .obs-tree-pane.gs-left-pane,
+.obs-workspace.gs-studio.obs-light .obs-tree-pane,
+.obs-workspace.gs-studio.obs-light .obs-tree-pane.gs-left-pane {
+  width: 268px;
+  min-width: 268px;
   flex-shrink: 0;
   background: var(--gs-panel-bg);
   border-right: 1px solid var(--gs-border);
   display: flex;
   flex-direction: column;
   min-height: 0;
-  z-index: 16;
-  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, transform 0.22s ease;
+  z-index: 18;
+  overflow: hidden;
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              min-width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.16s ease,
+              transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.obs-workspace.gs-studio.is-presentation .obs-tree-pane {
+.obs-workspace.gs-studio.is-left-collapsed .obs-tree-pane,
+.obs-workspace.gs-studio.is-left-collapsed .obs-tree-pane.gs-left-pane,
+.obs-workspace.gs-studio.is-presentation .obs-tree-pane,
+.obs-workspace.gs-studio.is-presentation .obs-tree-pane.gs-left-pane {
   width: 0;
   min-width: 0;
   opacity: 0;
@@ -116,12 +182,13 @@
 }
 
 .gs-pane-header {
-  padding: 10px 12px 9px;
+  padding: 10px 10px 9px;
   border-bottom: 1px solid var(--gs-border);
   display: flex;
   flex-direction: column;
   gap: 8px;
   flex-shrink: 0;
+  background: var(--gs-panel-bg);
 }
 
 .gs-pane-title-row {
@@ -137,7 +204,7 @@
   gap: 7px;
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--gs-text);
   min-width: 0;
 }
@@ -162,12 +229,12 @@
   white-space: nowrap;
 }
 
-/* Segmented 3-tab switcher */
+/* 4-Tab Figma Switcher (Слои / Связи / Слайды / Шаблоны) */
 .gs-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-  padding: 3px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
   border-radius: 8px;
   background: var(--gs-input-bg);
   border: 1px solid var(--gs-border);
@@ -181,15 +248,19 @@
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
-  padding: 5px 6px;
+  letter-spacing: -0.02em;
+  padding: 5px 2px;
   border-radius: 6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  gap: 3px;
+  min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.13s ease, color 0.13s ease, box-shadow 0.13s ease;
 }
 
 .gs-tab-btn:hover {
@@ -201,17 +272,16 @@
   background: var(--gs-panel-elev);
   color: var(--gs-text);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-.obs-workspace.gs-studio:not(.obs-light) .gs-tab-btn.active {
-  background: var(--gs-panel-elev);
-  color: var(--gs-text);
+.obs-workspace.gs-studio.obs-light .gs-tab-btn.active {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .gs-tab-count {
   font-size: 12px;
-  padding: 0 5px;
+  padding: 0 4px;
   border-radius: 999px;
   background: var(--gs-panel-hover);
   color: var(--gs-text-muted);
@@ -266,7 +336,7 @@
 }
 
 .gs-search-input:focus {
-  border-color: var(--gs-accent);
+  border-color: var(--gs-border-strong);
   box-shadow: 0 0 0 2px var(--gs-accent-soft);
 }
 
@@ -279,8 +349,8 @@
   background: transparent;
   color: var(--gs-text-muted);
   cursor: pointer;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
   display: inline-flex;
   align-items: center;
@@ -293,7 +363,8 @@
   color: var(--gs-text);
 }
 
-/* Scrollable body */
+/* Scrollable Left Pane Body */
+#gs-pane-body,
 .gs-pane-body {
   flex: 1;
   min-height: 0;
@@ -304,18 +375,10 @@
   gap: 8px;
 }
 
-.gs-pane-body::-webkit-scrollbar,
-.gs-inspector::-webkit-scrollbar {
-  width: 5px;
-}
+/* ==========================================================================
+   2. Shared Buttons, Inputs, Swatches & Icon Pickers
+   ========================================================================== */
 
-.gs-pane-body::-webkit-scrollbar-thumb,
-.gs-inspector::-webkit-scrollbar-thumb {
-  background: var(--gs-border-strong);
-  border-radius: 99px;
-}
-
-/* Sidebar toolbar row (e.g. + Группа, Подзадачи) */
 .gs-section-actions {
   display: flex;
   align-items: center;
@@ -337,7 +400,7 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
   white-space: nowrap;
 }
 
@@ -360,20 +423,31 @@
 }
 
 .gs-btn.active {
-  background: var(--gs-accent-soft);
-  border-color: var(--gs-border-strong);
-  color: var(--gs-accent-text);
+  background: var(--gs-accent);
+  border-color: var(--gs-accent);
+  color: var(--gs-accent-ink);
   font-weight: 600;
 }
 
+.gs-btn.subtle {
+  background: var(--gs-input-bg);
+  border-color: var(--gs-border);
+  color: var(--gs-text-sec);
+}
+
+.gs-btn.subtle:hover {
+  background: var(--gs-panel-hover);
+  color: var(--gs-text);
+}
+
 .gs-btn.danger {
-  color: var(--cu-red-text, #dc2626);
+  color: var(--gs-danger);
   border-color: rgba(220, 38, 38, 0.24);
-  background: var(--cu-red-soft, rgba(220, 38, 38, 0.09));
+  background: var(--gs-danger-soft);
 }
 
 .gs-btn.danger:hover {
-  background: rgba(220, 38, 38, 0.16);
+  background: rgba(220, 38, 38, 0.18);
 }
 
 .gs-btn.sm {
@@ -385,13 +459,19 @@
   width: 100%;
 }
 
+.gs-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .gs-icon-btn {
   appearance: none;
   border: none;
   background: transparent;
   color: var(--gs-text-muted);
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 5px;
   cursor: pointer;
   display: inline-flex;
@@ -408,24 +488,20 @@
 }
 
 .gs-icon-btn.active {
-  background: var(--gs-accent-soft);
-  color: var(--gs-accent-text);
+  background: var(--gs-accent);
+  color: var(--gs-accent-ink);
 }
 
 .gs-icon-btn.danger:hover {
-  background: var(--cu-red-soft, rgba(220, 38, 38, 0.12));
-  color: var(--cu-red-text, #dc2626);
+  background: var(--gs-danger-soft);
+  color: var(--gs-danger);
 }
-
-/* ==========================================================================
-   Inline Forms (Create/Edit Group, Create Connection, Save Template)
-   ========================================================================== */
 
 .gs-inline-card {
   background: var(--gs-panel-elev);
   border: 1px solid var(--gs-border);
   border-radius: 9px;
-  padding: 10px 12px;
+  padding: 10px 11px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -438,6 +514,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
 }
 
 .gs-field {
@@ -448,15 +525,14 @@
 
 .gs-field-label {
   font-size: 12px;
-  font-weight: 600;
-  color: var(--gs-text-muted);
+  font-weight: 500;
+  color: var(--gs-text-sec);
 }
 
 .gs-input,
-.gs-select {
+.gs-select,
+.gs-textarea {
   width: 100%;
-  height: 30px;
-  padding: 0 8px;
   border-radius: 6px;
   border: 1px solid var(--gs-border);
   background: var(--gs-input-bg);
@@ -464,10 +540,30 @@
   font-family: inherit;
   font-size: 12px;
   outline: none;
+  transition: border-color 0.13s ease, box-shadow 0.13s ease, background 0.13s ease;
+}
+
+.gs-input,
+.gs-select {
+  height: 30px;
+  padding: 0 8px;
+}
+
+.gs-select option {
+  background: var(--gs-panel-elev);
+  color: var(--gs-text);
+}
+
+.gs-textarea {
+  min-height: 68px;
+  padding: 7px 8px;
+  resize: vertical;
+  line-height: 1.45;
 }
 
 .gs-input:focus,
-.gs-select:focus {
+.gs-select:focus,
+.gs-textarea:focus {
   border-color: var(--gs-border-strong);
   box-shadow: 0 0 0 2px var(--gs-accent-soft);
 }
@@ -501,7 +597,6 @@
   border-color: var(--gs-panel-elev);
 }
 
-/* 24-Icon Vector Picker Grid */
 .gs-icon-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -525,7 +620,7 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.1s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .gs-icon-grid.compact .gs-icon-choice {
@@ -536,18 +631,37 @@
   background: var(--gs-panel-hover);
   border-color: var(--gs-border-strong);
   color: var(--gs-text);
-  transform: translateY(-1px);
 }
 
 .gs-icon-choice.active {
-  background: var(--gs-accent-soft);
+  background: var(--gs-accent);
   border-color: var(--gs-accent);
-  color: var(--gs-accent-text);
-  box-shadow: 0 0 0 1px var(--gs-accent);
+  color: var(--gs-accent-ink);
+}
+
+.gs-subhead {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gs-text-muted);
+  padding: 4px 2px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gs-empty-state {
+  padding: 16px 12px;
+  text-align: center;
+  color: var(--gs-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  border: 1px dashed var(--gs-border-strong);
+  border-radius: 8px;
 }
 
 /* ==========================================================================
-   Groups Tab — Unified Group Cards & Node Rows
+   3. Left Pane Lists: Layers/Groups, Edges, Slides, Templates
    ========================================================================== */
 
 .gs-group-card {
@@ -555,11 +669,11 @@
   border-radius: 9px;
   background: var(--gs-panel-elev);
   overflow: hidden;
-  transition: opacity 0.15s ease, border-color 0.15s ease;
+  transition: opacity 0.14s ease, border-color 0.14s ease;
 }
 
 .gs-group-card.is-hidden-group {
-  opacity: 0.56;
+  opacity: 0.54;
 }
 
 .gs-group-card.is-solo {
@@ -582,9 +696,9 @@
 }
 
 .gs-group-badge {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -595,7 +709,7 @@
 .gs-group-name {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--gs-text);
   white-space: nowrap;
@@ -627,6 +741,7 @@
   gap: 2px;
 }
 
+.gs-tree-node-row,
 .gs-node-row {
   display: flex;
   align-items: center;
@@ -635,23 +750,29 @@
   border-radius: 6px;
   cursor: pointer;
   color: var(--gs-text-sec);
+  font-size: 12px;
   transition: background 0.12s ease, color 0.12s ease;
   min-width: 0;
 }
 
+.gs-tree-node-row:hover,
 .gs-node-row:hover {
   background: var(--gs-panel-hover);
   color: var(--gs-text);
 }
 
-.gs-node-row.active {
+.gs-tree-node-row.active,
+.gs-tree-node-row.is-selected,
+.gs-node-row.active,
+.gs-node-row.is-selected {
   background: var(--gs-panel-active);
   color: var(--gs-text);
-  font-weight: 550;
+  font-weight: 600;
 }
 
+.gs-tree-node-row.is-pinned,
 .gs-node-row.is-pinned {
-  box-shadow: inset 2px 0 0 #f59e0b;
+  box-shadow: inset 2px 0 0 var(--gs-pin-color);
 }
 
 .gs-node-ico-dot {
@@ -683,7 +804,7 @@
 }
 
 .gs-subtask-list {
-  margin-left: 20px;
+  margin-left: 18px;
   padding-left: 8px;
   border-left: 1px solid var(--gs-border);
   display: flex;
@@ -711,7 +832,7 @@
 
 .gs-subtask-item.is-done span {
   text-decoration: line-through;
-  opacity: 0.62;
+  opacity: 0.58;
 }
 
 .gs-subtask-item input[type="checkbox"] {
@@ -721,10 +842,7 @@
   flex-shrink: 0;
 }
 
-/* ==========================================================================
-   Edges Tab — Manageable Connections List
-   ========================================================================== */
-
+/* Edges Tab */
 .gs-filter-chips {
   display: flex;
   flex-wrap: wrap;
@@ -754,9 +872,9 @@
 }
 
 .gs-chip.active {
-  background: var(--gs-accent-soft);
-  border-color: var(--gs-border-strong);
-  color: var(--gs-accent-text);
+  background: var(--gs-accent);
+  border-color: var(--gs-accent);
+  color: var(--gs-accent-ink);
   font-weight: 600;
 }
 
@@ -776,7 +894,7 @@
   border: 1px solid var(--gs-border);
   background: var(--gs-panel-elev);
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition: border-color 0.13s ease, background 0.13s ease;
 }
 
 .gs-edge-card:hover {
@@ -784,15 +902,16 @@
   background: var(--gs-panel-hover);
 }
 
-.gs-edge-card.active {
+.gs-edge-card.active,
+.gs-edge-card.is-selected {
   border-color: var(--gs-accent);
   background: var(--gs-panel-active);
 }
 
 .gs-edge-badge {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -841,40 +960,125 @@
   flex-shrink: 0;
 }
 
-/* ==========================================================================
-   Templates Tab — Built-in + Custom Template Cards & Effect Toggles
-   ========================================================================== */
+/* Slides Tab (Figma Slides Manager) */
+.gs-slide-card {
+  border: 1px solid var(--gs-border);
+  border-radius: 9px;
+  background: var(--gs-panel-elev);
+  padding: 9px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.13s ease, background 0.13s ease;
+}
 
-.gs-subhead {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--gs-text-muted);
-  padding: 4px 2px 2px;
+.gs-slide-card:hover {
+  border-color: var(--gs-border-strong);
+  background: var(--gs-panel-hover);
+}
+
+.gs-slide-card.active,
+.gs-slide-card.is-selected {
+  border-color: var(--gs-accent);
+  background: var(--gs-panel-active);
+}
+
+.gs-slide-card-top,
+.gs-slide-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
 }
 
+.gs-slide-num,
+.gs-slide-index {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--gs-accent-soft);
+  color: var(--gs-text);
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gs-slide-card.active .gs-slide-num,
+.gs-slide-card.active .gs-slide-index,
+.gs-slide-card.is-selected .gs-slide-num,
+.gs-slide-card.is-selected .gs-slide-index {
+  background: var(--gs-accent);
+  color: var(--gs-accent-ink);
+}
+
+.gs-slide-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gs-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gs-slide-notes,
+.gs-slide-desc {
+  font-size: 12px;
+  color: var(--gs-text-sec);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gs-slide-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--gs-text-muted);
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-slide-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+/* Templates Tab */
 .gs-tpl-card {
   border: 1px solid var(--gs-border);
   border-radius: 9px;
   background: var(--gs-panel-elev);
-  padding: 10px 12px;
+  padding: 9px 11px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+  transition: border-color 0.13s ease, background 0.13s ease;
 }
 
 .gs-tpl-card:hover {
   border-color: var(--gs-border-strong);
-  transform: translateY(-1px);
+  background: var(--gs-panel-hover);
 }
 
 .gs-tpl-card.active {
-  border-color: var(--gs-border-strong);
+  border-color: var(--gs-accent);
   background: var(--gs-panel-active);
 }
 
@@ -886,7 +1090,7 @@
 }
 
 .gs-tpl-name {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--gs-text);
   display: inline-flex;
@@ -898,7 +1102,7 @@
 .gs-tpl-pill {
   font-size: 12px;
   font-weight: 500;
-  padding: 2px 7px;
+  padding: 1px 7px;
   border-radius: 99px;
   background: var(--gs-accent-soft);
   color: var(--gs-accent-text);
@@ -911,11 +1115,902 @@
   line-height: 1.4;
 }
 
+/* ==========================================================================
+   4. Center Infinite Canvas (.obs-graph-stage) & Single 44px Topbar
+   ========================================================================== */
+
+.obs-workspace.gs-studio .obs-graph-stage,
+.obs-workspace.gs-studio.obs-light .obs-graph-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--gs-bg);
+  background-image: radial-gradient(var(--gs-bg-grid) 1.15px, transparent 1.15px);
+  background-size: 22px 22px;
+  user-select: none;
+}
+
+.obs-workspace.gs-studio.hide-dot-grid .obs-graph-stage,
+.obs-workspace.gs-studio .obs-graph-stage.hide-dot-grid {
+  background-image: none;
+}
+
+/* Single Sleek 44px Figma Topbar */
+.gs-figma-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  padding: 0 8px;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  background: var(--gs-topbar-bg);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--gs-border);
+  overflow: visible;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+.obs-workspace.gs-studio.is-presentation .gs-figma-topbar {
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+.gs-top-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gs-top-left::-webkit-scrollbar {
+  display: none;
+}
+
+.gs-top-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.gs-top-icon-btn {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--gs-text-sec);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.gs-top-icon-btn:hover {
+  background: var(--gs-panel-hover);
+  color: var(--gs-text);
+}
+
+.gs-top-icon-btn.active {
+  background: var(--gs-panel-active);
+  color: var(--gs-text);
+  border-color: var(--gs-border);
+}
+
+.gs-top-btn {
+  appearance: none;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--gs-border);
+  background: var(--gs-panel-elev);
+  color: var(--gs-text-sec);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.gs-top-btn:hover {
+  background: var(--gs-panel-hover);
+  border-color: var(--gs-border-strong);
+  color: var(--gs-text);
+}
+
+.gs-top-btn.active {
+  background: var(--gs-accent);
+  border-color: var(--gs-accent);
+  color: var(--gs-accent-ink);
+  font-weight: 600;
+}
+
+/* Segmented Controls in Topbar */
+.gs-layout-segmented,
+.gs-mode-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--gs-input-bg);
+  border: 1px solid var(--gs-border);
+  flex-shrink: 0;
+}
+
+.gs-seg-btn {
+  appearance: none;
+  border: none;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--gs-text-sec);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.gs-seg-btn:hover {
+  color: var(--gs-text);
+  background: var(--gs-panel-hover);
+}
+
+.gs-seg-btn.active {
+  background: var(--gs-accent);
+  color: var(--gs-accent-ink);
+  font-weight: 600;
+}
+
+/* Zoom Pill */
+.gs-zoom-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  gap: 1px;
+  border-radius: 7px;
+  background: var(--gs-input-bg);
+  border: 1px solid var(--gs-border);
+  flex-shrink: 0;
+}
+
+.gs-zoom-pill button,
+.gs-zoom-pill .gs-top-icon-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--gs-text-sec);
+  height: 24px;
+  width: 22px;
+  min-width: 22px;
+  padding: 0 2px;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.gs-zoom-pill button:hover,
+.gs-zoom-pill .gs-top-icon-btn:hover {
+  background: var(--gs-panel-hover);
+  color: var(--gs-text);
+}
+
+.gs-zoom-pill .gs-zoom-readout,
+.gs-zoom-readout {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gs-text);
+  width: auto;
+  min-width: 38px;
+  text-align: center;
+  padding: 0 2px;
+}
+
+/* Export Dropdown */
+.gs-export-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.gs-export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 196px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--gs-panel-elev);
+  border: 1px solid var(--gs-border-strong);
+  box-shadow: var(--gs-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 48;
+}
+
+.gs-export-menu.is-hidden,
+.gs-export-menu[hidden] {
+  display: none;
+}
+
+.gs-export-menu button,
+.gs-export-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--gs-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 9px;
+  border-radius: 6px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.gs-export-menu button svg,
+.gs-export-item svg {
+  flex-shrink: 0;
+  color: var(--gs-text-sec);
+}
+
+.gs-export-menu button:hover,
+.gs-export-item:hover {
+  background: var(--gs-panel-hover);
+}
+
+.gs-export-hint {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--gs-text-muted);
+  margin-left: auto;
+}
+
+/* Presentation Primary CTA */
+.gs-present-btn {
+  appearance: none;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--gs-accent);
+  background: var(--gs-accent);
+  color: var(--gs-accent-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.13s ease, border-color 0.13s ease;
+}
+
+.gs-present-btn:hover {
+  background: var(--gs-accent-hover);
+  border-color: var(--gs-accent-hover);
+  color: var(--gs-accent-ink);
+}
+
+/* ==========================================================================
+   5. Canvas Floating Widgets: Focus Pill, Tool Dock, Minimap, Slides Deck
+   ========================================================================== */
+
+/* Top-Center Contextual Focus / Path / Local Graph Pill */
+.gs-focus-pill {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 23;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 28px);
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--gs-dock-bg);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--gs-border-strong);
+  box-shadow: var(--gs-shadow-sm);
+  font-size: 12px;
+  color: var(--gs-text);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.gs-focus-pill::-webkit-scrollbar {
+  display: none;
+}
+
+.gs-focus-pill:empty,
+.gs-focus-pill.is-hidden {
+  display: none;
+}
+
+.gs-focus-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--gs-text);
+}
+
+.gs-focus-pill .gs-chip,
+.gs-focus-chip,
+.gs-depth-btn {
+  appearance: none;
+  border: 1px solid var(--gs-border);
+  background: transparent;
+  color: var(--gs-text-sec);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.gs-focus-chip:hover,
+.gs-depth-btn:hover {
+  background: var(--gs-panel-hover);
+  color: var(--gs-text);
+}
+
+.gs-focus-chip.active,
+.gs-depth-btn.active {
+  background: var(--gs-accent);
+  border-color: var(--gs-accent);
+  color: var(--gs-accent-ink);
+  font-weight: 600;
+}
+
+.gs-path-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gs-text);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-path-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gs-path-color);
+  flex-shrink: 0;
+}
+
+/* Bottom Centered Figma UI3 Tool Dock */
+.gs-tool-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--gs-dock-bg);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--gs-border-strong);
+  box-shadow: var(--gs-shadow-dock);
+  max-width: calc(100% - 24px);
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.obs-workspace.gs-studio.is-presentation .gs-tool-dock {
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  pointer-events: none;
+}
+
+.gs-tool-btn {
+  appearance: none;
+  border: none;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gs-text-sec);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.gs-tool-btn:hover {
+  background: var(--gs-panel-hover);
+  color: var(--gs-text);
+}
+
+.gs-tool-btn.active {
+  background: var(--gs-accent);
+  color: var(--gs-accent-ink);
+  font-weight: 600;
+}
+
+.gs-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.gs-tool-kbd {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--gs-panel-hover);
+  color: var(--gs-text-muted);
+}
+
+.gs-tool-btn.active .gs-tool-kbd {
+  background: rgba(128, 128, 128, 0.22);
+  color: var(--gs-accent-ink);
+}
+
+.gs-dock-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--gs-border-strong);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+/* Bottom-Right Interactive Minimap (176×116px, clear of bottom tool dock) */
+.gs-minimap {
+  position: absolute;
+  right: 14px;
+  bottom: 66px;
+  width: 176px;
+  height: 116px;
+  z-index: 21;
+  border-radius: 10px;
+  background: var(--gs-dock-bg);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--gs-border-strong);
+  box-shadow: var(--gs-shadow-sm);
+  overflow: hidden;
+  cursor: crosshair;
+  user-select: none;
+  transition: opacity 0.16s ease, transform 0.18s ease;
+}
+
+.gs-minimap.is-hidden,
+.obs-workspace.gs-studio.is-presentation .gs-minimap {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+.gs-minimap-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gs-minimap-viewport {
+  fill: var(--gs-accent-soft);
+  stroke: var(--gs-accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: move;
+}
+
+/* Presentation Mode Deck, Speaker Notes & Laser Pointer */
+.obs-workspace.gs-studio:not(.is-presentation) .gs-pres-deck,
+.obs-workspace.gs-studio:not(.is-presentation) .gs-pres-notes {
+  display: none;
+}
+
+.gs-pres-deck {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 28;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 28px);
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: var(--gs-dock-bg);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--gs-border-strong);
+  box-shadow: var(--gs-shadow);
+  font-size: 12px;
+  color: var(--gs-text);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.gs-pres-deck::-webkit-scrollbar {
+  display: none;
+}
+
+.gs-pres-counter,
+.gs-pres-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gs-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-pres-counter {
+  font-family: var(--font-mono, monospace);
+  color: var(--gs-text-sec);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--gs-panel-hover);
+}
+
+.gs-pres-btn {
+  appearance: none;
+  border: 1px solid var(--gs-border);
+  background: var(--gs-panel-elev);
+  color: var(--gs-text);
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.gs-pres-btn:hover {
+  background: var(--gs-panel-hover);
+  border-color: var(--gs-border-strong);
+}
+
+.gs-pres-btn.active {
+  background: var(--gs-accent);
+  border-color: var(--gs-accent);
+  color: var(--gs-accent-ink);
+  font-weight: 600;
+}
+
+.gs-pres-notes {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  width: min(540px, calc(100% - 32px));
+  max-height: 170px;
+  overflow-y: auto;
+  z-index: 27;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--gs-dock-bg);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--gs-border-strong);
+  box-shadow: var(--gs-shadow);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gs-text-sec);
+}
+
+.gs-pres-notes.is-hidden {
+  display: none;
+}
+
+.gs-pres-notes-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gs-text);
+  margin-bottom: 4px;
+}
+
+.gs-laser-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gs-laser-color);
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.22), 0 0 12px rgba(239, 68, 68, 0.45);
+  pointer-events: none;
+  z-index: 35;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.obs-workspace.gs-studio.is-laser-active .gs-laser-dot.is-visible,
+.gs-laser-dot.is-active {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   6. Right Docked Inspector (.gs-right-pane) — 284px Side-by-Side
+   ========================================================================== */
+
+.obs-workspace.gs-studio .gs-right-pane {
+  position: relative;
+  width: 284px;
+  min-width: 284px;
+  flex-shrink: 0;
+  background: var(--gs-panel-bg);
+  border-left: 1px solid var(--gs-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  z-index: 18;
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              min-width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.16s ease,
+              transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.obs-workspace.gs-studio.is-inspector-collapsed .gs-right-pane,
+.obs-workspace.gs-studio.is-presentation .gs-right-pane {
+  width: 0;
+  min-width: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-left-width: 0;
+  overflow: hidden;
+}
+
+.gs-insp-header,
+.gs-insp-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--gs-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.gs-insp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gs-insp-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.gs-insp-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--gs-text);
+  letter-spacing: -0.01em;
+}
+
+.gs-insp-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--gs-text-sec);
+}
+
+.gs-insp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--gs-border);
+}
+
+.gs-insp-section:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.gs-insp-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gs-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gs-insp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--gs-text);
+}
+
+.gs-insp-row-label {
+  color: var(--gs-text-sec);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.gs-insp-row-val {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--gs-text);
+}
+
+.gs-insp-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* Figma X / Y Coordinate Grid */
+.gs-coord-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.gs-coord-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--gs-input-bg);
+  border: 1px solid var(--gs-border);
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--gs-text);
+}
+
+.gs-coord-axis {
+  color: var(--gs-text-muted);
+  font-weight: 600;
+}
+
+/* Custom Monochrome Range Slider */
+.gs-range-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gs-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--gs-border-strong);
+  outline: none;
+  cursor: pointer;
+  margin: 4px 0;
+}
+
+.gs-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--gs-accent);
+  border: 2px solid var(--gs-panel-bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.gs-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.gs-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--gs-accent);
+  border: 2px solid var(--gs-panel-bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+/* Toggle Rows & Monochrome Switches */
 .gs-toggle-list {
   border: 1px solid var(--gs-border);
   border-radius: 9px;
   background: var(--gs-panel-elev);
-  padding: 4px 10px;
+  padding: 2px 10px;
   display: flex;
   flex-direction: column;
 }
@@ -925,11 +2020,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 2px;
+  padding: 7px 0;
   border-bottom: 1px solid var(--gs-border);
   cursor: pointer;
   font-size: 12px;
   color: var(--gs-text);
+  user-select: none;
 }
 
 .gs-toggle-row:last-child {
@@ -968,412 +2064,11 @@
   background: var(--gs-accent-ink);
 }
 
-/* ==========================================================================
-   Graph Stage & Floating ClickUp 4.0 Toolbar
-   ========================================================================== */
-
-.obs-workspace.gs-studio .obs-graph-stage {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background-color: var(--gs-bg);
-  background-image: radial-gradient(var(--gs-bg-grid) 1.15px, transparent 1.15px);
-  background-size: 22px 22px;
-}
-
-.gs-floating-bar {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  right: 12px;
-  z-index: 22;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.gs-bar-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--gs-pill-bg);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--gs-border);
-  box-shadow: var(--gs-shadow-sm);
-  pointer-events: auto;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.gs-bar-group::-webkit-scrollbar {
-  display: none;
-}
-
-.gs-bar-btn {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--gs-text-sec);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 5px 9px;
-  border-radius: 7px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  transition: background 0.13s ease, color 0.13s ease;
-  white-space: nowrap;
-}
-
-.gs-bar-btn:hover {
-  background: var(--gs-panel-hover);
-  color: var(--gs-text);
-}
-
-.gs-bar-btn.active {
-  background: var(--gs-accent);
-  color: var(--gs-accent-ink);
-  font-weight: 600;
-}
-
-.gs-bar-btn.icon-only {
-  padding: 5px 7px;
-}
-
-.gs-bar-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--gs-border);
-  margin: 0 2px;
-}
-
-.gs-zoom-readout {
-  font-family: var(--font-mono, monospace);
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-  color: var(--gs-text-sec);
-  padding: 0 5px;
-  min-width: 44px;
-  text-align: center;
-}
-
-.gs-pres-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 7px;
-  background: var(--gs-accent-soft);
-  color: var(--gs-accent-text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-/* ==========================================================================
-   SVG Canvas Elements (#obs-svg)
-   ========================================================================== */
-
-.obs-workspace.gs-studio #obs-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
-}
-
-.obs-workspace.gs-studio #obs-svg.is-panning {
-  cursor: grabbing;
-}
-
-.obs-workspace.gs-studio #obs-svg.is-dragging-node {
-  cursor: grabbing;
-}
-
-/* Group Hulls / Containers */
-.gs-hull-rect {
-  transition: fill-opacity 0.18s ease, stroke-opacity 0.18s ease;
-}
-
-.gs-hull-header-bg {
-  pointer-events: none;
-}
-
-.gs-hull-title {
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  pointer-events: none;
-}
-
-.gs-hull-count {
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  pointer-events: none;
-}
-
-/* Orbital / Tier architectural guides */
-.gs-stage-guide {
-  fill: none;
-  stroke: var(--gs-guide-stroke);
-  stroke-width: 1;
-  stroke-dasharray: 4 5;
-  pointer-events: none;
-}
-
-.gs-stage-guide-label {
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  fill: var(--gs-text-muted);
-  opacity: 0.72;
-  pointer-events: none;
-}
-
-/* Edges & Flow Animation */
-@keyframes gsEdgeFlow {
-  from {
-    stroke-dashoffset: 28;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.gs-edge-group {
-  cursor: pointer;
-  transition: opacity 0.16s ease;
-}
-
-.gs-edge-hit {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 16;
-  cursor: pointer;
-}
-
-.gs-edge-line {
-  fill: none;
-  stroke-linecap: round;
-  transition: stroke-width 0.15s ease, stroke-opacity 0.15s ease;
-}
-
-.gs-edge-line.is-dashed {
-  stroke-dasharray: 6 5;
-}
-
-.gs-edge-line.is-flow {
-  stroke-dasharray: 8 6;
-  animation: gsEdgeFlow 1.15s linear infinite;
-}
-
-.gs-edge-group:hover .gs-edge-line,
-.gs-edge-group.is-selected .gs-edge-line {
-  stroke-width: 3 !important;
-  stroke-opacity: 1 !important;
-}
-
-.gs-edge-badge-g {
-  cursor: pointer;
-  transition: transform 0.14s ease, opacity 0.15s ease;
-}
-
-.gs-edge-badge-circle {
-  fill: var(--gs-badge-bg);
-  stroke-width: 1.8;
-  transition: r 0.14s ease, stroke-width 0.14s ease;
-}
-
-.gs-edge-group:hover .gs-edge-badge-circle,
-.gs-edge-group.is-selected .gs-edge-badge-circle {
-  stroke-width: 2.5;
-}
-
-.gs-edge-caption-bg {
-  fill: var(--gs-badge-bg);
-  fill-opacity: 0.92;
-  stroke-width: 1;
-}
-
-.gs-edge-caption-text {
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 12px;
-  font-weight: 600;
-  fill: var(--gs-text);
-  pointer-events: none;
-}
-
-/* Nodes */
-.obs-workspace.gs-studio .obs-node-group {
-  cursor: pointer;
-  transition: opacity 0.16s ease;
-}
-
-.gs-node-halo {
-  opacity: 0;
-  transition: opacity 0.16s ease;
-  pointer-events: none;
-}
-
-.obs-node-group:hover .gs-node-halo,
-.obs-node-group.is-selected .gs-node-halo {
-  opacity: 0.24;
-}
-
-.gs-node-pin-ring {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.obs-node-group.is-pinned .gs-node-pin-ring {
-  opacity: 0.95;
-}
-
-.gs-node-core {
-  stroke: var(--gs-node-stroke);
-  stroke-width: 2.2;
-  transition: filter 0.15s ease;
-}
-
-.obs-node-group:hover .gs-node-core,
-.obs-node-group.is-selected .gs-node-core {
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.32));
-}
-
-.obs-workspace.gs-studio.obs-light .obs-node-group:hover .gs-node-core,
-.obs-workspace.gs-studio.obs-light .obs-node-group.is-selected .gs-node-core {
-  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.18));
-}
-
-.gs-node-label {
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-weight: 600;
-  fill: var(--gs-text);
-  paint-order: stroke;
-  stroke: var(--gs-label-halo);
-  stroke-width: 3.5px;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-
-/* Focus Dimming States */
-.gs-dimmed {
-  opacity: 0.16 !important;
-}
-
-.gs-deep-dimmed {
-  opacity: 0.07 !important;
-}
-
-.gs-hidden-el {
-  display: none !important;
-}
-
-/* ==========================================================================
-   Collapsible Right Inspector (.gs-inspector)
-   ========================================================================== */
-
-.gs-inspector {
-  position: absolute;
-  top: 56px;
-  right: 12px;
-  bottom: 12px;
-  width: 304px;
-  max-width: calc(100% - 24px);
-  background: var(--gs-inspector-bg);
-  backdrop-filter: blur(14px);
-  border: 1px solid var(--gs-border);
-  border-radius: 12px;
-  box-shadow: var(--gs-shadow);
-  padding: var(--density-card-pad, 14px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--density-gap, 12px);
-  z-index: 24;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
-}
-
-.obs-workspace.gs-studio.is-presentation .gs-inspector {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(18px);
-}
-
-.gs-insp-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.gs-insp-type-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #ffffff;
-}
-
-.gs-insp-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--gs-text);
-  letter-spacing: -0.01em;
-}
-
-.gs-insp-desc {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--gs-text-sec);
-}
-
-.gs-insp-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--gs-border);
-}
-
-.gs-insp-section-title {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--gs-text-muted);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.gs-insp-actions-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
+/* Obsidian Backlinks & Outlinks */
+.gs-backlink-item,
 .gs-insp-link-btn {
   appearance: none;
+  width: 100%;
   border: 1px solid var(--gs-border);
   background: var(--gs-panel-elev);
   color: var(--gs-text);
@@ -1387,34 +2082,98 @@
   justify-content: space-between;
   gap: 6px;
   text-align: left;
-  transition: border-color 0.13s ease, background 0.13s ease;
+  transition: border-color 0.12s ease, background 0.12s ease;
 }
 
+.gs-backlink-item:hover,
 .gs-insp-link-btn:hover {
   border-color: var(--gs-border-strong);
   background: var(--gs-panel-active);
 }
 
-.gs-insp-link-main {
+.gs-insp-link-main,
+.gs-backlink-main {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex: 1;
 }
 
-.gs-insp-link-main span {
+.gs-insp-link-main span,
+.gs-backlink-main span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.gs-insp-link-meta {
+.gs-insp-link-meta,
+.gs-backlink-meta {
   font-size: 12px;
   color: var(--gs-text-muted);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
+/* Shortest Path Picker */
+.gs-path-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gs-path-picker .gs-select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Compact Group Legend Grid (inside Canvas Inspector) */
+.gs-legend-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.gs-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--gs-border);
+  background: var(--gs-panel-elev);
+  font-size: 12px;
+  color: var(--gs-text-sec);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease, color 0.12s ease;
+}
+
+.gs-legend-item:hover {
+  background: var(--gs-panel-hover);
+  border-color: var(--gs-border-strong);
+  color: var(--gs-text);
+}
+
+.gs-legend-item.is-hidden {
+  opacity: 0.44;
+  text-decoration: line-through;
+}
+
+.gs-legend-item.is-solo {
+  border-color: var(--gs-accent);
+  color: var(--gs-text);
+  font-weight: 600;
+}
+
+.gs-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Semantic Pills, Edge Route Segmented Controls & Edge Endpoints */
 .gs-semantic-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1450,12 +2209,16 @@
 
 .gs-style-seg {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 3px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 2px;
   border-radius: 8px;
   background: var(--gs-input-bg);
   border: 1px solid var(--gs-border);
+}
+
+.gs-style-seg.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .gs-style-btn {
@@ -1469,11 +2232,13 @@
   padding: 5px 4px;
   border-radius: 6px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
 .gs-style-btn:hover {
   color: var(--gs-text);
+  background: var(--gs-panel-hover);
 }
 
 .gs-style-btn.active {
@@ -1486,7 +2251,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 8px;
+  padding: 6px 8px;
   border-radius: 8px;
   background: var(--gs-panel-elev);
   border: 1px solid var(--gs-border);
@@ -1516,181 +2281,551 @@
 }
 
 /* ==========================================================================
-   Bottom Floating Stack: Pinned Banner, Hint & Legend
+   7. SVG Canvas, Tool Cursors, Nodes, Figma Cards & Edges
    ========================================================================== */
 
-.gs-bottom-stack {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 10px;
-  z-index: 18;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+.obs-workspace.gs-studio #obs-svg,
+.obs-workspace.gs-studio .obs-svg {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  display: block;
+  cursor: default;
+  user-select: none;
+  touch-action: none;
+}
+
+/* Tool Cursors on Stage & SVG */
+.obs-workspace.gs-studio.is-tool-hand .obs-graph-stage,
+.obs-workspace.gs-studio.is-tool-hand #obs-svg {
+  cursor: grab;
+}
+
+.obs-workspace.gs-studio.is-panning .obs-graph-stage,
+.obs-workspace.gs-studio.is-panning #obs-svg,
+.obs-workspace.gs-studio #obs-svg.is-panning,
+.obs-workspace.gs-studio #obs-svg.is-dragging-node {
+  cursor: grabbing;
+}
+
+.obs-workspace.gs-studio.is-tool-node .obs-graph-stage,
+.obs-workspace.gs-studio.is-tool-node #obs-svg {
+  cursor: crosshair;
+}
+
+.obs-workspace.gs-studio.is-tool-connect .obs-graph-stage,
+.obs-workspace.gs-studio.is-tool-connect #obs-svg {
+  cursor: crosshair;
+}
+
+.obs-workspace.gs-studio.is-laser-active .obs-graph-stage,
+.obs-workspace.gs-studio.is-laser-active #obs-svg {
+  cursor: none;
+}
+
+/* Group Hulls / Containers */
+.gs-hull-rect {
+  transition: fill-opacity 0.16s ease, stroke-opacity 0.16s ease;
+}
+
+.gs-hull-header-bg {
   pointer-events: none;
 }
 
-.gs-pinned-bar {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  background: var(--gs-pill-bg);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(217, 119, 6, 0.32);
-  box-shadow: var(--gs-shadow-sm);
-  font-size: 12px;
-  color: var(--gs-text);
-  pointer-events: auto;
+.gs-hull-title {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  pointer-events: none;
 }
 
-.gs-legend {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 9px;
-  padding: 6px 11px;
-  border-radius: 9px;
-  background: var(--gs-pill-bg);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--gs-border);
-  box-shadow: var(--gs-shadow-sm);
-  font-size: 12px;
-  color: var(--gs-text-sec);
-  max-width: 100%;
-  pointer-events: auto;
+.gs-hull-count {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  pointer-events: none;
 }
 
-.gs-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+/* Architectural Guides */
+.gs-stage-guide {
+  fill: none;
+  stroke: var(--gs-guide-stroke);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+  pointer-events: none;
+}
+
+.gs-stage-guide-label {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  fill: var(--gs-text-muted);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+/* Edges & Flow Animation */
+@keyframes gsEdgeFlow {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.obs-edge-group,
+.gs-edge-group {
   cursor: pointer;
-  padding: 1px 4px;
-  border-radius: 5px;
-  transition: background 0.12s ease, opacity 0.12s ease;
+  transition: opacity 0.16s ease;
 }
 
-.gs-legend-item:hover {
-  background: var(--gs-panel-hover);
-  color: var(--gs-text);
+.gs-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  cursor: pointer;
 }
 
-.gs-legend-item.is-hidden {
-  opacity: 0.42;
-  text-decoration: line-through;
+.gs-edge-path,
+.gs-edge-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke-width 0.14s ease, stroke-opacity 0.14s ease, stroke 0.14s ease;
 }
 
-.gs-legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 3px;
-  flex-shrink: 0;
+.gs-edge-path.is-dashed,
+.gs-edge-line.is-dashed {
+  stroke-dasharray: 6 5;
 }
 
-.gs-micro-hint {
-  font-size: 12px;
-  color: var(--gs-text-muted);
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--gs-pill-bg);
-  border: 1px solid var(--gs-border);
+.gs-edge-path.is-flow,
+.gs-edge-line.is-flow {
+  stroke-dasharray: 8 6;
+  animation: gsEdgeFlow 1.15s linear infinite;
+}
+
+.obs-edge-group:hover .gs-edge-path,
+.obs-edge-group.is-selected .gs-edge-path,
+.gs-edge-group:hover .gs-edge-line,
+.gs-edge-group.is-selected .gs-edge-line,
+.gs-edge-path.is-selected,
+.gs-edge-line.is-selected {
+  stroke-width: 3 !important;
+  stroke-opacity: 1 !important;
+}
+
+.obs-edge-group.is-path-edge .gs-edge-path,
+.obs-edge-group.is-path-edge .gs-edge-line,
+.gs-edge-group.is-path-edge .gs-edge-path,
+.gs-edge-group.is-path-edge .gs-edge-line,
+.gs-edge-path.is-path-edge,
+.gs-edge-line.is-path-edge {
+  stroke: var(--gs-path-color) !important;
+  stroke-width: 3.2 !important;
+  stroke-opacity: 1 !important;
+  stroke-dasharray: 9 5;
+  animation: gsEdgeFlow 0.9s linear infinite;
+}
+
+/* Live Connect Draft Edge */
+#obs-draft-edge,
+.gs-draft-edge {
+  fill: none;
+  stroke: var(--gs-path-color);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
   pointer-events: none;
+  animation: gsEdgeFlow 0.85s linear infinite;
+}
+
+.gs-edge-badge-g {
+  cursor: pointer;
+  transition: transform 0.13s ease, opacity 0.14s ease;
+}
+
+.gs-edge-badge-circle {
+  fill: var(--gs-badge-bg);
+  stroke-width: 1.75;
+  transition: stroke-width 0.13s ease;
+}
+
+.obs-edge-group:hover .gs-edge-badge-circle,
+.obs-edge-group.is-selected .gs-edge-badge-circle,
+.gs-edge-group:hover .gs-edge-badge-circle,
+.gs-edge-group.is-selected .gs-edge-badge-circle {
+  stroke-width: 2.4;
+}
+
+.gs-edge-caption-bg {
+  fill: var(--gs-badge-bg);
+  fill-opacity: 0.94;
+  stroke-width: 1;
+}
+
+.gs-edge-caption-text {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--gs-text);
+  pointer-events: none;
+}
+
+/* Circle Mode Nodes (.obs-node-group) */
+.obs-workspace.gs-studio .obs-node-group {
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.gs-node-halo {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.obs-node-group:hover .gs-node-halo,
+.obs-node-group.is-selected .gs-node-halo {
+  opacity: 0.24;
+}
+
+.obs-node-group.is-path-node .gs-node-halo {
+  opacity: 0.34;
+  fill: var(--gs-path-color);
+}
+
+.obs-node-group.is-connect-src .gs-node-halo {
+  opacity: 0.34;
+  fill: var(--gs-path-color);
+}
+
+.gs-node-pin-ring {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.obs-node-group.is-pinned .gs-node-pin-ring {
+  opacity: 0.95;
+  stroke: var(--gs-pin-color);
+}
+
+.gs-node-core {
+  stroke: var(--gs-node-stroke);
+  stroke-width: 2.2;
+  transition: filter 0.14s ease, stroke 0.14s ease, stroke-width 0.14s ease;
+}
+
+.obs-node-group:hover .gs-node-core,
+.obs-node-group.is-selected .gs-node-core {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.30));
+}
+
+.obs-workspace.gs-studio.obs-light .obs-node-group:hover .gs-node-core,
+.obs-workspace.gs-studio.obs-light .obs-node-group.is-selected .gs-node-core {
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.16));
+}
+
+.obs-node-group.is-selected .gs-node-core {
+  stroke: var(--gs-accent);
+  stroke-width: 2.8;
+}
+
+.obs-node-group.is-path-node .gs-node-core {
+  stroke: var(--gs-path-color);
+  stroke-width: 2.8;
+}
+
+.obs-node-group.is-connect-src .gs-node-core {
+  stroke: var(--gs-path-color);
+  stroke-width: 2.8;
+  stroke-dasharray: 4 2.5;
+}
+
+.gs-node-label-bg {
+  fill: var(--gs-label-halo);
+  fill-opacity: 0.84;
+  pointer-events: none;
+}
+
+.gs-node-label {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--gs-text);
+  paint-order: stroke;
+  stroke: var(--gs-label-halo);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* Figma Card Mode Nodes (.obs-node-group.is-card, 172×50) */
+.obs-node-group.is-card .gs-card-bg {
+  fill: var(--gs-card-bg);
+  stroke: var(--gs-card-border);
+  stroke-width: 1.25;
+  transition: stroke 0.14s ease, stroke-width 0.14s ease, filter 0.14s ease;
+}
+
+.obs-node-group.is-card:hover .gs-card-bg {
+  stroke: var(--gs-card-hover-border);
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.26));
+}
+
+.obs-workspace.gs-studio.obs-light .obs-node-group.is-card:hover .gs-card-bg {
+  filter: drop-shadow(0 4px 12px rgba(15, 23, 42, 0.10));
+}
+
+.obs-node-group.is-card.is-selected .gs-card-bg {
+  stroke: var(--gs-accent);
+  stroke-width: 1.85;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.34));
+}
+
+.obs-workspace.gs-studio.obs-light .obs-node-group.is-card.is-selected .gs-card-bg {
+  filter: drop-shadow(0 4px 14px rgba(15, 23, 42, 0.14));
+}
+
+.obs-node-group.is-card.is-pinned .gs-card-bg {
+  stroke: var(--gs-pin-color);
+  stroke-width: 1.85;
+}
+
+.obs-node-group.is-card.is-path-node .gs-card-bg {
+  stroke: var(--gs-path-color);
+  stroke-width: 2;
+}
+
+.obs-node-group.is-card.is-connect-src .gs-card-bg {
+  stroke: var(--gs-path-color);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.gs-card-stripe {
+  pointer-events: none;
+}
+
+.gs-card-icon-bg {
+  pointer-events: none;
+}
+
+.gs-card-title {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--gs-text);
+  pointer-events: none;
+}
+
+.gs-card-meta {
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 12px;
+  font-weight: 400;
+  fill: var(--gs-text-muted);
+  pointer-events: none;
+}
+
+.gs-card-badge {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--gs-text-sec);
+  pointer-events: none;
+}
+
+/* Dimming States */
+.obs-node-group.is-dimmed,
+.obs-edge-group.is-dimmed,
+.gs-edge-group.is-dimmed,
+.gs-edge-path.is-dimmed,
+.gs-edge-line.is-dimmed,
+.gs-dimmed {
+  opacity: 0.14 !important;
+}
+
+.gs-deep-dimmed {
+  opacity: 0.06 !important;
 }
 
 /* ==========================================================================
-   Responsive Mobile Drawer Support
+   8. Responsive Breakpoints (Desktop <= 1540px, Medium <= 1200px, Mobile <= 900px)
    ========================================================================== */
+
+@media (max-width: 1540px) {
+  .gs-top-btn .gs-hide-md {
+    display: none;
+  }
+
+  .gs-top-btn[data-gs-zoom="fit"] {
+    width: 28px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 1200px) {
+  .obs-workspace.gs-studio .obs-tree-pane,
+  .obs-workspace.gs-studio .obs-tree-pane.gs-left-pane,
+  .obs-workspace.gs-studio.obs-light .obs-tree-pane,
+  .obs-workspace.gs-studio.obs-light .obs-tree-pane.gs-left-pane {
+    width: 248px;
+    min-width: 248px;
+  }
+
+  .obs-workspace.gs-studio .gs-right-pane {
+    width: 264px;
+    min-width: 264px;
+  }
+
+  .gs-seg-btn {
+    padding: 0 5px;
+  }
+}
 
 .gs-mobile-only {
   display: none;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 900px) {
   .gs-mobile-only {
     display: inline-flex;
   }
 
-  .obs-workspace.gs-studio .obs-tree-pane {
+  /* Left Slide-Over Drawer */
+  .obs-workspace.gs-studio .obs-tree-pane,
+  .obs-workspace.gs-studio .obs-tree-pane.gs-left-pane,
+  .obs-workspace.gs-studio.obs-light .obs-tree-pane,
+  .obs-workspace.gs-studio.obs-light .obs-tree-pane.gs-left-pane,
+  .obs-workspace.gs-studio.is-left-collapsed .obs-tree-pane,
+  .obs-workspace.gs-studio.is-left-collapsed .obs-tree-pane.gs-left-pane {
     position: absolute;
     top: 0;
     left: 0;
     bottom: 0;
-    width: 284px;
-    max-width: 86vw;
-    transform: translateX(-100%);
+    width: min(280px, 84vw);
+    min-width: 0;
+    border-right: 1px solid var(--gs-border-strong);
     box-shadow: var(--gs-shadow);
-    z-index: 30;
+    z-index: 32;
+    opacity: 1;
+    transform: translateX(-104%);
+    pointer-events: none;
   }
 
-  .obs-workspace.gs-studio.mobile-obs-tree-open .obs-tree-pane {
+  .obs-workspace.gs-studio.mobile-obs-tree-open .obs-tree-pane,
+  .obs-workspace.gs-studio.mobile-obs-tree-open .obs-tree-pane.gs-left-pane,
+  .obs-workspace.gs-studio.obs-light.mobile-obs-tree-open .obs-tree-pane.gs-left-pane {
     transform: translateX(0);
-  }
-}
-
-@media (max-width: 767px) {
-  .gs-floating-bar {
-    top: 8px;
-    left: 8px;
-    right: 8px;
-    gap: 5px;
+    pointer-events: auto;
   }
 
-  .gs-bar-group {
-    padding: 2px;
-    gap: 1px;
-    border-radius: 8px;
+  /* Right Slide-Over Inspector Drawer */
+  .obs-workspace.gs-studio .gs-right-pane,
+  .obs-workspace.gs-studio.is-inspector-collapsed .gs-right-pane {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(296px, 88vw);
+    min-width: 0;
+    border-left: 1px solid var(--gs-border-strong);
+    box-shadow: var(--gs-shadow);
+    z-index: 32;
+    opacity: 1;
+    transform: translateX(104%);
+    pointer-events: none;
   }
 
-  .gs-bar-btn {
-    font-size: 12px;
-    padding: 4px 6px;
+  .obs-workspace.gs-studio.mobile-inspector-open .gs-right-pane {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  /* Hide Minimap on Mobile */
+  .gs-minimap {
+    display: none !important;
+  }
+
+  /* Compact Single-Row Topbar Without Overflow */
+  .gs-figma-topbar {
+    height: 44px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+
+  .gs-top-left {
+    gap: 4px;
+  }
+
+  .gs-top-right {
     gap: 3px;
-    border-radius: 6px;
   }
 
-  .gs-bar-btn.icon-only {
-    padding: 4px 5px;
-  }
-
-  .gs-bar-sep {
-    height: 13px;
-    margin: 0 1px;
-  }
-
-  .gs-zoom-readout {
-    font-size: 12px;
-    min-width: 36px;
-    padding: 0 3px;
-  }
-
-  .gs-bottom-stack {
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
-  }
-
-  .gs-micro-hint {
+  .gs-zoom-pill {
     display: none;
   }
 
-  .gs-legend {
+  .gs-top-btn {
+    padding: 0 7px;
+  }
+
+  .gs-present-btn {
+    padding: 0 8px;
+  }
+
+  /* Touch-Friendly Bottom Tool Dock */
+  .gs-tool-dock {
+    bottom: 10px;
+    padding: 4px;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .gs-tool-dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .gs-tool-btn {
+    height: 36px;
+    min-width: 36px;
+    padding: 0 8px;
+  }
+
+  .gs-tool-kbd {
+    display: none;
+  }
+
+  .gs-focus-pill {
+    top: 50px;
+    max-width: calc(100% - 16px);
+    padding: 4px 6px;
+  }
+
+  .gs-pres-deck {
+    bottom: 10px;
+    max-width: calc(100% - 16px);
     padding: 5px 8px;
-    gap: 6px;
-    font-size: 12px;
+  }
+
+  .gs-pres-notes {
+    bottom: 64px;
+    width: calc(100% - 20px);
+    padding: 10px 12px;
   }
 }
 
-.gs-empty-state {
-  padding: 18px 12px;
-  text-align: center;
-  color: var(--gs-text-muted);
-  font-size: 12px;
-  line-height: 1.45;
-  border: 1px dashed var(--gs-border-strong);
-  border-radius: 8px;
+@media (max-width: 560px) {
+  .gs-mode-segmented {
+    display: none;
+  }
+
+  .gs-top-btn[data-gs-zoom="fit"] {
+    padding: 0 6px;
+  }
 }
