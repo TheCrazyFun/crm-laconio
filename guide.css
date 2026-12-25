@@ -275,7 +275,7 @@
 }
 
 .lcg-home-cards-section .cu-home-card {
-  min-height: 108px;
+  min-height: 0;
 }
 
 .lcg-badge {
