@@ -888,7 +888,31 @@
   background: var(--bg-subtle);
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 0.1s ease, border-color 0.1s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease, opacity 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pa-heatmap .pa-hm-cell.is-hm-dimmed {
+  opacity: 0.20;
+  filter: saturate(0.3);
+}
+
+[data-theme="dark"] .pa-heatmap .pa-hm-cell.is-hm-dimmed {
+  opacity: 0.18;
+  filter: saturate(0.32) brightness(0.76);
+}
+
+.pa-heatmap .pa-hm-cell.is-hm-highlighted {
+  opacity: 1;
+  filter: brightness(1.08) saturate(1.12);
+  box-shadow: 0 0 0 1.5px var(--text-primary), 0 2px 6px rgba(15, 23, 42, 0.14);
+  z-index: 2;
+}
+
+[data-theme="dark"] .pa-heatmap .pa-hm-cell.is-hm-highlighted {
+  opacity: 1;
+  filter: brightness(1.24) saturate(1.1);
+  box-shadow: 0 0 0 1.5px var(--text-primary), 0 2px 8px rgba(0, 0, 0, 0.24);
+  z-index: 2;
 }
 
 .pa-hm-cell:hover {
@@ -993,11 +1017,48 @@
 }
 
 .pa-hm-legend-box {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
   border-radius: 3px;
-  cursor: default;
-  pointer-events: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.16s ease, filter 0.16s ease;
+}
+
+.pa-hm-legend-box:hover,
+.pa-hm-legend-box.is-hovered {
+  transform: scale(1.22);
+  z-index: 2;
+}
+
+.pa-hm-legend-box.is-selected {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 1.5px var(--text-primary);
+  opacity: 1;
+  z-index: 3;
+}
+
+.pa-hm-legend-box.is-legend-dimmed {
+  opacity: 0.42;
+}
+
+.pa-hm-legend-reset {
+  font-size: var(--text-xs, 12px);
+  padding: 2px 7px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  margin-left: 4px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.pa-hm-legend-reset:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
 }
 
 /* --------------------------------------------------------------------------

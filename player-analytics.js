@@ -258,6 +258,8 @@
       search: '',
       chartMode: 'line', // 'line' | 'bar'
       heatmapMode: 'active', // 'all' | 'active'
+      heatmapSelectedLevels: [],
+      heatmapHoverLevel: null,
       seriesVisible: {
         total: true,
         active: true,
@@ -1510,8 +1512,36 @@
     const topPlayers = computed.filteredPlayers.slice(0, 8);
     const cohortBg = (v) => {
       if (v == null) return '';
-      const alpha = clamp(0.12 + (v / 100) * 0.52, 0.12, 0.64);
-      return `background: rgba(95, 85, 238, ${alpha.toFixed(2)});`;
+      if (v <= 0) return 'background: rgba(22, 163, 74, 0.06);';
+      const alpha = clamp(0.10 + (v / 100) * 0.52, 0.10, 0.62);
+      return `background: rgba(22, 163, 74, ${alpha.toFixed(2)});`;
+    };
+
+    const hmLevelCounts = { offline: 0, 'lvl-0': 0, 'lvl-1': 0, 'lvl-2': 0, 'lvl-3': 0, 'lvl-4': 0, 'lvl-5': 0 };
+    const hmLevelLabels = {
+      offline: 'Сервер отключён / техработы',
+      'lvl-0': hmPalette === 'color' ? '0 / Спад (онлайн)' : 'Нет активности (0)',
+      'lvl-1': 'Минимальная активность',
+      'lvl-2': 'Низкая активность',
+      'lvl-3': 'Средняя активность',
+      'lvl-4': 'Высокая активность',
+      'lvl-5': hmPalette === 'color' ? 'Пик активности' : 'Максимальная активность'
+    };
+    const hmCellsData = DAYS_SHORT.map((day, di) =>
+      HOUR_WINDOWS.map((h, hi) => {
+        const val = hmMatrix[di][hi];
+        const isOffline = Boolean(hmOffline[di] && hmOffline[di][hi]);
+        const levelKey = isOffline ? 'offline' : hmLevel(val);
+        hmLevelCounts[levelKey] = (hmLevelCounts[levelKey] || 0) + 1;
+        return { day, di, h, hi, val, isOffline, levelKey };
+      })
+    );
+    const hmSelectedSet = new Set(Array.isArray(ui.heatmapSelectedLevels) ? ui.heatmapSelectedLevels : []);
+    const renderLegendSwatch = (key) => {
+      const cnt = hmLevelCounts[key] || 0;
+      const sel = hmSelectedSet.has(key);
+      const label = hmLevelLabels[key] || key;
+      return `<button type="button" class="pa-hm-legend-box pa-hm-cell ${key === 'offline' ? 'is-offline' : key} ${sel ? 'is-selected' : ''}" data-pa-hm-legend="${key}" data-pa-hm-legend-label="${esc(label)}" data-pa-hm-legend-count="${cnt}" aria-pressed="${sel}" aria-label="${esc(label)} (${cnt} слотов)" title="${esc(label)} · ${cnt} слотов"></button>`;
     };
 
     return `
@@ -1607,15 +1637,13 @@
             <div class="pa-heatmap">
               <span></span>
               ${HOUR_WINDOWS.map((h) => `<span class="pa-hm-hour">${h}</span>`).join('')}
-              ${DAYS_SHORT.map((day, di) => `
-                <span class="pa-hm-day">${day}</span>
-                ${HOUR_WINDOWS.map((h, hi) => {
-                  const val = hmMatrix[di][hi];
-                  const isOffline = Boolean(hmOffline[di] && hmOffline[di][hi]);
+              ${hmCellsData.map((row, di) => `
+                <span class="pa-hm-day">${DAYS_SHORT[di]}</span>
+                ${row.map(({ day, h, hi, val, isOffline, levelKey }) => {
                   if (isOffline) {
-                    return `<button type="button" class="pa-hm-cell is-offline" data-pa-hm-day="${di}" data-pa-hm-hour="${hi}" data-pa-hm-val="0" data-pa-hm-offline="1" aria-label="${day} ${h}:00 — сервер отключён / нет данных"></button>`;
+                    return `<button type="button" class="pa-hm-cell is-offline" data-pa-hm-level="offline" data-pa-hm-day="${di}" data-pa-hm-hour="${hi}" data-pa-hm-val="0" data-pa-hm-offline="1" aria-label="${day} ${h}:00 — сервер отключён / нет данных"></button>`;
                   }
-                  return `<button type="button" class="pa-hm-cell ${hmLevel(val)}" data-pa-hm-day="${di}" data-pa-hm-hour="${hi}" data-pa-hm-val="${val}" aria-label="${day} ${h}:00 — ${val} сессий"></button>`;
+                  return `<button type="button" class="pa-hm-cell ${levelKey}" data-pa-hm-level="${levelKey}" data-pa-hm-day="${di}" data-pa-hm-hour="${hi}" data-pa-hm-val="${val}" aria-label="${day} ${h}:00 — ${val} сессий"></button>`;
                 }).join('')}
               `).join('')}
             </div>
@@ -1629,17 +1657,18 @@
                 </button>
               </div>
               <div class="pa-hm-legend">
-                <span class="pa-hm-legend-box pa-hm-cell is-offline" aria-hidden="true"></span>
+                ${renderLegendSwatch('offline')}
                 <span>Оффлайн</span>
                 <span class="pa-hm-legend-sep" aria-hidden="true"></span>
                 <span>${hmPalette === 'color' ? '0 / Спад' : 'Меньше'}</span>
-                <span class="pa-hm-legend-box pa-hm-cell lvl-0"></span>
-                <span class="pa-hm-legend-box pa-hm-cell lvl-1"></span>
-                <span class="pa-hm-legend-box pa-hm-cell lvl-2"></span>
-                <span class="pa-hm-legend-box pa-hm-cell lvl-3"></span>
-                <span class="pa-hm-legend-box pa-hm-cell lvl-4"></span>
-                <span class="pa-hm-legend-box pa-hm-cell lvl-5"></span>
+                ${renderLegendSwatch('lvl-0')}
+                ${renderLegendSwatch('lvl-1')}
+                ${renderLegendSwatch('lvl-2')}
+                ${renderLegendSwatch('lvl-3')}
+                ${renderLegendSwatch('lvl-4')}
+                ${renderLegendSwatch('lvl-5')}
                 <span>${hmPalette === 'color' ? 'Пик' : 'Больше'}</span>
+                ${hmSelectedSet.size > 0 ? '<button type="button" class="pa-hm-legend-reset" data-pa-hm-legend-reset="1" title="Сбросить выделение">Сброс</button>' : ''}
               </div>
             </div>
           </div>
@@ -1918,6 +1947,35 @@
     `;
   }
 
+  function syncHeatmapHighlight(container, ui) {
+    if (!container || !ui) return;
+    const wrap = container.querySelector('.pa-heatmap-wrap');
+    if (!wrap) return;
+    const selected = Array.isArray(ui.heatmapSelectedLevels) ? ui.heatmapSelectedLevels : [];
+    const selectedSet = new Set(selected);
+    const hoverLvl = ui.heatmapHoverLevel || null;
+    const activeSet = new Set(selectedSet);
+    if (hoverLvl) activeSet.add(hoverLvl);
+    const hasFocus = activeSet.size > 0;
+
+    wrap.classList.toggle('has-hm-focus', hasFocus);
+    wrap.querySelectorAll('.pa-heatmap .pa-hm-cell').forEach((cell) => {
+      const lvl = cell.dataset.paHmLevel || '';
+      const isMatch = hasFocus && activeSet.has(lvl);
+      cell.classList.toggle('is-hm-highlighted', isMatch);
+      cell.classList.toggle('is-hm-dimmed', hasFocus && !isMatch);
+    });
+    wrap.querySelectorAll('[data-pa-hm-legend]').forEach((btn) => {
+      const lvl = btn.dataset.paHmLegend || '';
+      const isSel = selectedSet.has(lvl);
+      const isHov = hoverLvl === lvl;
+      btn.classList.toggle('is-selected', isSel);
+      btn.classList.toggle('is-hovered', isHov);
+      btn.classList.toggle('is-legend-dimmed', selectedSet.size > 0 && !isSel && !isHov);
+      btn.setAttribute('aria-pressed', String(isSel));
+    });
+  }
+
   // =========================================================================
   // 8. Main Render & Partial Update
   // =========================================================================
@@ -1996,6 +2054,8 @@
         } catch (_) {}
       }
     }
+
+    syncHeatmapHighlight(mountedContainer, ui);
   }
 
   // =========================================================================
@@ -2081,6 +2141,24 @@
     const hmPalBtn = target.closest('[data-pa-hm-palette]');
     if (hmPalBtn) {
       saveHeatmapPalette(hmPalBtn.dataset.paHmPalette);
+      renderView();
+      return;
+    }
+
+    const hmLegBtn = target.closest('[data-pa-hm-legend]');
+    if (hmLegBtn) {
+      const key = hmLegBtn.dataset.paHmLegend;
+      if (!Array.isArray(ui.heatmapSelectedLevels)) ui.heatmapSelectedLevels = [];
+      const idx = ui.heatmapSelectedLevels.indexOf(key);
+      if (idx >= 0) ui.heatmapSelectedLevels.splice(idx, 1);
+      else ui.heatmapSelectedLevels.push(key);
+      renderView();
+      return;
+    }
+
+    if (target.closest('[data-pa-hm-legend-reset]')) {
+      ui.heatmapSelectedLevels = [];
+      ui.heatmapHoverLevel = null;
       renderView();
       return;
     }
@@ -2266,6 +2344,30 @@
       }
     }
 
+    const ui = getUiState(currentCtx.server.id);
+    const legBtn = target.closest('[data-pa-hm-legend]');
+    if (legBtn) {
+      const key = legBtn.dataset.paHmLegend;
+      if (ui.heatmapHoverLevel !== key) {
+        ui.heatmapHoverLevel = key;
+        syncHeatmapHighlight(mountedContainer, ui);
+      }
+      const isSelected = Array.isArray(ui.heatmapSelectedLevels) && ui.heatmapSelectedLevels.includes(key);
+      const label = legBtn.dataset.paHmLegendLabel || key;
+      const cnt = Number(legBtn.dataset.paHmLegendCount) || 0;
+      showTooltip(`
+        <div class="pa-tt-title">${esc(label)}</div>
+        <div class="pa-tt-row"><span class="pa-tt-label">Слотов в сетке</span><strong>${cnt}</strong></div>
+        <div class="pa-tt-row"><span class="pa-tt-label">${isSelected ? 'Клик — снять выделение' : 'Клик — закрепить выделение'}</span></div>
+      `, e.clientX, e.clientY);
+      return;
+    }
+
+    if (ui.heatmapHoverLevel !== null) {
+      ui.heatmapHoverLevel = null;
+      syncHeatmapHighlight(mountedContainer, ui);
+    }
+
     const hmCell = target.closest('[data-pa-hm-val]');
     if (hmCell) {
       const di = Number(hmCell.dataset.paHmDay);
@@ -2274,7 +2376,6 @@
       const isOffline = hmCell.dataset.paHmOffline === '1';
       const hStart = HOUR_WINDOWS[hi] || '00';
       const hEnd = pad2((Number(hStart) + 2) % 24);
-      const ui = getUiState(currentCtx.server.id);
       if (isOffline) {
         showTooltip(`
           <div class="pa-tt-title">${esc(DAYS_SHORT[di] || '')} · ${hStart}:00–${hEnd}:00</div>
@@ -2299,6 +2400,13 @@
   }
 
   function onMouseLeave() {
+    if (mountedContainer && currentCtx && currentCtx.server) {
+      const ui = getUiState(currentCtx.server.id);
+      if (ui.heatmapHoverLevel !== null) {
+        ui.heatmapHoverLevel = null;
+        syncHeatmapHighlight(mountedContainer, ui);
+      }
+    }
     hideTooltip();
   }
 
