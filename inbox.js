@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Hub Laconio — Discord + ClickUp Hybrid Topbar Inbox (v0.33.0)
+   Hub Laconio — Minimalist Modern Inbox (ClickUp 4.0 + Discord / Linear)
    Exposes window.LaconioInbox:
      { init, togglePopover, closePopover, isPopoverOpen, openTab, openSettings,
        renderFullView, destroyFullView, recordEvent, getUnreadCount, refresh }
@@ -59,8 +59,10 @@
     activeTab: 'tasks', // 'tasks' | 'unread' | 'mentions' | 'notes'
     settingsOpen: false,
     serverFilter: 'all',
-    sortBy: 'newest', // 'newest' | 'server' | 'priority' | 'status' | 'unread'
+    sortBy: 'newest', // 'newest' | 'unread' | 'priority' | 'server' | 'status'
     searchQuery: '',
+    searchOpen: false,
+    sortOpen: false,
     hideDone: false,
     mentionFilter: 'all', // 'all' | 'direct' | 'role' | 'everyone'
     openReplyKey: null,
@@ -135,7 +137,27 @@
   }
 
   function findUser(userId) {
-    return getUsers().find((u) => u.id === userId) || { id: userId || 'sys', name: 'Команда', username: 'team' };
+    return getUsers().find((u) => u.id === userId) || { id: userId || 'sys', name: 'Команда', username: 'team', avatarColor: '#64748b' };
+  }
+
+  function getInitials(name) {
+    const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  function renderAvatarHtml(user, sizePx) {
+    const size = sizePx || 32;
+    const u = user || { name: 'Команда', avatarColor: '#64748b' };
+    const app = getApp();
+    if (app && typeof app.renderAvatarCircleHtml === 'function' && u.id) {
+      try {
+        return app.renderAvatarCircleHtml(u, { sizePx: size, fontSizePx: Math.max(9, Math.round(size * 0.34)) });
+      } catch (_) {}
+    }
+    const bg = u.avatarColor || '#64748b';
+    return `<span class="lci-avatar-fallback" style="width:${size}px;height:${size}px;font-size:${Math.max(9, Math.round(size * 0.34))}px;background:${esc(bg)}">${esc(u.initials || getInitials(u.name))}</span>`;
   }
 
   function getStatusOptions(srv) {
@@ -178,6 +200,16 @@
     return PRIORITY_META[prio] || PRIORITY_META.medium;
   }
 
+  function hexToRgba(hex, alpha) {
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return `rgba(95, 85, 238, ${alpha})`;
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return `rgba(95, 85, 238, ${alpha})`;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
   function esc(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -191,28 +223,46 @@
     return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  function formatRelTime(ts) {
+  function formatShortTime(ts) {
     const num = Number(ts) || 0;
-    if (!num) return 'недавно';
+    if (!num) return '—';
     const diff = Math.max(0, Date.now() - num);
     const sec = Math.floor(diff / 1000);
-    if (sec < 45) return 'только что';
+    if (sec < 50) return 'сейчас';
     const min = Math.floor(sec / 60);
-    if (min < 60) return `${min} мин назад`;
+    if (min < 60) return `${min}м`;
     const hrs = Math.floor(min / 60);
-    if (hrs < 24) return `${hrs} ч назад`;
+    if (hrs < 24) return `${hrs}ч`;
     const days = Math.floor(hrs / 24);
     if (days === 1) return 'вчера';
-    if (days < 7) return `${days} дн назад`;
+    if (days < 7) return `${days}д`;
     try {
       return new Date(num).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
     } catch (_) {
-      return `${days} дн назад`;
+      return `${days}д`;
     }
+  }
+
+  function getDateGroupLabel(ts) {
+    const num = Number(ts) || 0;
+    if (!num) return 'Ранее';
+    const now = new Date();
+    const d = new Date(num);
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startYesterday = startToday - 86400 * 1000;
+    if (d.getTime() >= startToday) return 'Сегодня';
+    if (d.getTime() >= startYesterday) return 'Вчера';
+    return 'Ранее';
   }
 
   function taskKey(serverId, taskId) {
     return `${serverId}::${taskId}`;
+  }
+
+  function shortServerLabel(srv) {
+    if (!srv) return 'Сервер';
+    const raw = String(srv.shortName || srv.name || 'Сервер').trim();
+    return raw.replace(/^Laconio\s+/i, '').trim() || raw;
   }
 
   function svg(name, size) {
@@ -227,18 +277,21 @@
       'bell-off': '<path d="M13.73 21a2 2 0 0 1-3.46 0"></path><path d="M18.63 13A17.89 17.89 0 0 1 18 8"></path><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"></path><path d="M18 8a6 6 0 0 0-9.33-5"></path><line x1="1" y1="1" x2="23" y2="23"></line>',
       moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>',
       search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+      sliders: '<line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>',
       message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>',
       'arrow-right': '<line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline>',
       'arrow-left': '<line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>',
+      'arrow-up-right': '<line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline>',
+      'chevron-down': '<polyline points="6 9 12 15 18 9"></polyline>',
       bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>',
       'bookmark-fill': '<path fill="currentColor" d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>',
       plus: '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
       trash: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>',
       close: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
       send: '<line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>',
-      hash: '<line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line>',
-      note: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>',
       at: '<circle cx="12" cy="12" r="4"></circle><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"></path>',
+      zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
+      user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
       sparkles: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"></path>'
     };
     return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.inbox}</svg>`;
@@ -335,13 +388,8 @@
   function saveStore() {
     if (!ui.store || !ui.currentUserId) return;
     try {
-      // Keep event history bounded
-      if (ui.store.events.length > 180) {
-        ui.store.events = ui.store.events.slice(0, 180);
-      }
-      if (ui.store.readIds.length > 400) {
-        ui.store.readIds = ui.store.readIds.slice(-400);
-      }
+      if (ui.store.events.length > 180) ui.store.events = ui.store.events.slice(0, 180);
+      if (ui.store.readIds.length > 400) ui.store.readIds = ui.store.readIds.slice(-400);
       window.localStorage.setItem(storageKey(ui.currentUserId), JSON.stringify(ui.store));
     } catch (_) {}
   }
@@ -389,7 +437,6 @@
 
     const seededEvents = [];
 
-    // 1. Direct @mention on Server 1 task (dev-101)
     const t1 = pickTask(srv1, ['dev-101'], 0);
     if (t1) {
       seededEvents.push({
@@ -405,7 +452,6 @@
       });
     }
 
-    // 2. Status update on Server 1 task assigned to user (dev-110)
     const t2 = pickTask(srv1, ['dev-110', 'dev-104'], 1);
     if (t2) {
       seededEvents.push({
@@ -416,12 +462,11 @@
         actorId: 'u-sergey',
         targetUserId: me.id,
         nextStatus: t2.status || 'in_progress',
-        text: `Обновлён статус задачи ${t2.code}: «${getStatusMeta(srv1, t2.status).title}». Сборка готова к смоук-тесту.`,
+        text: `Обновлён статус ${t2.code}: «${getStatusMeta(srv1, t2.status).title}». Сборка готова к смоук-тесту.`,
         timestamp: now - 42 * min
       });
     }
 
-    // 3. Direct review / AI check on Server 2 (pvp-202 or pvp-201)
     const t3 = pickTask(srv2, ['pvp-202', 'pvp-201'], 0);
     if (t3) {
       seededEvents.push({
@@ -437,7 +482,6 @@
       });
     }
 
-    // 4. @role mention on Server 3 (mg-301 or mg-302)
     const t4 = pickTask(srv3, ['mg-302', 'mg-301'], 0);
     if (t4) {
       seededEvents.push({
@@ -454,7 +498,6 @@
       });
     }
 
-    // 5. @everyone broadcast in Server 1 general text channel
     const chRef = findFirstTextChannel(srv1);
     if (chRef && chRef.channel) {
       seededEvents.push({
@@ -474,7 +517,6 @@
 
     store.events = seededEvents;
 
-    // Seed 1 bookmark
     if (t2) {
       store.bookmarks.push({
         id: 'seed-bm-1',
@@ -487,7 +529,6 @@
       });
     }
 
-    // Seed 1 personal note (Discord-style)
     store.notes.push({
       id: 'seed-note-1',
       title: 'Проверить перед релизом v2.4.2',
@@ -508,26 +549,18 @@
 
   function detectMentions(text, user, roles) {
     const raw = String(text || '');
-    const result = {
-      direct: false,
-      role: false,
-      roleLabel: '',
-      everyone: false,
-      tags: []
-    };
+    const result = { direct: false, role: false, roleLabel: '', everyone: false, tags: [] };
     if (!raw || raw.indexOf('@') === -1) return result;
 
     const lower = raw.toLowerCase();
     const u = user || getMe();
 
-    // Broadcast @everyone / @here / @все
     if (/(?:^|\s)@(everyone|here|все|all)\b/i.test(raw)) {
       result.everyone = true;
       const m = raw.match(/(?:^|\s)(@(?:everyone|here|все|all))\b/i);
       result.tags.push(m ? m[1] : '@everyone');
     }
 
-    // Direct @username / @firstName / @fullName
     const directCandidates = [];
     if (u.username) directCandidates.push(String(u.username).trim());
     if (u.name) {
@@ -543,7 +576,6 @@
       }
     }
 
-    // Role mentions matching current user's role or active simulated role
     const myRoleIds = new Set([getActiveRoleId(), u.roleId].filter(Boolean));
     const roleList = Array.isArray(roles) ? roles : getRoles();
     for (const rId of myRoleIds) {
@@ -605,18 +637,15 @@
 
   function isTaskMuted(serverId, taskId) {
     if (!taskId) return false;
-    const store = ensureStoreLoaded();
-    return store.mutedTasks.includes(taskKey(serverId, taskId));
+    return ensureStoreLoaded().mutedTasks.includes(taskKey(serverId, taskId));
   }
 
   function isBookmarked(serverId, taskId) {
-    const store = ensureStoreLoaded();
-    return store.bookmarks.some((b) => b.kind === 'task' && b.serverId === serverId && b.taskId === taskId);
+    return ensureStoreLoaded().bookmarks.some((b) => b.kind === 'task' && b.serverId === serverId && b.taskId === taskId);
   }
 
   function isEventRead(eventId) {
-    const store = ensureStoreLoaded();
-    return store.readIds.includes(eventId);
+    return ensureStoreLoaded().readIds.includes(eventId);
   }
 
   function classifyEventMention(evt) {
@@ -646,14 +675,12 @@
     if (mKind === 'role' && (s.suppressRoles || srvRule.suppressRoles)) return false;
     if (mKind === 'direct' && !s.directMentions) return false;
 
-    // Event-type toggles
     if (evt.type === 'task_assigned' && !s.notifyAssigned) return false;
     if (evt.type === 'status_change' && !s.notifyStatusChange) return false;
     if (evt.type === 'task_comment' && !mKind && !s.notifyComments) return false;
     if (evt.type === 'ai_review' && !s.notifyAiReview) return false;
     if (evt.type === 'chat_message' && !s.notifyChatMentions) return false;
 
-    // Level filtering
     if (effLevel === 'direct_only') {
       const me = getMe();
       const isDirect = mKind === 'direct' || evt.targetUserId === me.id || evt.type === 'task_assigned';
@@ -675,17 +702,13 @@
     const roles = getRoles();
     const byId = new Map();
 
-    // 1. Stored events (seeded + live recorded)
     for (const evt of store.events) {
-      if (!evt || !evt.id) continue;
-      if (!findServer(evt.serverId)) continue;
+      if (!evt || !evt.id || !findServer(evt.serverId)) continue;
       byId.set(evt.id, Object.assign({}, evt, { mentionKind: classifyEventMention(evt) }));
     }
 
-    // 2. Dynamically scan actual chat messages across all servers for mentions
     for (const srv of getServers()) {
-      const spaces = Array.isArray(srv.chatSpaces) ? srv.chatSpaces : [];
-      for (const cs of spaces) {
+      for (const cs of srv.chatSpaces || []) {
         for (const ch of cs.channels || []) {
           if (ch.kind !== 'text' || !Array.isArray(ch.messages)) continue;
           for (const msg of ch.messages) {
@@ -725,8 +748,7 @@
   function getMentionEvents() {
     return collectAllEvents().filter((evt) => {
       if (!evt.mentionKind) return false;
-      const srvRule = getServerRule(evt.serverId);
-      if (srvRule.level === 'mute') return false;
+      if (getServerRule(evt.serverId).level === 'mute') return false;
       if (ui.mentionFilter !== 'all' && evt.mentionKind !== ui.mentionFilter) return false;
       return true;
     });
@@ -756,19 +778,17 @@
         let snippet = '';
         let snippetAuthorId = null;
 
-        if (task.assigneeId === me.id) reasons.push({ kind: 'assigned', label: 'Назначена вам' });
+        if (task.assigneeId === me.id) reasons.push({ kind: 'assigned', label: 'Вам' });
         if ((task.subtasks || []).some((st) => st.assigneeId === me.id)) {
-          reasons.push({ kind: 'subtask', label: 'Подзадача' });
+          reasons.push({ kind: 'assigned', label: 'Подзадача' });
         }
         if ((task.comments || []).some((c) => c.authorId === me.id)) {
-          reasons.push({ kind: 'commented', label: 'Вы комментировали' });
+          reasons.push({ kind: 'commented', label: 'Вы в теме' });
         }
 
-        // Mentions inside title / description / comments
-        const textBlob = [task.title || '', task.description || ''].join(' ');
-        const metaMention = detectMentions(textBlob, me, roles);
+        const metaMention = detectMentions([task.title || '', task.description || ''].join(' '), me, roles);
         if (metaMention.direct) {
-          reasons.push({ kind: 'direct', label: 'Личное @упоминание' });
+          reasons.push({ kind: 'direct', label: '@я' });
           latestMentionKind = 'direct';
         } else if (metaMention.role) {
           reasons.push({ kind: 'role', label: metaMention.roleLabel || '@роль' });
@@ -781,7 +801,7 @@
         for (const c of task.comments || []) {
           const cm = detectMentions(c.text || '', me, roles);
           if (cm.direct && !reasons.some((r) => r.kind === 'direct')) {
-            reasons.push({ kind: 'direct', label: 'Личное @упоминание' });
+            reasons.push({ kind: 'direct', label: '@я' });
             latestMentionKind = 'direct';
           } else if (cm.role && !reasons.some((r) => r.kind === 'role')) {
             reasons.push({ kind: 'role', label: cm.roleLabel || '@роль' });
@@ -793,11 +813,11 @@
         }
 
         if (task.status === 'ai_review' && (roleId === 'owner' || roleId === 'coder')) {
-          reasons.push({ kind: 'ai', label: 'На проверке ИИ' });
+          reasons.push({ kind: 'ai', label: 'ИИ-ревью' });
         }
 
         if (store.watchedTasks.includes(k)) {
-          reasons.push({ kind: 'watched', label: 'Отслеживается' });
+          reasons.push({ kind: 'status', label: 'В фокусе' });
         }
 
         const tEvents = eventsByTask.get(k) || [];
@@ -818,6 +838,7 @@
           snippetAuthorId = lastC.authorId || null;
         } else {
           snippet = task.description || '';
+          snippetAuthorId = task.assigneeId || null;
         }
 
         const lastTs = tEvents[0]
@@ -878,30 +899,21 @@
 
     out.sort((a, b) => {
       if (ui.sortBy === 'server') {
-        const snA = (a.server && a.server.shortName) || '';
-        const snB = (b.server && b.server.shortName) || '';
-        const cmp = snA.localeCompare(snB, 'ru');
+        const cmp = ((a.server && a.server.shortName) || '').localeCompare((b.server && b.server.shortName) || '', 'ru');
         if (cmp !== 0) return cmp;
-        return (b.timestamp || 0) - (a.timestamp || 0);
-      }
-      if (ui.sortBy === 'priority') {
+      } else if (ui.sortBy === 'priority') {
         const pA = a.task ? getPriorityMeta(a.task.priority).rank : 9;
         const pB = b.task ? getPriorityMeta(b.task.priority).rank : 9;
         if (pA !== pB) return pA - pB;
-        return (b.timestamp || 0) - (a.timestamp || 0);
-      }
-      if (ui.sortBy === 'status') {
+      } else if (ui.sortBy === 'status') {
         const sA = a.task ? getStatusMeta(a.server, a.task.status).title : 'ЯЯЯ';
         const sB = b.task ? getStatusMeta(b.server, b.task.status).title : 'ЯЯЯ';
         const cmp = sA.localeCompare(sB, 'ru');
         if (cmp !== 0) return cmp;
-        return (b.timestamp || 0) - (a.timestamp || 0);
-      }
-      if (ui.sortBy === 'unread') {
+      } else if (ui.sortBy === 'unread') {
         const uA = a.unreadCount > 0 || a.isUnread ? 1 : 0;
         const uB = b.unreadCount > 0 || b.isUnread ? 1 : 0;
         if (uA !== uB) return uB - uA;
-        return (b.timestamp || 0) - (a.timestamp || 0);
       }
       return (b.timestamp || 0) - (a.timestamp || 0);
     });
@@ -915,7 +927,7 @@
   }
 
   // =========================================================================
-  // Live Event Recording (Hooked from app.js & tasks-clickup.js)
+  // Live Event Recording
   // =========================================================================
 
   function recordEvent(rawEvt) {
@@ -927,7 +939,6 @@
     const mention = detectMentions(text, me, roles);
     const mentionKind = rawEvt.mentionKind || (mention.direct ? 'direct' : mention.role ? 'role' : mention.everyone ? 'everyone' : null);
 
-    // Avoid self-generated noise unless explicitly marked force / test / assigned to self
     const isSelf = rawEvt.actorId && rawEvt.actorId === me.id;
     const isTest = Boolean(rawEvt.isTest);
     if (isSelf && !isTest && !mentionKind && rawEvt.type !== 'task_assigned' && rawEvt.type !== 'status_change') {
@@ -951,7 +962,6 @@
       timestamp: rawEvt.timestamp || Date.now()
     };
 
-    // Determine if this event is relevant to current user
     let relevant = isTest || Boolean(mentionKind) || evt.targetUserId === me.id;
     if (!relevant && evt.taskId) {
       const hit = findTask(evt.serverId, evt.taskId);
@@ -973,8 +983,7 @@
     store.events.unshift(evt);
     saveStore();
 
-    const allowed = isEventAllowedBySettings(evt);
-    if (allowed && !store.settings.dnd) {
+    if (isEventAllowedBySettings(evt) && !store.settings.dnd) {
       triggerBadgePulse();
       if (store.settings.playSound) playChime();
       if (store.settings.showToasts) {
@@ -1007,7 +1016,7 @@
   }
 
   // =========================================================================
-  // Actions: Read/Unread, Bookmark, Mute, Status, Quick Reply, Navigate, Notes
+  // Actions
   // =========================================================================
 
   function markEventsRead(ids) {
@@ -1039,7 +1048,7 @@
     const unread = getUnreadEvents();
     if (!unread.length) return;
     markEventsRead(unread.map((e) => e.id));
-    showToast('Все уведомления отмечены прочитанными', 'success');
+    showToast('Всё отмечено прочитанным', 'success');
   }
 
   function toggleBookmark(serverId, taskId) {
@@ -1063,7 +1072,7 @@
       if (!store.watchedTasks.includes(taskKey(serverId, taskId))) {
         store.watchedTasks.push(taskKey(serverId, taskId));
       }
-      showToast(`Задача ${hit.task.code} добавлена в закладки`, 'success');
+      showToast(`${hit.task.code} в закладках`, 'success');
     }
     saveStore();
     refresh();
@@ -1078,7 +1087,7 @@
       showToast('Уведомления по задаче включены', 'success');
     } else {
       store.mutedTasks.push(k);
-      showToast('Уведомления по задаче заглушены', 'warning');
+      showToast('Задача заглушена', 'warning');
     }
     saveStore();
     refresh();
@@ -1104,7 +1113,7 @@
     task.comments.push({
       authorId: me.id,
       time: 'Только что',
-      text: `Статус изменён через Почтовый ящик: «${prevMeta.title}» → «${nextMeta.title}».`
+      text: `Статус изменён: «${prevMeta.title}» → «${nextMeta.title}».`
     });
 
     const app = getApp();
@@ -1115,7 +1124,7 @@
       try { app.renderAll(); } catch (_) {}
     }
 
-    showToast(`${task.code}: статус «${nextMeta.title}»`, 'success');
+    showToast(`${task.code}: «${nextMeta.title}»`, 'success');
     refresh();
   }
 
@@ -1141,23 +1150,17 @@
     if (!trimmed) return false;
     const hit = findTask(serverId, taskId);
     if (!hit) return false;
-    const { server, task } = hit;
+    const { task } = hit;
     const me = getMe();
 
     task.comments = Array.isArray(task.comments) ? task.comments : [];
-    task.comments.push({
-      authorId: me.id,
-      time: 'Только что',
-      text: trimmed
-    });
+    task.comments.push({ authorId: me.id, time: 'Только что', text: trimmed });
     task._updatedAt = Date.now();
 
     const store = ensureStoreLoaded();
     const k = taskKey(serverId, taskId);
-    if (!store.watchedTasks.includes(k)) {
-      store.watchedTasks.push(k);
-    }
-    // Mark existing unread events for this task as read since user replied
+    if (!store.watchedTasks.includes(k)) store.watchedTasks.push(k);
+
     const matchingUnread = collectAllEvents()
       .filter((e) => e.serverId === serverId && e.taskId === taskId && !isEventRead(e.id))
       .map((e) => e.id);
@@ -1251,11 +1254,8 @@
 
   function jumpToEventTarget(evt) {
     if (!evt) return;
-    if (evt.taskId) {
-      jumpToTask(evt.serverId, evt.taskId, [evt.id]);
-    } else if (evt.channelId) {
-      jumpToChannel(evt.serverId, evt.chatSpaceId, evt.channelId, evt.id);
-    }
+    if (evt.taskId) jumpToTask(evt.serverId, evt.taskId, [evt.id]);
+    else if (evt.channelId) jumpToChannel(evt.serverId, evt.chatSpaceId, evt.channelId, evt.id);
   }
 
   function expandToFullView() {
@@ -1309,8 +1309,7 @@
   }
 
   function triggerTestNotification() {
-    const servers = getServers();
-    const srv = servers[0];
+    const srv = getServers()[0];
     if (!srv) return;
     const task = (srv.devTasks || [])[0] || null;
     const me = getMe();
@@ -1322,36 +1321,64 @@
       targetUserId: me.id,
       mentionKind: 'direct',
       isTest: true,
-      text: `@${me.username || 'username1'} тестовое уведомление Почтового ящика — фильтр работает!`
+      text: `@${me.username || 'username1'} тестовое уведомление — умный фильтр работает!`
     });
   }
 
   // =========================================================================
-  // Rendering Helpers
+  // Minimalist Rendering Components
   // =========================================================================
+
+  function renderAvatarBadgeHtml(kind) {
+    const map = {
+      direct: { cls: 'is-direct', html: '@' },
+      role: { cls: 'is-role', html: '@' },
+      everyone: { cls: 'is-everyone', html: '!' },
+      ai: { cls: 'is-ai', html: '✦' },
+      status: { cls: 'is-status', html: '✓' },
+      assigned: { cls: 'is-assigned', html: '•' },
+      comment: { cls: 'is-comment', html: '⋯' }
+    };
+    const m = map[kind] || map.comment;
+    return `<span class="lci-avatar-badge ${m.cls}" aria-hidden="true">${m.html}</span>`;
+  }
+
+  function renderStatusPillHtml(srv, task) {
+    const opts = getStatusOptions(srv);
+    const meta = getStatusMeta(srv, task.status);
+    const bg = hexToRgba(meta.color, 0.16);
+    return `
+      <span class="lci-status-pill" style="background:${bg};color:${esc(meta.color)}" data-lci-stop="1" title="Изменить статус">
+        <span class="lci-status-dot" style="background:${esc(meta.color)}"></span>
+        <span class="lci-status-label">${esc(meta.title)}</span>
+        <span class="lci-status-chev">${svg('chevron-down', 10)}</span>
+        <select class="lci-status-select" data-lci-status-server="${esc(srv.id)}" data-lci-status-task="${esc(task.id)}" aria-label="Статус задачи">
+          ${opts.map((st) => `<option value="${esc(st.id)}" ${task.status === st.id ? 'selected' : ''}>${esc(st.title)}</option>`).join('')}
+        </select>
+      </span>
+    `;
+  }
 
   function renderHeaderHtml(isFull) {
     const store = ensureStoreLoaded();
-    const unreadCount = getUnreadEvents().length;
     const dnd = Boolean(store.settings.dnd);
 
     return `
       <div class="lci-header">
         <div class="lci-header-left">
-          <span class="lci-title-icon">${svg('inbox', 14)}</span>
-          <span class="lci-title">Почтовый ящик</span>
-          <span class="lci-unread-pill ${unreadCount === 0 ? 'is-zero' : ''}">${unreadCount} непрочит.</span>
-          ${dnd ? `<span class="lci-dnd-pill">${svg('moon', 10)} Не беспокоить</span>` : ''}
+          <span class="lci-title-icon">${svg('inbox', 15)}</span>
+          <span class="lci-title">Входящие</span>
+          ${dnd ? `<span class="lci-dnd-pill">${svg('moon', 10)} Без звука</span>` : ''}
         </div>
         <div class="lci-header-actions">
-          <button type="button" class="lci-icon-btn ${dnd ? 'is-dnd-active' : ''}" data-lci-action="toggle-dnd" title="Режим «Не беспокоить»">
+          <button type="button" class="lci-icon-btn ${dnd ? 'is-dnd-active' : ''}" data-lci-action="toggle-dnd" title="Не беспокоить">
             ${svg(dnd ? 'bell-off' : 'moon', 14)}
           </button>
-          <button type="button" class="lci-icon-btn" data-lci-action="mark-all-read" title="Отметить все прочитанными">
-            ${svg('check-all', 14)}
+          <button type="button" class="lci-icon-btn" data-lci-action="mark-all-read" title="Прочитать всё">
+            ${svg('check-all', 15)}
           </button>
-          ${!isFull ? `<button type="button" class="lci-icon-btn" data-lci-action="expand-full" title="Развернуть на весь экран (ClickUp Inbox)">${svg('expand', 13)}</button>` : ''}
-          <button type="button" class="lci-icon-btn ${ui.settingsOpen ? 'is-active' : ''}" data-lci-action="toggle-settings" title="Умные настройки уведомлений">
+          ${!isFull ? `<button type="button" class="lci-icon-btn" data-lci-action="expand-full" title="Открыть на весь экран">${svg('expand', 13)}</button>` : ''}
+          <button type="button" class="lci-icon-btn ${ui.settingsOpen ? 'is-active' : ''}" data-lci-action="toggle-settings" title="Настройки уведомлений">
             ${svg('settings', 14)}
           </button>
           ${!isFull ? `<button type="button" class="lci-icon-btn" data-lci-action="close" title="Закрыть (Esc)">${svg('close', 14)}</button>` : ''}
@@ -1368,8 +1395,8 @@
     const notesCount = store.bookmarks.length + store.notes.length;
 
     const tabs = [
-      { id: 'tasks', label: 'Мои задачи', count: taskCount, alert: false },
-      { id: 'unread', label: 'Непрочитанные', count: unreadCount, alert: unreadCount > 0 },
+      { id: 'tasks', label: 'Задачи', count: taskCount, alert: false },
+      { id: 'unread', label: 'Новые', count: unreadCount, alert: unreadCount > 0 },
       { id: 'mentions', label: 'Упоминания', count: mentionCount, alert: mentionCount > 0 },
       { id: 'notes', label: 'Заметки', count: notesCount, alert: false }
     ];
@@ -1381,7 +1408,7 @@
             (t) => `
           <button type="button" role="tab" aria-selected="${ui.activeTab === t.id}" class="lci-tab ${ui.activeTab === t.id ? 'is-active' : ''}" data-lci-tab="${t.id}">
             <span>${t.label}</span>
-            <span class="lci-tab-count ${t.alert ? 'is-alert' : ''}">${t.count}</span>
+            ${t.count > 0 ? `<span class="lci-tab-count ${t.alert ? 'is-alert' : ''}">${t.count}</span>` : ''}
           </button>
         `
           )
@@ -1390,50 +1417,74 @@
     `;
   }
 
-  function renderToolbarHtml() {
+  function renderFilterStripHtml() {
     const servers = getServers();
-    const activeSrv = ui.serverFilter !== 'all' ? findServer(ui.serverFilter) : null;
-    const dotColor = activeSrv ? activeSrv.color || '#5f55ee' : '#87909e';
+    const sortLabels = [
+      { id: 'newest', label: 'Новые' },
+      { id: 'unread', label: 'Непрочит.' },
+      { id: 'priority', label: 'Приоритет' },
+      { id: 'server', label: 'Сервер' },
+      { id: 'status', label: 'Статус' }
+    ];
 
     return `
-      <div class="lci-toolbar">
-        <div class="lci-toolbar-row">
-          <div class="lci-select-wrap" title="Фильтр по серверу">
-            <span class="lci-srv-indicator" style="background:${esc(dotColor)}"></span>
-            <select class="lci-select" data-lci-server-filter aria-label="Фильтр по серверу">
-              <option value="all" ${ui.serverFilter === 'all' ? 'selected' : ''}>Все серверы (${servers.length})</option>
-              ${servers
-                .map(
-                  (s) =>
-                    `<option value="${esc(s.id)}" ${ui.serverFilter === s.id ? 'selected' : ''}>${esc(s.shortName || s.name)}</option>`
-                )
-                .join('')}
-            </select>
+      <div class="lci-filter-strip">
+        <div class="lci-filter-main">
+          <div class="lci-srv-pills">
+            <button type="button" class="lci-pill ${ui.serverFilter === 'all' ? 'is-active' : ''}" data-lci-srv-pill="all">Все</button>
+            ${servers
+              .map(
+                (s) => `
+                <button type="button" class="lci-pill ${ui.serverFilter === s.id ? 'is-active' : ''}" data-lci-srv-pill="${esc(s.id)}">
+                  <span class="lci-pill-dot" style="background:${esc(s.color || '#5f55ee')}"></span>
+                  <span>${esc(shortServerLabel(s))}</span>
+                </button>
+              `
+              )
+              .join('')}
           </div>
-          <div class="lci-select-wrap" style="flex:0 1 142px;min-width:118px" title="Сортировка">
-            <select class="lci-select" data-lci-sort aria-label="Сортировка">
-              <option value="newest" ${ui.sortBy === 'newest' ? 'selected' : ''}>Сначала новые</option>
-              <option value="unread" ${ui.sortBy === 'unread' ? 'selected' : ''}>Сначала непрочит.</option>
-              <option value="server" ${ui.sortBy === 'server' ? 'selected' : ''}>По серверу</option>
-              <option value="priority" ${ui.sortBy === 'priority' ? 'selected' : ''}>По приоритету</option>
-              <option value="status" ${ui.sortBy === 'status' ? 'selected' : ''}>По статусу</option>
-            </select>
+          <div class="lci-strip-tools">
+            <button type="button" class="lci-tool-btn ${ui.searchOpen || ui.searchQuery ? 'is-active' : ''}" data-lci-action="toggle-search" title="Поиск">
+              ${svg('search', 13)}
+            </button>
+            <button type="button" class="lci-tool-btn ${ui.sortOpen || ui.sortBy !== 'newest' || ui.hideDone ? 'is-active' : ''}" data-lci-action="toggle-sort" title="Сортировка и фильтры">
+              ${svg('sliders', 13)}
+            </button>
           </div>
         </div>
-        <div class="lci-toolbar-row">
-          <div class="lci-search-wrap">
-            ${svg('search', 12)}
-            <input type="search" class="lci-search-input" data-lci-search placeholder="Поиск по задачам, #каналам, тексту..." value="${esc(ui.searchQuery)}" />
-          </div>
-          ${
-            ui.activeTab === 'tasks'
-              ? `<label class="lci-check-pill ${ui.hideDone ? 'is-active' : ''}">
-                  <input type="checkbox" data-lci-hide-done ${ui.hideDone ? 'checked' : ''} />
-                  <span>Скрыть готовые</span>
-                </label>`
-              : ''
-          }
-        </div>
+
+        ${
+          ui.searchOpen || ui.searchQuery
+            ? `<div class="lci-expand-bar">
+                <div class="lci-search-wrap">
+                  ${svg('search', 12)}
+                  <input type="search" class="lci-search-input" data-lci-search placeholder="Поиск по задачам, #каналам, тексту..." value="${esc(ui.searchQuery)}" />
+                </div>
+              </div>`
+            : ''
+        }
+
+        ${
+          ui.sortOpen
+            ? `<div class="lci-expand-bar">
+                ${sortLabels
+                  .map(
+                    (sl) =>
+                      `<button type="button" class="lci-sort-chip ${ui.sortBy === sl.id ? 'is-active' : ''}" data-lci-sort-chip="${sl.id}">${sl.label}</button>`
+                  )
+                  .join('')}
+                ${
+                  ui.activeTab === 'tasks'
+                    ? `<label class="lci-check-pill ${ui.hideDone ? 'is-active' : ''}">
+                        <input type="checkbox" data-lci-hide-done ${ui.hideDone ? 'checked' : ''} />
+                        <span>Без готовых</span>
+                      </label>`
+                    : ''
+                }
+              </div>`
+            : ''
+        }
+
         ${
           ui.activeTab === 'mentions'
             ? `<div class="lci-subchips">
@@ -1455,41 +1506,10 @@
     `;
   }
 
-  function renderReasonPill(reason) {
-    const clsMap = {
-      assigned: 'is-assigned',
-      subtask: 'is-assigned',
-      direct: 'is-direct',
-      role: 'is-role',
-      everyone: 'is-everyone',
-      status: 'is-status',
-      ai: 'is-ai',
-      commented: 'is-comment',
-      comment: 'is-comment',
-      watched: 'is-status'
-    };
-    const cls = clsMap[reason.kind] || 'is-comment';
-    return `<span class="lci-reason-pill ${cls}">${esc(reason.label)}</span>`;
-  }
-
-  function renderStatusSelectHtml(srv, task, extraClass) {
-    const opts = getStatusOptions(srv);
-    return `
-      <select class="lci-status-select ${extraClass || ''}" data-lci-status-server="${esc(srv.id)}" data-lci-status-task="${esc(task.id)}" aria-label="Статус задачи">
-        ${opts
-          .map(
-            (st) =>
-              `<option value="${esc(st.id)}" ${task.status === st.id ? 'selected' : ''}>${esc(st.title)}</option>`
-          )
-          .join('')}
-      </select>
-    `;
-  }
-
   function renderQuickReplyBoxHtml(itemKey, srv, task, evt) {
     const comments = task && Array.isArray(task.comments) ? task.comments.slice(-2) : [];
     const placeholder = task
-      ? `Быстрый комментарий к ${task.code}... (Enter — отправить)`
+      ? `Ответить в ${task.code}...`
       : `Ответить в #${(evt && evt.channelName) || 'чат'}...`;
     return `
       <div class="lci-quick-reply" data-lci-qr-box="${esc(itemKey)}">
@@ -1507,78 +1527,76 @@
         }
         <form class="lci-qr-form" data-lci-reply-form="${esc(itemKey)}" data-lci-reply-server="${esc(srv.id)}" data-lci-reply-task="${esc(task ? task.id : '')}" data-lci-reply-cs="${esc(evt && evt.chatSpaceId ? evt.chatSpaceId : '')}" data-lci-reply-channel="${esc(evt && evt.channelId ? evt.channelId : '')}" data-lci-reply-evt="${esc(evt ? evt.id : '')}">
           <textarea class="lci-textarea" rows="1" placeholder="${esc(placeholder)}"></textarea>
-          <button type="submit" class="lci-act-btn is-primary" style="height:32px;padding:0 10px" title="Отправить ответ">${svg('send', 12)}</button>
+          <button type="submit" class="lci-send-btn" title="Отправить (Enter)">${svg('send', 14)}</button>
         </form>
       </div>
     `;
   }
 
-  function renderTaskCardHtml(item, isFull) {
+  function renderTaskRowHtml(item, isFull) {
     const { server, task } = item;
-    const prio = getPriorityMeta(task.priority);
     const hasUnread = item.unreadCount > 0;
     const isSelected = isFull && ui.selectedFullKey === item.key;
     const replyOpen = !isFull && ui.openReplyKey === item.key;
-    const author = item.snippetAuthorId ? findUser(item.snippetAuthorId) : null;
+    const actor = findUser(item.snippetAuthorId || task.assigneeId || 'u-ivan');
+    const badgeKind =
+      item.mentionKind ||
+      (task.status === 'ai_review' ? 'ai' : item.reasons.some((r) => r.kind === 'assigned') ? 'assigned' : 'comment');
+    const primaryTag = item.mentionKind
+      ? { cls: `is-${item.mentionKind}`, label: item.mentionKind === 'direct' ? '@я' : item.mentionKind === 'everyone' ? '@everyone' : '@роль' }
+      : task.status === 'ai_review'
+        ? { cls: 'is-ai', label: 'ИИ-ревью' }
+        : null;
 
     return `
-      <article class="lci-card ${hasUnread ? 'is-unread' : ''} ${item.muted ? 'is-muted' : ''} ${isSelected ? 'is-selected' : ''}" data-lci-select-key="${esc(item.key)}" data-lci-card-type="task">
-        <div class="lci-card-top">
-          ${hasUnread ? '<span class="lci-unread-dot" title="Непрочитанное обновление"></span>' : ''}
-          <span class="lci-srv-badge" title="Сервер: ${esc(server.name)}">
-            <span class="lci-srv-dot" style="background:${esc(server.color || '#5f55ee')}"></span>
-            ${esc(server.shortName || server.name)}
-          </span>
-          <span class="lci-code-chip">${esc(task.code)}</span>
-          ${item.reasons.slice(0, 2).map(renderReasonPill).join('')}
-          <span class="lci-card-right-meta">
-            <span class="lci-prio-dot" style="background:${esc(prio.color)}" title="Приоритет: ${esc(prio.label)}"></span>
-            <span>${esc(formatRelTime(item.timestamp))}</span>
-          </span>
+      <article class="lci-row ${hasUnread ? 'is-unread' : ''} ${item.muted ? 'is-muted' : ''} ${isSelected ? 'is-selected' : ''} ${replyOpen ? 'is-reply-open' : ''}" data-lci-select-key="${esc(item.key)}">
+        <div class="lci-unread-gutter">${hasUnread ? '<span class="lci-unread-dot" aria-label="Непрочитано"></span>' : ''}</div>
+        <div class="lci-avatar-wrap">
+          ${renderAvatarHtml(actor, 32)}
+          ${renderAvatarBadgeHtml(badgeKind)}
         </div>
-
-        <button type="button" class="lci-card-title ${item.isDone ? 'is-done' : ''}" data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(server.id)}" data-lci-mark-ids="${esc(item.unreadEventIds.join(','))}">
-          ${esc(task.title)}
-        </button>
-
-        ${
-          item.snippet
-            ? `<div class="lci-snippet">
-                ${author ? `<span class="lci-snippet-author">${esc(author.name)}:</span>` : ''}
-                ${highlightMentionsHtml(item.snippet.slice(0, 180))}${item.snippet.length > 180 ? '…' : ''}
-              </div>`
-            : ''
-        }
-
-        <div class="lci-card-actions">
-          ${renderStatusSelectHtml(server, task)}
-          <button type="button" class="lci-act-btn" data-lci-toggle-reply="${esc(item.key)}">
-            ${svg('message', 11)} <span>Ответить</span>
-          </button>
-          <button type="button" class="lci-act-btn is-primary" data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(server.id)}" data-lci-mark-ids="${esc(item.unreadEventIds.join(','))}">
-            <span>Перейти</span> ${svg('arrow-right', 11)}
-          </button>
-          <div class="lci-act-spacer">
-            ${
-              hasUnread
-                ? `<button type="button" class="lci-act-btn is-icon" data-lci-mark-read="${esc(item.unreadEventIds.join(','))}" title="Отметить прочитанным">${svg('check', 12)}</button>`
-                : ''
-            }
-            <button type="button" class="lci-act-btn is-icon ${item.bookmarked ? 'is-bookmarked' : ''}" data-lci-bookmark-server="${esc(server.id)}" data-lci-bookmark-task="${esc(task.id)}" title="${item.bookmarked ? 'Убрать из закладок' : 'Сохранить в закладки'}">
-              ${svg(item.bookmarked ? 'bookmark-fill' : 'bookmark', 12)}
+        <div class="lci-row-body">
+          <div class="lci-row-head">
+            <button type="button" class="lci-row-title ${item.isDone ? 'is-done' : ''}" data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(server.id)}" data-lci-mark-ids="${esc(item.unreadEventIds.join(','))}">
+              ${esc(task.title)}
             </button>
-            <button type="button" class="lci-act-btn is-icon ${item.muted ? 'is-muted-on' : ''}" data-lci-mute-server="${esc(server.id)}" data-lci-mute-task="${esc(task.id)}" title="${item.muted ? 'Включить уведомления по задаче' : 'Заглушить задачу'}">
-              ${svg(item.muted ? 'bell-off' : 'bell', 12)}
-            </button>
+            <span class="lci-row-time">${esc(formatShortTime(item.timestamp))}</span>
           </div>
+
+          ${
+            item.snippet
+              ? `<div class="lci-row-snippet">
+                  ${item.snippetAuthorId ? `<span class="lci-snippet-author">${esc(actor.name)}:</span> ` : ''}${highlightMentionsHtml(item.snippet.slice(0, 170))}${item.snippet.length > 170 ? '…' : ''}
+                </div>`
+              : ''
+          }
+
+          <div class="lci-row-meta">
+            <span class="lci-srv-inline">
+              <span class="lci-srv-dot" style="background:${esc(server.color || '#5f55ee')}"></span>
+              ${esc(shortServerLabel(server))}
+            </span>
+            <span class="lci-meta-sep">·</span>
+            <span class="lci-code-text">${esc(task.code)}</span>
+            ${renderStatusPillHtml(server, task)}
+            ${primaryTag ? `<span class="lci-tag-micro ${primaryTag.cls}">${esc(primaryTag.label)}</span>` : ''}
+          </div>
+
+          ${replyOpen ? renderQuickReplyBoxHtml(item.key, server, task, null) : ''}
         </div>
 
-        ${replyOpen ? renderQuickReplyBoxHtml(item.key, server, task, null) : ''}
+        <div class="lci-hover-bar">
+          <button type="button" class="lci-hb-btn" data-lci-toggle-reply="${esc(item.key)}" title="Быстрый ответ">${svg('message', 13)}</button>
+          ${hasUnread ? `<button type="button" class="lci-hb-btn" data-lci-mark-read="${esc(item.unreadEventIds.join(','))}" title="Прочитано">${svg('check', 13)}</button>` : ''}
+          <button type="button" class="lci-hb-btn ${item.bookmarked ? 'is-bookmarked' : ''}" data-lci-bookmark-server="${esc(server.id)}" data-lci-bookmark-task="${esc(task.id)}" title="${item.bookmarked ? 'Убрать закладку' : 'В закладки'}">${svg(item.bookmarked ? 'bookmark-fill' : 'bookmark', 13)}</button>
+          <button type="button" class="lci-hb-btn ${item.muted ? 'is-muted-on' : ''}" data-lci-mute-server="${esc(server.id)}" data-lci-mute-task="${esc(task.id)}" title="${item.muted ? 'Включить уведомления' : 'Заглушить задачу'}">${svg(item.muted ? 'bell-off' : 'bell', 13)}</button>
+          <button type="button" class="lci-hb-btn is-primary" data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(server.id)}" data-lci-mark-ids="${esc(item.unreadEventIds.join(','))}" title="Открыть задачу">${svg('arrow-up-right', 14)}</button>
+        </div>
       </article>
     `;
   }
 
-  function renderEventCardHtml(evt, isFull) {
+  function renderEventRowHtml(evt, isFull) {
     const srv = findServer(evt.serverId);
     if (!srv) return '';
     const hit = evt.taskId ? findTask(evt.serverId, evt.taskId) : null;
@@ -1589,67 +1607,91 @@
     const isSelected = isFull && ui.selectedFullKey === evtKey;
     const replyOpen = !isFull && ui.openReplyKey === evtKey;
 
-    const reasons = [];
-    if (evt.mentionKind === 'direct') reasons.push({ kind: 'direct', label: 'Личное @я' });
-    else if (evt.mentionKind === 'role') reasons.push({ kind: 'role', label: evt.mentionLabel || '@роль' });
-    else if (evt.mentionKind === 'everyone') reasons.push({ kind: 'everyone', label: '@everyone' });
+    const badgeKind =
+      evt.mentionKind ||
+      (evt.type === 'ai_review' ? 'ai' : evt.type === 'status_change' ? 'status' : evt.type === 'task_assigned' ? 'assigned' : 'comment');
 
-    if (evt.type === 'task_assigned') reasons.push({ kind: 'assigned', label: 'Назначена' });
-    else if (evt.type === 'status_change') reasons.push({ kind: 'status', label: 'Статус обновлён' });
-    else if (evt.type === 'ai_review') reasons.push({ kind: 'ai', label: 'На проверке ИИ' });
-    else if (evt.type === 'chat_message') reasons.push({ kind: 'comment', label: `#${evt.channelName || 'чат'}` });
-    else reasons.push({ kind: 'comment', label: 'Комментарий' });
-
-    const title = task ? task.title : `Упоминание в канале #${evt.channelName || 'общий'}`;
+    const title = task ? task.title : `#${evt.channelName || 'общий'}`;
     const jumpAttrs = task
       ? `data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`
       : `data-lci-jump-channel="${esc(evt.channelId || '')}" data-lci-jump-cs="${esc(evt.chatSpaceId || '')}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`;
 
+    const tag = evt.mentionKind
+      ? {
+          cls: `is-${evt.mentionKind}`,
+          label: evt.mentionKind === 'direct' ? '@я' : evt.mentionKind === 'everyone' ? '@everyone' : evt.mentionLabel || '@роль'
+        }
+      : evt.type === 'status_change'
+        ? { cls: 'is-status', label: 'Статус' }
+        : evt.type === 'ai_review'
+          ? { cls: 'is-ai', label: 'ИИ-ревью' }
+          : null;
+
     return `
-      <article class="lci-card ${isUnread ? 'is-unread' : ''} ${isSelected ? 'is-selected' : ''}" data-lci-select-key="${esc(evtKey)}" data-lci-card-type="event">
-        <div class="lci-card-top">
-          ${isUnread ? '<span class="lci-unread-dot"></span>' : ''}
-          <span class="lci-srv-badge">
-            <span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>
-            ${esc(srv.shortName || srv.name)}
-          </span>
-          ${task ? `<span class="lci-code-chip">${esc(task.code)}</span>` : `<span class="lci-code-chip">#${esc(evt.channelName || 'chat')}</span>`}
-          ${reasons.slice(0, 2).map(renderReasonPill).join('')}
-          <span class="lci-card-right-meta"><span>${esc(formatRelTime(evt.timestamp))}</span></span>
+      <article class="lci-row ${isUnread ? 'is-unread' : ''} ${isSelected ? 'is-selected' : ''} ${replyOpen ? 'is-reply-open' : ''}" data-lci-select-key="${esc(evtKey)}">
+        <div class="lci-unread-gutter">${isUnread ? '<span class="lci-unread-dot"></span>' : ''}</div>
+        <div class="lci-avatar-wrap">
+          ${renderAvatarHtml(actor, 32)}
+          ${renderAvatarBadgeHtml(badgeKind)}
         </div>
-
-        <button type="button" class="lci-card-title" ${jumpAttrs}>${esc(title)}</button>
-
-        <div class="lci-snippet">
-          <span class="lci-snippet-author">${esc(actor.name)}:</span>
-          ${highlightMentionsHtml(evt.text || '')}
-        </div>
-
-        <div class="lci-card-actions">
-          ${task ? renderStatusSelectHtml(srv, task) : ''}
-          <button type="button" class="lci-act-btn" data-lci-toggle-reply="${esc(evtKey)}">
-            ${svg('message', 11)} <span>Ответить</span>
-          </button>
-          <button type="button" class="lci-act-btn is-primary" ${jumpAttrs}>
-            <span>Перейти</span> ${svg('arrow-right', 11)}
-          </button>
-          <div class="lci-act-spacer">
-            ${
-              isUnread
-                ? `<button type="button" class="lci-act-btn is-icon" data-lci-mark-read="${esc(evt.id)}" title="Отметить прочитанным">${svg('check', 12)}</button>`
-                : `<button type="button" class="lci-act-btn is-icon" data-lci-mark-unread="${esc(evt.id)}" title="Пометить непрочитанным">${svg('bell', 12)}</button>`
-            }
-            ${
-              task
-                ? `<button type="button" class="lci-act-btn is-icon ${isBookmarked(srv.id, task.id) ? 'is-bookmarked' : ''}" data-lci-bookmark-server="${esc(srv.id)}" data-lci-bookmark-task="${esc(task.id)}" title="Закладка">${svg(isBookmarked(srv.id, task.id) ? 'bookmark-fill' : 'bookmark', 12)}</button>`
-                : ''
-            }
+        <div class="lci-row-body">
+          <div class="lci-row-head">
+            <button type="button" class="lci-row-title" ${jumpAttrs}>${esc(title)}</button>
+            <span class="lci-row-time">${esc(formatShortTime(evt.timestamp))}</span>
           </div>
+
+          <div class="lci-row-snippet">
+            <span class="lci-snippet-author">${esc(actor.name)}:</span> ${highlightMentionsHtml(evt.text || '')}
+          </div>
+
+          <div class="lci-row-meta">
+            <span class="lci-srv-inline">
+              <span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>
+              ${esc(shortServerLabel(srv))}
+            </span>
+            <span class="lci-meta-sep">·</span>
+            <span class="lci-code-text">${task ? esc(task.code) : `#${esc(evt.channelName || 'chat')}`}</span>
+            ${task ? renderStatusPillHtml(srv, task) : ''}
+            ${tag ? `<span class="lci-tag-micro ${tag.cls}">${esc(tag.label)}</span>` : ''}
+          </div>
+
+          ${replyOpen ? renderQuickReplyBoxHtml(evtKey, srv, task, evt) : ''}
         </div>
 
-        ${replyOpen ? renderQuickReplyBoxHtml(evtKey, srv, task, evt) : ''}
+        <div class="lci-hover-bar">
+          <button type="button" class="lci-hb-btn" data-lci-toggle-reply="${esc(evtKey)}" title="Ответить">${svg('message', 13)}</button>
+          ${
+            isUnread
+              ? `<button type="button" class="lci-hb-btn" data-lci-mark-read="${esc(evt.id)}" title="Прочитано">${svg('check', 13)}</button>`
+              : `<button type="button" class="lci-hb-btn" data-lci-mark-unread="${esc(evt.id)}" title="Пометить новым">${svg('bell', 13)}</button>`
+          }
+          ${
+            task
+              ? `<button type="button" class="lci-hb-btn ${isBookmarked(srv.id, task.id) ? 'is-bookmarked' : ''}" data-lci-bookmark-server="${esc(srv.id)}" data-lci-bookmark-task="${esc(task.id)}" title="Закладка">${svg(isBookmarked(srv.id, task.id) ? 'bookmark-fill' : 'bookmark', 13)}</button>`
+              : ''
+          }
+          <button type="button" class="lci-hb-btn is-primary" ${jumpAttrs} title="Перейти">${svg('arrow-up-right', 14)}</button>
+        </div>
       </article>
     `;
+  }
+
+  function renderGroupedRows(items, renderFn, isFull) {
+    const useDateGroups = ui.sortBy === 'newest' || ui.sortBy === 'unread';
+    if (!useDateGroups) {
+      return items.map((it) => renderFn(it, isFull)).join('');
+    }
+    let lastGroup = '';
+    const html = [];
+    for (const it of items) {
+      const grp = getDateGroupLabel(it.timestamp);
+      if (grp !== lastGroup) {
+        lastGroup = grp;
+        html.push(`<div class="lci-date-group">${grp}</div>`);
+      }
+      html.push(renderFn(it, isFull));
+    }
+    return html.join('');
   }
 
   function renderNotesTabHtml() {
@@ -1672,34 +1714,34 @@
     const allTasks = [];
     for (const s of servers) {
       for (const t of s.devTasks || []) {
-        allTasks.push({ key: taskKey(s.id, t.id), label: `[${s.shortName}] ${t.code} — ${t.title}` });
+        allTasks.push({ key: taskKey(s.id, t.id), label: `[${shortServerLabel(s)}] ${t.code} — ${t.title}` });
       }
     }
 
     return `
-      <div class="lci-section-label">
-        <span>Личные заметки (${notes.length})</span>
-        <button type="button" class="lci-act-btn is-primary" data-lci-action="toggle-note-composer">
+      <div class="lci-section-head">
+        <span>Личные заметки · ${notes.length}</span>
+        <button type="button" class="lci-act-btn is-primary" style="height:24px;padding:0 9px;font-size:11px;text-transform:none;letter-spacing:0" data-lci-action="toggle-note-composer">
           ${svg(ui.noteComposerOpen ? 'close' : 'plus', 11)}
-          <span>${ui.noteComposerOpen ? 'Отмена' : 'Новая заметка'}</span>
+          <span>${ui.noteComposerOpen ? 'Отмена' : 'Новая'}</span>
         </button>
       </div>
 
       ${
         ui.noteComposerOpen
           ? `<form class="lci-note-composer" data-lci-note-form>
-              <input type="text" class="lci-input" id="lci-note-title" placeholder="Короткий заголовок заметки..." value="${esc(ui.noteDraftTitle)}" />
-              <textarea class="lci-textarea" id="lci-note-body" rows="2" placeholder="Что важно не потерять? Можно указать @имя или ссылку на задачу...">${esc(ui.noteDraftBody)}</textarea>
-              <div class="lci-note-row">
-                <select class="lci-select" id="lci-note-server" style="flex:1 1 130px">
-                  <option value="">Без привязки к серверу</option>
-                  ${servers.map((s) => `<option value="${esc(s.id)}" ${ui.noteDraftServerId === s.id ? 'selected' : ''}>${esc(s.shortName)}</option>`).join('')}
+              <input type="text" class="lci-input" id="lci-note-title" placeholder="Заголовок заметки..." value="${esc(ui.noteDraftTitle)}" />
+              <textarea class="lci-textarea" id="lci-note-body" rows="2" placeholder="Что важно не забыть? Можно указать @упоминание...">${esc(ui.noteDraftBody)}</textarea>
+              <div class="lci-note-row-inputs">
+                <select class="lci-select" id="lci-note-server" style="flex:1 1 120px">
+                  <option value="">Без сервера</option>
+                  ${servers.map((s) => `<option value="${esc(s.id)}" ${ui.noteDraftServerId === s.id ? 'selected' : ''}>${esc(shortServerLabel(s))}</option>`).join('')}
                 </select>
-                <select class="lci-select" id="lci-note-task" style="flex:1 1 170px">
-                  <option value="">Привязать задачу (необяз.)</option>
+                <select class="lci-select" id="lci-note-task" style="flex:1 1 160px">
+                  <option value="">Без задачи</option>
                   ${allTasks.map((t) => `<option value="${esc(t.key)}" ${ui.noteDraftTaskKey === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
                 </select>
-                <button type="submit" class="lci-act-btn is-primary" style="height:28px;padding:0 12px">Сохранить</button>
+                <button type="submit" class="lci-act-btn is-primary" style="height:30px">Сохранить</button>
               </div>
             </form>`
           : ''
@@ -1710,37 +1752,38 @@
           ? notes
               .map((n) => {
                 const srv = n.serverId ? findServer(n.serverId) : null;
-                const linkedParts = n.taskKey ? n.taskKey.split('::') : null;
-                const linkedHit = linkedParts && linkedParts.length === 2 ? findTask(linkedParts[0], linkedParts[1]) : null;
+                const parts = n.taskKey ? n.taskKey.split('::') : null;
+                const linkedHit = parts && parts.length === 2 ? findTask(parts[0], parts[1]) : null;
                 return `
-                  <article class="lci-note-card ${n.done ? 'is-done' : ''}">
-                    <div class="lci-card-top">
-                      ${srv ? `<span class="lci-srv-badge"><span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>${esc(srv.shortName)}</span>` : `<span class="lci-srv-badge">${svg('note', 10)} Заметка</span>`}
-                      ${linkedHit ? `<span class="lci-code-chip">${esc(linkedHit.task.code)}</span>` : ''}
-                      <span class="lci-card-right-meta"><span>${esc(formatRelTime(n.createdAt))}</span></span>
-                    </div>
-                    <div class="lci-note-title">${esc(n.title)}</div>
-                    ${n.body ? `<div class="lci-note-body">${highlightMentionsHtml(n.body)}</div>` : ''}
-                    <div class="lci-card-actions">
-                      <button type="button" class="lci-act-btn" data-lci-note-toggle="${esc(n.id)}">${svg('check', 11)} <span>${n.done ? 'Вернуть' : 'Выполнено'}</span></button>
-                      ${
-                        linkedHit
-                          ? `<button type="button" class="lci-act-btn is-primary" data-lci-jump-task="${esc(linkedHit.task.id)}" data-lci-jump-server="${esc(linkedHit.server.id)}"><span>Открыть ${esc(linkedHit.task.code)}</span> ${svg('arrow-right', 11)}</button>`
-                          : ''
-                      }
-                      <div class="lci-act-spacer">
-                        <button type="button" class="lci-act-btn is-icon" data-lci-note-del="${esc(n.id)}" title="Удалить заметку">${svg('trash', 12)}</button>
+                  <article class="lci-note-item ${n.done ? 'is-done' : ''}">
+                    <button type="button" class="lci-round-check ${n.done ? 'is-checked' : ''}" data-lci-note-toggle="${esc(n.id)}" aria-label="Отметить выполненной">
+                      ${n.done ? svg('check', 10) : ''}
+                    </button>
+                    <div class="lci-note-content">
+                      <div class="lci-row-head">
+                        <div class="lci-note-title">${esc(n.title)}</div>
+                        <span class="lci-row-time">${esc(formatShortTime(n.createdAt))}</span>
+                      </div>
+                      ${n.body ? `<div class="lci-note-body">${highlightMentionsHtml(n.body)}</div>` : ''}
+                      <div class="lci-row-meta">
+                        ${srv ? `<span class="lci-srv-inline"><span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>${esc(shortServerLabel(srv))}</span>` : ''}
+                        ${
+                          linkedHit
+                            ? `${srv ? '<span class="lci-meta-sep">·</span>' : ''}<button type="button" class="lci-footer-link" style="padding:0;font-size:11px" data-lci-jump-task="${esc(linkedHit.task.id)}" data-lci-jump-server="${esc(linkedHit.server.id)}">${esc(linkedHit.task.code)} ↗</button>`
+                            : ''
+                        }
                       </div>
                     </div>
+                    <button type="button" class="lci-hb-btn lci-note-del" data-lci-note-del="${esc(n.id)}" title="Удалить">${svg('trash', 13)}</button>
                   </article>
                 `;
               })
               .join('')
-          : `<div class="lci-empty" style="padding:18px"><div class="lci-empty-desc">Пока нет личных заметок. Нажмите «Новая заметка», чтобы закрепить важное.</div></div>`
+          : `<div class="lci-empty" style="padding:22px"><div class="lci-empty-desc">Пока нет личных заметок</div></div>`
       }
 
-      <div class="lci-section-label" style="margin-top:6px">
-        <span>Закладки задач (${bookmarks.length})</span>
+      <div class="lci-section-head" style="margin-top:6px">
+        <span>Закладки задач · ${bookmarks.length}</span>
       </div>
 
       ${
@@ -1750,30 +1793,33 @@
                 const hit = findTask(bm.serverId, bm.taskId);
                 const srv = hit ? hit.server : findServer(bm.serverId);
                 const task = hit ? hit.task : null;
+                const actor = task && task.assigneeId ? findUser(task.assigneeId) : null;
                 return `
-                  <article class="lci-card">
-                    <div class="lci-card-top">
-                      ${srv ? `<span class="lci-srv-badge"><span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>${esc(srv.shortName)}</span>` : ''}
-                      <span class="lci-code-chip">${esc(task ? task.code : bm.code || 'TASK')}</span>
-                      <span class="lci-card-right-meta"><span>${esc(formatRelTime(bm.createdAt))}</span></span>
+                  <article class="lci-row">
+                    <div class="lci-unread-gutter"></div>
+                    <div class="lci-avatar-wrap">
+                      ${renderAvatarHtml(actor || { name: bm.code || 'T', avatarColor: '#eab308' }, 32)}
                     </div>
-                    <button type="button" class="lci-card-title" data-lci-jump-task="${esc(bm.taskId)}" data-lci-jump-server="${esc(bm.serverId)}">
-                      ${esc(task ? task.title : bm.title)}
-                    </button>
-                    <div class="lci-card-actions">
-                      ${srv && task ? renderStatusSelectHtml(srv, task) : ''}
-                      <button type="button" class="lci-act-btn is-primary" data-lci-jump-task="${esc(bm.taskId)}" data-lci-jump-server="${esc(bm.serverId)}">
-                        <span>Перейти</span> ${svg('arrow-right', 11)}
-                      </button>
-                      <div class="lci-act-spacer">
-                        <button type="button" class="lci-act-btn is-icon is-bookmarked" data-lci-bookmark-server="${esc(bm.serverId)}" data-lci-bookmark-task="${esc(bm.taskId)}" title="Убрать закладку">${svg('bookmark-fill', 12)}</button>
+                    <div class="lci-row-body">
+                      <div class="lci-row-head">
+                        <button type="button" class="lci-row-title" data-lci-jump-task="${esc(bm.taskId)}" data-lci-jump-server="${esc(bm.serverId)}">${esc(task ? task.title : bm.title)}</button>
+                        <span class="lci-row-time">${esc(formatShortTime(bm.createdAt))}</span>
                       </div>
+                      <div class="lci-row-meta">
+                        ${srv ? `<span class="lci-srv-inline"><span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>${esc(shortServerLabel(srv))}</span><span class="lci-meta-sep">·</span>` : ''}
+                        <span class="lci-code-text">${esc(task ? task.code : bm.code || 'TASK')}</span>
+                        ${srv && task ? renderStatusPillHtml(srv, task) : ''}
+                      </div>
+                    </div>
+                    <div class="lci-hover-bar">
+                      <button type="button" class="lci-hb-btn is-bookmarked" data-lci-bookmark-server="${esc(bm.serverId)}" data-lci-bookmark-task="${esc(bm.taskId)}" title="Убрать">${svg('bookmark-fill', 13)}</button>
+                      <button type="button" class="lci-hb-btn is-primary" data-lci-jump-task="${esc(bm.taskId)}" data-lci-jump-server="${esc(bm.serverId)}" title="Открыть">${svg('arrow-up-right', 14)}</button>
                     </div>
                   </article>
                 `;
               })
               .join('')
-          : `<div class="lci-empty" style="padding:18px"><div class="lci-empty-desc">Сохраняйте важные задачи иконкой закладки ★ — они всегда будут под рукой здесь.</div></div>`
+          : `<div class="lci-empty" style="padding:22px"><div class="lci-empty-desc">Сохраняйте важные задачи иконкой закладки</div></div>`
       }
     `;
   }
@@ -1794,109 +1840,118 @@
   }
 
   function renderSettingsHtml() {
-    const store = ensureStoreLoaded();
-    const s = store.settings;
+    const s = ensureStoreLoaded().settings;
     const servers = getServers();
 
     const levels = [
       { id: 'all', label: 'Все события' },
-      { id: 'mentions_and_tasks', label: 'Упоминания и мои задачи' },
+      { id: 'mentions_and_tasks', label: 'Упоминания и задачи' },
       { id: 'direct_only', label: 'Только личные @я' },
       { id: 'none', label: 'Выключено' }
     ];
 
     return `
       <div class="lci-settings">
-        <div class="lci-settings-card" style="flex-direction:row;align-items:center;justify-content:space-between;padding:8px 12px">
-          <button type="button" class="lci-act-btn" data-lci-action="toggle-settings">
-            ${svg('arrow-left', 12)} <span>Назад к ящику</span>
+        <div class="lci-settings-back">
+          <button type="button" class="lci-act-btn is-ghost" data-lci-action="toggle-settings">
+            ${svg('arrow-left', 13)} <span>Назад</span>
           </button>
-          <span style="font-size:12px;font-weight:700;color:var(--text-primary)">Умные настройки уведомлений</span>
+          <span style="font-size:12.5px;font-weight:650;color:var(--text-primary)">Уведомления</span>
+          <span style="width:52px"></span>
         </div>
 
         <div class="lci-settings-card">
-          ${renderSwitchRow('dnd', 'Режим «Не беспокоить»', 'Отключает всплывающие тосты и звук; счётчик становится серым.', s.dnd)}
+          ${renderSwitchRow('dnd', 'Не беспокоить', 'Отключает тосты и звук; счётчик становится серым.', s.dnd)}
         </div>
 
-        <div class="lci-settings-card">
-          <div class="lci-settings-title">Общий режим по умолчанию</div>
-          <div class="lci-seg-group">
-            ${levels
-              .map(
-                (lv) =>
-                  `<button type="button" class="lci-seg-btn ${s.defaultLevel === lv.id ? 'is-active' : ''}" data-lci-default-level="${lv.id}">${esc(lv.label)}</button>`
-              )
+        <div>
+          <div class="lci-settings-group-label">Режим по умолчанию</div>
+          <div class="lci-settings-card is-padded">
+            <div class="lci-seg-track">
+              ${levels
+                .map(
+                  (lv) =>
+                    `<button type="button" class="lci-seg-btn ${s.defaultLevel === lv.id ? 'is-active' : ''}" data-lci-default-level="${lv.id}">${esc(lv.label)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="lci-settings-group-label">Упоминания</div>
+          <div class="lci-settings-card">
+            ${renderSwitchRow('directMentions', 'Личные (@username)', 'Подсвечивать прямые обращения к вам.', s.directMentions)}
+            ${renderSwitchRow('suppressEveryone', 'Подавлять @everyone и @here', 'Скрывать массовые пинги из счётчика и тостов.', s.suppressEveryone)}
+            ${renderSwitchRow('suppressRoles', 'Подавлять @роли', 'Игнорировать теги ролей команды.', s.suppressRoles)}
+            ${renderSwitchRow('notifyChatMentions', 'Упоминания в каналах', 'Собирать пинги из текстовых чатов серверов.', s.notifyChatMentions)}
+          </div>
+        </div>
+
+        <div>
+          <div class="lci-settings-group-label">Задачи</div>
+          <div class="lci-settings-card">
+            ${renderSwitchRow('notifyAssigned', 'Новые назначения', 'Когда задачу или подзадачу назначают вам.', s.notifyAssigned)}
+            ${renderSwitchRow('notifyStatusChange', 'Смена статуса', 'Обновления по задачам с вашим участием.', s.notifyStatusChange)}
+            ${renderSwitchRow('notifyComments', 'Комментарии', 'Новые ответы в ваших задачах.', s.notifyComments)}
+            ${renderSwitchRow('notifyAiReview', 'Проверка ИИ', 'Патчи агентов, ожидающие аппрува.', s.notifyAiReview)}
+          </div>
+        </div>
+
+        <div>
+          <div class="lci-settings-group-label">Доставка</div>
+          <div class="lci-settings-card">
+            ${renderSwitchRow('showToasts', 'Всплывающие уведомления', 'Тосты с быстрым переходом к задаче.', s.showToasts)}
+            ${renderSwitchRow('playSound', 'Звук', 'Тихий Web Audio сигнал.', s.playSound)}
+            ${renderSwitchRow('autoMarkReadOnOpen', 'Автопрочитано', 'Снимать статус «новое» при открытии.', s.autoMarkReadOnOpen)}
+            ${renderSwitchRow('showBadgeCount', 'Счётчик на иконке', 'Число непрочитанных в топбаре.', s.showBadgeCount)}
+          </div>
+        </div>
+
+        <div>
+          <div class="lci-settings-group-label">Правила по серверам</div>
+          <div class="lci-settings-card">
+            ${servers
+              .map((srv) => {
+                const rule = getServerRule(srv.id);
+                const isMuted = rule.level === 'mute';
+                return `
+                  <div class="lci-srv-rule-row">
+                    <div class="lci-srv-rule-head">
+                      <span class="lci-srv-rule-name">
+                        <span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>
+                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortServerLabel(srv))}</span>
+                      </span>
+                      <button type="button" class="lci-act-btn ${isMuted ? 'is-muted-on' : 'is-ghost'}" style="height:24px;padding:0 8px;font-size:11px" data-lci-srv-mute="${esc(srv.id)}">
+                        ${svg(isMuted ? 'bell-off' : 'bell', 11)} <span>${isMuted ? 'Заглушён' : 'Активен'}</span>
+                      </button>
+                    </div>
+                    <div class="lci-srv-rule-controls">
+                      <select class="lci-select" data-lci-srv-level="${esc(srv.id)}">
+                        <option value="inherit" ${rule.level === 'inherit' ? 'selected' : ''}>По умолчанию</option>
+                        <option value="all" ${rule.level === 'all' ? 'selected' : ''}>Все события</option>
+                        <option value="mentions_and_tasks" ${rule.level === 'mentions_and_tasks' ? 'selected' : ''}>Упоминания и задачи</option>
+                        <option value="direct_only" ${rule.level === 'direct_only' ? 'selected' : ''}>Только личные @я</option>
+                        <option value="mute" ${rule.level === 'mute' ? 'selected' : ''}>Заглушить</option>
+                      </select>
+                      <label class="lci-check-pill ${rule.suppressEveryone ? 'is-active' : ''}" style="margin-left:0">
+                        <input type="checkbox" data-lci-srv-no-everyone="${esc(srv.id)}" ${rule.suppressEveryone ? 'checked' : ''} />
+                        <span>Без @everyone</span>
+                      </label>
+                    </div>
+                  </div>
+                `;
+              })
               .join('')}
           </div>
         </div>
 
-        <div class="lci-settings-card">
-          <div class="lci-settings-title">Упоминания (как в Discord)</div>
-          ${renderSwitchRow('directMentions', 'Личные упоминания (@username)', 'Показывать и подсвечивать прямые обращения к вам.', s.directMentions)}
-          ${renderSwitchRow('suppressEveryone', 'Подавлять @everyone и @here', 'Скрывать массовые пинги из непрочитанных и тостов.', s.suppressEveryone)}
-          ${renderSwitchRow('suppressRoles', 'Подавлять @роли', 'Игнорировать теги вроде @Кодеры, @Модераторы.', s.suppressRoles)}
-          ${renderSwitchRow('notifyChatMentions', 'Упоминания в чатах серверов', 'Автоматически собирать пинги из текстовых каналов.', s.notifyChatMentions)}
-        </div>
-
-        <div class="lci-settings-card">
-          <div class="lci-settings-title">События по задачам (как в ClickUp)</div>
-          ${renderSwitchRow('notifyAssigned', 'Новое назначение на меня', 'Когда задачу или подзадачу назначают вам.', s.notifyAssigned)}
-          ${renderSwitchRow('notifyStatusChange', 'Изменение статуса', 'Обновления статуса задач, к которым вы притронуты.', s.notifyStatusChange)}
-          ${renderSwitchRow('notifyComments', 'Новые комментарии', 'Ответы и заметки в задачах с вашим участием.', s.notifyComments)}
-          ${renderSwitchRow('notifyAiReview', 'Задачи на проверке (ИИ)', 'Уведомлять о патчах ИИ-агентов, ожидающих аппрува.', s.notifyAiReview)}
-        </div>
-
-        <div class="lci-settings-card">
-          <div class="lci-settings-title">Отображение и доставка</div>
-          ${renderSwitchRow('showToasts', 'Всплывающие уведомления (тосты)', 'Компактные плашки с кнопкой «Открыть →».', s.showToasts)}
-          ${renderSwitchRow('playSound', 'Звуковой сигнал', 'Тихий Web Audio звук при важном уведомлении.', s.playSound)}
-          ${renderSwitchRow('autoMarkReadOnOpen', 'Автопрочитано при переходе', 'Снимать статус «непрочитано» при открытии задачи.', s.autoMarkReadOnOpen)}
-          ${renderSwitchRow('showBadgeCount', 'Счётчик на иконке ящика', 'Показывать число непрочитанных в верхнем меню.', s.showBadgeCount)}
-        </div>
-
-        <div class="lci-settings-card">
-          <div class="lci-settings-title">Правила по серверам</div>
-          <div class="lci-settings-sub">Переопределите поведение для каждого сервера отдельно.</div>
-          ${servers
-            .map((srv) => {
-              const rule = getServerRule(srv.id);
-              const isMuted = rule.level === 'mute';
-              return `
-                <div class="lci-srv-rule-row">
-                  <div class="lci-srv-rule-head">
-                    <span class="lci-srv-rule-name">
-                      <span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>
-                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(srv.shortName || srv.name)}</span>
-                    </span>
-                    <button type="button" class="lci-act-btn ${isMuted ? 'is-muted-on' : ''}" data-lci-srv-mute="${esc(srv.id)}">
-                      ${svg(isMuted ? 'bell-off' : 'bell', 11)} <span>${isMuted ? 'Заглушён' : 'Активен'}</span>
-                    </button>
-                  </div>
-                  <div class="lci-srv-rule-controls">
-                    <select class="lci-select" data-lci-srv-level="${esc(srv.id)}" aria-label="Уровень уведомлений для ${esc(srv.shortName)}">
-                      <option value="inherit" ${rule.level === 'inherit' ? 'selected' : ''}>Как по умолчанию</option>
-                      <option value="all" ${rule.level === 'all' ? 'selected' : ''}>Все события</option>
-                      <option value="mentions_and_tasks" ${rule.level === 'mentions_and_tasks' ? 'selected' : ''}>Упоминания и задачи</option>
-                      <option value="direct_only" ${rule.level === 'direct_only' ? 'selected' : ''}>Только личные @я</option>
-                      <option value="mute" ${rule.level === 'mute' ? 'selected' : ''}>Заглушить сервер</option>
-                    </select>
-                    <label class="lci-check-pill ${rule.suppressEveryone ? 'is-active' : ''}">
-                      <input type="checkbox" data-lci-srv-no-everyone="${esc(srv.id)}" ${rule.suppressEveryone ? 'checked' : ''} />
-                      <span>Без @everyone</span>
-                    </label>
-                  </div>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-
         <div class="lci-settings-footer">
           <button type="button" class="lci-act-btn is-primary" data-lci-action="test-notify">
-            ${svg('sparkles', 12)} <span>Проверить уведомление</span>
+            ${svg('sparkles', 12)} <span>Тест уведомления</span>
           </button>
-          <button type="button" class="lci-act-btn" data-lci-action="reset-settings">
-            Сбросить по умолчанию
+          <button type="button" class="lci-act-btn is-ghost" data-lci-action="reset-settings">
+            Сбросить
           </button>
         </div>
       </div>
@@ -1913,11 +1968,11 @@
       if (!items.length) {
         return `<div class="lci-feed"><div class="lci-empty">
           <div class="lci-empty-icon">${svg('check', 20)}</div>
-          <div class="lci-empty-title">Нет задач по фильтру</div>
-          <div class="lci-empty-desc">Здесь автоматически собираются задачи со всех серверов, где вы назначены, упомянуты или участвуете.</div>
+          <div class="lci-empty-title">Пусто</div>
+          <div class="lci-empty-desc">Нет задач по выбранным фильтрам.</div>
         </div></div>`;
       }
-      return `<div class="lci-feed">${items.map((it) => renderTaskCardHtml(it, isFull)).join('')}</div>`;
+      return `<div class="lci-feed">${renderGroupedRows(items, renderTaskRowHtml, isFull)}</div>`;
     }
 
     if (ui.activeTab === 'unread') {
@@ -1929,13 +1984,12 @@
         return `<div class="lci-feed"><div class="lci-empty">
           <div class="lci-empty-icon">${svg('check-all', 20)}</div>
           <div class="lci-empty-title">Всё прочитано</div>
-          <div class="lci-empty-desc">Новых уведомлений по текущим фильтрам и правилам нет. Отличная работа!</div>
+          <div class="lci-empty-desc">Новых уведомлений нет — отличный темп!</div>
         </div></div>`;
       }
-      return `<div class="lci-feed">${filtered.map((e) => renderEventCardHtml(e, isFull)).join('')}</div>`;
+      return `<div class="lci-feed">${renderGroupedRows(filtered, renderEventRowHtml, isFull)}</div>`;
     }
 
-    // mentions tab
     const evts = getMentionEvents().map((e) =>
       Object.assign({}, e, { server: findServer(e.serverId), task: e.taskId ? (findTask(e.serverId, e.taskId) || {}).task : null, isUnread: !isEventRead(e.id) })
     );
@@ -1944,16 +1998,14 @@
       return `<div class="lci-feed"><div class="lci-empty">
         <div class="lci-empty-icon">${svg('at', 20)}</div>
         <div class="lci-empty-title">Упоминаний нет</div>
-        <div class="lci-empty-desc">Когда вас отметят через @username, @роль или @everyone — всё появится здесь.</div>
+        <div class="lci-empty-desc">Здесь появятся @username, @роль и @everyone.</div>
       </div></div>`;
     }
-    return `<div class="lci-feed">${filtered.map((e) => renderEventCardHtml(e, isFull)).join('')}</div>`;
+    return `<div class="lci-feed">${renderGroupedRows(filtered, renderEventRowHtml, isFull)}</div>`;
   }
 
   function renderFullPreviewHtml() {
-    if (ui.settingsOpen) {
-      return renderSettingsHtml();
-    }
+    if (ui.settingsOpen) return renderSettingsHtml();
 
     let key = ui.selectedFullKey;
     let taskHit = null;
@@ -1986,94 +2038,106 @@
       const muted = isTaskMuted(server.id, task.id);
 
       return `
-        <div class="lci-preview">
-          <div class="lci-preview-head">
-            <div style="min-width:0;flex:1">
-              <div class="lci-card-top">
-                <span class="lci-srv-badge"><span class="lci-srv-dot" style="background:${esc(server.color || '#5f55ee')}"></span>${esc(server.name)}</span>
-                <span class="lci-code-chip">${esc(task.code)}</span>
+        <div class="lci-preview-topbar">
+          <div class="lci-preview-crumb">
+            <span class="lci-srv-dot" style="background:${esc(server.color || '#5f55ee')}"></span>
+            <span>${esc(server.shortName || server.name)}</span>
+            <span class="lci-meta-sep">/</span>
+            <span class="lci-code-text" style="color:var(--text-primary)">${esc(task.code)}</span>
+          </div>
+          <div class="lci-preview-topbar-actions">
+            <button type="button" class="lci-icon-btn ${bm ? 'is-active' : ''}" style="${bm ? 'color:#eab308;background:rgba(234,179,8,0.12)' : ''}" data-lci-bookmark-server="${esc(server.id)}" data-lci-bookmark-task="${esc(task.id)}" title="${bm ? 'Убрать закладку' : 'В закладки'}">${svg(bm ? 'bookmark-fill' : 'bookmark', 14)}</button>
+            <button type="button" class="lci-icon-btn ${muted ? 'is-dnd-active' : ''}" data-lci-mute-server="${esc(server.id)}" data-lci-mute-task="${esc(task.id)}" title="${muted ? 'Включить уведомления' : 'Заглушить'}">${svg(muted ? 'bell-off' : 'bell', 14)}</button>
+            <button type="button" class="lci-act-btn is-primary" style="margin-left:4px" data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(server.id)}">
+              <span>Открыть задачу</span> ${svg('arrow-up-right', 13)}
+            </button>
+          </div>
+        </div>
+
+        <div class="lci-preview-scroll">
+          <div class="lci-preview-body">
+            <h2 class="lci-preview-title">${esc(task.title)}</h2>
+
+            <div class="lci-props-row">
+              <div class="lci-prop">
+                ${renderStatusPillHtml(server, task)}
               </div>
-              <h2 class="lci-preview-title">${esc(task.title)}</h2>
+              <div class="lci-prop">
+                <span class="lci-prio-dot" style="background:${esc(prio.color)}"></span>
+                <span>${esc(prio.label)}</span>
+              </div>
+              <div class="lci-prop lci-prop-avatar">
+                ${assignee ? renderAvatarHtml(assignee, 20) : ''}
+                <span>${esc(assignee ? assignee.name : 'Не назначен')}</span>
+              </div>
+              <div class="lci-prop" style="color:var(--text-muted)">
+                ${task.source === 'mcp' ? 'AI / MCP' : 'Команда'}
+              </div>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button type="button" class="lci-act-btn is-icon ${bm ? 'is-bookmarked' : ''}" data-lci-bookmark-server="${esc(server.id)}" data-lci-bookmark-task="${esc(task.id)}" title="Закладка">${svg(bm ? 'bookmark-fill' : 'bookmark', 13)}</button>
-              <button type="button" class="lci-act-btn is-icon ${muted ? 'is-muted-on' : ''}" data-lci-mute-server="${esc(server.id)}" data-lci-mute-task="${esc(task.id)}" title="Заглушить">${svg(muted ? 'bell-off' : 'bell', 13)}</button>
-              <button type="button" class="lci-act-btn is-primary" style="height:28px" data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(server.id)}">
-                <span>Открыть на доске сервера</span> ${svg('arrow-right', 12)}
-              </button>
-            </div>
-          </div>
 
-          <div class="lci-preview-meta-grid">
-            <div class="lci-meta-box">
-              <span class="lci-meta-label">Статус</span>
-              ${renderStatusSelectHtml(server, task)}
-            </div>
-            <div class="lci-meta-box">
-              <span class="lci-meta-label">Приоритет</span>
-              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text-primary)">
-                <span class="lci-prio-dot" style="background:${esc(prio.color)}"></span>${esc(prio.label)}
-              </span>
-            </div>
-            <div class="lci-meta-box">
-              <span class="lci-meta-label">Исполнитель</span>
-              <span style="font-size:12px;font-weight:600;color:var(--text-primary)">${esc(assignee ? assignee.name : 'Не назначен')}</span>
-            </div>
-            <div class="lci-meta-box">
-              <span class="lci-meta-label">Источник</span>
-              <span style="font-size:12px;color:var(--text-secondary)">${task.source === 'mcp' ? 'AI / MCP' : 'Команда'}</span>
-            </div>
-          </div>
+            ${task.description ? `<div class="lci-preview-desc">${highlightMentionsHtml(task.description)}</div>` : ''}
 
-          ${task.description ? `<div class="lci-preview-desc">${highlightMentionsHtml(task.description)}</div>` : ''}
+            ${
+              subtasks.length
+                ? `<div>
+                    <div class="lci-sub-section-title">
+                      <span>Подзадачи</span>
+                      <span class="lci-sub-section-count">${subtasks.filter((s) => s.done).length}/${subtasks.length}</span>
+                    </div>
+                    <div class="lci-subtasks-list">
+                      ${subtasks
+                        .map(
+                          (st) => `
+                          <label class="lci-subtask-item ${st.done ? 'is-done' : ''}">
+                            <input type="checkbox" data-lci-sub-server="${esc(server.id)}" data-lci-sub-task="${esc(task.id)}" data-lci-sub-id="${esc(st.id)}" ${st.done ? 'checked' : ''} />
+                            <span>${esc(st.title)}</span>
+                          </label>
+                        `
+                        )
+                        .join('')}
+                    </div>
+                  </div>`
+                : ''
+            }
 
-          ${
-            subtasks.length
-              ? `<div>
-                  <div class="lci-section-label" style="margin-bottom:6px">Подзадачи (${subtasks.filter((s) => s.done).length}/${subtasks.length})</div>
-                  <div class="lci-subtasks-list">
-                    ${subtasks
-                      .map(
-                        (st) => `
-                        <label class="lci-subtask-item ${st.done ? 'is-done' : ''}">
-                          <input type="checkbox" data-lci-sub-server="${esc(server.id)}" data-lci-sub-task="${esc(task.id)}" data-lci-sub-id="${esc(st.id)}" ${st.done ? 'checked' : ''} />
-                          <span>${esc(st.title)}</span>
-                        </label>
-                      `
-                      )
-                      .join('')}
-                  </div>
-                </div>`
-              : ''
-          }
-
-          <div>
-            <div class="lci-section-label" style="margin-bottom:6px">Комментарии (${comments.length})</div>
-            <div class="lci-comments-thread">
-              ${
-                comments.length
-                  ? comments
-                      .map((c) => {
-                        const u = findUser(c.authorId);
-                        return `
-                          <div class="lci-comment-item">
-                            <div class="lci-comment-head">
-                              <strong style="color:var(--text-primary)">${esc(u.name)}</strong>
-                              <span style="color:var(--text-muted)">${esc(c.time || '')}</span>
+            <div>
+              <div class="lci-sub-section-title">
+                <span>Обсуждение</span>
+                <span class="lci-sub-section-count">${comments.length}</span>
+              </div>
+              <div class="lci-comments-thread">
+                ${
+                  comments.length
+                    ? comments
+                        .map((c) => {
+                          const u = findUser(c.authorId);
+                          return `
+                            <div class="lci-comment-row">
+                              <div class="lci-comment-avatar">${renderAvatarHtml(u, 28)}</div>
+                              <div class="lci-comment-content">
+                                <div class="lci-comment-head">
+                                  <span class="lci-comment-author">${esc(u.name)}</span>
+                                  <span class="lci-comment-time">${esc(c.time || '')}</span>
+                                </div>
+                                <div class="lci-comment-body">${highlightMentionsHtml(c.text)}</div>
+                              </div>
                             </div>
-                            <div class="lci-comment-body">${highlightMentionsHtml(c.text)}</div>
-                          </div>
-                        `;
-                      })
-                      .join('')
-                  : `<div style="font-size:12px;color:var(--text-muted);padding:8px 0">Комментариев пока нет — напишите первый ниже.</div>`
-              }
+                          `;
+                        })
+                        .join('')
+                    : `<div style="font-size:12.5px;color:var(--text-muted)">Комментариев пока нет — напишите первый ниже.</div>`
+                }
+              </div>
             </div>
-            <form class="lci-qr-form" style="margin-top:10px" data-lci-reply-form="preview::${esc(task.id)}" data-lci-reply-server="${esc(server.id)}" data-lci-reply-task="${esc(task.id)}">
-              <textarea class="lci-textarea" rows="2" placeholder="Написать комментарий к ${esc(task.code)}... (Ctrl+Enter или кнопка)"></textarea>
-              <button type="submit" class="lci-act-btn is-primary" style="height:36px;padding:0 14px">${svg('send', 13)} <span>Отправить</span></button>
-            </form>
           </div>
+        </div>
+
+        <div class="lci-preview-composer">
+          <form class="lci-composer-inner" data-lci-reply-form="preview::${esc(task.id)}" data-lci-reply-server="${esc(server.id)}" data-lci-reply-task="${esc(task.id)}">
+            <textarea class="lci-textarea" rows="1" placeholder="Написать комментарий к ${esc(task.code)}..."></textarea>
+            <button type="submit" class="lci-send-btn" title="Отправить (Enter)">${svg('send', 15)}</button>
+          </form>
+          <div class="lci-composer-hint">Enter — отправить · Shift + Enter — новая строка</div>
         </div>
       `;
     }
@@ -2082,29 +2146,38 @@
       const srv = findServer(evtHit.serverId);
       const actor = findUser(evtHit.actorId);
       return `
-        <div class="lci-preview">
-          <div class="lci-preview-head">
-            <div>
-              <div class="lci-card-top">
-                ${srv ? `<span class="lci-srv-badge"><span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span>${esc(srv.name)}</span>` : ''}
-                <span class="lci-code-chip">#${esc(evtHit.channelName || 'chat')}</span>
-              </div>
-              <h2 class="lci-preview-title">Упоминание в канале #${esc(evtHit.channelName || 'чат')}</h2>
-            </div>
-            <button type="button" class="lci-act-btn is-primary" style="height:28px" data-lci-jump-channel="${esc(evtHit.channelId || '')}" data-lci-jump-cs="${esc(evtHit.chatSpaceId || '')}" data-lci-jump-server="${esc(evtHit.serverId)}" data-lci-mark-ids="${esc(evtHit.id)}">
-              <span>Открыть канал</span> ${svg('arrow-right', 12)}
+        <div class="lci-preview-topbar">
+          <div class="lci-preview-crumb">
+            ${srv ? `<span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span><span>${esc(srv.shortName || srv.name)}</span><span class="lci-meta-sep">/</span>` : ''}
+            <span class="lci-code-text" style="color:var(--text-primary)">#${esc(evtHit.channelName || 'chat')}</span>
+          </div>
+          <div class="lci-preview-topbar-actions">
+            <button type="button" class="lci-act-btn is-primary" data-lci-jump-channel="${esc(evtHit.channelId || '')}" data-lci-jump-cs="${esc(evtHit.chatSpaceId || '')}" data-lci-jump-server="${esc(evtHit.serverId)}" data-lci-mark-ids="${esc(evtHit.id)}">
+              <span>Открыть канал</span> ${svg('arrow-up-right', 13)}
             </button>
           </div>
-          <div class="lci-comment-item">
-            <div class="lci-comment-head">
-              <strong>${esc(actor.name)}</strong>
-              <span style="color:var(--text-muted)">${esc(formatRelTime(evtHit.timestamp))}</span>
+        </div>
+
+        <div class="lci-preview-scroll">
+          <div class="lci-preview-body">
+            <h2 class="lci-preview-title">Упоминание в #${esc(evtHit.channelName || 'чат')}</h2>
+            <div class="lci-comment-row">
+              <div class="lci-comment-avatar">${renderAvatarHtml(actor, 28)}</div>
+              <div class="lci-comment-content">
+                <div class="lci-comment-head">
+                  <span class="lci-comment-author">${esc(actor.name)}</span>
+                  <span class="lci-comment-time">${esc(formatShortTime(evtHit.timestamp))}</span>
+                </div>
+                <div class="lci-comment-body">${highlightMentionsHtml(evtHit.text || '')}</div>
+              </div>
             </div>
-            <div class="lci-comment-body">${highlightMentionsHtml(evtHit.text || '')}</div>
           </div>
-          <form class="lci-qr-form" data-lci-reply-form="preview::${esc(evtHit.id)}" data-lci-reply-server="${esc(evtHit.serverId)}" data-lci-reply-cs="${esc(evtHit.chatSpaceId || '')}" data-lci-reply-channel="${esc(evtHit.channelId || '')}" data-lci-reply-evt="${esc(evtHit.id)}">
-            <textarea class="lci-textarea" rows="2" placeholder="Ответить в #${esc(evtHit.channelName || 'чат')}..."></textarea>
-            <button type="submit" class="lci-act-btn is-primary" style="height:36px;padding:0 14px">${svg('send', 13)} <span>Отправить</span></button>
+        </div>
+
+        <div class="lci-preview-composer">
+          <form class="lci-composer-inner" data-lci-reply-form="preview::${esc(evtHit.id)}" data-lci-reply-server="${esc(evtHit.serverId)}" data-lci-reply-cs="${esc(evtHit.chatSpaceId || '')}" data-lci-reply-channel="${esc(evtHit.channelId || '')}" data-lci-reply-evt="${esc(evtHit.id)}">
+            <textarea class="lci-textarea" rows="1" placeholder="Ответить в #${esc(evtHit.channelName || 'чат')}..."></textarea>
+            <button type="submit" class="lci-send-btn" title="Отправить (Enter)">${svg('send', 15)}</button>
           </form>
         </div>
       `;
@@ -2112,8 +2185,8 @@
 
     return `<div class="lci-empty" style="height:100%">
       <div class="lci-empty-icon">${svg('inbox', 22)}</div>
-      <div class="lci-empty-title">Выберите задачу или уведомление</div>
-      <div class="lci-empty-desc">Слева показаны все ваши задачи и упоминания со всех серверов Hub Laconio.</div>
+      <div class="lci-empty-title">Выберите уведомление</div>
+      <div class="lci-empty-desc">Слева — все ваши задачи, упоминания и заметки со всех серверов.</div>
     </div>`;
   }
 
@@ -2129,7 +2202,6 @@
     }
     if (!ui.popoverOpen) return;
 
-    // Preserve search focus if already typing
     const activeEl = document.activeElement;
     const keepSearch = activeEl && pop.contains(activeEl) && activeEl.matches('[data-lci-search]');
     const selStart = keepSearch ? activeEl.selectionStart : null;
@@ -2140,11 +2212,11 @@
       pop.innerHTML = `
         ${renderHeaderHtml(false)}
         ${renderTabsHtml()}
-        ${renderToolbarHtml()}
+        ${renderFilterStripHtml()}
         ${renderFeedHtml(false)}
         <div class="lci-footer">
-          <span>Подсказка: <kbd class="cu-kbd" style="display:inline-flex;position:static">Alt + I</kbd> открывает ящик</span>
-          <button type="button" class="lci-act-btn" data-lci-action="expand-full">Полный вид →</button>
+          <span>Alt + I</span>
+          <button type="button" class="lci-footer-link" data-lci-action="expand-full">Полный вид ${svg('arrow-right', 12)}</button>
         </div>
       `;
     }
@@ -2165,25 +2237,12 @@
     const keepSearch = activeEl && el.contains(activeEl) && activeEl.matches('[data-lci-search]');
     const selStart = keepSearch ? activeEl.selectionStart : null;
 
-    const servers = getServers();
     el.innerHTML = `
       <div class="lci-full-shell" id="laconio-inbox-full">
         <div class="lci-full-left">
           ${renderHeaderHtml(true)}
-          <div class="lci-full-srv-pills">
-            <button type="button" class="lci-chip ${ui.serverFilter === 'all' ? 'is-active' : ''}" data-lci-srv-pill="all">Все серверы</button>
-            ${servers
-              .map(
-                (s) =>
-                  `<button type="button" class="lci-chip ${ui.serverFilter === s.id ? 'is-active' : ''}" data-lci-srv-pill="${esc(s.id)}">
-                    <span class="lci-chip-dot" style="background:${esc(s.color || '#5f55ee')}"></span>
-                    ${esc(s.shortName || s.name)}
-                  </button>`
-              )
-              .join('')}
-          </div>
           ${renderTabsHtml()}
-          ${renderToolbarHtml()}
+          ${renderFilterStripHtml()}
           ${renderFeedHtml(true)}
         </div>
         <div class="lci-full-right">
@@ -2220,7 +2279,7 @@
   }
 
   // =========================================================================
-  // Delegated Event Handlers (scoped strictly to Popover & Full View)
+  // Delegated Event Handlers
   // =========================================================================
 
   function handleContainerClick(e, rootEl, isFull) {
@@ -2237,23 +2296,41 @@
       const act = actionEl.dataset.lciAction;
       if (act === 'close') closePopover();
       else if (act === 'toggle-settings') { ui.settingsOpen = !ui.settingsOpen; refresh(); }
-      else if (act === 'toggle-dnd') {
+      else if (act === 'toggle-search') {
+        ui.searchOpen = !ui.searchOpen;
+        if (!ui.searchOpen) ui.searchQuery = '';
+        refresh();
+        if (ui.searchOpen) {
+          const inp = rootEl.querySelector('[data-lci-search]');
+          if (inp) inp.focus();
+        }
+      } else if (act === 'toggle-sort') {
+        ui.sortOpen = !ui.sortOpen;
+        refresh();
+      } else if (act === 'toggle-dnd') {
         const s = ensureStoreLoaded().settings;
         s.dnd = !s.dnd;
         saveStore();
-        showToast(s.dnd ? 'Режим «Не беспокоить» включён' : 'Уведомления снова активны', 'info');
+        showToast(s.dnd ? 'Режим «Не беспокоить» включён' : 'Уведомления активны', 'info');
         refresh();
       } else if (act === 'mark-all-read') markAllRead();
       else if (act === 'expand-full') expandToFullView();
       else if (act === 'toggle-note-composer') { ui.noteComposerOpen = !ui.noteComposerOpen; refresh(); }
       else if (act === 'test-notify') triggerTestNotification();
       else if (act === 'reset-settings') {
-        const store = ensureStoreLoaded();
-        store.settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+        ensureStoreLoaded().settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
         saveStore();
-        showToast('Настройки уведомлений сброшены', 'info');
+        showToast('Настройки сброшены', 'info');
         refresh();
       }
+      return;
+    }
+
+    const sortChip = t.closest('[data-lci-sort-chip]');
+    if (sortChip) {
+      e.preventDefault();
+      ui.sortBy = sortChip.dataset.lciSortChip;
+      refresh();
       return;
     }
 
@@ -2395,8 +2472,7 @@
       return;
     }
 
-    // Card selection in full-canvas split view
-    if (isFull && !t.closest('select, button, input, textarea, form, label')) {
+    if (isFull && !t.closest('select, button, input, textarea, form, label, [data-lci-stop]')) {
       const card = t.closest('[data-lci-select-key]');
       if (card) {
         ui.selectedFullKey = card.dataset.lciSelectKey;
@@ -2410,21 +2486,7 @@
     const t = e.target;
     if (!t) return;
 
-    if (t.matches('[data-lci-server-filter]')) {
-      ui.serverFilter = t.value;
-      refresh();
-      return;
-    }
-    if (t.matches('[data-lci-sort]')) {
-      ui.sortBy = t.value;
-      refresh();
-      return;
-    }
-    if (t.matches('[data-lci-hide-done]')) {
-      ui.hideDone = Boolean(t.checked);
-      refresh();
-      return;
-    }
+    if (t.matches('[data-lci-hide-done]')) { ui.hideDone = Boolean(t.checked); refresh(); return; }
     if (t.matches('[data-lci-status-task]')) {
       changeTaskStatus(t.dataset.lciStatusServer, t.dataset.lciStatusTask, t.value);
       return;
@@ -2434,8 +2496,7 @@
       return;
     }
     if (t.matches('[data-lci-setting]')) {
-      const key = t.dataset.lciSetting;
-      ensureStoreLoaded().settings[key] = Boolean(t.checked);
+      ensureStoreLoaded().settings[t.dataset.lciSetting] = Boolean(t.checked);
       saveStore();
       refresh();
       return;
@@ -2465,11 +2526,7 @@
   function handleContainerInput(e) {
     const t = e.target;
     if (!t) return;
-    if (t.matches('[data-lci-search]')) {
-      ui.searchQuery = t.value;
-      refresh();
-      return;
-    }
+    if (t.matches('[data-lci-search]')) { ui.searchQuery = t.value; refresh(); return; }
     if (t.id === 'lci-note-title') ui.noteDraftTitle = t.value;
     if (t.id === 'lci-note-body') ui.noteDraftBody = t.value;
   }
@@ -2487,11 +2544,8 @@
       const chId = form.dataset.lciReplyChannel;
       const csId = form.dataset.lciReplyCs || null;
       const evtId = form.dataset.lciReplyEvt || null;
-      if (tId) {
-        postQuickReplyToTask(srvId, tId, ta.value);
-      } else if (chId) {
-        postQuickReplyToChannel(srvId, csId, chId, ta.value, evtId);
-      }
+      if (tId) postQuickReplyToTask(srvId, tId, ta.value);
+      else if (chId) postQuickReplyToChannel(srvId, csId, chId, ta.value, evtId);
       return;
     }
 
@@ -2545,14 +2599,9 @@
 
   function togglePopover(forceOpen) {
     bindPopoverListeners();
-    const next = typeof forceOpen === 'boolean' ? forceOpen : !ui.popoverOpen;
-    ui.popoverOpen = next;
-    if (next) {
-      ensureStoreLoaded();
-      renderPopover();
-    } else {
-      renderPopover();
-    }
+    ui.popoverOpen = typeof forceOpen === 'boolean' ? forceOpen : !ui.popoverOpen;
+    if (ui.popoverOpen) ensureStoreLoaded();
+    renderPopover();
     updateBadge();
   }
 
