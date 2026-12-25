@@ -10,6 +10,36 @@
   'use strict';
 
   const TELEMETRY_LS_KEY = 'crm_laconio_telemetry_metrics_v1';
+  const HEATMAP_PALETTE_LS_PREFIX = 'crm_laconio_pa_heatmap_palette_v1_';
+
+  function getHeatmapPaletteAccountKey() {
+    try {
+      const accId =
+        globalScope.LaconioAuth && typeof globalScope.LaconioAuth.getCurrentAccountId === 'function'
+          ? globalScope.LaconioAuth.getCurrentAccountId()
+          : null;
+      return `${HEATMAP_PALETTE_LS_PREFIX}${accId || 'default'}`;
+    } catch (_) {
+      return `${HEATMAP_PALETTE_LS_PREFIX}default`;
+    }
+  }
+
+  function loadHeatmapPalette() {
+    try {
+      const val = globalScope.localStorage.getItem(getHeatmapPaletteAccountKey());
+      return val === 'color' ? 'color' : 'mono';
+    } catch (_) {
+      return 'mono';
+    }
+  }
+
+  function saveHeatmapPalette(mode) {
+    const norm = mode === 'color' ? 'color' : 'mono';
+    try {
+      globalScope.localStorage.setItem(getHeatmapPaletteAccountKey(), norm);
+    } catch (_) {}
+    return norm;
+  }
 
   // Server-agnostic default filters persisted per serverId in memory
   const stateByServer = new Map();
@@ -896,6 +926,7 @@
     // 7. 7×12 Activity Heatmap (Mon–Sun × 2-hour slots)
     const hmAll = Array.from({ length: 7 }, () => Array(12).fill(0));
     const hmActive = Array.from({ length: 7 }, () => Array(12).fill(0));
+    const hmOffline = Array.from({ length: 7 }, () => Array(12).fill(false));
     allSessionsInPeriod.forEach((s) => {
       const d = dateDaysAgo(s.daysAgo);
       const monIdx = (d.getDay() + 6) % 7; // Mon=0 .. Sun=6
@@ -905,6 +936,35 @@
         hmActive[monIdx][slotIdx]++;
       }
     });
+    // Mark deterministic maintenance/offline night windows (04:00–06:00) where server logged 0 sessions
+    const zeroMaintCandidates = [];
+    for (let di = 0; di < 7; di++) {
+      if (hmAll[di][2] === 0) zeroMaintCandidates.push(di);
+    }
+    const maintDays = zeroMaintCandidates
+      .map((di) => ({ di, rank: hashString(`${dataset.serverId}:offline:${di}`) }))
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, 2);
+    maintDays.forEach(({ di }) => {
+      hmOffline[di][2] = true;
+    });
+    // Fallback: if 04:00 slot always had sessions, mark up to 2 zero-session night slots (02:00/06:00) so offline state stays distinguishable when present
+    if (!maintDays.length) {
+      const altCandidates = [];
+      for (let di = 0; di < 7; di++) {
+        for (const hi of [1, 3]) {
+          if (hmAll[di][hi] === 0) {
+            altCandidates.push({ di, hi, rank: hashString(`${dataset.serverId}:offline:${di}:${hi}`) });
+          }
+        }
+      }
+      altCandidates
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, 2)
+        .forEach(({ di, hi }) => {
+          hmOffline[di][hi] = true;
+        });
+    }
 
     // 8. Cohort Retention Matrix (5 weekly cohorts)
     const cohorts = [];
@@ -991,7 +1051,7 @@
       timeline,
       bucketRows,
       funnel,
-      heatmap: { all: hmAll, active: hmActive },
+      heatmap: { all: hmAll, active: hmActive, offline: hmOffline },
       cohorts,
       enrichedPlayers,
       filteredPlayers
@@ -1434,6 +1494,8 @@
     const maxBucketSessions = Math.max(1, ...computed.bucketRows.map((b) => b.sessions));
 
     const hmMatrix = ui.heatmapMode === 'active' ? computed.heatmap.active : computed.heatmap.all;
+    const hmOffline = computed.heatmap.offline || Array.from({ length: 7 }, () => Array(12).fill(false));
+    const hmPalette = loadHeatmapPalette();
     const hmMax = Math.max(1, ...hmMatrix.flat());
     const hmLevel = (v) => {
       if (v <= 0) return 'lvl-0';
@@ -1541,7 +1603,7 @@
               <button type="button" class="pa-seg-btn ${ui.heatmapMode === 'all' ? 'is-active' : ''}" data-pa-hm-mode="all">Все входы</button>
             </div>
           </div>
-          <div class="pa-heatmap-wrap">
+          <div class="pa-heatmap-wrap" data-pa-palette="${hmPalette}">
             <div class="pa-heatmap">
               <span></span>
               ${HOUR_WINDOWS.map((h) => `<span class="pa-hm-hour">${h}</span>`).join('')}
@@ -1549,19 +1611,36 @@
                 <span class="pa-hm-day">${day}</span>
                 ${HOUR_WINDOWS.map((h, hi) => {
                   const val = hmMatrix[di][hi];
+                  const isOffline = Boolean(hmOffline[di] && hmOffline[di][hi]);
+                  if (isOffline) {
+                    return `<button type="button" class="pa-hm-cell is-offline" data-pa-hm-day="${di}" data-pa-hm-hour="${hi}" data-pa-hm-val="0" data-pa-hm-offline="1" aria-label="${day} ${h}:00 — сервер отключён / нет данных"></button>`;
+                  }
                   return `<button type="button" class="pa-hm-cell ${hmLevel(val)}" data-pa-hm-day="${di}" data-pa-hm-hour="${hi}" data-pa-hm-val="${val}" aria-label="${day} ${h}:00 — ${val} сессий"></button>`;
                 }).join('')}
               `).join('')}
             </div>
-            <div class="pa-hm-legend">
-              <span>Меньше</span>
-              <span class="pa-hm-legend-box pa-hm-cell lvl-0"></span>
-              <span class="pa-hm-legend-box pa-hm-cell lvl-1"></span>
-              <span class="pa-hm-legend-box pa-hm-cell lvl-2"></span>
-              <span class="pa-hm-legend-box pa-hm-cell lvl-3"></span>
-              <span class="pa-hm-legend-box pa-hm-cell lvl-4"></span>
-              <span class="pa-hm-legend-box pa-hm-cell lvl-5"></span>
-              <span>Больше</span>
+            <div class="pa-hm-footer">
+              <div class="pa-seg pa-hm-palette-seg" role="group" aria-label="Палитра тепловой карты">
+                <button type="button" class="pa-seg-btn ${hmPalette === 'mono' ? 'is-active' : ''}" data-pa-hm-palette="mono" aria-pressed="${hmPalette === 'mono'}">
+                  <span class="pa-hm-swatch-dot is-mono" aria-hidden="true"></span><span>Монохром</span>
+                </button>
+                <button type="button" class="pa-seg-btn ${hmPalette === 'color' ? 'is-active' : ''}" data-pa-hm-palette="color" aria-pressed="${hmPalette === 'color'}">
+                  <span class="pa-hm-swatch-dot is-color" aria-hidden="true"></span><span>Цветная</span>
+                </button>
+              </div>
+              <div class="pa-hm-legend">
+                <span class="pa-hm-legend-box pa-hm-cell is-offline" aria-hidden="true"></span>
+                <span>Оффлайн</span>
+                <span class="pa-hm-legend-sep" aria-hidden="true"></span>
+                <span>${hmPalette === 'color' ? '0 / Спад' : 'Меньше'}</span>
+                <span class="pa-hm-legend-box pa-hm-cell lvl-0"></span>
+                <span class="pa-hm-legend-box pa-hm-cell lvl-1"></span>
+                <span class="pa-hm-legend-box pa-hm-cell lvl-2"></span>
+                <span class="pa-hm-legend-box pa-hm-cell lvl-3"></span>
+                <span class="pa-hm-legend-box pa-hm-cell lvl-4"></span>
+                <span class="pa-hm-legend-box pa-hm-cell lvl-5"></span>
+                <span>${hmPalette === 'color' ? 'Пик' : 'Больше'}</span>
+              </div>
             </div>
           </div>
         </section>
@@ -1999,6 +2078,13 @@
       return;
     }
 
+    const hmPalBtn = target.closest('[data-pa-hm-palette]');
+    if (hmPalBtn) {
+      saveHeatmapPalette(hmPalBtn.dataset.paHmPalette);
+      renderView();
+      return;
+    }
+
     const bucketBtn = target.closest('[data-pa-bucket]');
     if (bucketBtn) {
       const bId = bucketBtn.dataset.paBucket;
@@ -2185,12 +2271,26 @@
       const di = Number(hmCell.dataset.paHmDay);
       const hi = Number(hmCell.dataset.paHmHour);
       const val = Number(hmCell.dataset.paHmVal);
+      const isOffline = hmCell.dataset.paHmOffline === '1';
       const hStart = HOUR_WINDOWS[hi] || '00';
       const hEnd = pad2((Number(hStart) + 2) % 24);
       const ui = getUiState(currentCtx.server.id);
+      if (isOffline) {
+        showTooltip(`
+          <div class="pa-tt-title">${esc(DAYS_SHORT[di] || '')} · ${hStart}:00–${hEnd}:00</div>
+          <div class="pa-tt-row"><span class="pa-tt-label"><span class="pa-tt-dot" style="background:#94a3b8"></span>Сервер отключён / техработы</span><strong>—</strong></div>
+        `, e.clientX, e.clientY);
+        return;
+      }
+      const modeLabel = ui.heatmapMode === 'active'
+        ? `Сессий ≥ ${esc(formatThresholdLabel(lastComputed.thresholdMin))}`
+        : 'Всего сессий';
+      const statusHint = val <= 0
+        ? '<div class="pa-tt-row"><span class="pa-tt-label"><span class="pa-tt-dot" style="background:#c93b3b"></span>Нет активности (сервер онлайн)</span><strong>0</strong></div>'
+        : `<div class="pa-tt-row"><span class="pa-tt-label">${modeLabel}</span><strong>${val}</strong></div>`;
       showTooltip(`
         <div class="pa-tt-title">${esc(DAYS_SHORT[di] || '')} · ${hStart}:00–${hEnd}:00</div>
-        <div class="pa-tt-row"><span class="pa-tt-label">${ui.heatmapMode === 'active' ? `Сессий ≥ ${esc(formatThresholdLabel(lastComputed.thresholdMin))}` : 'Всего сессий'}</span><strong>${val}</strong></div>
+        ${statusHint}
       `, e.clientX, e.clientY);
       return;
     }
