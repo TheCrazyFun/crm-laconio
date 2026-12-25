@@ -10724,6 +10724,37 @@
         });
       },
       selectBranch: (branchId) => selectBranch(branchId),
+      openChannelModal: (chId, kind) => openChannelModal(chId || null, kind || 'text'),
+      createSpaceBranch: (opts) => {
+        const srv = getActiveServer();
+        const o = opts || {};
+        const sp = (srv.spaces || []).find((s) => s.id === o.spaceId);
+        if (!sp || !o.name) return null;
+        const fl = o.folderId ? (sp.folders || []).find((f) => f.id === o.folderId) : null;
+        const type = o.type || 'dev-board';
+        const iconMap = { 'dev-board': 'list', chat: 'message', kb: 'book', 'ai-board': 'sparkles' };
+        const br = {
+          id: `${type === 'chat' ? 'ch' : type === 'kb' ? 'kb' : type === 'ai-board' ? 'ai' : 'list'}-${Date.now().toString(36)}`,
+          name: String(o.name).trim(),
+          type,
+          icon: iconMap[type] || 'list',
+          description: String(o.description || '').trim(),
+          isPrivate: Boolean(o.isPrivate),
+          permissions: { owner: 'edit', partner: 'view', coder: 'edit', designer: 'view', moderator: 'none' },
+          userOverrides: []
+        };
+        if (fl) {
+          if (!Array.isArray(fl.lists)) fl.lists = Array.isArray(fl.branches) ? fl.branches : [];
+          fl.lists.push(br);
+        } else {
+          sp.lists = Array.isArray(sp.lists) ? sp.lists : [];
+          sp.lists.push(br);
+        }
+        renderSidebar();
+        refreshBadges();
+        if (activeLoadedAccountId) saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+        return br;
+      },
       onScopeChange: (nextScope) => {
         state.tasksScope = nextScope;
         if (nextScope && nextScope.kind === 'list' && nextScope.listId) {

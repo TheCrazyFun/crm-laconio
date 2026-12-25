@@ -96,16 +96,23 @@
     expandedCardSubs: new Set(),
     expandedListSubs: new Set(),
     selectedTaskIds: new Set(),
+    lastSelectedTaskId: null,
     inlineComposerCol: null,
+    inlineComposerPos: 'bottom', // 'top' | 'bottom'
     addGroupOpen: false,
     editingCardTitleId: null,
+    inlineRename: null, // { kind: 'space'|'folder'|'list'|'view'|'col'|'card'|'row', id, spaceId, folderId, value }
     calMonthOffset: 0,
     tlZoom: 'day', // 'day' | 'week'
-    popover: null, // { kind, anchorRect, payload }
+    popover: null, // { kind, anchorEl, payload }
+    ctxMenu: null, // { x, y, kind, payload }
     modal: null, // { kind, payload }
-    drag: null, // { kind: 'task'|'col', taskId, colKey, groupBy }
+    undoStack: [], // max 25 entries
+    undoToastTimer: null,
+    searchDebounceTimer: null,
     timer: { taskId: null, startedAt: 0, interval: null },
-    listenersAttached: false
+    listenersAttached: false,
+    dndBoundRoot: null
   };
 
   // =========================================================================
@@ -168,7 +175,13 @@
       'sparkles': '<path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9L12 3z"></path>',
       'file-text': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line>',
       'spreadsheet': '<rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="9" x2="15" y2="21"></line>',
-      'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>'
+      'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>',
+      'grip': '<circle cx="9" cy="5" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="15" cy="5" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="9" cy="19" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="15" cy="19" r="1.2" fill="currentColor" stroke="none"></circle>',
+      'pin': '<path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>',
+      'volume': '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>',
+      'hash': '<line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line>',
+      'undo': '<path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>',
+      'external-link': '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line>'
     };
     return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.list}</svg>`;
   }
@@ -313,6 +326,243 @@
     if (!skipGlobalSync && rt.ctx && typeof rt.ctx.syncGlobalShell === 'function') {
       try { rt.ctx.syncGlobalShell(); } catch (_) {}
     }
+  }
+
+  // =========================================================================
+  // Undo Stack, Scroll Preservation & Inline Rename Engine
+  // =========================================================================
+
+  function hideUndoToast() {
+    if (rt.undoToastTimer) {
+      clearTimeout(rt.undoToastTimer);
+      rt.undoToastTimer = null;
+    }
+    const el = document.getElementById('cut-undo-toast-el');
+    if (el) el.remove();
+  }
+
+  function showUndoToast(label) {
+    hideUndoToast();
+    const el = document.createElement('div');
+    el.id = 'cut-undo-toast-el';
+    el.className = 'cut-undo-toast';
+    el.innerHTML = `
+      <span class="cut-undo-toast-text">${esc(label)}</span>
+      <button type="button" class="cut-undo-btn" data-cu-action="undo">${svg('undo', 12)} <span>Отменить</span> <kbd>Ctrl+Z</kbd></button>
+      <button type="button" class="cut-sb-mini-btn" data-cu-action="dismiss-undo" title="Скрыть">${svg('close', 11)}</button>`;
+    document.body.appendChild(el);
+    rt.undoToastTimer = setTimeout(hideUndoToast, 6000);
+  }
+
+  function pushUndo(label) {
+    const srv = getSrv();
+    const cfg = ensureConfig();
+    if (!srv || !cfg) return;
+    try {
+      rt.undoStack.push({
+        label: label || 'Действие',
+        devTasks: JSON.parse(JSON.stringify(srv.devTasks || [])),
+        statusesByScope: JSON.parse(JSON.stringify(cfg.statusesByScope || {})),
+        spaces: JSON.parse(JSON.stringify(srv.spaces || []))
+      });
+      if (rt.undoStack.length > 25) rt.undoStack.shift();
+      showUndoToast(label || 'Изменение применено');
+    } catch (_) {}
+  }
+
+  function performUndo() {
+    if (!rt.undoStack.length) return false;
+    const srv = getSrv();
+    const cfg = ensureConfig();
+    if (!srv || !cfg) return false;
+    const snap = rt.undoStack.pop();
+    srv.devTasks = snap.devTasks;
+    cfg.statusesByScope = snap.statusesByScope;
+    srv.spaces = snap.spaces;
+    rt.selectedTaskIds.clear();
+    hideUndoToast();
+    saveAll();
+    renderWorkspace();
+    if (rt.modal && rt.modal.kind === 'task') {
+      const exists = (srv.devTasks || []).some((t) => t.id === rt.modal.payload.taskId);
+      if (exists) renderModal(); else closeModal();
+    }
+    toast(`Отменено: ${snap.label}`, 'info');
+    return true;
+  }
+
+  function captureScrollState() {
+    if (!rt.container) return null;
+    const snap = {
+      board: null,
+      cols: {},
+      sb: null,
+      content: null,
+      tl: null
+    };
+    const board = rt.container.querySelector('.cut-board');
+    if (board) snap.board = { left: board.scrollLeft, top: board.scrollTop };
+    rt.container.querySelectorAll('.cut-col-cards[data-cu-dropzone]').forEach((el) => {
+      snap.cols[el.dataset.cuDropzone] = el.scrollTop;
+    });
+    const sb = rt.container.querySelector('.cut-sb-scroll');
+    if (sb) snap.sb = sb.scrollTop;
+    const content = rt.container.querySelector('.cut-content');
+    if (content) snap.content = { left: content.scrollLeft, top: content.scrollTop };
+    const tl = rt.container.querySelector('.cut-tl-scroll');
+    if (tl) snap.tl = { left: tl.scrollLeft, top: tl.scrollTop };
+    return snap;
+  }
+
+  function restoreScrollState(snap) {
+    if (!snap || !rt.container) return;
+    if (snap.board) {
+      const board = rt.container.querySelector('.cut-board');
+      if (board) { board.scrollLeft = snap.board.left; board.scrollTop = snap.board.top; }
+    }
+    if (snap.cols) {
+      rt.container.querySelectorAll('.cut-col-cards[data-cu-dropzone]').forEach((el) => {
+        const k = el.dataset.cuDropzone;
+        if (k in snap.cols) el.scrollTop = snap.cols[k];
+      });
+    }
+    if (snap.sb != null) {
+      const sb = rt.container.querySelector('.cut-sb-scroll');
+      if (sb) sb.scrollTop = snap.sb;
+    }
+    if (snap.content) {
+      const content = rt.container.querySelector('.cut-content');
+      if (content) { content.scrollLeft = snap.content.left; content.scrollTop = snap.content.top; }
+    }
+    if (snap.tl) {
+      const tl = rt.container.querySelector('.cut-tl-scroll');
+      if (tl) { tl.scrollLeft = snap.tl.left; tl.scrollTop = snap.tl.top; }
+    }
+  }
+
+  function isInlineRenaming(kind, id) {
+    return Boolean(rt.inlineRename && rt.inlineRename.kind === kind && rt.inlineRename.id === id);
+  }
+
+  function startInlineRename(opts) {
+    if (!opts || !opts.kind || !opts.id) return;
+    closePopover();
+    closeContextMenu();
+    rt.editingCardTitleId = null;
+    rt.inlineRename = {
+      kind: opts.kind,
+      id: opts.id,
+      spaceId: opts.spaceId || null,
+      folderId: opts.folderId || null,
+      value: String(opts.value || '')
+    };
+    renderWorkspace();
+    requestAnimationFrame(() => {
+      const inp = document.getElementById('cut-inline-rename-input');
+      if (inp) {
+        inp.focus();
+        try { inp.select(); } catch (_) {}
+      }
+    });
+  }
+
+  function commitInlineRename(inputEl, cancel) {
+    if (!rt.inlineRename) return;
+    const st = rt.inlineRename;
+    rt.inlineRename = null;
+    if (!cancel && inputEl) {
+      const val = String(inputEl.value || '').trim();
+      if (val && val !== st.value) {
+        const srv = getSrv();
+        if (st.kind === 'space') {
+          const sp = findSpace(st.id);
+          if (sp) {
+            sp.name = val;
+            sp.shortLetter = val[0].toUpperCase();
+            saveAll();
+          }
+        } else if (st.kind === 'folder') {
+          const fl = findFolder(st.spaceId, st.id);
+          if (fl) {
+            fl.name = val;
+            saveAll();
+          }
+        } else if (st.kind === 'list') {
+          const info = findListInfo(st.id);
+          if (info) {
+            info.list.name = val;
+            saveAll();
+          }
+        } else if (st.kind === 'view') {
+          const views = ensureScopeViews(rt.scope);
+          const vw = views.find((v) => v.id === st.id);
+          if (vw) {
+            vw.name = val;
+            if (window.LaconioTasksDocs) window.LaconioTasksDocs.syncViewRename(vw, val, docsApi());
+            saveAll(true);
+          }
+        } else if (st.kind === 'col') {
+          const bucket = getEditableStatusesBucket(rt.scope);
+          const col = bucket.find((s) => s.id === st.id);
+          if (col) {
+            col.title = val;
+            saveAll();
+          }
+        } else if (st.kind === 'card' || st.kind === 'row') {
+          const task = ((srv && srv.devTasks) || []).find((x) => x.id === st.id);
+          if (task) {
+            task.title = val;
+            saveAll();
+          }
+        }
+      }
+    }
+    renderWorkspace();
+  }
+
+  function autoGrowTextarea(el) {
+    if (!el) return;
+    el.style.overflowY = 'hidden';
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(el.scrollHeight + 2, 36)}px`;
+  }
+
+  function updateAllLiveTimers() {
+    if (!rt.timer.taskId) return;
+    const srv = getSrv();
+    const cur = ((srv && srv.devTasks) || []).find((x) => x.id === rt.timer.taskId);
+    if (!cur) return;
+    const formatted = formatTimerSec((cur.timeTrackedSec || 0) + Math.floor((Date.now() - rt.timer.startedAt) / 1000));
+    const modalVal = document.getElementById('cut-tm-timer-val');
+    if (modalVal) modalVal.textContent = formatted;
+    document.querySelectorAll(`[data-cu-live-timer="${cur.id}"]`).forEach((el) => {
+      el.textContent = formatted;
+    });
+  }
+
+  function toggleTaskTimer(taskId) {
+    const srv = getSrv();
+    const task = ((srv && srv.devTasks) || []).find((x) => x.id === taskId);
+    if (!task) return;
+    if (rt.timer.interval) {
+      clearInterval(rt.timer.interval);
+      rt.timer.interval = null;
+    }
+    if (rt.timer.taskId === taskId) {
+      task.timeTrackedSec = (task.timeTrackedSec || 0) + Math.floor((Date.now() - rt.timer.startedAt) / 1000);
+      rt.timer.taskId = null;
+      saveAll();
+    } else {
+      if (rt.timer.taskId) {
+        const prev = (srv.devTasks || []).find((x) => x.id === rt.timer.taskId);
+        if (prev) prev.timeTrackedSec = (prev.timeTrackedSec || 0) + Math.floor((Date.now() - rt.timer.startedAt) / 1000);
+      }
+      rt.timer.taskId = taskId;
+      rt.timer.startedAt = Date.now();
+      rt.timer.interval = setInterval(updateAllLiveTimers, 1000);
+    }
+    renderWorkspace();
+    if (rt.modal && rt.modal.kind === 'task') renderModal();
   }
 
   // =========================================================================
@@ -776,7 +1026,7 @@
     const statuses = getStatusesForScope(s);
 
     if (g === 'none') {
-      return [{ key: 'all', label: 'Все задачи', color: '#5f55ee', tasks, droppable: false }];
+      return [{ key: 'all', label: 'Все задачи', color: '#5f55ee', tasks, droppable: true }];
     }
     if (g === 'status') {
       const groups = statuses.map((st) => ({
@@ -785,6 +1035,7 @@
         color: st.color,
         subtitle: st.subtitle || '',
         category: st.category,
+        wipLimit: Number(st.wipLimit || 0),
         isStatus: true,
         droppable: true,
         tasks: tasks.filter((t) => t.status === st.id)
@@ -825,24 +1076,26 @@
         key: tg,
         label: `#${tg}`,
         color: '#5f55ee',
-        droppable: false,
+        droppable: true,
         tasks: tasks.filter((t) => (t.tags || []).includes(tg))
       }));
       const untagged = tasks.filter((t) => !(t.tags || []).length);
-      if (untagged.length) groups.push({ key: '__notag', label: 'Без тегов', color: '#64748b', droppable: false, tasks: untagged });
-      return groups;
+      if (untagged.length || !v.hideEmptyGroups) {
+        groups.push({ key: '__notag', label: 'Без тегов', color: '#64748b', droppable: true, tasks: untagged });
+      }
+      return v.hideEmptyGroups ? groups.filter((gr) => gr.tasks.length > 0) : groups;
     }
     if (g === 'dueDate') {
       const today = todayIso();
       const tomorrow = addDaysIso(today, 1);
       const week = addDaysIso(today, 7);
       const buckets = [
-        { key: 'overdue', label: 'Просрочено', color: '#ef4444', tasks: tasks.filter((t) => t.dueDate && t.dueDate < today && !isClosedStatus(t.status, s)) },
-        { key: 'today', label: 'Сегодня', color: '#f59e0b', tasks: tasks.filter((t) => t.dueDate === today) },
-        { key: 'tomorrow', label: 'Завтра', color: '#3b82f6', tasks: tasks.filter((t) => t.dueDate === tomorrow) },
-        { key: 'week', label: 'На этой неделе', color: '#5f55ee', tasks: tasks.filter((t) => t.dueDate && t.dueDate > tomorrow && t.dueDate <= week) },
-        { key: 'later', label: 'Позже', color: '#10b981', tasks: tasks.filter((t) => t.dueDate && t.dueDate > week) },
-        { key: 'none', label: 'Без срока', color: '#87909e', tasks: tasks.filter((t) => !t.dueDate) }
+        { key: 'overdue', label: 'Просрочено', color: '#ef4444', droppable: true, tasks: tasks.filter((t) => t.dueDate && t.dueDate < today && !isClosedStatus(t.status, s)) },
+        { key: 'today', label: 'Сегодня', color: '#f59e0b', droppable: true, tasks: tasks.filter((t) => t.dueDate === today) },
+        { key: 'tomorrow', label: 'Завтра', color: '#3b82f6', droppable: true, tasks: tasks.filter((t) => t.dueDate === tomorrow) },
+        { key: 'week', label: 'На этой неделе', color: '#5f55ee', droppable: true, tasks: tasks.filter((t) => t.dueDate && t.dueDate > tomorrow && t.dueDate <= week) },
+        { key: 'later', label: 'Позже', color: '#10b981', droppable: true, tasks: tasks.filter((t) => t.dueDate && t.dueDate > week) },
+        { key: 'none', label: 'Без срока', color: '#87909e', droppable: true, tasks: tasks.filter((t) => !t.dueDate) }
       ];
       return v.hideEmptyGroups ? buckets.filter((gr) => gr.tasks.length > 0) : buckets;
     }
@@ -857,7 +1110,7 @@
       }));
       return groups.filter((gr) => gr.tasks.length > 0 || (s.kind === 'space' && allLists.some((l) => l.space.id === s.spaceId && l.list.id === gr.key)));
     }
-    return [{ key: 'all', label: 'Все задачи', color: '#5f55ee', tasks, droppable: false }];
+    return [{ key: 'all', label: 'Все задачи', color: '#5f55ee', tasks, droppable: true }];
   }
 
   function getGroupLabel(g) {
@@ -923,6 +1176,12 @@
     const isMcp = payload.source === 'mcp';
     const autoMcp = cfg.automations.some((a) => a.id === 'auto_1' && a.enabled);
     const maxOrder = srv.devTasks.reduce((m, t) => Math.max(m, t.order || 0), 0);
+    const minOrder = srv.devTasks.reduce((m, t) => Math.min(m, typeof t.order === 'number' ? t.order : 0), maxOrder);
+    const initialOrder = typeof payload.order === 'number'
+      ? payload.order
+      : payload.prepend
+        ? minOrder - 10
+        : maxOrder + 10;
 
     const task = {
       id: `dev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -938,7 +1197,7 @@
       assigneeId: payload.assigneeId || '',
       startDate: payload.startDate || todayIso(),
       dueDate: payload.dueDate || '',
-      order: maxOrder + 10,
+      order: initialOrder,
       timeEstimate: payload.timeEstimate || null,
       timeTrackedSec: 0,
       coverColor: payload.coverColor || '',
@@ -953,7 +1212,12 @@
       linkedKbIds: [],
       _fresh: true
     };
-    srv.devTasks.unshift(task);
+    if (payload.prepend) {
+      srv.devTasks.unshift(task);
+      srv.devTasks.sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((x, idx) => { x.order = (idx + 1) * 10; });
+    } else {
+      srv.devTasks.push(task);
+    }
     setTimeout(() => { task._fresh = false; }, 2200);
     saveAll();
     emitInboxEvent({
@@ -966,7 +1230,8 @@
     return task;
   }
 
-  function applyGroupChangeToTask(task, groupBy, targetKey) {
+  function applyGroupChangeToTask(task, groupBy, targetKey, sourceGroupKey) {
+    if (!task || !groupBy || groupBy === 'none' || targetKey == null) return;
     if (groupBy === 'status') {
       const prevStatus = task.status;
       task.status = targetKey;
@@ -985,7 +1250,7 @@
         });
       }
     } else if (groupBy === 'priority') {
-      task.priority = targetKey === 'none' ? 'low' : targetKey;
+      task.priority = targetKey === 'none' ? '' : targetKey;
     } else if (groupBy === 'assignee') {
       const prevAssignee = task.assigneeId;
       task.assigneeId = targetKey === '__unassigned' ? '' : targetKey;
@@ -1004,7 +1269,431 @@
         task.branchId = info.list.id;
         task.spaceId = info.space.id;
       }
+    } else if (groupBy === 'dueDate') {
+      const t = todayIso();
+      if (targetKey === 'overdue') task.dueDate = addDaysIso(t, -1);
+      else if (targetKey === 'today') task.dueDate = t;
+      else if (targetKey === 'tomorrow') task.dueDate = addDaysIso(t, 1);
+      else if (targetKey === 'week') task.dueDate = addDaysIso(t, 3);
+      else if (targetKey === 'later') task.dueDate = addDaysIso(t, 10);
+      else if (targetKey === 'none') task.dueDate = '';
+    } else if (groupBy === 'tag') {
+      task.tags = Array.isArray(task.tags) ? task.tags.slice() : [];
+      if (targetKey === '__notag') {
+        task.tags = [];
+      } else {
+        if (sourceGroupKey && sourceGroupKey !== '__notag' && sourceGroupKey !== targetKey) {
+          task.tags = task.tags.filter((tg) => tg !== sourceGroupKey);
+        }
+        if (!task.tags.includes(targetKey)) {
+          task.tags.push(targetKey);
+        }
+      }
     }
+  }
+
+  function reorderTasksInGroup(taskIds, targetGroupKey, beforeTaskId, afterTaskId, index, groupBy, sourceGroupKey) {
+    const srv = getSrv();
+    if (!srv || !Array.isArray(srv.devTasks)) return;
+    const rawIds = Array.isArray(taskIds) ? taskIds : [taskIds];
+    const idSet = new Set(rawIds.filter(Boolean));
+    if (!idSet.size) return;
+
+    const view = getActiveView(rt.scope);
+    const activeGroupBy = groupBy || view.groupBy || 'status';
+
+    // Snapshot before mutation for Undo
+    const movedTasksAll = srv.devTasks.filter((t) => idSet.has(t.id));
+    if (!movedTasksAll.length) return;
+    pushUndo(movedTasksAll.length > 1 ? `Перемещение задач (${movedTasksAll.length})` : `Перемещение ${movedTasksAll[0].code}`);
+
+    // If view is sorted by anything other than manual order, preserve current visual order first and switch to manual
+    if (view.sortBy !== 'order' || view.sortDir !== 'asc') {
+      const currentVisual = getVisibleTasks(rt.scope, view);
+      const visRank = new Map();
+      currentVisual.forEach((t, i) => visRank.set(t.id, (i + 1) * 10));
+      let tail = (currentVisual.length + 1) * 10;
+      srv.devTasks.forEach((t) => {
+        if (visRank.has(t.id)) t.order = visRank.get(t.id);
+        else { t.order = tail; tail += 10; }
+      });
+      const wasAuto = view.sortBy !== 'order';
+      view.sortBy = 'order';
+      view.sortDir = 'asc';
+      if (wasAuto) toast('Порядок переключён на ручной', 'info');
+    }
+
+    // Normalize current order before splicing
+    srv.devTasks.sort((a, b) => (a.order || 0) - (b.order || 0));
+    srv.devTasks.forEach((t, idx) => { t.order = (idx + 1) * 10; });
+
+    // Preserve relative order of dragged tasks
+    const movedTasks = srv.devTasks.filter((t) => idSet.has(t.id));
+
+    // Apply group mutation to each moved task
+    movedTasks.forEach((task) => {
+      applyGroupChangeToTask(task, activeGroupBy, targetGroupKey, sourceGroupKey);
+    });
+
+    // Compute remaining visible tasks in target group (after group change, excluding movedTasks)
+    const visAfter = getVisibleTasks(rt.scope, view);
+    const groupsAfter = buildGroups(visAfter, rt.scope, view);
+    const targetGroup = groupsAfter.find((g) => g.key === targetGroupKey) || groupsAfter[0];
+    const groupWithoutMoved = targetGroup
+      ? targetGroup.tasks.filter((t) => !idSet.has(t.id))
+      : [];
+
+    // Determine exact insertion slot inside groupWithoutMoved
+    let insertAt = groupWithoutMoved.length;
+    if (beforeTaskId && !idSet.has(beforeTaskId)) {
+      const bi = groupWithoutMoved.findIndex((t) => t.id === beforeTaskId);
+      if (bi >= 0) insertAt = bi;
+    } else if (afterTaskId && !idSet.has(afterTaskId)) {
+      const ai = groupWithoutMoved.findIndex((t) => t.id === afterTaskId);
+      if (ai >= 0) insertAt = ai + 1;
+    } else if (typeof index === 'number' && index >= 0) {
+      insertAt = Math.min(index, groupWithoutMoved.length);
+    }
+
+    // Remove movedTasks from master array
+    const remainingMaster = srv.devTasks.filter((t) => !idSet.has(t.id));
+
+    // Splice movedTasks at exact anchor in master array
+    if (insertAt < groupWithoutMoved.length) {
+      const anchorTask = groupWithoutMoved[insertAt];
+      const anchorIdx = remainingMaster.indexOf(anchorTask);
+      if (anchorIdx >= 0) {
+        remainingMaster.splice(anchorIdx, 0, ...movedTasks);
+      } else {
+        remainingMaster.push(...movedTasks);
+      }
+    } else if (groupWithoutMoved.length > 0) {
+      const lastTask = groupWithoutMoved[groupWithoutMoved.length - 1];
+      const lastIdx = remainingMaster.indexOf(lastTask);
+      if (lastIdx >= 0) {
+        remainingMaster.splice(lastIdx + 1, 0, ...movedTasks);
+      } else {
+        remainingMaster.push(...movedTasks);
+      }
+    } else {
+      remainingMaster.push(...movedTasks);
+    }
+
+    // Re-normalize orders cleanly (i + 1) * 10
+    remainingMaster.forEach((t, idx) => { t.order = (idx + 1) * 10; });
+    srv.devTasks = remainingMaster;
+
+    saveAll();
+    renderWorkspace();
+  }
+
+  function handleDropTaskOnSidebar({ taskIds, targetType, listId, folderId, spaceId }) {
+    const srv = getSrv();
+    if (!srv) return;
+    const ids = Array.isArray(taskIds) ? taskIds.filter(Boolean) : [taskIds].filter(Boolean);
+    if (!ids.length) return;
+
+    let destListId = listId || null;
+    let destSpaceId = spaceId || null;
+    let destLabel = '';
+
+    if (targetType === 'list' && destListId) {
+      const info = findListInfo(destListId);
+      if (!info) return;
+      destSpaceId = info.space.id;
+      destLabel = info.list.name;
+    } else if (targetType === 'folder' && spaceId && folderId) {
+      const fl = findFolder(spaceId, folderId);
+      const first = fl && getFolderLists(fl).find((l) => l.type === 'dev-board' || !l.type);
+      if (!first) { toast('В этой папке нет списка задач', 'warning'); return; }
+      destListId = first.id;
+      destSpaceId = spaceId;
+      destLabel = `${fl.name} / ${first.name}`;
+    } else if (targetType === 'space' && spaceId) {
+      const sp = findSpace(spaceId);
+      const first = (sp && (sp.lists || []).find((l) => l.type === 'dev-board' || !l.type)) ||
+        (sp && (sp.folders || []).flatMap((f) => getFolderLists(f)).find((l) => l.type === 'dev-board' || !l.type));
+      if (!first) { toast('В пространстве нет списка задач', 'warning'); return; }
+      destListId = first.id;
+      destSpaceId = sp.id;
+      destLabel = `${sp.name} / ${first.name}`;
+    } else {
+      return;
+    }
+
+    pushUndo(ids.length > 1 ? `Перенос задач (${ids.length}) в «${destLabel}»` : `Перенос в «${destLabel}»`);
+    ids.forEach((id) => {
+      const task = (srv.devTasks || []).find((x) => x.id === id);
+      if (task) {
+        task.listId = destListId;
+        task.branchId = destListId;
+        task.spaceId = destSpaceId;
+      }
+    });
+    rt.selectedTaskIds.clear();
+    saveAll();
+    renderWorkspace();
+    toast(`Перенесено в «${destLabel}»`, 'success');
+  }
+
+  function handleReorderBoardCol({ fromColKey, toColKey, position }) {
+    if (!fromColKey || !toColKey || fromColKey === toColKey) return;
+    if (getActiveView().groupBy !== 'status') return;
+    const bucket = getEditableStatusesBucket(rt.scope);
+    const fromIdx = bucket.findIndex((s) => s.id === fromColKey);
+    const toIdx = bucket.findIndex((s) => s.id === toColKey);
+    if (fromIdx < 0 || toIdx < 0) return;
+    pushUndo('Перемещение колонки');
+    const [moved] = bucket.splice(fromIdx, 1);
+    let insertIdx = bucket.findIndex((s) => s.id === toColKey);
+    if (position === 'after') insertIdx += 1;
+    bucket.splice(Math.max(0, insertIdx), 0, moved);
+    saveAll();
+    renderWorkspace();
+  }
+
+  function handleReorderSidebarList({ listId, fromSpaceId, fromFolderId, toSpaceId, toFolderId, targetListId, position }) {
+    const info = findListInfo(listId);
+    if (!info) return;
+    const targetSp = findSpace(toSpaceId || info.space.id);
+    if (!targetSp) return;
+    const targetFl = toFolderId ? findFolder(targetSp.id, toFolderId) : null;
+    pushUndo(`Перемещение «${info.list.name}»`);
+
+    // Remove from old container
+    if (info.folder) {
+      info.folder.lists = getFolderLists(info.folder).filter((l) => l.id !== listId);
+    } else {
+      info.space.lists = (info.space.lists || []).filter((l) => l.id !== listId);
+    }
+
+    // Insert into destination container
+    const destArr = targetFl ? getFolderLists(targetFl) : (targetSp.lists = targetSp.lists || []);
+    if (targetListId && targetListId !== listId) {
+      let idx = destArr.findIndex((l) => l.id === targetListId);
+      if (idx >= 0) {
+        if (position === 'after') idx += 1;
+        destArr.splice(idx, 0, info.list);
+      } else {
+        destArr.push(info.list);
+      }
+    } else {
+      destArr.push(info.list);
+    }
+
+    // Update spaceId on tasks belonging to this list if moved across spaces
+    if (targetSp.id !== info.space.id) {
+      (getSrv().devTasks || []).forEach((t) => {
+        if (t.listId === listId || t.branchId === listId) t.spaceId = targetSp.id;
+      });
+    }
+    if (rt.scope.kind === 'list' && rt.scope.listId === listId) {
+      rt.scope = { kind: 'list', spaceId: targetSp.id, folderId: targetFl ? targetFl.id : null, listId };
+    }
+    saveAll();
+    renderWorkspace();
+  }
+
+  function handleReorderSidebarFolder({ folderId, fromSpaceId, toSpaceId, targetFolderId, position }) {
+    const fromSp = findSpace(fromSpaceId);
+    const toSp = findSpace(toSpaceId || fromSpaceId);
+    if (!fromSp || !toSp) return;
+    const fl = findFolder(fromSp.id, folderId);
+    if (!fl) return;
+    pushUndo(`Перемещение папки «${fl.name}»`);
+
+    fromSp.folders = (fromSp.folders || []).filter((f) => f.id !== folderId);
+    toSp.folders = toSp.folders || [];
+    if (targetFolderId && targetFolderId !== folderId) {
+      let idx = toSp.folders.findIndex((f) => f.id === targetFolderId);
+      if (idx >= 0) {
+        if (position === 'after') idx += 1;
+        toSp.folders.splice(idx, 0, fl);
+      } else {
+        toSp.folders.push(fl);
+      }
+    } else {
+      toSp.folders.push(fl);
+    }
+
+    if (fromSp.id !== toSp.id) {
+      const listIds = new Set(getFolderLists(fl).map((l) => l.id));
+      (getSrv().devTasks || []).forEach((t) => {
+        if (listIds.has(t.listId) || listIds.has(t.branchId)) t.spaceId = toSp.id;
+      });
+    }
+    if (rt.scope.kind === 'folder' && rt.scope.folderId === folderId) {
+      rt.scope = { kind: 'folder', spaceId: toSp.id, folderId, listId: null };
+    }
+    saveAll();
+    renderWorkspace();
+  }
+
+  function handleReorderSidebarSpace({ spaceId, targetSpaceId, position }) {
+    const srv = getSrv();
+    if (!srv || !Array.isArray(srv.spaces) || spaceId === targetSpaceId) return;
+    const fromIdx = srv.spaces.findIndex((s) => s.id === spaceId);
+    if (fromIdx < 0) return;
+    pushUndo('Перемещение пространства');
+    const [moved] = srv.spaces.splice(fromIdx, 1);
+    let idx = srv.spaces.findIndex((s) => s.id === targetSpaceId);
+    if (idx >= 0) {
+      if (position === 'after') idx += 1;
+      srv.spaces.splice(idx, 0, moved);
+    } else {
+      srv.spaces.push(moved);
+    }
+    saveAll();
+    renderWorkspace();
+  }
+
+  function handleReorderFav({ favKey, targetFavKey, position }) {
+    const cfg = ensureConfig();
+    if (!cfg || !Array.isArray(cfg.favorites) || favKey === targetFavKey) return;
+    const fromIdx = cfg.favorites.indexOf(favKey);
+    if (fromIdx < 0) return;
+    const [moved] = cfg.favorites.splice(fromIdx, 1);
+    let idx = cfg.favorites.indexOf(targetFavKey);
+    if (idx >= 0) {
+      if (position === 'after') idx += 1;
+      cfg.favorites.splice(idx, 0, moved);
+    } else {
+      cfg.favorites.push(moved);
+    }
+    saveAll(true);
+    renderWorkspace();
+  }
+
+  function handleReorderViewTab({ viewId, targetViewId, position }) {
+    if (!viewId || !targetViewId || viewId === targetViewId) return;
+    const views = ensureScopeViews(rt.scope);
+    const fromIdx = views.findIndex((v) => v.id === viewId);
+    if (fromIdx < 0) return;
+    const [moved] = views.splice(fromIdx, 1);
+    let idx = views.findIndex((v) => v.id === targetViewId);
+    if (idx >= 0) {
+      if (position === 'after') idx += 1;
+      views.splice(idx, 0, moved);
+    } else {
+      views.push(moved);
+    }
+    // Keep pinned views first
+    const pinned = views.filter((v) => v.pinned);
+    const regular = views.filter((v) => !v.pinned);
+    views.length = 0;
+    views.push(...pinned, ...regular);
+    saveAll(true);
+    renderWorkspace();
+  }
+
+  function handleDropCalendarTask({ taskId, targetDate }) {
+    const srv = getSrv();
+    const task = ((srv && srv.devTasks) || []).find((x) => x.id === taskId);
+    if (!task) return;
+    const nextDate = targetDate || '';
+    if (task.dueDate === nextDate) return;
+    pushUndo(nextDate ? `Срок ${task.code} → ${formatShortDate(nextDate)}` : `Снят срок ${task.code}`);
+    task.dueDate = nextDate;
+    saveAll();
+    renderWorkspace();
+  }
+
+  function handleTimelineUpdate({ taskId, startDate, dueDate }) {
+    const srv = getSrv();
+    const task = ((srv && srv.devTasks) || []).find((x) => x.id === taskId);
+    if (!task) return;
+    if (task.startDate === startDate && task.dueDate === dueDate) return;
+    pushUndo(`Таймлайн ${task.code}`);
+    if (startDate !== undefined) task.startDate = startDate;
+    if (dueDate !== undefined) task.dueDate = dueDate;
+    saveAll();
+    renderWorkspace();
+  }
+
+  function handleReorderWidget({ widgetId, targetWidgetId, position }) {
+    if (!widgetId || !targetWidgetId || widgetId === targetWidgetId) return;
+    const widgets = ensureScopeWidgets(rt.scope);
+    const fromIdx = widgets.findIndex((w) => w.id === widgetId);
+    if (fromIdx < 0) return;
+    const [moved] = widgets.splice(fromIdx, 1);
+    let idx = widgets.findIndex((w) => w.id === targetWidgetId);
+    if (idx >= 0) {
+      if (position === 'after') idx += 1;
+      widgets.splice(idx, 0, moved);
+    } else {
+      widgets.push(moved);
+    }
+    saveAll(true);
+    renderWorkspace();
+  }
+
+  function handleReorderSubtask({ taskId, fromSubId, toSubId, position }) {
+    if (!taskId || !fromSubId || !toSubId || fromSubId === toSubId) return;
+    const task = (getSrv().devTasks || []).find((x) => x.id === taskId);
+    if (!task || !Array.isArray(task.subtasks)) return;
+    const fromIdx = task.subtasks.findIndex((s) => s.id === fromSubId);
+    if (fromIdx < 0) return;
+    const [moved] = task.subtasks.splice(fromIdx, 1);
+    let idx = task.subtasks.findIndex((s) => s.id === toSubId);
+    if (idx >= 0) {
+      if (position === 'after') idx += 1;
+      task.subtasks.splice(idx, 0, moved);
+    } else {
+      task.subtasks.push(moved);
+    }
+    saveAll();
+    renderWorkspace();
+    if (rt.modal && rt.modal.kind === 'task') renderModal();
+  }
+
+  function handleReorderChecklist({ taskId, fromIdx, toIdx, position }) {
+    const fi = Number(fromIdx);
+    const ti = Number(toIdx);
+    if (isNaN(fi) || isNaN(ti) || fi === ti) return;
+    const task = (getSrv().devTasks || []).find((x) => x.id === taskId);
+    if (!task || !Array.isArray(task.checklists)) return;
+    if (fi < 0 || fi >= task.checklists.length || ti < 0 || ti >= task.checklists.length) return;
+    const [moved] = task.checklists.splice(fi, 1);
+    let insertAt = ti > fi ? ti - 1 : ti;
+    if (position === 'after') insertAt += 1;
+    task.checklists.splice(Math.max(0, Math.min(insertAt, task.checklists.length)), 0, moved);
+    saveAll();
+    if (rt.modal && rt.modal.kind === 'task') renderModal();
+  }
+
+  function initDnD() {
+    if (!window.LaconioTasksDnD || typeof window.LaconioTasksDnD.init !== 'function' || !rt.container) return;
+    if (rt.dndBoundRoot === rt.container) return;
+    rt.dndBoundRoot = rt.container;
+    window.LaconioTasksDnD.init(rt.container, {
+      getSelectedTaskIds: () => Array.from(rt.selectedTaskIds),
+      onAutoExpandCollapsedCol: (colKey) => {
+        if (rt.collapsedBoardCols.has(colKey)) {
+          rt.collapsedBoardCols.delete(colKey);
+          renderWorkspace();
+        }
+      },
+      onDropTaskInBoard: ({ taskIds, targetColKey, beforeTaskId, afterTaskId, index, sourceColKey }) => {
+        const view = getActiveView();
+        reorderTasksInGroup(taskIds, targetColKey, beforeTaskId, afterTaskId, index, view.groupBy, sourceColKey || rt.lastDragSourceGroupKey);
+      },
+      onDropTaskInList: ({ taskIds, targetGroupKey, beforeTaskId, afterTaskId, index, sourceGroupKey }) => {
+        const view = getActiveView();
+        reorderTasksInGroup(taskIds, targetGroupKey, beforeTaskId, afterTaskId, index, view.groupBy, sourceGroupKey || rt.lastDragSourceGroupKey);
+      },
+      onDropTaskOnSidebar: (payload) => handleDropTaskOnSidebar(payload),
+      onReorderBoardCol: (payload) => handleReorderBoardCol(payload),
+      onReorderSidebarList: (payload) => handleReorderSidebarList(payload),
+      onReorderSidebarFolder: (payload) => handleReorderSidebarFolder(payload),
+      onReorderSidebarSpace: (payload) => handleReorderSidebarSpace(payload),
+      onReorderFav: (payload) => handleReorderFav(payload),
+      onReorderViewTab: (payload) => handleReorderViewTab(payload),
+      onDropCalendarTask: (payload) => handleDropCalendarTask(payload),
+      onTimelineUpdate: (payload) => handleTimelineUpdate(payload),
+      onReorderWidget: (payload) => handleReorderWidget(payload),
+      onReorderSubtask: (payload) => handleReorderSubtask(payload),
+      onReorderChecklist: (payload) => handleReorderChecklist(payload)
+    });
   }
 
   function getAllTags() {
@@ -1082,7 +1771,7 @@
           if (!item) return '';
           const act = isSameScope(rt.scope, item.scope);
           return `
-            <button type="button" class="cut-sb-item ${act ? 'is-active' : ''}" data-cu-nav-scope='${esc(JSON.stringify(item.scope))}'>
+            <button type="button" class="cut-sb-item is-fav ${act ? 'is-active' : ''}" data-cu-dnd-fav="${esc(k)}" data-cu-nav-scope='${esc(JSON.stringify(item.scope))}'>
               <span style="color:#f59e0b;display:inline-flex">${svg('star-fill', 12)}</span>
               <span class="cut-sb-label">${esc(item.label)}</span>
             </button>`;
@@ -1095,6 +1784,7 @@
       const spCollapsed = rt.collapsedSpaces.has(sp.id) && !q;
       const spCount = getScopeTasks(spScope).length;
       const spMatches = !q || sp.name.toLowerCase().includes(q);
+      const spRenaming = isInlineRenaming('space', sp.id);
 
       const renderListItem = (folder, br) => {
         const isTaskList = br.type === 'dev-board' || !br.type;
@@ -1102,18 +1792,26 @@
         const lScope = { kind: 'list', spaceId: sp.id, folderId: folder ? folder.id : null, listId: br.id };
         const lAct = isTaskList && isSameScope(rt.scope, lScope);
         const lCount = isTaskList ? getScopeTasks(lScope).length : null;
+        const renaming = isInlineRenaming('list', br.id);
         return `
           <div class="cut-sb-item is-list ${lAct ? 'is-active' : ''} ${isTaskList ? '' : 'is-non-task'}"
-               data-cu-open-list="${esc(br.id)}" data-cu-space="${esc(sp.id)}" data-cu-folder="${esc(folder ? folder.id : '')}" data-cu-type="${esc(br.type || 'dev-board')}">
+               data-cu-open-list="${esc(br.id)}"
+               data-cu-dnd-list="${esc(br.id)}"
+               ${isTaskList ? `data-cu-drop-list="${esc(br.id)}"` : ''}
+               data-cu-space="${esc(sp.id)}"
+               data-cu-folder="${esc(folder ? folder.id : '')}"
+               data-cu-type="${esc(br.type || 'dev-board')}">
             <span style="color:${lAct ? 'var(--cu-purple-text)' : 'var(--text-muted)'};display:inline-flex;flex-shrink:0">
               ${svg(br.type === 'kb' ? 'book' : br.type === 'chat' ? 'message' : br.type === 'ai-board' ? 'sparkles' : 'list', 13)}
             </span>
-            <span class="cut-sb-label">${esc(br.name)}</span>
-            ${br.isPrivate ? `<span class="cut-sb-lock" title="Приватный список">${svg('lock', 11)}</span>` : ''}
+            ${renaming
+              ? `<input type="text" id="cut-inline-rename-input" class="cut-inline-rename-input" data-cu-stop="1" value="${esc(br.name)}" />`
+              : `<span class="cut-sb-label" data-cu-dbl-rename="list" data-cu-rename-id="${esc(br.id)}">${esc(br.name)}</span>`}
+            ${br.isPrivate ? `<span class="cut-sb-lock" title="Приватный">${svg('lock', 11)}</span>` : ''}
             ${lCount !== null ? `<span class="cut-sb-count cut-sb-count-hide-hover">${lCount}</span>` : ''}
-            ${isTaskList ? `<div class="cut-sb-hover-actions">
+            <div class="cut-sb-hover-actions" data-cu-stop="1">
               <button type="button" class="cut-sb-mini-btn" data-cu-pop="list-menu" data-cu-list-id="${esc(br.id)}" title="Действия">${svg('more', 12)}</button>
-            </div>` : ''}
+            </div>
           </div>`;
       };
 
@@ -1126,14 +1824,23 @@
         const flAct = isSameScope(rt.scope, flScope);
         const flCollapsed = rt.collapsedFolders.has(fl.id) && !q;
         const flCount = getScopeTasks(flScope).length;
+        const flRenaming = isInlineRenaming('folder', fl.id);
         return `
-          <div>
-            <div class="cut-sb-item is-folder ${flAct ? 'is-active' : ''}" data-cu-nav-scope='${esc(JSON.stringify(flScope))}'>
-              <button type="button" class="cut-sb-chevron ${flCollapsed ? 'is-collapsed' : ''}" data-cu-toggle-folder="${esc(fl.id)}" title="Свернуть/развернуть">${svg('chevron-down', 12)}</button>
+          <div class="cut-sb-folder-block">
+            <div class="cut-sb-item is-folder ${flAct ? 'is-active' : ''}"
+                 data-cu-nav-scope='${esc(JSON.stringify(flScope))}'
+                 data-cu-dnd-folder-handle="${esc(fl.id)}"
+                 data-cu-dnd-folder="${esc(fl.id)}"
+                 data-cu-drop-folder="${esc(fl.id)}"
+                 data-cu-space="${esc(sp.id)}"
+                 data-cu-folder="${esc(fl.id)}">
+              <button type="button" class="cut-sb-chevron ${flCollapsed ? 'is-collapsed' : ''}" data-cu-toggle-folder="${esc(fl.id)}" data-cu-stop="1" title="Свернуть/развернуть">${svg('chevron-down', 12)}</button>
               <span style="display:inline-flex;color:var(--text-muted);flex-shrink:0">${svg('folder', 13)}</span>
-              <span class="cut-sb-label">${esc(fl.name)}</span>
+              ${flRenaming
+                ? `<input type="text" id="cut-inline-rename-input" class="cut-inline-rename-input" data-cu-stop="1" value="${esc(fl.name)}" />`
+                : `<span class="cut-sb-label" data-cu-dbl-rename="folder" data-cu-rename-id="${esc(fl.id)}" data-cu-space-id="${esc(sp.id)}">${esc(fl.name)}</span>`}
               <span class="cut-sb-count cut-sb-count-hide-hover">${flCount}</span>
-              <div class="cut-sb-hover-actions">
+              <div class="cut-sb-hover-actions" data-cu-stop="1">
                 <button type="button" class="cut-sb-mini-btn" data-cu-new-list-in="${esc(sp.id)}" data-cu-folder-id="${esc(fl.id)}" title="Новый список">${svg('plus', 12)}</button>
                 <button type="button" class="cut-sb-mini-btn" data-cu-pop="folder-menu" data-cu-space-id="${esc(sp.id)}" data-cu-folder-id="${esc(fl.id)}" title="Меню папки">${svg('more', 12)}</button>
               </div>
@@ -1146,14 +1853,21 @@
 
       return `
         <div class="cut-sb-space-block">
-          <div class="cut-sb-item is-space ${spActive ? 'is-active' : ''}" data-cu-nav-scope='${esc(JSON.stringify(spScope))}'>
-            <button type="button" class="cut-sb-chevron ${spCollapsed ? 'is-collapsed' : ''}" data-cu-toggle-space="${esc(sp.id)}" title="Свернуть/развернуть">${svg('chevron-down', 12)}</button>
+          <div class="cut-sb-item is-space ${spActive ? 'is-active' : ''}"
+               data-cu-nav-scope='${esc(JSON.stringify(spScope))}'
+               data-cu-dnd-space-handle="${esc(sp.id)}"
+               data-cu-dnd-space="${esc(sp.id)}"
+               data-cu-drop-space="${esc(sp.id)}"
+               data-cu-space="${esc(sp.id)}">
+            <button type="button" class="cut-sb-chevron ${spCollapsed ? 'is-collapsed' : ''}" data-cu-toggle-space="${esc(sp.id)}" data-cu-stop="1" title="Свернуть/развернуть">${svg('chevron-down', 12)}</button>
             ${spaceBadgeHtml(sp)}
-            <span class="cut-sb-label">${esc(sp.name)}</span>
+            ${spRenaming
+              ? `<input type="text" id="cut-inline-rename-input" class="cut-inline-rename-input" data-cu-stop="1" value="${esc(sp.name)}" />`
+              : `<span class="cut-sb-label" data-cu-dbl-rename="space" data-cu-rename-id="${esc(sp.id)}">${esc(sp.name)}</span>`}
             ${sp.isPrivate ? `<span class="cut-sb-lock" title="Приватное пространство">${svg('lock', 11)}</span>` : ''}
             <span class="cut-sb-count cut-sb-count-hide-hover">${spCount}</span>
-            <div class="cut-sb-hover-actions">
-              <button type="button" class="cut-sb-mini-btn" data-cu-pop="space-add" data-cu-space-id="${esc(sp.id)}" title="Добавить папку или список">${svg('plus', 12)}</button>
+            <div class="cut-sb-hover-actions" data-cu-stop="1">
+              <button type="button" class="cut-sb-mini-btn" data-cu-pop="space-add" data-cu-space-id="${esc(sp.id)}" title="Добавить папку, список или канал">${svg('plus', 12)}</button>
               <button type="button" class="cut-sb-mini-btn" data-cu-pop="space-menu" data-cu-space-id="${esc(sp.id)}" title="Меню пространства">${svg('more', 12)}</button>
             </div>
           </div>
@@ -1285,17 +1999,22 @@
   }
 
   function renderViewsBarHtml(scope, activeView) {
-    const views = ensureScopeViews(scope);
+    const rawViews = ensureScopeViews(scope);
+    const views = rawViews.filter((v) => v.pinned).concat(rawViews.filter((v) => !v.pinned));
     const tabsHtml = views.map((vw) => {
       const cat = VIEW_CATALOG.find((c) => c.type === vw.type) || VIEW_CATALOG[0];
       const act = vw.id === activeView.id;
+      const renaming = isInlineRenaming('view', vw.id);
       return `
-        <div class="cut-view-tab-wrap ${act ? 'is-active' : ''}">
-          <button type="button" class="cut-view-tab ${act ? 'is-active' : ''}" data-cu-select-view="${esc(vw.id)}">
-            ${svg(cat.icon, 13)}
-            <span>${esc(vw.name)}</span>
-          </button>
-          <button type="button" class="cut-view-tab-menu" data-cu-pop="view-menu" data-cu-view-id="${esc(vw.id)}" title="Опции вида">${svg('more', 12)}</button>
+        <div class="cut-view-tab-wrap ${act ? 'is-active' : ''} ${vw.pinned ? 'is-pinned' : ''}" data-cu-dnd-view="${esc(vw.id)}" data-cu-view-id="${esc(vw.id)}">
+          ${renaming
+            ? `<div class="cut-view-tab ${act ? 'is-active' : ''}" data-cu-stop="1">${svg(cat.icon, 13)}<input type="text" id="cut-inline-rename-input" class="cut-inline-rename-input" value="${esc(vw.name)}" style="width:110px" /></div>`
+            : `<button type="button" class="cut-view-tab ${act ? 'is-active' : ''}" data-cu-select-view="${esc(vw.id)}" data-cu-dbl-rename="view" data-cu-rename-id="${esc(vw.id)}">
+                ${vw.pinned ? `<span class="cut-view-tab-pin" title="Закреплённый вид">${svg('pin', 11)}</span>` : ''}
+                ${svg(cat.icon, 13)}
+                <span>${esc(vw.name)}</span>
+              </button>`}
+          <button type="button" class="cut-view-tab-menu" data-cu-pop="view-menu" data-cu-view-id="${esc(vw.id)}" data-cu-stop="1" title="Опции вида">${svg('more', 12)}</button>
         </div>`;
     }).join('');
 
@@ -1304,6 +2023,20 @@
         ${tabsHtml}
         <button type="button" class="cut-add-view-btn" data-cu-pop="add-view">${svg('plus', 13)} <span>Вид</span></button>
       </div>`;
+  }
+
+  function renderActiveTimerToolbarPill() {
+    if (!rt.timer.taskId) return '';
+    const srv = getSrv();
+    const task = ((srv && srv.devTasks) || []).find((x) => x.id === rt.timer.taskId);
+    if (!task) return '';
+    const elapsed = (task.timeTrackedSec || 0) + Math.floor((Date.now() - rt.timer.startedAt) / 1000);
+    return `
+      <button type="button" class="cut-card-timer-pill is-toolbar" data-cu-toggle-timer="${esc(task.id)}" title="Остановить таймер (${esc(task.code)}: ${esc(task.title)})">
+        <span class="cut-timer-dot"></span>
+        <span>${esc(task.code)}</span>
+        <span data-cu-live-timer="${esc(task.id)}">${formatTimerSec(elapsed)}</span>
+      </button>`;
   }
 
   function renderToolbarHtml(view, editable) {
@@ -1325,6 +2058,7 @@
       `;
 
     const rightHtml = `
+      ${renderActiveTimerToolbarPill()}
       ${view.type === 'overview'
         ? `<button type="button" class="cut-tb-btn is-active" data-cu-pop="add-widget">${svg('plus', 13)} <span>Добавить виджет</span></button>`
         : `
@@ -1372,7 +2106,21 @@
   // Render: BOARD VIEW (ClickUp + Trello)
   // =========================================================================
 
-  function renderBoardCardHtml(task, view, editable) {
+  function renderBulkBarHtml() {
+    if (rt.selectedTaskIds.size <= 0) return '';
+    return `
+      <div class="cut-bulk-bar">
+        <span class="cut-bulk-count">Выбрано: ${rt.selectedTaskIds.size}</span>
+        <button type="button" class="cut-bulk-btn" data-cu-pop="bulk-status">${svg('layers', 12)} Статус</button>
+        <button type="button" class="cut-bulk-btn" data-cu-pop="bulk-assignee">${svg('user', 12)} Исполнитель</button>
+        <button type="button" class="cut-bulk-btn" data-cu-pop="bulk-priority">${svg('flag', 12)} Приоритет</button>
+        <button type="button" class="cut-bulk-btn" data-cu-pop="bulk-move">${svg('folder', 12)} Перенести</button>
+        <button type="button" class="cut-bulk-btn is-danger" data-cu-pop="confirm-bulk-delete">${svg('trash', 12)} Удалить</button>
+        <button type="button" class="cut-bulk-btn" data-cu-action="bulk-clear" title="Снять выделение">${svg('close', 12)}</button>
+      </div>`;
+  }
+
+  function renderBoardCardHtml(task, view, editable, gr) {
     const cf = view.cardFields || {};
     const assignee = getUser(task.assigneeId);
     const pr = PRIORITY_META[task.priority] || PRIORITY_META.none;
@@ -1388,29 +2136,39 @@
     const firstKb = firstKbId ? ((srv.knowledgeBase && srv.knowledgeBase.articles) || []).find((a) => a.id === firstKbId) : null;
     const isAiReview = task.status === 'ai_review' && task.aiProposal;
     const listInfo = rt.scope.kind !== 'list' ? findListInfo(task.listId || task.branchId) : null;
+    const isSel = rt.selectedTaskIds.has(task.id);
+    const isTimerRunning = rt.timer.taskId === task.id;
+    const timerElapsed = isTimerRunning ? (task.timeTrackedSec || 0) + Math.floor((Date.now() - rt.timer.startedAt) / 1000) : 0;
+    const isRenaming = isInlineRenaming('card', task.id) || rt.editingCardTitleId === task.id;
 
-    const cardTitleHtml = rt.editingCardTitleId === task.id
-      ? `<input type="text" class="cut-card-title-input" id="cut-inline-title-edit" data-cu-card-title-task="${esc(task.id)}" value="${esc(task.title)}" />`
-      : `<h4 class="cut-card-title ${isDone ? 'is-done' : ''}">${esc(task.title)}</h4>`;
+    const cardTitleHtml = isRenaming
+      ? `<input type="text" class="cut-inline-rename-input cut-card-title-input" id="cut-inline-rename-input" data-cu-stop="1" data-cu-card-title-task="${esc(task.id)}" value="${esc(task.title)}" />`
+      : `<h4 class="cut-card-title ${isDone ? 'is-done' : ''}" ${editable ? `data-cu-dbl-rename="card" data-cu-rename-id="${esc(task.id)}"` : ''}>${esc(task.title)}</h4>`;
 
     const progressPct = subs.length ? Math.round((subDone / subs.length) * 100) : Number((task.customFields || {}).cf_progress || 0);
+    const dndEnabled = editable && (!gr || gr.droppable !== false);
 
     return `
-      <article class="cut-card ${isAiReview ? 'is-ai-review' : ''} ${cf.compact ? 'is-compact' : ''}"
-               draggable="${editable ? 'true' : 'false'}"
+      <article class="cut-card ${isAiReview ? 'is-ai-review' : ''} ${cf.compact ? 'is-compact' : ''} ${isSel ? 'is-selected' : ''}"
+               data-cu-dnd-task="${esc(task.id)}"
+               data-cu-dnd-enabled="${dndEnabled ? '1' : '0'}"
                data-cu-task-id="${esc(task.id)}"
                data-cu-open-task="${esc(task.id)}">
         ${cf.cover && task.coverColor ? `<div class="cut-card-cover" style="background:${esc(task.coverColor)}"></div>` : ''}
+        ${editable ? `<label class="cut-card-select-chk" data-cu-stop="1" title="Выбрать (Shift+Click для диапазона)">
+          <input type="checkbox" data-cu-select-task="${esc(task.id)}" ${isSel ? 'checked' : ''} />
+        </label>` : ''}
         ${editable ? `<div class="cut-card-hover-tools" data-cu-stop="1">
           <button type="button" class="cut-sb-mini-btn" data-cu-edit-title="${esc(task.id)}" title="Переименовать">${svg('edit', 11)}</button>
           <button type="button" class="cut-sb-mini-btn" data-cu-pop="card-menu" data-cu-task-id="${esc(task.id)}" title="Ещё">${svg('more', 11)}</button>
         </div>` : ''}
-        ${cf.code || task.source === 'mcp' || listInfo ? `
+        ${cf.code || task.source === 'mcp' || listInfo || isTimerRunning ? `
           <div class="cut-card-top">
             <div class="cut-card-id-row">
               ${cf.code ? `<span class="cut-task-code">${esc(task.code)}</span>` : ''}
               ${task.source === 'mcp' ? `<span class="mcp-chip">MCP</span>` : ''}
               ${listInfo ? `<span class="cut-card-list-chip">· ${esc(listInfo.list.name)}</span>` : ''}
+              ${isTimerRunning ? `<button type="button" class="cut-card-timer-pill" data-cu-stop="1" data-cu-toggle-timer="${esc(task.id)}" title="Остановить таймер"><span class="cut-timer-dot"></span><span data-cu-live-timer="${esc(task.id)}">${formatTimerSec(timerElapsed)}</span></button>` : ''}
             </div>
           </div>` : ''}
         ${cardTitleHtml}
@@ -1457,57 +2215,103 @@
       </article>`;
   }
 
+  function renderSeparateSubtaskCardHtml(task, sub) {
+    return `
+      <article class="cut-card is-compact is-subtask-card is-subtask-separate-card" data-cu-open-task="${esc(task.id)}">
+        <div class="cut-card-top">
+          <div class="cut-card-id-row">
+            <span class="cut-subtask-separate-badge" title="Родительская задача: ${esc(task.title)}">${svg('subtask', 10)} ${esc(task.code)}</span>
+            ${sub.code ? `<span class="cut-task-code">${esc(sub.code)}</span>` : ''}
+          </div>
+        </div>
+        <label class="cut-mini-sub ${sub.done ? 'is-done' : ''}" data-cu-stop="1" style="margin:2px 0 0">
+          <input type="checkbox" ${sub.done ? 'checked' : ''} data-cu-toggle-sub="${esc(sub.id)}" data-cu-parent="${esc(task.id)}" />
+          <span style="font-size:12.5px;font-weight:500">${esc(sub.title)}</span>
+        </label>
+      </article>`;
+  }
+
+  function renderInlineComposerFormHtml(gr, pos) {
+    return `
+      <form class="cut-inline-composer" data-cu-inline-create="${esc(gr.key)}" data-cu-inline-pos="${esc(pos || 'bottom')}">
+        <input type="text" id="cut-inline-task-input" placeholder="Название задачи (Enter — создать ещё, Esc — закрыть)..." required />
+        <div class="cut-inline-composer-row">
+          <span style="font-size:11px;color:var(--text-muted)">${esc(gr.label)}</span>
+          <div style="display:flex;gap:4px">
+            <button type="button" class="btn btn-xs btn-ghost" data-cu-cancel-inline="1">Отмена</button>
+            <button type="submit" class="btn btn-xs btn-primary">Создать</button>
+          </div>
+        </div>
+      </form>`;
+  }
+
   function renderBoardViewHtml(tasks, scope, view, editable) {
     const groups = buildGroups(tasks, scope, view);
     const colsHtml = groups.map((gr) => {
       const collapsed = rt.collapsedBoardCols.has(gr.key);
+      const wipLimit = Number(gr.wipLimit || 0);
+      const isWipOver = wipLimit > 0 && gr.tasks.length > wipLimit;
       if (collapsed) {
         return `
-          <section class="cut-col is-collapsed" style="--col-color:${esc(gr.color)}" data-cu-expand-col="${esc(gr.key)}" title="Развернуть «${esc(gr.label)}»">
+          <section class="cut-col is-collapsed ${isWipOver ? 'is-wip-over' : ''}"
+                   style="--col-color:${esc(gr.color)}"
+                   data-cu-col-key="${esc(gr.key)}"
+                   data-cu-col-droppable="${gr.droppable && editable ? '1' : '0'}"
+                   data-cu-expand-col="${esc(gr.key)}"
+                   title="Развернуть «${esc(gr.label)}» (или перетащите задачу сюда)">
             <div class="cut-col-collapsed-inner">
-              <span class="cut-col-count">${gr.tasks.length}</span>
+              <span class="cut-col-count">${gr.tasks.length}${wipLimit > 0 ? `/${wipLimit}` : ''}</span>
               <span class="cut-col-collapsed-label">${esc(gr.label)}</span>
             </div>
           </section>`;
       }
-      const cardsHtml = gr.tasks.length
-        ? gr.tasks.map((t) => renderBoardCardHtml(t, view, editable)).join('')
+
+      const cardsArr = [];
+      gr.tasks.forEach((t) => {
+        cardsArr.push(renderBoardCardHtml(t, view, editable, gr));
+        if (view.subtasksMode === 'separate' && (t.subtasks || []).length) {
+          t.subtasks.forEach((sub) => cardsArr.push(renderSeparateSubtaskCardHtml(t, sub)));
+        }
+      });
+      const cardsHtml = cardsArr.length
+        ? cardsArr.join('')
         : `<div class="cut-col-empty">Перетащите задачу сюда</div>`;
 
-      const composerHtml = rt.inlineComposerCol === gr.key
-        ? `
-          <form class="cut-inline-composer" data-cu-inline-create="${esc(gr.key)}">
-            <input type="text" id="cut-inline-task-input" placeholder="Название задачи (Enter — создать)..." required />
-            <div class="cut-inline-composer-row">
-              <span style="font-size:11px;color:var(--text-muted)">${esc(gr.label)}</span>
-              <div style="display:flex;gap:4px">
-                <button type="button" class="btn btn-xs btn-ghost" data-cu-cancel-inline="1">Отмена</button>
-                <button type="submit" class="btn btn-xs btn-primary">Создать</button>
-              </div>
-            </div>
-          </form>`
-        : `<button type="button" class="cut-col-add-btn" data-cu-open-inline="${esc(gr.key)}" ${editable ? '' : 'disabled'}>${svg('plus', 13)} <span>Добавить задачу</span></button>`;
+      const topComposerHtml = rt.inlineComposerCol === gr.key && rt.inlineComposerPos === 'top'
+        ? `<div class="cut-col-inline-top">${renderInlineComposerFormHtml(gr, 'top')}</div>`
+        : '';
+
+      const footComposerHtml = rt.inlineComposerCol === gr.key && rt.inlineComposerPos !== 'top'
+        ? renderInlineComposerFormHtml(gr, 'bottom')
+        : `<button type="button" class="cut-col-add-btn" data-cu-open-inline="${esc(gr.key)}" data-cu-inline-pos="bottom" ${editable ? '' : 'disabled'}>${svg('plus', 13)} <span>Добавить задачу</span></button>`;
+
+      const canDragCol = view.groupBy === 'status' && editable;
+      const colRenaming = canDragCol && isInlineRenaming('col', gr.key);
 
       return `
-        <section class="cut-col" style="--col-color:${esc(gr.color)}"
+        <section class="cut-col ${isWipOver ? 'is-wip-over' : ''}"
+                 style="--col-color:${esc(gr.color)}"
                  data-cu-col-key="${esc(gr.key)}"
-                 data-cu-col-droppable="${gr.droppable ? '1' : '0'}"
-                 draggable="${view.groupBy === 'status' && editable ? 'true' : 'false'}">
-          <div class="cut-col-head">
+                 data-cu-col-droppable="${gr.droppable && editable ? '1' : '0'}">
+          <div class="cut-col-head" ${canDragCol ? `data-cu-dnd-col-handle="${esc(gr.key)}"` : ''}>
             <div class="cut-col-head-row">
               <div class="cut-col-title-group">
-                <span class="cut-status-pill">${esc(gr.label)}</span>
-                <span class="cut-col-count">${gr.tasks.length}</span>
+                ${colRenaming
+                  ? `<input type="text" id="cut-inline-rename-input" class="cut-inline-rename-input" data-cu-stop="1" value="${esc(gr.label)}" style="width:140px" />`
+                  : `<span class="cut-status-pill" ${canDragCol ? `data-cu-dbl-rename="col" data-cu-rename-id="${esc(gr.key)}" title="Двойной клик для переименования"` : ''}>${esc(gr.label)}</span>`}
+                ${wipLimit > 0
+                  ? `<span class="cut-col-wip-badge ${isWipOver ? 'is-over' : ''}" title="WIP-лимит: ${wipLimit}">${gr.tasks.length}/${wipLimit}</span>`
+                  : `<span class="cut-col-count">${gr.tasks.length}</span>`}
               </div>
-              <div class="cut-col-actions">
+              <div class="cut-col-actions" data-cu-stop="1">
                 <button type="button" class="cut-sb-mini-btn" data-cu-pop="col-menu" data-cu-col-key="${esc(gr.key)}" title="Меню колонки">${svg('more', 13)}</button>
-                ${editable ? `<button type="button" class="cut-sb-mini-btn" data-cu-open-inline="${esc(gr.key)}" title="Добавить задачу">${svg('plus', 13)}</button>` : ''}
+                ${editable ? `<button type="button" class="cut-sb-mini-btn" data-cu-open-inline="${esc(gr.key)}" data-cu-inline-pos="top" title="Добавить задачу в начало колонки">${svg('plus', 13)}</button>` : ''}
               </div>
             </div>
             ${gr.subtitle ? `<div class="cut-col-sub">${esc(gr.subtitle)}</div>` : ''}
           </div>
-          <div class="cut-col-cards" data-cu-dropzone="${esc(gr.key)}">${cardsHtml}</div>
-          <div class="cut-col-foot">${composerHtml}</div>
+          <div class="cut-col-cards" data-cu-dropzone="${esc(gr.key)}">${topComposerHtml}${cardsHtml}</div>
+          <div class="cut-col-foot">${footComposerHtml}</div>
         </section>`;
     }).join('');
 
@@ -1529,7 +2333,7 @@
         </div>`
       : '';
 
-    return `<div class="cut-board">${colsHtml}${addGroupHtml}</div>`;
+    return `<div class="cut-board">${colsHtml}${addGroupHtml}</div>${renderBulkBarHtml()}`;
   }
 
   // =========================================================================
@@ -1570,28 +2374,60 @@
         const today = todayIso();
         const dueCls = task.dueDate && task.dueDate < today && !isDone ? 'color:var(--cu-red-text);font-weight:600' : '';
 
-        const subRows = subOpen && subs.length
+        const isRowRenaming = isInlineRenaming('row', task.id);
+        const subRows = view.subtasksMode === 'separate' && subs.length
           ? subs.map((s) => `
-              <tr class="cut-subtask-row">
-                <td></td>
-                <td colspan="${2 + cols.length + (showCf ? customFields.length : 0)}">
-                  <label class="cut-subtask-indent" style="cursor:pointer">
-                    <input type="checkbox" ${s.done ? 'checked' : ''} data-cu-toggle-sub="${esc(s.id)}" data-cu-parent="${esc(task.id)}" style="accent-color:var(--cu-purple)" />
+              <tr class="cut-list-row is-subtask-separate" data-cu-open-task="${esc(task.id)}">
+                <td data-cu-stop="1"><input type="checkbox" ${s.done ? 'checked' : ''} data-cu-toggle-sub="${esc(s.id)}" data-cu-parent="${esc(task.id)}" style="accent-color:var(--cu-purple)" /></td>
+                <td>
+                  <div class="cut-list-task-cell">
+                    <span class="cut-subtask-separate-badge" title="Родительская задача: ${esc(task.title)}">${svg('subtask', 10)} ${esc(task.code)}</span>
                     <span class="cut-task-code">${esc(s.code || '')}</span>
-                    <span style="${s.done ? 'text-decoration:line-through;opacity:0.6' : ''}">${esc(s.title)}</span>
-                  </label>
+                    <span class="cut-list-task-title ${s.done ? 'is-done' : ''}">${esc(s.title)}</span>
+                  </div>
                 </td>
+                ${cols.includes('assignee') ? `<td>${task.assigneeId ? `<span class="cut-cell-btn">${avatarHtml(assignee, true)}<span>${esc(assignee.name.split(' ')[0])}</span></span>` : `<span style="color:var(--text-muted)">—</span>`}</td>` : ''}
+                ${cols.includes('dueDate') ? `<td style="${dueCls}">${task.dueDate ? esc(formatShortDate(task.dueDate)) : '—'}</td>` : ''}
+                ${cols.includes('priority') ? `<td style="color:${pr.color}">${svg('flag', 11)} ${esc(pr.short)}</td>` : ''}
+                ${cols.includes('status') ? `<td><span class="cut-status-pill" style="background:${s.done ? '#16a34a' : esc(st.color)}">${s.done ? 'Готово' : esc(st.title)}</span></td>` : ''}
+                ${cols.includes('tags') ? `<td>—</td>` : ''}
+                ${cols.includes('source') ? `<td><span style="font-size:11px;color:var(--text-muted)">Подзадача</span></td>` : ''}
+                ${showCf ? customFields.map(() => `<td>—</td>`).join('') : ''}
+                <td></td>
               </tr>`).join('')
-          : '';
+          : subOpen && subs.length
+            ? subs.map((s) => `
+                <tr class="cut-subtask-row">
+                  <td></td>
+                  <td colspan="${2 + cols.length + (showCf ? customFields.length : 0)}">
+                    <label class="cut-subtask-indent" style="cursor:pointer">
+                      <input type="checkbox" ${s.done ? 'checked' : ''} data-cu-toggle-sub="${esc(s.id)}" data-cu-parent="${esc(task.id)}" style="accent-color:var(--cu-purple)" />
+                      <span class="cut-task-code">${esc(s.code || '')}</span>
+                      <span style="${s.done ? 'text-decoration:line-through;opacity:0.6' : ''}">${esc(s.title)}</span>
+                    </label>
+                  </td>
+                </tr>`).join('')
+            : '';
 
         return `
-          <tr class="cut-list-row ${isSel ? 'is-selected' : ''}" draggable="${editable ? 'true' : 'false'}" data-cu-task-id="${esc(task.id)}" data-cu-open-task="${esc(task.id)}">
-            <td data-cu-stop="1"><input type="checkbox" data-cu-select-task="${esc(task.id)}" ${isSel ? 'checked' : ''} style="accent-color:var(--cu-purple)" /></td>
+          <tr class="cut-list-row ${isSel ? 'is-selected' : ''}"
+              data-cu-dnd-row="${esc(task.id)}"
+              data-cu-dnd-enabled="${editable ? '1' : '0'}"
+              data-cu-task-id="${esc(task.id)}"
+              data-cu-open-task="${esc(task.id)}">
+            <td data-cu-stop="1">
+              <div style="display:inline-flex;align-items:center;gap:4px">
+                ${editable ? `<span class="cut-row-drag-handle" title="Перетащить">${svg('grip', 12)}</span>` : ''}
+                <input type="checkbox" data-cu-select-task="${esc(task.id)}" ${isSel ? 'checked' : ''} style="accent-color:var(--cu-purple)" />
+              </div>
+            </td>
             <td>
               <div class="cut-list-task-cell">
                 <span class="cut-list-status-dot" style="background:${esc(st.color)}" data-cu-stop="1" data-cu-pop="task-status" data-cu-task-id="${esc(task.id)}" title="${esc(st.title)}"></span>
                 <span class="cut-task-code">${esc(task.code)}</span>
-                <span class="cut-list-task-title ${isDone ? 'is-done' : ''}">${esc(task.title)}</span>
+                ${isRowRenaming
+                  ? `<input type="text" id="cut-inline-rename-input" class="cut-inline-rename-input" data-cu-stop="1" value="${esc(task.title)}" style="flex:1;min-width:140px" />`
+                  : `<span class="cut-list-task-title ${isDone ? 'is-done' : ''}" ${editable ? `data-cu-dbl-rename="row" data-cu-rename-id="${esc(task.id)}"` : ''}>${esc(task.title)}</span>`}
                 ${subs.length ? `<button type="button" class="cut-q-btn" data-cu-stop="1" data-cu-toggle-list-subs="${esc(task.id)}">${subOpen ? '▾' : '▸'} ${subs.filter((x) => x.done).length}/${subs.length}</button>` : ''}
               </div>
             </td>
@@ -1647,17 +2483,7 @@
       ? `<div style="display:flex;justify-content:flex-end"><button type="button" class="btn btn-xs btn-ghost" data-cu-action="export-csv">${svg('download', 12)} Экспорт CSV</button></div>`
       : '';
 
-    const bulkBar = rt.selectedTaskIds.size > 0
-      ? `<div class="cut-bulk-bar">
-          <span class="cut-bulk-count">Выбрано: ${rt.selectedTaskIds.size}</span>
-          <button type="button" class="cut-bulk-btn" data-cu-pop="bulk-status">${svg('layers', 12)} Статус</button>
-          <button type="button" class="cut-bulk-btn" data-cu-pop="bulk-assignee">${svg('user', 12)} Исполнитель</button>
-          <button type="button" class="cut-bulk-btn" data-cu-pop="bulk-priority">${svg('flag', 12)} Приоритет</button>
-          <button type="button" class="cut-bulk-btn" data-cu-pop="bulk-move">${svg('folder', 12)} Перенести</button>
-          <button type="button" class="cut-bulk-btn is-danger" data-cu-action="bulk-delete">${svg('trash', 12)} Удалить</button>
-          <button type="button" class="cut-bulk-btn" data-cu-action="bulk-clear">${svg('close', 12)}</button>
-        </div>`
-      : '';
+    const bulkBar = renderBulkBarHtml();
 
     return `<div class="cut-list-view">${exportBtn}${groupsHtml}</div>${bulkBar}`;
   }
@@ -1823,10 +2649,10 @@
             const def = WIDGET_CATALOG.find((x) => x.id === w.id);
             if (!def) return '';
             return `
-              <section class="cut-widget ${w.wide ? 'is-wide' : ''}">
+              <section class="cut-widget ${w.wide ? 'is-wide' : ''}" data-cu-dnd-widget="${esc(w.id)}">
                 <div class="cut-widget-head">
                   <span class="cut-widget-title">${esc(def.title)}</span>
-                  <div style="display:flex;gap:3px">
+                  <div style="display:flex;gap:3px" data-cu-stop="1">
                     <button type="button" class="cut-sb-mini-btn" data-cu-widget-wide="${esc(w.id)}" title="${w.wide ? '1 колонка' : 'На всю ширину'}">${w.wide ? '◧' : '▭'}</button>
                     <button type="button" class="cut-sb-mini-btn" data-cu-widget-rm="${esc(w.id)}" title="Скрыть виджет">${svg('close', 12)}</button>
                   </div>
@@ -1865,7 +2691,7 @@
           </div>
           ${dayTasks.slice(0, 4).map((t) => {
             const st = getStatusMeta(t.status);
-            return `<div class="cut-cal-pill" draggable="true" style="--pill-color:${esc(st.color)}" data-cu-task-id="${esc(t.id)}" data-cu-open-task="${esc(t.id)}" title="${esc(t.code + ' ' + t.title)}">${esc(t.title)}</div>`;
+            return `<div class="cut-cal-pill" data-cu-dnd-cal-task="${esc(t.id)}" style="--pill-color:${esc(st.color)}" data-cu-task-id="${esc(t.id)}" data-cu-open-task="${esc(t.id)}" title="${esc(t.code + ' ' + t.title)}">${esc(t.title)}</div>`;
           }).join('')}
           ${dayTasks.length > 4 ? `<span style="font-size:10px;color:var(--text-muted);padding-left:4px">+${dayTasks.length - 4} ещё</span>` : ''}
         </div>`);
@@ -1888,10 +2714,10 @@
           </div>
           <div class="cut-cal-grid">${cells.join('')}</div>
         </div>
-        <aside class="cut-cal-unscheduled">
+        <aside class="cut-cal-unscheduled" data-cu-cal-unscheduled="1">
           <div class="cut-cal-unscheduled-head"><span>Без срока</span><span class="cut-col-count">${unscheduled.length}</span></div>
           <div class="cut-cal-unscheduled-list">
-            ${unscheduled.map((t) => `<div class="cut-cal-pill" draggable="true" style="--pill-color:${esc(getStatusMeta(t.status).color)}" data-cu-task-id="${esc(t.id)}" data-cu-open-task="${esc(t.id)}">${esc(t.title)}</div>`).join('') || `<div style="font-size:11.5px;color:var(--text-muted);text-align:center;padding:12px">Все задачи со сроками</div>`}
+            ${unscheduled.map((t) => `<div class="cut-cal-pill" data-cu-dnd-cal-task="${esc(t.id)}" style="--pill-color:${esc(getStatusMeta(t.status).color)}" data-cu-task-id="${esc(t.id)}" data-cu-open-task="${esc(t.id)}">${esc(t.title)}</div>`).join('') || `<div style="font-size:11.5px;color:var(--text-muted);text-align:center;padding:12px">Все задачи со сроками</div>`}
           </div>
         </aside>
       </div>`;
@@ -1921,7 +2747,7 @@
     return `
       <div class="cut-timeline-shell">
         <div class="cut-tl-bar">
-          <div style="font-size:12px;color:var(--text-muted)">Показано задач: <strong>${tasks.length}</strong> · Наведите на полосу для сдвига ±1д</div>
+          <div style="font-size:12px;color:var(--text-muted)">Показано задач: <strong>${tasks.length}</strong> · Тяните полосу или её края для изменения сроков</div>
           <div style="display:flex;gap:4px">
             <button type="button" class="cut-tb-btn ${rt.tlZoom === 'day' ? 'is-active' : ''}" data-cu-tl-zoom="day">Дни</button>
             <button type="button" class="cut-tb-btn ${rt.tlZoom === 'week' ? 'is-active' : ''}" data-cu-tl-zoom="week">6 недель</button>
@@ -1942,8 +2768,10 @@
               </div>
               <div class="cut-tl-today-line" style="left:${todayLeft}px"></div>
               ${tasks.map((t) => {
-                const sIdx = dayIdx(t.startDate || t.dueDate || today);
-                const eIdx = dayIdx(t.dueDate || addDaysIso(t.startDate || today, 2));
+                const startIso = t.startDate || t.dueDate || today;
+                const dueIso = t.dueDate || addDaysIso(startIso, 2);
+                const sIdx = dayIdx(startIso);
+                const eIdx = dayIdx(dueIso);
                 const left = Math.max(0, Math.min(sIdx, eIdx)) * dayW + 3;
                 const span = Math.max(1, Math.abs(eIdx - sIdx) + 1);
                 const width = Math.max(dayW - 6, span * dayW - 6);
@@ -1951,10 +2779,19 @@
                 return `
                   <div class="cut-tl-row-track">
                     ${days.map((d) => `<div class="cut-tl-cell ${d.isWeekend ? 'is-weekend' : ''}"></div>`).join('')}
-                    <div class="cut-tl-task-bar" style="left:${left}px;width:${width}px;background:${esc(st.color)}" data-cu-open-task="${esc(t.id)}" title="${esc(t.title)} (${esc(t.startDate || '?')} → ${esc(t.dueDate || '?')})">
+                    <div class="cut-tl-task-bar"
+                         style="left:${left}px;width:${width}px;background:${esc(st.color)}"
+                         data-cu-dnd-tl-task="${esc(t.id)}"
+                         data-cu-tl-start="${esc(startIso)}"
+                         data-cu-tl-due="${esc(dueIso)}"
+                         data-cu-tl-day-w="${dayW}"
+                         data-cu-open-task="${esc(t.id)}"
+                         title="${esc(t.title)} (${esc(startIso)} → ${esc(dueIso)})">
+                      <span class="cut-tl-resize-l" data-cu-tl-edge="start" data-cu-stop="1" title="Изменить начало"></span>
                       <button type="button" class="cut-tl-nudge" data-cu-stop="1" data-cu-tl-nudge="${esc(t.id)}" data-cu-days="-1" title="-1 день">‹</button>
                       <span style="flex:1;overflow:hidden;text-overflow:ellipsis">${esc(t.title)}</span>
                       <button type="button" class="cut-tl-nudge" data-cu-stop="1" data-cu-tl-nudge="${esc(t.id)}" data-cu-days="1" title="+1 день">›</button>
+                      <span class="cut-tl-resize-r" data-cu-tl-edge="end" data-cu-stop="1" title="Изменить срок"></span>
                     </div>
                   </div>`;
               }).join('')}
@@ -2012,6 +2849,7 @@
 
   function renderWorkspace() {
     if (!rt.container) return;
+    const scrollSnap = captureScrollState();
     ensureConfig();
     rt.scope = normalizeScope(rt.scope);
 
@@ -2028,6 +2866,8 @@
             <div class="cut-content" style="overflow:hidden;display:flex;flex-direction:column">${hubHtml}</div>
           </div>
         </div>`;
+      restoreScrollState(scrollSnap);
+      initDnD();
       return;
     }
 
@@ -2067,16 +2907,19 @@
         </div>
       </div>`;
 
+    restoreScrollState(scrollSnap);
+    initDnD();
+
     if (rt.inlineComposerCol) {
       requestAnimationFrame(() => {
         const inp = document.getElementById('cut-inline-task-input');
         if (inp) inp.focus();
       });
     }
-    if (rt.editingCardTitleId) {
+    if (rt.inlineRename || rt.editingCardTitleId) {
       requestAnimationFrame(() => {
-        const inp = document.getElementById('cut-inline-title-edit');
-        if (inp) { inp.focus(); inp.select(); }
+        const inp = document.getElementById('cut-inline-rename-input');
+        if (inp) { inp.focus(); try { inp.select(); } catch (_) {} }
       });
     }
     if (rt.addGroupOpen) {
@@ -2088,8 +2931,134 @@
   }
 
   // =========================================================================
-  // Floating Popovers
+  // Floating Popovers & Custom Right-Click Context Menu
   // =========================================================================
+
+  function closeContextMenu() {
+    rt.ctxMenu = null;
+    const old = document.getElementById('cut-ctx-menu-el');
+    if (old) old.remove();
+  }
+
+  function openContextMenu(x, y, kind, payload) {
+    closePopover();
+    closeContextMenu();
+    const html = buildContextMenuHtml(kind, payload || {});
+    if (!html) return;
+    rt.ctxMenu = { x, y, kind, payload: payload || {} };
+    const el = document.createElement('div');
+    el.id = 'cut-ctx-menu-el';
+    el.className = 'cut-ctx-menu';
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    const rect = el.getBoundingClientRect();
+    const left = Math.min(Math.max(8, x), Math.max(8, window.innerWidth - rect.width - 10));
+    const top = Math.min(Math.max(8, y), Math.max(8, window.innerHeight - rect.height - 10));
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }
+
+  function buildContextMenuHtml(kind, p) {
+    const srv = getSrv();
+    const view = getActiveView(rt.scope);
+    const editable = canEditCurrent();
+
+    if (kind === 'task') {
+      const task = ((srv && srv.devTasks) || []).find((t) => t.id === p.taskId);
+      if (!task) return '';
+      const statuses = getStatusesForScope(rt.scope);
+      const isRunning = rt.timer.taskId === task.id;
+      return `
+        <div class="cut-ctx-label">${esc(task.code)} · ${esc(task.title.slice(0, 28))}</div>
+        <button type="button" class="cut-ctx-item" data-cu-open-task="${esc(task.id)}">${svg('external-link', 13)} Открыть задачу</button>
+        ${editable ? `<button type="button" class="cut-ctx-item" data-cu-edit-title="${esc(task.id)}">${svg('edit', 13)} Переименовать</button>` : ''}
+        <button type="button" class="cut-ctx-item" data-cu-toggle-timer="${esc(task.id)}">${svg(isRunning ? 'square' : 'play', 13)} ${isRunning ? 'Остановить таймер' : 'Запустить таймер'}</button>
+        ${editable ? `
+          <div class="cut-ctx-sep"></div>
+          <div class="cut-ctx-label">Статус</div>
+          ${statuses.map((st) => `<button type="button" class="cut-ctx-item ${task.status === st.id ? 'is-active' : ''}" data-cu-set-field="status" data-cu-val="${esc(st.id)}" data-cu-task-id="${esc(task.id)}" data-cu-bulk="0"><span class="cut-dot" style="background:${esc(st.color)}"></span><span>${esc(st.title)}</span>${task.status === st.id ? '<span style="margin-left:auto">✓</span>' : ''}</button>`).join('')}
+          <div class="cut-ctx-sep"></div>
+          <div class="cut-ctx-label">Приоритет</div>
+          <div style="display:flex;gap:3px;padding:3px 6px">
+            ${PRIORITY_ORDER.map((pr) => `<button type="button" class="btn btn-xs ${task.priority === pr ? 'btn-primary' : 'btn-ghost'}" style="${task.priority === pr ? '' : `color:${PRIORITY_META[pr].color}`}" data-cu-set-field="priority" data-cu-val="${pr}" data-cu-task-id="${esc(task.id)}" data-cu-bulk="0" title="${PRIORITY_META[pr].label}">${svg('flag', 11)}</button>`).join('')}
+          </div>
+          <div class="cut-ctx-sep"></div>
+          <button type="button" class="cut-ctx-item" data-cu-dup-task="${esc(task.id)}">${svg('copy', 13)} Дублировать</button>
+          <button type="button" class="cut-ctx-item is-danger" data-cu-delete-task="${esc(task.id)}">${svg('trash', 13)} Удалить задачу</button>
+        ` : ''}`;
+    }
+
+    if (kind === 'col') {
+      const colKey = p.colKey;
+      const isCollapsed = rt.collapsedBoardCols.has(colKey);
+      const isStatus = view.groupBy === 'status';
+      return `
+        <div class="cut-ctx-label">Колонка</div>
+        ${editable ? `<button type="button" class="cut-ctx-item" data-cu-open-inline="${esc(colKey)}" data-cu-inline-pos="top">${svg('plus', 13)} Добавить задачу сверху</button>` : ''}
+        ${editable ? `<button type="button" class="cut-ctx-item" data-cu-open-inline="${esc(colKey)}" data-cu-inline-pos="bottom">${svg('plus', 13)} Добавить задачу снизу</button>` : ''}
+        ${isStatus && editable ? `<button type="button" class="cut-ctx-item" data-cu-rename-col="${esc(colKey)}">${svg('edit', 13)} Переименовать статус</button>` : ''}
+        <div class="cut-ctx-sep"></div>
+        <button type="button" class="cut-ctx-item" data-cu-${isCollapsed ? 'expand' : 'collapse'}-col="${esc(colKey)}">${svg('panel-left', 13)} ${isCollapsed ? 'Развернуть колонку' : 'Свернуть колонку'}</button>
+        <button type="button" class="cut-ctx-item" data-cu-action="collapse-all-cols">${svg('layers', 13)} Свернуть все колонки</button>
+        <button type="button" class="cut-ctx-item" data-cu-action="expand-all-cols">${svg('layers', 13)} Развернуть все колонки</button>
+        ${isStatus ? `<div class="cut-ctx-sep"></div><button type="button" class="cut-ctx-item" data-cu-action="open-manage">${svg('settings', 13)} Управление статусами</button>` : ''}`;
+    }
+
+    if (kind === 'view') {
+      const views = ensureScopeViews(rt.scope);
+      const vw = views.find((v) => v.id === p.viewId);
+      if (!vw) return '';
+      return `
+        <div class="cut-ctx-label">Вид: ${esc(vw.name)}</div>
+        <button type="button" class="cut-ctx-item" data-cu-pin-view="${esc(vw.id)}">${svg('pin', 13)} ${vw.pinned ? 'Открепить вкладку' : 'Закрепить вкладку'}</button>
+        <button type="button" class="cut-ctx-item" data-cu-rename-view="${esc(vw.id)}">${svg('edit', 13)} Переименовать</button>
+        <button type="button" class="cut-ctx-item" data-cu-dup-view="${esc(vw.id)}">${svg('copy', 13)} Дублировать вид</button>
+        <div class="cut-ctx-sep"></div>
+        <button type="button" class="cut-ctx-item is-danger" data-cu-delete-view="${esc(vw.id)}">${svg('trash', 13)} Удалить вид</button>`;
+    }
+
+    if (kind === 'space') {
+      const sp = findSpace(p.spaceId);
+      if (!sp) return '';
+      return `
+        <div class="cut-ctx-label">Пространство: ${esc(sp.name)}</div>
+        <button type="button" class="cut-ctx-item" data-cu-rename-space="${esc(sp.id)}">${svg('edit', 13)} Переименовать</button>
+        <button type="button" class="cut-ctx-item" data-cu-edit-space="${esc(sp.id)}">${svg('settings', 13)} Настроить пространство</button>
+        <div class="cut-ctx-sep"></div>
+        <button type="button" class="cut-ctx-item" data-cu-new-list-in="${esc(sp.id)}" data-cu-branch-type="dev-board">${svg('list', 13)} Новый список задач</button>
+        <button type="button" class="cut-ctx-item" data-cu-new-folder-in="${esc(sp.id)}">${svg('folder', 13)} Новая папка</button>
+        <button type="button" class="cut-ctx-item" data-cu-new-list-in="${esc(sp.id)}" data-cu-branch-type="chat">${svg('message', 13)} Текстовый канал (чат)</button>
+        <button type="button" class="cut-ctx-item" data-cu-open-channel-modal="voice">${svg('volume', 13)} Голосовой канал</button>
+        <div class="cut-ctx-sep"></div>
+        <button type="button" class="cut-ctx-item is-danger" data-cu-confirm-trigger="delete-space" data-cu-space-id="${esc(sp.id)}">${svg('trash', 13)} Удалить пространство</button>`;
+    }
+
+    if (kind === 'folder') {
+      const fl = findFolder(p.spaceId, p.folderId);
+      if (!fl) return '';
+      return `
+        <div class="cut-ctx-label">Папка: ${esc(fl.name)}</div>
+        <button type="button" class="cut-ctx-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-folder-id="${esc(fl.id)}" data-cu-branch-type="dev-board">${svg('list', 13)} Новый список задач</button>
+        <button type="button" class="cut-ctx-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-folder-id="${esc(fl.id)}" data-cu-branch-type="chat">${svg('message', 13)} Текстовый канал (чат)</button>
+        <button type="button" class="cut-ctx-item" data-cu-rename-folder="${esc(fl.id)}" data-cu-space-id="${esc(p.spaceId)}">${svg('edit', 13)} Переименовать</button>
+        <div class="cut-ctx-sep"></div>
+        <button type="button" class="cut-ctx-item is-danger" data-cu-confirm-trigger="delete-folder" data-cu-space-id="${esc(p.spaceId)}" data-cu-folder-id="${esc(fl.id)}">${svg('trash', 13)} Удалить папку</button>`;
+    }
+
+    if (kind === 'list') {
+      const info = findListInfo(p.listId);
+      if (!info) return '';
+      const isTaskList = info.list.type === 'dev-board' || !info.list.type;
+      return `
+        <div class="cut-ctx-label">${esc(info.list.name)}</div>
+        <button type="button" class="cut-ctx-item" data-cu-open-list="${esc(info.list.id)}" data-cu-space="${esc(info.space.id)}" data-cu-folder="${esc(info.folder ? info.folder.id : '')}" data-cu-type="${esc(info.list.type || 'dev-board')}">${svg('external-link', 13)} Открыть</button>
+        <button type="button" class="cut-ctx-item" data-cu-rename-list="${esc(info.list.id)}">${svg('edit', 13)} Переименовать</button>
+        ${isTaskList ? `<button type="button" class="cut-ctx-item" data-cu-dup-list="${esc(info.list.id)}">${svg('copy', 13)} Дублировать</button>` : ''}
+        <div class="cut-ctx-sep"></div>
+        <button type="button" class="cut-ctx-item is-danger" data-cu-confirm-trigger="delete-list" data-cu-list-id="${esc(info.list.id)}">${svg('trash', 13)} Удалить</button>`;
+    }
+    return '';
+  }
 
   function closePopover() {
     rt.popover = null;
@@ -2102,15 +3071,18 @@
       closePopover();
       return;
     }
+    closeContextMenu();
     closePopover();
-    rt.popover = { kind, payload: payload || {} };
+    rt.popover = { kind, anchorEl, payload: payload || {} };
     const el = document.createElement('div');
     el.id = 'cut-popover-el';
     el.className = 'cut-popover';
     el.innerHTML = buildPopoverHtml(kind, payload || {});
     document.body.appendChild(el);
 
-    const rect = anchorEl.getBoundingClientRect();
+    const rect = anchorEl && typeof anchorEl.getBoundingClientRect === 'function'
+      ? anchorEl.getBoundingClientRect()
+      : { left: window.innerWidth / 2 - 110, top: window.innerHeight / 2 - 60, bottom: window.innerHeight / 2 - 60, right: window.innerWidth / 2 + 110 };
     const popRect = el.getBoundingClientRect();
     let left = rect.left;
     let top = rect.bottom + 5;
@@ -2118,6 +3090,25 @@
     if (top + popRect.height > window.innerHeight - 10) top = Math.max(10, rect.top - popRect.height - 5);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
+
+    if (kind === 'cal-add-task') {
+      requestAnimationFrame(() => {
+        const inp = document.getElementById('cut-cal-add-input');
+        if (inp) inp.focus();
+      });
+    }
+  }
+
+  function renderPopConfirmHtml(title, subtitle, confirmAttr) {
+    return `
+      <div class="cut-pop-confirm">
+        <div class="cut-pop-confirm-msg">${esc(title)}</div>
+        ${subtitle ? `<div class="cut-pop-confirm-sub">${esc(subtitle)}</div>` : ''}
+        <div class="cut-pop-confirm-actions">
+          <button type="button" class="btn btn-xs btn-ghost" data-cu-close-pop="1">Отмена</button>
+          <button type="button" class="btn btn-xs btn-danger" ${confirmAttr}>Удалить</button>
+        </div>
+      </div>`;
   }
 
   function buildPopoverHtml(kind, p) {
@@ -2161,30 +3152,94 @@
     }
     if (kind === 'space-add') {
       return `
-        <button type="button" class="cut-pop-item" data-cu-new-folder-in="${esc(p.spaceId)}">${svg('folder', 13)} Новая папка</button>
-        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}">${svg('list', 13)} Новый список задач</button>`;
+        <div class="cut-pop-title">Создать в пространстве</div>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-branch-type="dev-board">${svg('list', 13)} Список задач</button>
+        <button type="button" class="cut-pop-item" data-cu-new-folder-in="${esc(p.spaceId)}">${svg('folder', 13)} Папка (Folder)</button>
+        <div class="cut-pop-sep"></div>
+        <div class="cut-pop-title">Каналы и разделы</div>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-branch-type="chat">${svg('message', 13)} Текстовый канал (чат)</button>
+        <button type="button" class="cut-pop-item" data-cu-open-channel-modal="text">${svg('hash', 13)} Общий текстовый канал</button>
+        <button type="button" class="cut-pop-item" data-cu-open-channel-modal="voice">${svg('volume', 13)} Голосовой канал</button>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-branch-type="kb">${svg('book', 13)} База знаний (KB)</button>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-branch-type="ai-board">${svg('sparkles', 13)} AI-доска</button>
+        <div class="cut-pop-sep"></div>
+        <button type="button" class="cut-pop-item" data-cu-create-view="doc">${svg('file-text', 13)} Документ</button>
+        <button type="button" class="cut-pop-item" data-cu-create-view="sheet">${svg('spreadsheet', 13)} Таблица данных</button>`;
     }
     if (kind === 'space-menu') {
       return `
-        <button type="button" class="cut-pop-item" data-cu-edit-space="${esc(p.spaceId)}">${svg('edit', 13)} Настроить пространство</button>
-        <button type="button" class="cut-pop-item" data-cu-new-folder-in="${esc(p.spaceId)}">${svg('folder', 13)} Новая папка</button>
-        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}">${svg('list', 13)} Новый список</button>
+        <button type="button" class="cut-pop-item" data-cu-rename-space="${esc(p.spaceId)}">${svg('edit', 13)} Переименовать</button>
+        <button type="button" class="cut-pop-item" data-cu-edit-space="${esc(p.spaceId)}">${svg('settings', 13)} Настроить пространство</button>
         <div class="cut-pop-sep"></div>
-        <button type="button" class="cut-pop-item is-danger" data-cu-delete-space="${esc(p.spaceId)}">${svg('trash', 13)} Удалить пространство</button>`;
+        <button type="button" class="cut-pop-item" data-cu-new-folder-in="${esc(p.spaceId)}">${svg('folder', 13)} Новая папка</button>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-branch-type="dev-board">${svg('list', 13)} Новый список задач</button>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-branch-type="chat">${svg('message', 13)} Новый текстовый канал</button>
+        <div class="cut-pop-sep"></div>
+        <button type="button" class="cut-pop-item is-danger" data-cu-confirm-trigger="delete-space" data-cu-space-id="${esc(p.spaceId)}">${svg('trash', 13)} Удалить пространство</button>`;
     }
     if (kind === 'folder-menu') {
       return `
-        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-folder-id="${esc(p.folderId)}">${svg('plus', 13)} Новый список</button>
-        <button type="button" class="cut-pop-item" data-cu-rename-folder="${esc(p.folderId)}" data-cu-space-id="${esc(p.spaceId)}">${svg('edit', 13)} Переименовать</button>
+        <div class="cut-pop-title">Создать в папке</div>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-folder-id="${esc(p.folderId)}" data-cu-branch-type="dev-board">${svg('list', 13)} Список задач</button>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-folder-id="${esc(p.folderId)}" data-cu-branch-type="chat">${svg('message', 13)} Текстовый канал (чат)</button>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-folder-id="${esc(p.folderId)}" data-cu-branch-type="kb">${svg('book', 13)} База знаний</button>
+        <button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(p.spaceId)}" data-cu-folder-id="${esc(p.folderId)}" data-cu-branch-type="ai-board">${svg('sparkles', 13)} AI-доска</button>
         <div class="cut-pop-sep"></div>
-        <button type="button" class="cut-pop-item is-danger" data-cu-delete-folder="${esc(p.folderId)}" data-cu-space-id="${esc(p.spaceId)}">${svg('trash', 13)} Удалить папку</button>`;
+        <button type="button" class="cut-pop-item" data-cu-rename-folder="${esc(p.folderId)}" data-cu-space-id="${esc(p.spaceId)}">${svg('edit', 13)} Переименовать</button>
+        <button type="button" class="cut-pop-item is-danger" data-cu-confirm-trigger="delete-folder" data-cu-folder-id="${esc(p.folderId)}" data-cu-space-id="${esc(p.spaceId)}">${svg('trash', 13)} Удалить папку</button>`;
     }
     if (kind === 'list-menu') {
+      const info = findListInfo(p.listId);
+      const isTaskList = !info || info.list.type === 'dev-board' || !info.list.type;
       return `
-        <button type="button" class="cut-pop-item" data-cu-rename-list="${esc(p.listId)}">${svg('edit', 13)} Переименовать список</button>
-        <button type="button" class="cut-pop-item" data-cu-dup-list="${esc(p.listId)}">${svg('copy', 13)} Дублировать</button>
+        ${!isTaskList && info ? `<button type="button" class="cut-pop-item" data-cu-open-list="${esc(info.list.id)}" data-cu-space="${esc(info.space.id)}" data-cu-folder="${esc(info.folder ? info.folder.id : '')}" data-cu-type="${esc(info.list.type)}">${svg('external-link', 13)} Открыть</button>` : ''}
+        <button type="button" class="cut-pop-item" data-cu-rename-list="${esc(p.listId)}">${svg('edit', 13)} Переименовать</button>
+        ${isTaskList ? `<button type="button" class="cut-pop-item" data-cu-dup-list="${esc(p.listId)}">${svg('copy', 13)} Дублировать</button>` : ''}
         <div class="cut-pop-sep"></div>
-        <button type="button" class="cut-pop-item is-danger" data-cu-delete-list="${esc(p.listId)}">${svg('trash', 13)} Удалить список</button>`;
+        <button type="button" class="cut-pop-item is-danger" data-cu-confirm-trigger="delete-list" data-cu-list-id="${esc(p.listId)}">${svg('trash', 13)} Удалить</button>`;
+    }
+    if (kind === 'confirm-delete-space') {
+      const sp = findSpace(p.spaceId);
+      return renderPopConfirmHtml(
+        `Точно удалить «${sp ? sp.name : 'пространство'}»?`,
+        'Все папки, списки и задачи внутри будут удалены (доступен Undo).',
+        `data-cu-delete-space="${esc(p.spaceId)}"`
+      );
+    }
+    if (kind === 'confirm-delete-folder') {
+      const fl = findFolder(p.spaceId, p.folderId);
+      return renderPopConfirmHtml(
+        `Точно удалить папку «${fl ? fl.name : ''}»?`,
+        'Списки внутри папки переместятся в корень пространства.',
+        `data-cu-delete-folder="${esc(p.folderId)}" data-cu-space-id="${esc(p.spaceId)}"`
+      );
+    }
+    if (kind === 'confirm-delete-list') {
+      const info = findListInfo(p.listId);
+      const isTaskList = !info || info.list.type === 'dev-board' || !info.list.type;
+      return renderPopConfirmHtml(
+        `Точно удалить «${info ? info.list.name : ''}»?`,
+        isTaskList ? 'Задачи из этого списка будут перенесены в другой список пространства.' : 'Канал будет удалён из дерева пространства.',
+        `data-cu-delete-list="${esc(p.listId)}"`
+      );
+    }
+    if (kind === 'confirm-bulk-delete') {
+      return renderPopConfirmHtml(
+        `Удалить выбранные задачи (${rt.selectedTaskIds.size})?`,
+        'После удаления вы сможете отменить действие (Ctrl+Z).',
+        `data-cu-action="bulk-delete-confirmed"`
+      );
+    }
+    if (kind === 'cal-add-task') {
+      return `
+        <form id="cut-cal-add-form" data-cu-cal-date="${esc(p.date || todayIso())}" style="padding:6px;display:flex;flex-direction:column;gap:6px;min-width:228px">
+          <div class="cut-pop-title" style="padding:0">Новая задача · ${esc(formatShortDate(p.date || todayIso()))}</div>
+          <input type="text" class="cut-pop-input" id="cut-cal-add-input" placeholder="Название задачи (Enter)..." required />
+          <div style="display:flex;justify-content:flex-end;gap:4px">
+            <button type="button" class="btn btn-xs btn-ghost" data-cu-close-pop="1">Отмена</button>
+            <button type="submit" class="btn btn-xs btn-primary">Создать</button>
+          </div>
+        </form>`;
     }
     if (kind === 'add-view') {
       const taskViews = VIEW_CATALOG.filter((vc) => vc.group !== 'docs');
@@ -2195,7 +3250,10 @@
         docViews.map((vc) => `<button type="button" class="cut-pop-item" data-cu-create-view="${vc.type}">${svg(vc.icon, 14)} <div><div style="font-weight:600">${esc(vc.label)}</div><div style="font-size:11px;color:var(--text-muted)">${esc(vc.desc)}</div></div></button>`).join('');
     }
     if (kind === 'view-menu') {
+      const views = ensureScopeViews(rt.scope);
+      const vw = views.find((v) => v.id === p.viewId);
       return `
+        <button type="button" class="cut-pop-item" data-cu-pin-view="${esc(p.viewId)}">${svg('pin', 13)} ${vw && vw.pinned ? 'Открепить' : 'Закрепить'}</button>
         <button type="button" class="cut-pop-item" data-cu-rename-view="${esc(p.viewId)}">${svg('edit', 13)} Переименовать</button>
         <button type="button" class="cut-pop-item" data-cu-dup-view="${esc(p.viewId)}">${svg('copy', 13)} Дублировать</button>
         <div class="cut-pop-sep"></div>
@@ -2267,15 +3325,23 @@
         fields.map(([k, lb]) => `<label class="cut-pop-toggle-row"><span>${lb}</span><input type="checkbox" ${cf[k] ? 'checked' : ''} data-cu-card-field="${k}" /></label>`).join('');
     }
     if (kind === 'add-dropdown') {
+      const targetSpId = rt.scope.spaceId || ((srv.spaces || [])[0] && srv.spaces[0].id) || '';
       return `
         <button type="button" class="cut-pop-item" data-cu-action="quick-add-task">${svg('plus', 13)} Новая задача</button>
         <button type="button" class="cut-pop-item" data-cu-action="new-mcp-task">${svg('zap', 13)} Симулировать MCP-задачу</button>
         <div class="cut-pop-sep"></div>
-        <button type="button" class="cut-pop-item" data-cu-create-view="doc">${svg('file-text', 13)} Новый документ (вид)</button>
+        <button type="button" class="cut-pop-item" data-cu-create-view="doc">${svg('file-text', 13)} Новый документ</button>
         <button type="button" class="cut-pop-item" data-cu-create-view="sheet">${svg('spreadsheet', 13)} Новая таблица данных</button>
         <div class="cut-pop-sep"></div>
-        ${rt.scope.spaceId ? `<button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(rt.scope.spaceId)}" data-cu-folder-id="${esc(rt.scope.folderId || '')}">${svg('list', 13)} Новый список</button>` : ''}
-        ${rt.scope.spaceId ? `<button type="button" class="cut-pop-item" data-cu-new-folder-in="${esc(rt.scope.spaceId)}">${svg('folder', 13)} Новая папка</button>` : ''}
+        <div class="cut-pop-title">Пространства и каналы</div>
+        ${targetSpId ? `<button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(targetSpId)}" data-cu-folder-id="${esc(rt.scope.folderId || '')}" data-cu-branch-type="dev-board">${svg('list', 13)} Новый список задач</button>` : ''}
+        ${targetSpId ? `<button type="button" class="cut-pop-item" data-cu-new-folder-in="${esc(targetSpId)}">${svg('folder', 13)} Новая папка</button>` : ''}
+        ${targetSpId ? `<button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(targetSpId)}" data-cu-folder-id="${esc(rt.scope.folderId || '')}" data-cu-branch-type="chat">${svg('message', 13)} Текстовый канал (в пространстве)</button>` : ''}
+        ${targetSpId ? `<button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(targetSpId)}" data-cu-folder-id="${esc(rt.scope.folderId || '')}" data-cu-branch-type="kb">${svg('book', 13)} База знаний (KB)</button>` : ''}
+        ${targetSpId ? `<button type="button" class="cut-pop-item" data-cu-new-list-in="${esc(targetSpId)}" data-cu-folder-id="${esc(rt.scope.folderId || '')}" data-cu-branch-type="ai-board">${svg('sparkles', 13)} AI-доска</button>` : ''}
+        <div class="cut-pop-sep"></div>
+        <button type="button" class="cut-pop-item" data-cu-open-channel-modal="text">${svg('hash', 13)} Общий текстовый канал</button>
+        <button type="button" class="cut-pop-item" data-cu-open-channel-modal="voice">${svg('volume', 13)} Голосовой канал</button>
         <button type="button" class="cut-pop-item" data-cu-action="new-space">${svg('layers', 13)} Новое пространство</button>`;
     }
     if (kind === 'add-widget') {
@@ -2284,10 +3350,37 @@
         WIDGET_CATALOG.map((w) => `<label class="cut-pop-toggle-row"><div><div style="font-weight:600">${esc(w.title)}</div><div style="font-size:10.5px;color:var(--text-muted)">${esc(w.desc)}</div></div><input type="checkbox" ${active.includes(w.id) ? 'checked' : ''} data-cu-toggle-widget="${w.id}" /></label>`).join('');
     }
     if (kind === 'col-menu') {
+      const isStatus = view.groupBy === 'status';
+      const bucket = isStatus ? getEditableStatusesBucket(rt.scope) : [];
+      const stObj = isStatus ? bucket.find((s) => s.id === p.colKey) : null;
+      const groups = buildGroups(getVisibleTasks(rt.scope, view), rt.scope, view);
+      const otherGroups = groups.filter((g) => g.key !== p.colKey && g.droppable);
       return `
-        <button type="button" class="cut-pop-item" data-cu-open-inline="${esc(p.colKey)}">${svg('plus', 13)} Добавить задачу</button>
+        <button type="button" class="cut-pop-item" data-cu-open-inline="${esc(p.colKey)}" data-cu-inline-pos="top">${svg('plus', 13)} Добавить задачу сверху</button>
+        <button type="button" class="cut-pop-item" data-cu-open-inline="${esc(p.colKey)}" data-cu-inline-pos="bottom">${svg('plus', 13)} Добавить задачу снизу</button>
+        ${isStatus && stObj ? `<button type="button" class="cut-pop-item" data-cu-rename-col="${esc(p.colKey)}">${svg('edit', 13)} Переименовать статус</button>` : ''}
+        ${isStatus && stObj ? `
+          <div class="cut-pop-sep"></div>
+          <div class="cut-pop-title">Цвет статуса</div>
+          <div class="cut-swatches" style="padding:2px 6px 4px">
+            ${SWATCH_COLORS.slice(0, 8).map((c) => `<button type="button" class="cut-swatch ${stObj.color === c ? 'is-active' : ''}" data-cu-col-color="${c}" data-cu-col-key="${esc(p.colKey)}" style="background:${c}"></button>`).join('')}
+          </div>
+          <div class="cut-pop-title">WIP-лимит колонки</div>
+          <div style="padding:2px 6px 6px;display:flex;align-items:center;gap:6px">
+            <input type="number" min="0" max="99" class="cut-pop-input" style="height:26px;width:90px" data-cu-col-wip="${esc(p.colKey)}" value="${stObj.wipLimit ? esc(stObj.wipLimit) : ''}" placeholder="Без лимита" />
+            <span style="font-size:11px;color:var(--text-muted)">0 = без лимита</span>
+          </div>
+        ` : ''}
+        ${otherGroups.length ? `
+          <div class="cut-pop-sep"></div>
+          <div class="cut-pop-title">Переместить все задачи в…</div>
+          ${otherGroups.slice(0, 6).map((og) => `<button type="button" class="cut-pop-item" data-cu-move-col-tasks="${esc(p.colKey)}" data-cu-move-to="${esc(og.key)}"><span class="cut-dot" style="background:${esc(og.color)}"></span><span>${esc(og.label)}</span></button>`).join('')}
+        ` : ''}
+        <div class="cut-pop-sep"></div>
         <button type="button" class="cut-pop-item" data-cu-collapse-col="${esc(p.colKey)}">${svg('panel-left', 13)} Свернуть колонку</button>
-        ${view.groupBy === 'status' ? `<button type="button" class="cut-pop-item" data-cu-action="open-manage">${svg('settings', 13)} Управление статусами</button>` : ''}`;
+        <button type="button" class="cut-pop-item" data-cu-action="collapse-all-cols">${svg('layers', 13)} Свернуть все</button>
+        <button type="button" class="cut-pop-item" data-cu-action="expand-all-cols">${svg('layers', 13)} Развернуть все</button>
+        ${isStatus ? `<div class="cut-pop-sep"></div><button type="button" class="cut-pop-item" data-cu-action="open-manage">${svg('settings', 13)} Управление статусами</button>` : ''}`;
     }
     if (kind === 'card-menu') {
       const task = (srv.devTasks || []).find((t) => t.id === p.taskId);
@@ -2419,16 +3512,33 @@
     }
 
     if (kind === 'list') {
+      const initType = p.type || 'dev-board';
+      const titleMap = {
+        'dev-board': 'Новый список задач (List)',
+        chat: 'Новый текстовый канал (чат)',
+        kb: 'Новый раздел Базы знаний',
+        'ai-board': 'Новая AI-доска'
+      };
       root.innerHTML = `
         <form class="cut-modal-card" id="cut-list-form">
-          <div class="cut-modal-head"><h3>Новый список задач (List)</h3><button type="button" class="cut-icon-btn" data-cu-close-modal="1">${svg('close', 16)}</button></div>
+          <div class="cut-modal-head"><h3>${esc(titleMap[initType] || 'Новый элемент')}</h3><button type="button" class="cut-icon-btn" data-cu-close-modal="1">${svg('close', 16)}</button></div>
           <div class="cut-modal-body">
-            <div class="cut-field"><label>Название списка</label><input class="cut-pop-input" id="cut-ls-name" required placeholder="Например: Бэклог релиза" /></div>
-            <div class="cut-field"><label>Описание</label><input class="cut-pop-input" id="cut-ls-desc" placeholder="Назначение списка..." /></div>
-            <label class="cut-pop-toggle-row" style="border:1px solid var(--border-card)"><span>Приватный список</span><input type="checkbox" id="cut-ls-private" /></label>
+            <div class="cut-field">
+              <label>Тип элемента</label>
+              <select class="cut-pop-input" id="cut-ls-type">
+                <option value="dev-board" ${initType === 'dev-board' ? 'selected' : ''}>Список задач (доска / список / календарь)</option>
+                <option value="chat" ${initType === 'chat' ? 'selected' : ''}>Текстовый канал (чат)</option>
+                <option value="kb" ${initType === 'kb' ? 'selected' : ''}>База знаний (KB)</option>
+                <option value="ai-board" ${initType === 'ai-board' ? 'selected' : ''}>AI-доска (Уголок нейросетей)</option>
+              </select>
+            </div>
+            <div class="cut-field"><label>Название</label><input class="cut-pop-input" id="cut-ls-name" required placeholder="Например: Бэклог релиза или #разработка" /></div>
+            <div class="cut-field"><label>Описание</label><input class="cut-pop-input" id="cut-ls-desc" placeholder="Назначение списка или канала..." /></div>
+            <label class="cut-pop-toggle-row" style="border:1px solid var(--border-card)"><span>Приватный доступ</span><input type="checkbox" id="cut-ls-private" /></label>
           </div>
-          <div class="cut-modal-foot"><button type="button" class="btn btn-ghost" data-cu-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать список</button></div>
+          <div class="cut-modal-foot"><button type="button" class="btn btn-ghost" data-cu-close-modal="1">Отмена</button><button type="submit" class="btn btn-primary">Создать</button></div>
         </form>`;
+      requestAnimationFrame(() => { const inp = document.getElementById('cut-ls-name'); if (inp) inp.focus(); });
       return;
     }
 
@@ -2551,11 +3661,13 @@
               <div class="cut-tm-section">
                 <div class="cut-tm-section-head"><span>Подзадачи (${subDone}/${subs.length})</span></div>
                 ${subs.map((s) => `
-                  <label class="cut-tm-sub-row" style="cursor:pointer">
-                    <input type="checkbox" ${s.done ? 'checked' : ''} data-cu-toggle-sub="${esc(s.id)}" data-cu-parent="${esc(task.id)}" style="accent-color:var(--cu-purple)" />
+                  <div class="cut-tm-sub-row" data-cu-dnd-sub="${esc(s.id)}" data-cu-parent="${esc(task.id)}">
+                    <span class="cut-tm-drag-handle" title="Перетащить">${svg('grip', 12)}</span>
+                    <input type="checkbox" ${s.done ? 'checked' : ''} data-cu-toggle-sub="${esc(s.id)}" data-cu-parent="${esc(task.id)}" style="accent-color:var(--cu-purple);cursor:pointer" />
                     <span class="cut-task-code">${esc(s.code || '')}</span>
                     <span style="flex:1;${s.done ? 'text-decoration:line-through;opacity:0.6' : ''}">${esc(s.title)}</span>
-                  </label>`).join('')}
+                    <button type="button" class="cut-sb-mini-btn" data-cu-del-sub="${esc(s.id)}" data-cu-parent="${esc(task.id)}" title="Удалить подзадачу">${svg('close', 11)}</button>
+                  </div>`).join('')}
                 <form style="display:flex;gap:6px" data-cu-add-sub-form="${esc(task.id)}">
                   <input class="cut-pop-input" placeholder="+ Добавить подзадачу..." />
                   <button type="submit" class="btn btn-xs btn-ghost">Добавить</button>
@@ -2564,10 +3676,11 @@
               <div class="cut-tm-section">
                 <div class="cut-tm-section-head"><span>Чеклист (${(task.checklists || []).filter((c) => c.done).length}/${(task.checklists || []).length})</span></div>
                 ${(task.checklists || []).map((c, idx) => `
-                  <div class="cut-tm-sub-row">
-                    <input type="checkbox" ${c.done ? 'checked' : ''} data-cu-toggle-chk="${idx}" data-cu-task-id="${esc(task.id)}" style="accent-color:var(--cu-purple)" />
+                  <div class="cut-tm-sub-row cut-tm-chk-row" data-cu-dnd-chk="${idx}" data-cu-task-id="${esc(task.id)}">
+                    <span class="cut-tm-drag-handle" title="Перетащить">${svg('grip', 12)}</span>
+                    <input type="checkbox" ${c.done ? 'checked' : ''} data-cu-toggle-chk="${idx}" data-cu-task-id="${esc(task.id)}" style="accent-color:var(--cu-purple);cursor:pointer" />
                     <span style="flex:1;${c.done ? 'text-decoration:line-through;opacity:0.6' : ''}">${esc(c.text)}</span>
-                    <button type="button" class="cut-sb-mini-btn" data-cu-del-chk="${idx}" data-cu-task-id="${esc(task.id)}">${svg('close', 11)}</button>
+                    <button type="button" class="cut-sb-mini-btn" data-cu-del-chk="${idx}" data-cu-task-id="${esc(task.id)}" title="Удалить пункт">${svg('close', 11)}</button>
                   </div>`).join('')}
                 <form style="display:flex;gap:6px" data-cu-add-chk-form="${esc(task.id)}">
                   <input class="cut-pop-input" placeholder="+ Пункт чеклиста..." />
@@ -2603,12 +3716,18 @@
                 }).join('') : `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:24px 0">Комментариев пока нет</div>`}
               </div>
               <form class="cut-tm-comment-form" data-cu-comment-form="${esc(task.id)}">
-                <textarea rows="2" placeholder="Написать комментарий..." required></textarea>
+                <textarea rows="2" placeholder="Написать комментарий (Ctrl+Enter — отправить)..." required></textarea>
                 <div style="display:flex;justify-content:flex-end"><button type="submit" class="btn btn-xs btn-primary">Отправить</button></div>
               </form>
             </div>
           </div>
         </div>`;
+      autoGrowTextarea(document.getElementById('cut-tm-title'));
+      autoGrowTextarea(document.getElementById('cut-tm-desc'));
+      requestAnimationFrame(() => {
+        autoGrowTextarea(document.getElementById('cut-tm-title'));
+        autoGrowTextarea(document.getElementById('cut-tm-desc'));
+      });
       return;
     }
   }
@@ -2617,13 +3736,142 @@
   // Event Binding (Click, Change, Input, Submit, Drag & Drop, Keydown)
   // =========================================================================
 
+  function selectTaskRange(targetTaskId) {
+    const vis = getVisibleTasks(rt.scope, getActiveView());
+    const ids = vis.map((x) => x.id);
+    const toIdx = ids.indexOf(targetTaskId);
+    const fromIdx = rt.lastSelectedTaskId ? ids.indexOf(rt.lastSelectedTaskId) : -1;
+    if (toIdx < 0) return;
+    if (fromIdx < 0) {
+      rt.selectedTaskIds.add(targetTaskId);
+    } else {
+      const lo = Math.min(fromIdx, toIdx);
+      const hi = Math.max(fromIdx, toIdx);
+      for (let i = lo; i <= hi; i++) rt.selectedTaskIds.add(ids[i]);
+    }
+    rt.lastSelectedTaskId = targetTaskId;
+  }
+
+  function onPointerDownCapture(e) {
+    if (!rt.mounted || !rt.container || !rt.container.contains(e.target)) return;
+    const colOrGrp = e.target.closest('.cut-col[data-cu-col-key], .cut-list-group[data-cu-list-drop]');
+    rt.lastDragSourceGroupKey = colOrGrp ? (colOrGrp.dataset.cuColKey || colOrGrp.dataset.cuListDrop || null) : null;
+  }
+
+  function onScrollCapture(e) {
+    if (!rt.mounted) return;
+    const t = e.target;
+    if (!t || t === document) return;
+    if (t.closest && (t.closest('#cut-popover-el') || t.closest('#cut-ctx-menu-el') || t.closest(`#${MODAL_ROOT_ID}`))) return;
+    if (rt.container && rt.container.contains(t)) {
+      if (rt.popover) closePopover();
+      if (rt.ctxMenu) closeContextMenu();
+    }
+  }
+
+  function onContextMenu(e) {
+    if (!rt.mounted || !rt.container) return;
+    const t = e.target;
+    if (!rt.container.contains(t)) return;
+    if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
+
+    const cardOrRow = t.closest('.cut-card[data-cu-task-id], .cut-list-row[data-cu-task-id]');
+    if (cardOrRow) {
+      e.preventDefault();
+      openContextMenu(e.clientX, e.clientY, 'task', { taskId: cardOrRow.dataset.cuTaskId });
+      return;
+    }
+    const viewTab = t.closest('.cut-view-tab-wrap[data-cu-dnd-view]');
+    if (viewTab) {
+      e.preventDefault();
+      openContextMenu(e.clientX, e.clientY, 'view', { viewId: viewTab.dataset.cuDndView });
+      return;
+    }
+    const sbList = t.closest('.cut-sb-item.is-list[data-cu-open-list]');
+    if (sbList) {
+      e.preventDefault();
+      openContextMenu(e.clientX, e.clientY, 'list', { listId: sbList.dataset.cuOpenList });
+      return;
+    }
+    const sbFolder = t.closest('.cut-sb-item.is-folder[data-cu-folder]');
+    if (sbFolder) {
+      e.preventDefault();
+      openContextMenu(e.clientX, e.clientY, 'folder', { spaceId: sbFolder.dataset.cuSpace, folderId: sbFolder.dataset.cuFolder });
+      return;
+    }
+    const sbSpace = t.closest('.cut-sb-item.is-space[data-cu-space]');
+    if (sbSpace) {
+      e.preventDefault();
+      openContextMenu(e.clientX, e.clientY, 'space', { spaceId: sbSpace.dataset.cuSpace });
+      return;
+    }
+    const colEl = t.closest('.cut-col[data-cu-col-key]');
+    if (colEl) {
+      e.preventDefault();
+      openContextMenu(e.clientX, e.clientY, 'col', { colKey: colEl.dataset.cuColKey });
+    }
+  }
+
+  function onDblClick(e) {
+    if (!rt.mounted || !rt.container) return;
+    const t = e.target;
+    if (!rt.container.contains(t)) return;
+    if (t.closest('input, textarea, select')) return;
+
+    const dbl = t.closest('[data-cu-dbl-rename]');
+    if (!dbl) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (rt.openTaskClickTimer) { clearTimeout(rt.openTaskClickTimer); rt.openTaskClickTimer = null; }
+    if (rt.navDblClickTimer) { clearTimeout(rt.navDblClickTimer); rt.navDblClickTimer = null; }
+    const kind = dbl.dataset.cuDblRename;
+    const id = dbl.dataset.cuRenameId;
+    if (!id) return;
+
+    if (kind === 'space') {
+      const sp = findSpace(id);
+      if (sp) startInlineRename({ kind: 'space', id, value: sp.name });
+    } else if (kind === 'folder') {
+      const fl = findFolder(dbl.dataset.cuSpaceId, id);
+      if (fl) startInlineRename({ kind: 'folder', id, spaceId: dbl.dataset.cuSpaceId, value: fl.name });
+    } else if (kind === 'list') {
+      const info = findListInfo(id);
+      if (info) startInlineRename({ kind: 'list', id, value: info.list.name });
+    } else if (kind === 'view') {
+      const vw = ensureScopeViews(rt.scope).find((v) => v.id === id);
+      if (vw) startInlineRename({ kind: 'view', id, value: vw.name });
+    } else if (kind === 'col') {
+      const st = getEditableStatusesBucket(rt.scope).find((s) => s.id === id);
+      if (st) startInlineRename({ kind: 'col', id, value: st.title });
+    } else if (kind === 'card' || kind === 'row') {
+      if (rt.openTaskClickTimer) { clearTimeout(rt.openTaskClickTimer); rt.openTaskClickTimer = null; }
+      const task = (getSrv().devTasks || []).find((x) => x.id === id);
+      if (task) startInlineRename({ kind, id, value: task.title });
+    }
+  }
+
   function onClick(e) {
     const t = e.target;
     if (!rt.mounted && !document.getElementById(MODAL_ROOT_ID)) return;
 
+    // Suppress accidental click right after a pointer drag
+    if (window.LaconioTasksDnD && typeof window.LaconioTasksDnD.wasRecentDrag === 'function' && window.LaconioTasksDnD.wasRecentDrag()) {
+      return;
+    }
+
+    // Close context menu if clicking outside
+    if (rt.ctxMenu && !t.closest('#cut-ctx-menu-el')) {
+      closeContextMenu();
+    }
     // Close popover if clicking outside
     if (rt.popover && !t.closest('#cut-popover-el') && !t.closest('[data-cu-pop]')) {
       closePopover();
+    }
+    if (t.closest('[data-cu-close-pop]')) {
+      e.stopPropagation();
+      closePopover();
+      closeContextMenu();
+      return;
     }
     // Close modal if clicking overlay backdrop
     if (t.id === MODAL_ROOT_ID || t.closest('[data-cu-close-modal]')) {
@@ -2633,6 +3881,53 @@
 
     // Delegate Docs / Sheets / List Enrichment clicks
     if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleClick(e, docsApi())) {
+      return;
+    }
+
+    // Shift+Click directly on task selection checkbox
+    const selChk = t.closest('input[data-cu-select-task]');
+    if (selChk && e.shiftKey) {
+      e.stopPropagation();
+      selectTaskRange(selChk.dataset.cuSelectTask);
+      renderWorkspace();
+      return;
+    }
+
+    // Inline delete confirmation transitions inside popover or context menu
+    const confirmTrig = t.closest('[data-cu-confirm-trigger]');
+    if (confirmTrig) {
+      e.stopPropagation();
+      const trig = confirmTrig.dataset.cuConfirmTrigger;
+      const payload = {
+        spaceId: confirmTrig.dataset.cuSpaceId,
+        folderId: confirmTrig.dataset.cuFolderId,
+        listId: confirmTrig.dataset.cuListId
+      };
+      const confirmKind = `confirm-${trig}`;
+      const pop = document.getElementById('cut-popover-el');
+      if (pop && pop.contains(confirmTrig)) {
+        rt.popover = { kind: confirmKind, anchorEl: rt.popover ? rt.popover.anchorEl : confirmTrig, payload };
+        pop.innerHTML = buildPopoverHtml(confirmKind, payload);
+      } else {
+        const rectAnchor = confirmTrig;
+        closeContextMenu();
+        openPopover(confirmKind, rectAnchor, payload);
+      }
+      return;
+    }
+
+    // Open server-wide channel modal (Text / Voice)
+    const openChModal = t.closest('[data-cu-open-channel-modal]');
+    if (openChModal) {
+      e.stopPropagation();
+      const chKind = openChModal.dataset.cuOpenChannelModal || 'text';
+      closePopover();
+      closeContextMenu();
+      if (rt.ctx && typeof rt.ctx.openChannelModal === 'function') {
+        rt.ctx.openChannelModal(null, chKind);
+      } else {
+        toast('Окно создания каналов недоступно', 'warning');
+      }
       return;
     }
 
@@ -2652,7 +3947,42 @@
       return;
     }
 
-    // Swatches
+    // Swatches (new group / space modal / column color)
+    const colColorBtn = t.closest('[data-cu-col-color]');
+    if (colColorBtn) {
+      e.stopPropagation();
+      const bucket = getEditableStatusesBucket(rt.scope);
+      const st = bucket.find((s) => s.id === colColorBtn.dataset.cuColKey);
+      if (st) {
+        st.color = colColorBtn.dataset.cuColColor;
+        saveAll();
+        renderWorkspace();
+        const pop = document.getElementById('cut-popover-el');
+        if (pop) pop.innerHTML = buildPopoverHtml('col-menu', { colKey: colColorBtn.dataset.cuColKey });
+      }
+      return;
+    }
+    const moveColTasksBtn = t.closest('[data-cu-move-col-tasks]');
+    if (moveColTasksBtn) {
+      e.stopPropagation();
+      const fromKey = moveColTasksBtn.dataset.cuMoveColTasks;
+      const toKey = moveColTasksBtn.dataset.cuMoveTo;
+      const view = getActiveView();
+      const vis = getVisibleTasks(rt.scope, view);
+      const groups = buildGroups(vis, rt.scope, view);
+      const srcGrp = groups.find((g) => g.key === fromKey);
+      if (srcGrp && srcGrp.tasks.length && toKey && toKey !== fromKey) {
+        pushUndo(`Перенос задач (${srcGrp.tasks.length})`);
+        srcGrp.tasks.forEach((task) => applyGroupChangeToTask(task, view.groupBy, toKey, fromKey));
+        closePopover();
+        saveAll();
+        renderWorkspace();
+        toast(`Перемещено задач: ${srcGrp.tasks.length}`, 'success');
+      } else {
+        closePopover();
+      }
+      return;
+    }
     const sw = t.closest('[data-cu-swatch]');
     if (sw) {
       const col = sw.dataset.cuSwatch;
@@ -2703,37 +4033,89 @@
       return;
     }
     const navScopeBtn = t.closest('[data-cu-nav-scope]');
-    if (navScopeBtn) {
+    if (navScopeBtn && !t.closest('[data-cu-stop="1"]')) {
       e.stopPropagation();
-      try { navigateToScope(JSON.parse(navScopeBtn.dataset.cuNavScope)); } catch (_) {}
+      closeContextMenu();
+      let nextSc = null;
+      try { nextSc = JSON.parse(navScopeBtn.dataset.cuNavScope); } catch (_) {}
+      if (!nextSc) return;
+      if (isSameScope(rt.scope, nextSc)) {
+        closePopover();
+        return;
+      }
+      const onRenameLabel = t.closest('[data-cu-dbl-rename="space"], [data-cu-dbl-rename="folder"]');
+      if (onRenameLabel) {
+        if (rt.navDblClickTimer) clearTimeout(rt.navDblClickTimer);
+        rt.navDblClickTimer = setTimeout(() => {
+          rt.navDblClickTimer = null;
+          if (!rt.inlineRename) navigateToScope(nextSc);
+        }, 210);
+        return;
+      }
+      navigateToScope(nextSc);
       return;
     }
     const openListBtn = t.closest('[data-cu-open-list]');
-    if (openListBtn) {
+    if (openListBtn && !t.closest('[data-cu-stop="1"]')) {
       e.stopPropagation();
+      closeContextMenu();
       const lType = openListBtn.dataset.cuType || 'dev-board';
       const lid = openListBtn.dataset.cuOpenList;
-      if (lType !== 'dev-board') {
+      const targetListScope = { kind: 'list', spaceId: openListBtn.dataset.cuSpace, folderId: openListBtn.dataset.cuFolder || null, listId: lid };
+      if (lType === 'dev-board' && isSameScope(rt.scope, targetListScope)) {
         closePopover();
-        if (rt.ctx && rt.ctx.selectBranch) rt.ctx.selectBranch(lid);
         return;
       }
-      navigateToScope({ kind: 'list', spaceId: openListBtn.dataset.cuSpace, folderId: openListBtn.dataset.cuFolder || null, listId: lid });
+      const doOpen = () => {
+        if (lType !== 'dev-board') {
+          closePopover();
+          if (rt.ctx && rt.ctx.selectBranch) rt.ctx.selectBranch(lid);
+          return;
+        }
+        navigateToScope(targetListScope);
+      };
+      const onListLabel = t.closest('[data-cu-dbl-rename="list"]');
+      if (onListLabel) {
+        if (rt.navDblClickTimer) clearTimeout(rt.navDblClickTimer);
+        rt.navDblClickTimer = setTimeout(() => {
+          rt.navDblClickTimer = null;
+          if (!rt.inlineRename) doOpen();
+        }, 210);
+        return;
+      }
+      doOpen();
       return;
     }
 
     // Hierarchy CRUD triggers
     const newFl = t.closest('[data-cu-new-folder-in]');
-    if (newFl) { openModal('folder', { spaceId: newFl.dataset.cuNewFolderIn }); return; }
+    if (newFl) { closeContextMenu(); openModal('folder', { spaceId: newFl.dataset.cuNewFolderIn }); return; }
     const newLs = t.closest('[data-cu-new-list-in]');
-    if (newLs) { e.stopPropagation(); openModal('list', { spaceId: newLs.dataset.cuNewListIn, folderId: newLs.dataset.cuFolderId || null }); return; }
+    if (newLs) {
+      e.stopPropagation();
+      closeContextMenu();
+      openModal('list', {
+        spaceId: newLs.dataset.cuNewListIn,
+        folderId: newLs.dataset.cuFolderId || null,
+        type: newLs.dataset.cuBranchType || 'dev-board'
+      });
+      return;
+    }
     const editSp = t.closest('[data-cu-edit-space]');
-    if (editSp) { openModal('space', { spaceId: editSp.dataset.cuEditSpace }); return; }
+    if (editSp) { closeContextMenu(); openModal('space', { spaceId: editSp.dataset.cuEditSpace }); return; }
+    const renSp = t.closest('[data-cu-rename-space]');
+    if (renSp) {
+      const sp = findSpace(renSp.dataset.cuRenameSpace);
+      if (sp) startInlineRename({ kind: 'space', id: sp.id, value: sp.name });
+      return;
+    }
     const delSp = t.closest('[data-cu-delete-space]');
     if (delSp) {
       const srv = getSrv();
-      if ((srv.spaces || []).length <= 1) { toast('Нельзя удалить последнее пространство', 'warning'); return; }
+      if ((srv.spaces || []).length <= 1) { toast('Нельзя удалить последнее пространство', 'warning'); closePopover(); return; }
       const spId = delSp.dataset.cuDeleteSpace;
+      const sp = findSpace(spId);
+      pushUndo(`Удаление пространства «${sp ? sp.name : ''}»`);
       srv.spaces = srv.spaces.filter((s) => s.id !== spId);
       srv.devTasks = (srv.devTasks || []).filter((x) => x.spaceId !== spId);
       closePopover();
@@ -2745,11 +4127,7 @@
     const renFl = t.closest('[data-cu-rename-folder]');
     if (renFl) {
       const fl = findFolder(renFl.dataset.cuSpaceId, renFl.dataset.cuRenameFolder);
-      if (fl) {
-        const n = window.prompt('Новое название папки:', fl.name);
-        if (n && n.trim()) { fl.name = n.trim(); saveAll(); renderWorkspace(); }
-      }
-      closePopover();
+      if (fl) startInlineRename({ kind: 'folder', id: fl.id, spaceId: renFl.dataset.cuSpaceId, value: fl.name });
       return;
     }
     const delFl = t.closest('[data-cu-delete-folder]');
@@ -2757,6 +4135,7 @@
       const sp = findSpace(delFl.dataset.cuSpaceId);
       const fl = findFolder(delFl.dataset.cuSpaceId, delFl.dataset.cuDeleteFolder);
       if (sp && fl) {
+        pushUndo(`Удаление папки «${fl.name}»`);
         sp.lists = (sp.lists || []).concat(getFolderLists(fl));
         sp.folders = (sp.folders || []).filter((f) => f.id !== fl.id);
         saveAll();
@@ -2769,11 +4148,7 @@
     const renLs = t.closest('[data-cu-rename-list]');
     if (renLs) {
       const info = findListInfo(renLs.dataset.cuRenameList);
-      if (info) {
-        const n = window.prompt('Новое название списка:', info.list.name);
-        if (n && n.trim()) { info.list.name = n.trim(); saveAll(); renderWorkspace(); }
-      }
-      closePopover();
+      if (info) startInlineRename({ kind: 'list', id: info.list.id, value: info.list.name });
       return;
     }
     const dupLs = t.closest('[data-cu-dup-list]');
@@ -2788,17 +4163,49 @@
         toast('Список дублирован', 'success');
       }
       closePopover();
+      closeContextMenu();
       return;
     }
     const delLs = t.closest('[data-cu-delete-list]');
     if (delLs) {
+      const srv = getSrv();
       const info = findListInfo(delLs.dataset.cuDeleteList);
       if (info) {
-        if (info.folder) info.folder.lists = getFolderLists(info.folder).filter((l) => l.id !== info.list.id);
-        else info.space.lists = (info.space.lists || []).filter((l) => l.id !== info.list.id);
+        const listId = info.list.id;
+        const isTaskList = info.list.type === 'dev-board' || !info.list.type;
+        pushUndo(`Удаление «${info.list.name}»`);
+        if (info.folder) info.folder.lists = getFolderLists(info.folder).filter((l) => l.id !== listId);
+        else info.space.lists = (info.space.lists || []).filter((l) => l.id !== listId);
+
+        // Reassign orphaned tasks to another list in the same space (or any remaining task list)
+        let movedCnt = 0;
+        let fallbackName = '';
+        if (isTaskList) {
+          const allRemaining = getAllTaskLists();
+          const fallback = allRemaining.find((x) => x.space.id === info.space.id) || allRemaining[0] || null;
+          (srv.devTasks || []).forEach((task) => {
+            if (task.listId === listId || task.branchId === listId) {
+              movedCnt += 1;
+              if (fallback) {
+                task.listId = fallback.list.id;
+                task.branchId = fallback.list.id;
+                task.spaceId = fallback.space.id;
+                fallbackName = fallback.list.name;
+              } else {
+                task.listId = '';
+                task.branchId = '';
+              }
+            }
+          });
+        }
+
         saveAll();
         navigateToScope(info.folder ? { kind: 'folder', spaceId: info.space.id, folderId: info.folder.id } : { kind: 'space', spaceId: info.space.id });
-        toast('Список удалён', 'warning');
+        if (movedCnt > 0 && fallbackName) {
+          toast(`Удалено. Задачи (${movedCnt}) перенесены в «${fallbackName}»`, 'warning');
+        } else {
+          toast('Удалено', 'warning');
+        }
       }
       closePopover();
       return;
@@ -2807,9 +4214,26 @@
     // Views
     const selView = t.closest('[data-cu-select-view]');
     if (selView) {
-      ensureConfig().activeViewByScope[scopeKey(rt.scope)] = selView.dataset.cuSelectView;
-      saveAll(true);
-      renderWorkspace();
+      const nextViewId = selView.dataset.cuSelectView;
+      const curKey = scopeKey(rt.scope);
+      const cfg = ensureConfig();
+      if (cfg.activeViewByScope[curKey] === nextViewId) {
+        return;
+      }
+      const doSwitch = () => {
+        ensureConfig().activeViewByScope[scopeKey(rt.scope)] = nextViewId;
+        saveAll(true);
+        renderWorkspace();
+      };
+      if (selView.matches('[data-cu-dbl-rename="view"]')) {
+        if (rt.navDblClickTimer) clearTimeout(rt.navDblClickTimer);
+        rt.navDblClickTimer = setTimeout(() => {
+          rt.navDblClickTimer = null;
+          if (!rt.inlineRename) doSwitch();
+        }, 210);
+        return;
+      }
+      doSwitch();
       return;
     }
     const createViewBtn = t.closest('[data-cu-create-view]');
@@ -2817,20 +4241,35 @@
       createViewOfType(createViewBtn.dataset.cuCreateView);
       return;
     }
+    const pinViewBtn = t.closest('[data-cu-pin-view]');
+    if (pinViewBtn) {
+      const views = ensureScopeViews(rt.scope);
+      const vw = views.find((v) => v.id === pinViewBtn.dataset.cuPinView);
+      if (vw) {
+        vw.pinned = !vw.pinned;
+        const pinned = views.filter((v) => v.pinned);
+        const regular = views.filter((v) => !v.pinned);
+        views.length = 0;
+        views.push(...pinned, ...regular);
+        saveAll(true);
+        renderWorkspace();
+        toast(vw.pinned ? `Вид «${vw.name}» закреплён` : `Вид «${vw.name}» откреплён`, 'info');
+      }
+      closePopover();
+      closeContextMenu();
+      return;
+    }
     const renView = t.closest('[data-cu-rename-view]');
     if (renView) {
       const views = ensureScopeViews(rt.scope);
       const vw = views.find((v) => v.id === renView.dataset.cuRenameView);
-      if (vw) {
-        const n = window.prompt('Новое имя вида:', vw.name);
-        if (n && n.trim()) {
-          vw.name = n.trim();
-          if (window.LaconioTasksDocs) window.LaconioTasksDocs.syncViewRename(vw, vw.name, docsApi());
-          saveAll(true);
-          renderWorkspace();
-        }
-      }
-      closePopover();
+      if (vw) startInlineRename({ kind: 'view', id: vw.id, value: vw.name });
+      return;
+    }
+    const renCol = t.closest('[data-cu-rename-col]');
+    if (renCol) {
+      const st = getEditableStatusesBucket(rt.scope).find((s) => s.id === renCol.dataset.cuRenameCol);
+      if (st) startInlineRename({ kind: 'col', id: st.id, value: st.title });
       return;
     }
     const dupView = t.closest('[data-cu-dup-view]');
@@ -2841,6 +4280,7 @@
         const copy = JSON.parse(JSON.stringify(vw));
         copy.id = `v-${vw.type}-${Math.random().toString(36).slice(2, 7)}`;
         copy.name = `${vw.name} (копия)`;
+        copy.pinned = false;
         if (window.LaconioTasksDocs) window.LaconioTasksDocs.syncViewDuplicate(vw, copy, docsApi());
         views.push(copy);
         ensureConfig().activeViewByScope[scopeKey(rt.scope)] = copy.id;
@@ -2848,12 +4288,13 @@
         renderWorkspace();
       }
       closePopover();
+      closeContextMenu();
       return;
     }
     const delView = t.closest('[data-cu-delete-view]');
     if (delView) {
       const views = ensureScopeViews(rt.scope);
-      if (views.length <= 1) { toast('Должен остаться хотя бы один вид', 'warning'); closePopover(); return; }
+      if (views.length <= 1) { toast('Должен остаться хотя бы один вид', 'warning'); closePopover(); closeContextMenu(); return; }
       const idx = views.findIndex((v) => v.id === delView.dataset.cuDeleteView);
       if (idx >= 0) {
         const removed = views[idx];
@@ -2862,6 +4303,7 @@
       }
       ensureConfig().activeViewByScope[scopeKey(rt.scope)] = views[0].id;
       closePopover();
+      closeContextMenu();
       saveAll(true);
       renderWorkspace();
       return;
@@ -2903,7 +4345,8 @@
       if (i >= 0) arr.splice(i, 1); else arr.push(tg);
       saveAll(true);
       renderWorkspace();
-      document.getElementById('cut-popover-el').innerHTML = buildPopoverHtml('filter', {});
+      const pop = document.getElementById('cut-popover-el');
+      if (pop) pop.innerHTML = buildPopoverHtml('filter', {});
       return;
     }
     const rmFilter = t.closest('[data-cu-rm-filter]');
@@ -2928,12 +4371,29 @@
     const actBtn = t.closest('[data-cu-action]');
     if (actBtn) {
       const act = actBtn.dataset.cuAction;
+      if (act === 'undo') { performUndo(); return; }
+      if (act === 'dismiss-undo') { hideUndoToast(); return; }
       if (act === 'toggle-sidebar') { rt.sidebarCollapsed = !rt.sidebarCollapsed; saveAll(true); renderWorkspace(); return; }
       if (act === 'clear-sb-search') { rt.sidebarSearch = ''; renderWorkspace(); return; }
       if (act === 'clear-search') { getActiveView().searchQuery = ''; renderWorkspace(); return; }
       if (act === 'toggle-fav') { toggleFav(rt.scope); return; }
       if (act === 'toggle-closed') { const v = getActiveView(); v.showClosed = !v.showClosed; saveAll(true); renderWorkspace(); return; }
       if (act === 'toggle-me') { const v = getActiveView(); v.meMode = !v.meMode; saveAll(true); renderWorkspace(); return; }
+      if (act === 'collapse-all-cols') {
+        const v = getActiveView();
+        buildGroups(getVisibleTasks(rt.scope, v), rt.scope, v).forEach((g) => rt.collapsedBoardCols.add(g.key));
+        closePopover();
+        closeContextMenu();
+        renderWorkspace();
+        return;
+      }
+      if (act === 'expand-all-cols') {
+        rt.collapsedBoardCols.clear();
+        closePopover();
+        closeContextMenu();
+        renderWorkspace();
+        return;
+      }
       if (act === 'reset-filters') {
         const v = getActiveView();
         v.meMode = false;
@@ -2943,9 +4403,9 @@
         renderWorkspace();
         return;
       }
-      if (act === 'new-space') { openModal('space', {}); return; }
+      if (act === 'new-space') { closePopover(); closeContextMenu(); openModal('space', {}); return; }
       if (act === 'open-automate') { openModal('automate', {}); return; }
-      if (act === 'open-manage' || act === 'new-custom-field') { openModal('manage', {}); return; }
+      if (act === 'open-manage' || act === 'new-custom-field') { closePopover(); closeContextMenu(); openModal('manage', {}); return; }
       if (act === 'open-share') {
         if (rt.ctx && rt.ctx.openPermissionsModal) {
           const s = normalizeScope(rt.scope);
@@ -2959,7 +4419,7 @@
       if (act === 'quick-add-task') {
         closePopover();
         if (rt.ctx && rt.ctx.openNewTaskModal) rt.ctx.openNewTaskModal('backlog', { scope: rt.scope });
-        else { rt.inlineComposerCol = (getStatusesForScope(rt.scope)[0] || {}).id || 'backlog'; renderWorkspace(); }
+        else { rt.inlineComposerCol = (getStatusesForScope(rt.scope)[0] || {}).id || 'backlog'; rt.inlineComposerPos = 'top'; renderWorkspace(); }
         return;
       }
       if (act === 'new-mcp-task') {
@@ -2971,14 +4431,20 @@
       if (act === 'open-add-group') { rt.addGroupOpen = true; renderWorkspace(); return; }
       if (act === 'cancel-add-group') { rt.addGroupOpen = false; renderWorkspace(); return; }
       if (act === 'bulk-clear') { rt.selectedTaskIds.clear(); renderWorkspace(); return; }
-      if (act === 'bulk-delete') {
+      if (act === 'bulk-delete-confirmed') {
         const srv = getSrv();
-        srv.devTasks = (srv.devTasks || []).filter((x) => !rt.selectedTaskIds.has(x.id));
         const cnt = rt.selectedTaskIds.size;
-        rt.selectedTaskIds.clear();
-        saveAll();
-        renderWorkspace();
-        toast(`Удалено задач: ${cnt}`, 'warning');
+        if (cnt > 0) {
+          pushUndo(`Удаление задач (${cnt})`);
+          srv.devTasks = (srv.devTasks || []).filter((x) => !rt.selectedTaskIds.has(x.id));
+          rt.selectedTaskIds.clear();
+          closePopover();
+          saveAll();
+          renderWorkspace();
+          toast(`Удалено задач: ${cnt}`, 'warning');
+        } else {
+          closePopover();
+        }
         return;
       }
       if (act === 'export-csv') {
@@ -2998,14 +4464,22 @@
 
     // Inline task composer & column collapse
     const openInl = t.closest('[data-cu-open-inline]');
-    if (openInl) { e.stopPropagation(); closePopover(); rt.inlineComposerCol = openInl.dataset.cuOpenInline; renderWorkspace(); return; }
+    if (openInl) {
+      e.stopPropagation();
+      closePopover();
+      closeContextMenu();
+      rt.inlineComposerCol = openInl.dataset.cuOpenInline;
+      rt.inlineComposerPos = openInl.dataset.cuInlinePos || 'bottom';
+      renderWorkspace();
+      return;
+    }
     if (t.closest('[data-cu-cancel-inline]')) { rt.inlineComposerCol = null; renderWorkspace(); return; }
     const colCol = t.closest('[data-cu-collapse-col]');
-    if (colCol) { rt.collapsedBoardCols.add(colCol.dataset.cuCollapseCol); closePopover(); renderWorkspace(); return; }
+    if (colCol) { rt.collapsedBoardCols.add(colCol.dataset.cuCollapseCol); closePopover(); closeContextMenu(); renderWorkspace(); return; }
     const expCol = t.closest('[data-cu-expand-col]');
-    if (expCol) { rt.collapsedBoardCols.delete(expCol.dataset.cuExpandCol); renderWorkspace(); return; }
+    if (expCol) { rt.collapsedBoardCols.delete(expCol.dataset.cuExpandCol); closeContextMenu(); renderWorkspace(); return; }
 
-    // Set task field (from popover, single or bulk)
+    // Set task field (from popover or context menu, single or bulk)
     const setField = t.closest('[data-cu-set-field]');
     if (setField) {
       const srv = getSrv();
@@ -3013,6 +4487,9 @@
       const val = setField.dataset.cuVal;
       const isBulk = setField.dataset.cuBulk === '1';
       const ids = isBulk ? Array.from(rt.selectedTaskIds) : [setField.dataset.cuTaskId];
+      if (field === 'status') {
+        pushUndo(ids.length > 1 ? `Смена статуса (${ids.length})` : 'Смена статуса');
+      }
       ids.forEach((id) => {
         const task = (srv.devTasks || []).find((x) => x.id === id);
         if (task) {
@@ -3036,6 +4513,7 @@
         }
       });
       closePopover();
+      closeContextMenu();
       saveAll();
       renderWorkspace();
       if (rt.modal && rt.modal.kind === 'task') renderModal();
@@ -3045,7 +4523,8 @@
     if (bulkMove) {
       const srv = getSrv();
       const info = findListInfo(bulkMove.dataset.cuBulkMove);
-      if (info) {
+      if (info && rt.selectedTaskIds.size) {
+        pushUndo(`Перенос задач (${rt.selectedTaskIds.size})`);
         rt.selectedTaskIds.forEach((id) => {
           const task = (srv.devTasks || []).find((x) => x.id === id);
           if (task) { task.listId = info.list.id; task.branchId = info.list.id; task.spaceId = info.space.id; }
@@ -3059,9 +4538,17 @@
       return;
     }
 
-    // Inline card title edit
+    // Inline card/row title edit
     const editTitleBtn = t.closest('[data-cu-edit-title]');
-    if (editTitleBtn) { e.stopPropagation(); rt.editingCardTitleId = editTitleBtn.dataset.cuEditTitle; renderWorkspace(); return; }
+    if (editTitleBtn) {
+      e.stopPropagation();
+      const task = (getSrv().devTasks || []).find((x) => x.id === editTitleBtn.dataset.cuEditTitle);
+      if (task) {
+        const view = getActiveView();
+        startInlineRename({ kind: view.type === 'board' ? 'card' : 'row', id: task.id, value: task.title });
+      }
+      return;
+    }
 
     // Expand subtasks in card/list
     const tCardSub = t.closest('[data-cu-toggle-card-subs]');
@@ -3132,6 +4619,7 @@
       const orig = (srv.devTasks || []).find((x) => x.id === dupTask.dataset.cuDupTask);
       if (orig) createTask(Object.assign({}, orig, { title: `${orig.title} (копия)` }));
       closePopover();
+      closeContextMenu();
       renderWorkspace();
       return;
     }
@@ -3139,13 +4627,15 @@
     if (delTask) {
       const srv = getSrv();
       const id = delTask.dataset.cuDeleteTask;
+      const task = (srv.devTasks || []).find((x) => x.id === id);
+      pushUndo(`Удаление ${task ? task.code : 'задачи'}`);
       srv.devTasks = (srv.devTasks || []).filter((x) => x.id !== id);
       rt.selectedTaskIds.delete(id);
       closePopover();
+      closeContextMenu();
       if (rt.modal && rt.modal.kind === 'task') closeModal();
       saveAll();
       renderWorkspace();
-      toast('Задача удалена', 'warning');
       return;
     }
 
@@ -3177,8 +4667,7 @@
     const calAdd = t.closest('[data-cu-cal-add]');
     if (calAdd) {
       e.stopPropagation();
-      const title = window.prompt(`Новая задача на ${calAdd.dataset.cuCalAdd}:`);
-      if (title && title.trim()) { createTask({ title: title.trim(), dueDate: calAdd.dataset.cuCalAdd }); renderWorkspace(); }
+      openPopover('cal-add-task', calAdd, { date: calAdd.dataset.cuCalAdd });
       return;
     }
     const tlZoom = t.closest('[data-cu-tl-zoom]');
@@ -3189,6 +4678,7 @@
       const task = (getSrv().devTasks || []).find((x) => x.id === tlNudge.dataset.cuTlNudge);
       const days = Number(tlNudge.dataset.cuDays);
       if (task) {
+        pushUndo(`Сдвиг ${task.code}`);
         task.startDate = addDaysIso(task.startDate || task.dueDate || todayIso(), days);
         task.dueDate = addDaysIso(task.dueDate || task.startDate, days);
         saveAll();
@@ -3205,6 +4695,7 @@
       if (task && list.length) {
         const idx = list.findIndex((s) => s.id === task.status);
         const nextSt = list[(idx + 1) % list.length];
+        pushUndo(`Статус ${task.code} → ${nextSt.title}`);
         task.status = nextSt.id;
         emitInboxEvent({
           type: nextSt.id === 'ai_review' ? 'ai_review' : 'status_change',
@@ -3220,27 +4711,21 @@
     }
     const timerBtn = t.closest('[data-cu-toggle-timer]');
     if (timerBtn) {
-      const id = timerBtn.dataset.cuToggleTimer;
-      const task = (getSrv().devTasks || []).find((x) => x.id === id);
-      if (rt.timer.interval) { clearInterval(rt.timer.interval); rt.timer.interval = null; }
-      if (rt.timer.taskId === id) {
-        if (task) task.timeTrackedSec = (task.timeTrackedSec || 0) + Math.floor((Date.now() - rt.timer.startedAt) / 1000);
-        rt.timer.taskId = null;
+      e.stopPropagation();
+      closeContextMenu();
+      toggleTaskTimer(timerBtn.dataset.cuToggleTimer);
+      return;
+    }
+    const delSub = t.closest('[data-cu-del-sub]');
+    if (delSub) {
+      e.stopPropagation();
+      const task = (getSrv().devTasks || []).find((x) => x.id === delSub.dataset.cuParent);
+      if (task && Array.isArray(task.subtasks)) {
+        task.subtasks = task.subtasks.filter((s) => s.id !== delSub.dataset.cuDelSub);
         saveAll();
-      } else {
-        if (rt.timer.taskId) {
-          const prev = (getSrv().devTasks || []).find((x) => x.id === rt.timer.taskId);
-          if (prev) prev.timeTrackedSec = (prev.timeTrackedSec || 0) + Math.floor((Date.now() - rt.timer.startedAt) / 1000);
-        }
-        rt.timer.taskId = id;
-        rt.timer.startedAt = Date.now();
-        rt.timer.interval = setInterval(() => {
-          const el = document.getElementById('cut-tm-timer-val');
-          const cur = (getSrv().devTasks || []).find((x) => x.id === rt.timer.taskId);
-          if (el && cur) el.textContent = formatTimerSec((cur.timeTrackedSec || 0) + Math.floor((Date.now() - rt.timer.startedAt) / 1000));
-        }, 1000);
+        renderWorkspace();
+        renderModal();
       }
-      renderModal();
       return;
     }
     const delChk = t.closest('[data-cu-del-chk]');
@@ -3274,11 +4759,39 @@
       return;
     }
 
-    // Open task modal (lowest priority so inner buttons win)
+    // Open task modal OR multi-select with Ctrl/Cmd/Shift (lowest priority so inner buttons win)
     const openTaskEl = t.closest('[data-cu-open-task]');
     if (openTaskEl && !t.closest('[data-cu-stop="1"]')) {
+      const taskId = openTaskEl.dataset.cuOpenTask;
+      const isSelectable = openTaskEl.classList.contains('cut-card') || openTaskEl.classList.contains('cut-list-row');
+      if (isSelectable && !openTaskEl.classList.contains('is-subtask-separate') && !openTaskEl.classList.contains('is-subtask-card')) {
+        if (e.shiftKey) {
+          e.preventDefault();
+          selectTaskRange(taskId);
+          renderWorkspace();
+          return;
+        }
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          if (rt.selectedTaskIds.has(taskId)) rt.selectedTaskIds.delete(taskId);
+          else rt.selectedTaskIds.add(taskId);
+          rt.lastSelectedTaskId = taskId;
+          renderWorkspace();
+          return;
+        }
+      }
       closePopover();
-      openModal('task', { taskId: openTaskEl.dataset.cuOpenTask });
+      closeContextMenu();
+      const onTitleDbl = t.closest('[data-cu-dbl-rename="card"], [data-cu-dbl-rename="row"]');
+      if (onTitleDbl && canEditCurrent()) {
+        if (rt.openTaskClickTimer) clearTimeout(rt.openTaskClickTimer);
+        rt.openTaskClickTimer = setTimeout(() => {
+          rt.openTaskClickTimer = null;
+          if (!rt.inlineRename) openModal('task', { taskId });
+        }, 210);
+        return;
+      }
+      openModal('task', { taskId });
       return;
     }
   }
@@ -3371,9 +4884,21 @@
       }
       return;
     }
+    if (t.matches('[data-cu-col-wip]')) {
+      const bucket = getEditableStatusesBucket(rt.scope);
+      const st = bucket.find((s) => s.id === t.dataset.cuColWip);
+      if (st) {
+        const num = Math.max(0, Math.min(99, parseInt(t.value, 10) || 0));
+        st.wipLimit = num;
+        saveAll();
+        renderWorkspace();
+      }
+      return;
+    }
     if (t.matches('[data-cu-select-task]')) {
       const id = t.dataset.cuSelectTask;
       if (t.checked) rt.selectedTaskIds.add(id); else rt.selectedTaskIds.delete(id);
+      rt.lastSelectedTaskId = id;
       renderWorkspace();
       return;
     }
@@ -3462,20 +4987,34 @@
     if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleInput(e, docsApi())) {
       return;
     }
+    if (t.id === 'cut-tm-title' || t.id === 'cut-tm-desc') {
+      autoGrowTextarea(t);
+      return;
+    }
     if (t.id === 'cut-sb-search-input') {
       rt.sidebarSearch = t.value;
-      const pos = t.selectionStart;
-      renderWorkspace();
-      const inp = document.getElementById('cut-sb-search-input');
-      if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (_) {} }
+      const start = t.selectionStart;
+      const end = t.selectionEnd;
+      if (rt.searchDebounceTimer) clearTimeout(rt.searchDebounceTimer);
+      rt.searchDebounceTimer = setTimeout(() => {
+        rt.searchDebounceTimer = null;
+        renderWorkspace();
+        const inp = document.getElementById('cut-sb-search-input');
+        if (inp) { inp.focus(); try { inp.setSelectionRange(start, end); } catch (_) {} }
+      }, 110);
       return;
     }
     if (t.id === 'cut-view-search') {
       getActiveView().searchQuery = t.value;
-      const pos = t.selectionStart;
-      renderWorkspace();
-      const inp = document.getElementById('cut-view-search');
-      if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (_) {} }
+      const start = t.selectionStart;
+      const end = t.selectionEnd;
+      if (rt.searchDebounceTimer) clearTimeout(rt.searchDebounceTimer);
+      rt.searchDebounceTimer = setTimeout(() => {
+        rt.searchDebounceTimer = null;
+        renderWorkspace();
+        const inp = document.getElementById('cut-view-search');
+        if (inp) { inp.focus(); try { inp.setSelectionRange(start, end); } catch (_) {} }
+      }, 110);
       return;
     }
     if (t.id === 'cut-scope-notes') {
@@ -3493,21 +5032,49 @@
       return;
     }
 
+    if (form.id === 'cut-cal-add-form') {
+      e.preventDefault();
+      const dateIso = form.dataset.cuCalDate || todayIso();
+      const inp = document.getElementById('cut-cal-add-input');
+      const title = inp ? inp.value.trim() : '';
+      if (!title) return;
+      createTask({ title, dueDate: dateIso });
+      closePopover();
+      renderWorkspace();
+      return;
+    }
+
     if (form.matches('[data-cu-inline-create]')) {
       e.preventDefault();
       const colKey = form.dataset.cuInlineCreate;
+      const pos = form.dataset.cuInlinePos || rt.inlineComposerPos || 'bottom';
       const inp = form.querySelector('input[type="text"]');
       const title = inp ? inp.value.trim() : '';
       if (!title) return;
       const view = getActiveView();
-      const payload = { title };
+      const payload = { title, prepend: pos === 'top' };
       if (view.groupBy === 'status') payload.status = colKey;
       else if (view.groupBy === 'priority' && colKey !== 'none') payload.priority = colKey;
       else if (view.groupBy === 'assignee' && colKey !== '__unassigned') payload.assigneeId = colKey;
       else if (view.groupBy === 'list') payload.listId = colKey;
+      else if (view.groupBy === 'tag' && colKey !== '__notag') payload.tags = [colKey];
+      else if (view.groupBy === 'dueDate') {
+        const t = todayIso();
+        if (colKey === 'overdue') payload.dueDate = addDaysIso(t, -1);
+        else if (colKey === 'today') payload.dueDate = t;
+        else if (colKey === 'tomorrow') payload.dueDate = addDaysIso(t, 1);
+        else if (colKey === 'week') payload.dueDate = addDaysIso(t, 3);
+        else if (colKey === 'later') payload.dueDate = addDaysIso(t, 10);
+      }
       createTask(payload);
-      rt.inlineComposerCol = null;
+      // Keep serial inline composer open and focused for rapid multi-task entry
+      rt.inlineComposerCol = colKey;
+      rt.inlineComposerPos = pos;
       renderWorkspace();
+      requestAnimationFrame(() => {
+        const nextInp = document.getElementById('cut-inline-task-input');
+        if (nextInp) { nextInp.value = ''; nextInp.focus(); }
+      });
       return;
     }
     if (form.id === 'cut-add-group-form') {
@@ -3632,18 +5199,50 @@
       e.preventDefault();
       const sp = findSpace(rt.modal.payload.spaceId);
       const fl = rt.modal.payload.folderId ? findFolder(sp.id, rt.modal.payload.folderId) : null;
+      const typeEl = document.getElementById('cut-ls-type');
+      const brType = (typeEl && typeEl.value) || rt.modal.payload.type || 'dev-board';
       const name = (document.getElementById('cut-ls-name').value || '').trim();
       const desc = (document.getElementById('cut-ls-desc').value || '').trim();
       const isPrivate = document.getElementById('cut-ls-private').checked;
       if (!sp || !name) return;
-      const lsId = `list-${Date.now().toString(36)}`;
-      const obj = { id: lsId, name, type: 'dev-board', icon: 'list', description: desc, isPrivate, permissions: { owner: 'edit', partner: 'view', coder: 'edit', designer: 'view', moderator: 'none' }, userOverrides: [] };
-      if (fl) getFolderLists(fl).push(obj);
-      else { sp.lists = sp.lists || []; sp.lists.push(obj); }
+
+      let created = null;
+      if (rt.ctx && typeof rt.ctx.createSpaceBranch === 'function') {
+        created = rt.ctx.createSpaceBranch({
+          spaceId: sp.id,
+          folderId: fl ? fl.id : null,
+          name,
+          type: brType,
+          description: desc,
+          isPrivate
+        });
+      }
+      if (!created) {
+        const iconMap = { 'dev-board': 'list', chat: 'message', kb: 'book', 'ai-board': 'sparkles' };
+        created = {
+          id: `${brType === 'chat' ? 'ch' : brType === 'kb' ? 'kb' : brType === 'ai-board' ? 'ai' : 'list'}-${Date.now().toString(36)}`,
+          name,
+          type: brType,
+          icon: iconMap[brType] || 'list',
+          description: desc,
+          isPrivate,
+          permissions: { owner: 'edit', partner: 'view', coder: 'edit', designer: 'view', moderator: 'none' },
+          userOverrides: []
+        };
+        if (fl) getFolderLists(fl).push(created);
+        else { sp.lists = sp.lists || []; sp.lists.push(created); }
+      }
+
       closeModal();
       saveAll();
-      navigateToScope({ kind: 'list', spaceId: sp.id, folderId: fl ? fl.id : null, listId: lsId });
-      toast(`Список «${name}» создан`, 'success');
+      if (brType === 'dev-board') {
+        navigateToScope({ kind: 'list', spaceId: sp.id, folderId: fl ? fl.id : null, listId: created.id });
+        toast(`Список «${name}» создан`, 'success');
+      } else {
+        renderWorkspace();
+        const labelMap = { chat: 'Текстовый канал', kb: 'Раздел БЗ', 'ai-board': 'AI-доска' };
+        toast(`${labelMap[brType] || 'Канал'} «${name}» создан`, 'success');
+      }
       return;
     }
     if (form.id === 'cut-add-auto-form') {
@@ -3669,24 +5268,31 @@
   }
 
   function onKeydown(e) {
-    if (e.key === 'Escape') {
-      if (rt.popover) { closePopover(); return; }
-      if (rt.modal) { closeModal(); return; }
-      if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleKeydown(e)) { renderWorkspace(); return; }
-      if (rt.inlineComposerCol || rt.addGroupOpen || rt.editingCardTitleId) {
-        rt.inlineComposerCol = null; rt.addGroupOpen = false; rt.editingCardTitleId = null;
-        renderWorkspace();
+    if (!rt.mounted && !rt.modal) return;
+
+    // Ctrl+Enter / Cmd+Enter inside task modal comment box submits comment
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target && e.target.closest && e.target.closest('[data-cu-comment-form]')) {
+      e.preventDefault();
+      const form = e.target.closest('[data-cu-comment-form]');
+      if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      return;
+    }
+
+    // Inline rename Enter / Escape
+    if (e.target && e.target.id === 'cut-inline-rename-input') {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitInlineRename(e.target, false);
+        return;
       }
-      return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        commitInlineRename(e.target, true);
+        return;
+      }
     }
-    if (e.key === 'Enter' && e.target.id === 'cut-inline-title-edit') {
-      const task = (getSrv().devTasks || []).find((x) => x.id === e.target.dataset.cuCardTitleTask);
-      if (task && e.target.value.trim()) { task.title = e.target.value.trim(); saveAll(); }
-      rt.editingCardTitleId = null;
-      renderWorkspace();
-      return;
-    }
-    if (e.key === 'Enter' && e.target.id === 'cut-new-tag-input') {
+
+    if (e.key === 'Enter' && e.target && e.target.id === 'cut-new-tag-input') {
       e.preventDefault();
       const tg = e.target.value.trim().replace(/^#/, '').toLowerCase();
       const task = (getSrv().devTasks || []).find((x) => x.id === e.target.dataset.cuTagTask);
@@ -3699,142 +5305,115 @@
         const pop = document.getElementById('cut-popover-el');
         if (pop) pop.innerHTML = buildPopoverHtml('task-tags', { taskId: task.id });
       }
+      return;
+    }
+
+    // Global Escape cascade
+    if (e.key === 'Escape') {
+      if (window.LaconioTasksDnD && typeof window.LaconioTasksDnD.isDragging === 'function' && window.LaconioTasksDnD.isDragging()) {
+        return;
+      }
+      if (rt.ctxMenu) { closeContextMenu(); return; }
+      if (rt.popover) { closePopover(); return; }
+      if (rt.modal) { closeModal(); return; }
+      if (window.LaconioTasksDocs && window.LaconioTasksDocs.handleKeydown(e)) { renderWorkspace(); return; }
+      if (rt.inlineRename) { rt.inlineRename = null; renderWorkspace(); return; }
+      if (rt.inlineComposerCol || rt.addGroupOpen || rt.editingCardTitleId) {
+        rt.inlineComposerCol = null; rt.addGroupOpen = false; rt.editingCardTitleId = null;
+        renderWorkspace();
+        return;
+      }
+      if (rt.selectedTaskIds.size > 0) {
+        rt.selectedTaskIds.clear();
+        renderWorkspace();
+      }
+      return;
+    }
+
+    const isEditableTarget = Boolean(
+      e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')
+    );
+
+    // Ctrl+Z / Cmd+Z Undo (when not typing in an input)
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z' || e.key === 'я' || e.key === 'Я')) {
+      if (!isEditableTarget && rt.undoStack.length > 0) {
+        e.preventDefault();
+        performUndo();
+      }
+      return;
+    }
+
+    if (isEditableTarget || rt.modal || !rt.mounted) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    // Keyboard shortcuts: c (quick add), / (focus search), 1-6 (switch view)
+    if (e.key === 'c' || e.key === 'C' || e.key === 'с' || e.key === 'С') {
+      if (!canEditCurrent()) return;
+      e.preventDefault();
+      if (rt.ctx && rt.ctx.openNewTaskModal) {
+        rt.ctx.openNewTaskModal('backlog', { scope: rt.scope });
+      } else {
+        rt.inlineComposerCol = (getStatusesForScope(rt.scope)[0] || {}).id || 'backlog';
+        rt.inlineComposerPos = 'top';
+        renderWorkspace();
+      }
+      return;
+    }
+    if (e.key === '/') {
+      const searchInp = document.getElementById('cut-view-search') || document.getElementById('cut-sb-search-input');
+      if (searchInp) {
+        e.preventDefault();
+        searchInp.focus();
+        try { searchInp.select(); } catch (_) {}
+      }
+      return;
+    }
+    if (/^[1-6]$/.test(e.key)) {
+      const idx = Number(e.key) - 1;
+      const rawViews = ensureScopeViews(rt.scope);
+      const orderedViews = rawViews.filter((v) => v.pinned).concat(rawViews.filter((v) => !v.pinned));
+      if (orderedViews[idx]) {
+        e.preventDefault();
+        ensureConfig().activeViewByScope[scopeKey(rt.scope)] = orderedViews[idx].id;
+        saveAll(true);
+        renderWorkspace();
+      }
     }
   }
 
   function onBlur(e) {
-    if (e.target && e.target.id === 'cut-inline-title-edit') {
-      const task = (getSrv().devTasks || []).find((x) => x.id === e.target.dataset.cuCardTitleTask);
-      if (task && e.target.value.trim()) { task.title = e.target.value.trim(); saveAll(); }
-      rt.editingCardTitleId = null;
-      renderWorkspace();
+    if (e.target && e.target.id === 'cut-inline-rename-input') {
+      commitInlineRename(e.target, false);
     }
-  }
-
-  // HTML5 Drag & Drop (Cards, List Rows, Columns, Calendar Days)
-  function onDragStart(e) {
-    const taskEl = e.target.closest('[data-cu-task-id]');
-    if (taskEl && (taskEl.classList.contains('cut-card') || taskEl.classList.contains('cut-list-row') || taskEl.classList.contains('cut-cal-pill'))) {
-      rt.drag = { kind: 'task', taskId: taskEl.dataset.cuTaskId };
-      taskEl.classList.add('is-dragging');
-      e.dataTransfer.effectAllowed = 'move';
-      try { e.dataTransfer.setData('text/plain', taskEl.dataset.cuTaskId); } catch (_) {}
-      return;
-    }
-    const colEl = e.target.closest('.cut-col[data-cu-col-key]');
-    if (colEl && getActiveView().groupBy === 'status') {
-      rt.drag = { kind: 'col', colKey: colEl.dataset.cuColKey };
-      colEl.classList.add('is-col-dragging');
-      e.dataTransfer.effectAllowed = 'move';
-    }
-  }
-
-  function onDragOver(e) {
-    if (!rt.drag) return;
-    if (rt.drag.kind === 'task') {
-      const calCell = e.target.closest('[data-cu-cal-day]');
-      if (calCell) { e.preventDefault(); document.querySelectorAll('.is-drag-over').forEach((x) => x.classList.remove('is-drag-over')); calCell.classList.add('is-drag-over'); return; }
-      const col = e.target.closest('.cut-col[data-cu-col-droppable="1"], .cut-list-group[data-cu-col-droppable="1"]');
-      if (col) { e.preventDefault(); document.querySelectorAll('.is-drag-over').forEach((x) => x.classList.remove('is-drag-over')); col.classList.add('is-drag-over'); }
-    } else if (rt.drag.kind === 'col') {
-      const col = e.target.closest('.cut-col[data-cu-col-key]');
-      if (col && col.dataset.cuColKey !== rt.drag.colKey) {
-        e.preventDefault();
-        document.querySelectorAll('.is-col-drop-target').forEach((x) => x.classList.remove('is-col-drop-target'));
-        col.classList.add('is-col-drop-target');
-      }
-    }
-  }
-
-  function onDrop(e) {
-    if (!rt.drag) return;
-    const srv = getSrv();
-    const view = getActiveView();
-
-    if (rt.drag.kind === 'task') {
-      const task = (srv.devTasks || []).find((x) => x.id === rt.drag.taskId);
-      if (task) {
-        const calCell = e.target.closest('[data-cu-cal-day]');
-        if (calCell) {
-          e.preventDefault();
-          task.dueDate = calCell.dataset.cuCalDay;
-          saveAll();
-          renderWorkspace();
-          return;
-        }
-        const col = e.target.closest('.cut-col[data-cu-col-droppable="1"]');
-        const listGrp = e.target.closest('.cut-list-group[data-cu-col-droppable="1"]');
-        if (col) {
-          e.preventDefault();
-          applyGroupChangeToTask(task, view.groupBy, col.dataset.cuColKey);
-          const overCard = e.target.closest('.cut-card[data-cu-task-id]');
-          if (overCard && overCard.dataset.cuTaskId !== task.id) {
-            const target = (srv.devTasks || []).find((x) => x.id === overCard.dataset.cuTaskId);
-            if (target) task.order = (target.order || 0) - 0.5;
-            (srv.devTasks || []).sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((x, idx) => { x.order = (idx + 1) * 10; });
-          }
-          saveAll();
-          renderWorkspace();
-          return;
-        }
-        if (listGrp) {
-          e.preventDefault();
-          applyGroupChangeToTask(task, view.groupBy, listGrp.dataset.cuListDrop);
-          saveAll();
-          renderWorkspace();
-        }
-      }
-    } else if (rt.drag.kind === 'col') {
-      const targetCol = e.target.closest('.cut-col[data-cu-col-key]');
-      if (targetCol && targetCol.dataset.cuColKey !== rt.drag.colKey) {
-        e.preventDefault();
-        const bucket = getEditableStatusesBucket(rt.scope);
-        const fromIdx = bucket.findIndex((s) => s.id === rt.drag.colKey);
-        const toIdx = bucket.findIndex((s) => s.id === targetCol.dataset.cuColKey);
-        if (fromIdx >= 0 && toIdx >= 0) {
-          const [moved] = bucket.splice(fromIdx, 1);
-          bucket.splice(toIdx, 0, moved);
-          saveAll();
-          renderWorkspace();
-        }
-      }
-    }
-  }
-
-  function onDragEnd() {
-    rt.drag = null;
-    document.querySelectorAll('.is-dragging,.is-drag-over,.is-col-dragging,.is-col-drop-target').forEach((el) => {
-      el.classList.remove('is-dragging', 'is-drag-over', 'is-col-dragging', 'is-col-drop-target');
-    });
   }
 
   function attachListeners() {
     if (rt.listenersAttached) return;
+    document.addEventListener('pointerdown', onPointerDownCapture, true);
     document.addEventListener('click', onClick);
+    document.addEventListener('dblclick', onDblClick);
+    document.addEventListener('contextmenu', onContextMenu);
+    document.addEventListener('scroll', onScrollCapture, true);
     document.addEventListener('change', onChange);
     document.addEventListener('input', onInput);
     document.addEventListener('submit', onSubmit);
     document.addEventListener('keydown', onKeydown);
     document.addEventListener('blur', onBlur, true);
-    document.addEventListener('dragstart', onDragStart);
-    document.addEventListener('dragover', onDragOver);
-    document.addEventListener('drop', onDrop);
-    document.addEventListener('dragend', onDragEnd);
     rt.listenersAttached = true;
   }
 
   function detachListeners() {
     if (!rt.listenersAttached) return;
+    document.removeEventListener('pointerdown', onPointerDownCapture, true);
     document.removeEventListener('click', onClick);
+    document.removeEventListener('dblclick', onDblClick);
+    document.removeEventListener('contextmenu', onContextMenu);
+    document.removeEventListener('scroll', onScrollCapture, true);
     document.removeEventListener('change', onChange);
     document.removeEventListener('input', onInput);
     document.removeEventListener('submit', onSubmit);
     document.removeEventListener('keydown', onKeydown);
     document.removeEventListener('blur', onBlur, true);
-    document.removeEventListener('dragstart', onDragStart);
-    document.removeEventListener('dragover', onDragOver);
-    document.removeEventListener('drop', onDrop);
-    document.removeEventListener('dragend', onDragEnd);
     rt.listenersAttached = false;
   }
 
@@ -3860,7 +5439,16 @@
 
   function destroy() {
     closePopover();
+    closeContextMenu();
     closeModal();
+    hideUndoToast();
+    if (rt.searchDebounceTimer) { clearTimeout(rt.searchDebounceTimer); rt.searchDebounceTimer = null; }
+    if (rt.openTaskClickTimer) { clearTimeout(rt.openTaskClickTimer); rt.openTaskClickTimer = null; }
+    if (rt.navDblClickTimer) { clearTimeout(rt.navDblClickTimer); rt.navDblClickTimer = null; }
+    if (window.LaconioTasksDnD && typeof window.LaconioTasksDnD.destroy === 'function') {
+      window.LaconioTasksDnD.destroy();
+    }
+    rt.dndBoundRoot = null;
     rt.mounted = false;
     rt.container = null;
     if (rt.timer.interval) { clearInterval(rt.timer.interval); rt.timer.interval = null; }
