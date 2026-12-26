@@ -736,6 +736,8 @@
 
   const uiPrefs = loadUiPrefs();
 
+  const CHART_MODES = ['bars', 'line', 'diverging', 'baseline', 'cumulative'];
+
   const S = {
     container: null,
     ctx: null,
@@ -749,6 +751,17 @@
     server: uiPrefs.server || 'all',
     currency: uiPrefs.currency || 'RUB',
     activeRoleId: uiPrefs.activeRoleId || 'owner', // 'owner' | 'financier' | ... | 'member:<id>'
+
+    // Cashflow chart view state
+    chartMode: CHART_MODES.includes(uiPrefs.chartMode) ? uiPrefs.chartMode : 'bars',
+    chartSeries: Object.assign(
+      { income: true, expense: true, net: true },
+      uiPrefs.chartSeries && typeof uiPrefs.chartSeries === 'object' ? uiPrefs.chartSeries : {}
+    ),
+    chartMeasuredWidth: 0,
+    chartResizeObserver: null,
+    lastChartBuckets: [],
+    lastChartMeta: null,
 
     // Navigation & folder sub-state
     folder: 'overview', // 'overview' | 'ledger' | 'catalog' | 'players' | 'dates' | 'expenses' | 'permissions' | 'custom-doc'
@@ -1273,99 +1286,696 @@
   }
 
   // =========================================================================
-  // SVG Charts Renderers (Zero External Libraries)
+  // SVG Charts Renderers (Zero External Libraries, 1:1 Crisp Pixel Geometry)
   // =========================================================================
 
+  const CHART_HEIGHT = 264;
+
+  function computeNiceScale(minVal, maxVal, targetIntervals) {
+    const intervals = Math.max(3, targetIntervals || 4);
+    let lo = Number.isFinite(minVal) ? minVal : 0;
+    let hi = Number.isFinite(maxVal) ? maxVal : 0;
+
+    if (lo === 0 && hi === 0) {
+      return { min: 0, max: 1000, step: 250, ticks: [0, 250, 500, 750, 1000] };
+    }
+    if (lo === hi) {
+      if (hi > 0) lo = 0;
+      else hi = 0;
+    }
+
+    const rawRange = Math.max(1e-6, hi - lo);
+    const roughStep = rawRange / intervals;
+    const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+    const norm = roughStep / mag;
+    let niceNorm = 1;
+    if (norm <= 1) niceNorm = 1;
+    else if (norm <= 2) niceNorm = 2;
+    else if (norm <= 2.5) niceNorm = 2.5;
+    else if (norm <= 5) niceNorm = 5;
+    else niceNorm = 10;
+
+    const step = niceNorm * mag;
+    const niceMin = Math.floor(lo / step) * step;
+    const niceMax = Math.ceil(hi / step) * step;
+
+    const ticks = [];
+    const count = Math.min(12, Math.max(1, Math.round((niceMax - niceMin) / step)));
+    for (let i = 0; i <= count; i++) {
+      const v = niceMin + i * step;
+      ticks.push(Math.abs(v) < step * 1e-6 ? 0 : Math.round(v * 100) / 100);
+    }
+
+    return { min: niceMin, max: niceMax, step, ticks };
+  }
+
+  function formatAxisMoney(rubAmount, currencyCode, scaleMaxAbs) {
+    const cur = CURRENCIES[currencyCode] || CURRENCIES.RUB;
+    const raw = Number(rubAmount || 0) * cur.rate;
+    const refAbs = Math.abs(Number(scaleMaxAbs || 0) * cur.rate);
+    const sign = raw < -1e-6 ? '−' : '';
+    const abs = Math.abs(raw);
+
+    const wrap = (numStr) => (cur.code === 'USD' || cur.code === 'EUR')
+      ? `${sign}${cur.symbol}${numStr}`
+      : `${sign}${numStr} ${cur.symbol}`;
+
+    if (abs < 1e-6) {
+      return cur.code === 'USD' || cur.code === 'EUR' ? `${cur.symbol}0` : `0 ${cur.symbol}`;
+    }
+
+    if (refAbs >= 1000000) {
+      const m = abs / 1000000;
+      const str = (Math.abs(m - Math.round(m)) < 0.05) ? String(Math.round(m)) : m.toFixed(1).replace(/\.0$/, '');
+      return wrap(`${str}M`);
+    }
+
+    if (refAbs >= 10000) {
+      const k = abs / 1000;
+      const str = (Math.abs(k - Math.round(k)) < 0.05) ? String(Math.round(k)) : k.toFixed(1).replace(/\.0$/, '');
+      return wrap(`${str}k`);
+    }
+
+    if (cur.code === 'USD' || cur.code === 'EUR') {
+      const decimals = refAbs < 20 ? 1 : 0;
+      return wrap(abs.toLocaleString('ru-RU', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+    }
+
+    return wrap(Math.round(abs).toLocaleString('ru-RU'));
+  }
+
+  function buildMonotonePath(points) {
+    if (!points || !points.length) return '';
+    if (points.length === 1) {
+      return `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+    }
+    if (points.length === 2) {
+      return `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)} L${points[1].x.toFixed(1)},${points[1].y.toFixed(1)}`;
+    }
+
+    const n = points.length;
+    const dx = new Array(n - 1);
+    const dy = new Array(n - 1);
+    const m = new Array(n - 1);
+    for (let i = 0; i < n - 1; i++) {
+      dx[i] = points[i + 1].x - points[i].x;
+      dy[i] = points[i + 1].y - points[i].y;
+      m[i] = dx[i] !== 0 ? dy[i] / dx[i] : 0;
+    }
+
+    const tangents = new Array(n);
+    tangents[0] = m[0];
+    tangents[n - 1] = m[n - 2];
+    for (let i = 1; i < n - 1; i++) {
+      if (m[i - 1] * m[i] <= 0) tangents[i] = 0;
+      else tangents[i] = (m[i - 1] + m[i]) / 2;
+    }
+
+    for (let i = 0; i < n - 1; i++) {
+      if (Math.abs(m[i]) < 1e-9) {
+        tangents[i] = 0;
+        tangents[i + 1] = 0;
+      } else {
+        const a = tangents[i] / m[i];
+        const b = tangents[i + 1] / m[i];
+        const s = a * a + b * b;
+        if (s > 9) {
+          const t = 3 / Math.sqrt(s);
+          tangents[i] = t * a * m[i];
+          tangents[i + 1] = t * b * m[i];
+        }
+      }
+    }
+
+    let d = `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const h = dx[i] / 3;
+      const cp1x = points[i].x + h;
+      const cp1y = points[i].y + tangents[i] * h;
+      const cp2x = points[i + 1].x - h;
+      const cp2y = points[i + 1].y - tangents[i + 1] * h;
+      d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${points[i + 1].x.toFixed(1)},${points[i + 1].y.toFixed(1)}`;
+    }
+    return d;
+  }
+
+  function roundedBarPath(x, y, w, h, rTop, rBottom) {
+    if (h <= 0.2 || w <= 0.2) return '';
+    const rt = Math.max(0, Math.min(rTop || 0, w / 2, h / 2));
+    const rb = Math.max(0, Math.min(rBottom || 0, w / 2, h / 2));
+    const x1 = x + w;
+    const y1 = y + h;
+    return [
+      `M${(x + rt).toFixed(1)},${y.toFixed(1)}`,
+      `H${(x1 - rt).toFixed(1)}`,
+      rt > 0 ? `Q${x1.toFixed(1)},${y.toFixed(1)} ${x1.toFixed(1)},${(y + rt).toFixed(1)}` : `L${x1.toFixed(1)},${y.toFixed(1)}`,
+      `V${(y1 - rb).toFixed(1)}`,
+      rb > 0 ? `Q${x1.toFixed(1)},${y1.toFixed(1)} ${(x1 - rb).toFixed(1)},${y1.toFixed(1)}` : `L${x1.toFixed(1)},${y1.toFixed(1)}`,
+      `H${(x + rb).toFixed(1)}`,
+      rb > 0 ? `Q${x.toFixed(1)},${y1.toFixed(1)} ${x.toFixed(1)},${(y1 - rb).toFixed(1)}` : `L${x.toFixed(1)},${y1.toFixed(1)}`,
+      `V${(y + rt).toFixed(1)}`,
+      rt > 0 ? `Q${x.toFixed(1)},${y.toFixed(1)} ${(x + rt).toFixed(1)},${y.toFixed(1)}` : `L${x.toFixed(1)},${y.toFixed(1)}`,
+      'Z'
+    ].join(' ');
+  }
+
+  function getActiveChartSeries(canInc, canExp) {
+    const allowed = {
+      income: Boolean(canInc),
+      expense: Boolean(canExp),
+      net: Boolean(canInc && canExp)
+    };
+    const vis = {
+      income: allowed.income && Boolean(S.chartSeries.income),
+      expense: allowed.expense && Boolean(S.chartSeries.expense),
+      net: allowed.net && Boolean(S.chartSeries.net)
+    };
+    if (!vis.income && !vis.expense && !vis.net) {
+      if (allowed.income) vis.income = true;
+      else if (allowed.expense) vis.expense = true;
+      else if (allowed.net) vis.net = true;
+    }
+    return { allowed, vis };
+  }
+
+  function estimateChartWidth() {
+    if (S.container) {
+      const wrap = S.container.querySelector('[data-lf-chart="cashflow"]');
+      if (wrap && wrap.clientWidth > 120) return Math.round(wrap.clientWidth);
+      const main = S.container.querySelector('.lf-main');
+      if (main && main.clientWidth > 220) return Math.max(460, Math.round(main.clientWidth - 82));
+    }
+    return 860;
+  }
+
+  function buildCashflowSvgHtml(buckets, widthPx) {
+    const canInc = hasPerm('view_revenue');
+    const canExp = hasPerm('view_expenses');
+    const mode = CHART_MODES.includes(S.chartMode) ? S.chartMode : 'bars';
+    const { vis } = getActiveChartSeries(canInc, canExp);
+
+    const W = Math.max(460, Math.round(widthPx || S.chartMeasuredWidth || estimateChartWidth()));
+    const H = CHART_HEIGHT;
+    const padT = 18;
+    const padB = 34;
+
+    // Prepare cumulative series if needed
+    let cumInc = 0;
+    let cumExp = 0;
+    const cumRows = buckets.map((b) => {
+      cumInc += canInc ? Number(b.income || 0) : 0;
+      cumExp += canExp ? Number(b.expense || 0) : 0;
+      return {
+        income: cumInc,
+        expense: cumExp,
+        net: cumInc - cumExp
+      };
+    });
+
+    // Determine baseline series & reference value
+    let baselineKey = 'net';
+    let baselineVal = 0;
+    let baselineLabel = 'Безубыточность 0';
+    if (canInc && canExp) {
+      baselineKey = 'net';
+      baselineVal = 0;
+      baselineLabel = 'Безубыточность';
+    } else if (canInc) {
+      baselineKey = 'income';
+      baselineVal = buckets.length ? Math.round(buckets.reduce((s, b) => s + (b.income || 0), 0) / buckets.length) : 0;
+      baselineLabel = `Средн. ${formatMoney(baselineVal, S.currency, { compact: true })}`;
+    } else {
+      baselineKey = 'expense';
+      baselineVal = buckets.length ? Math.round(buckets.reduce((s, b) => s + (b.expense || 0), 0) / buckets.length) : 0;
+      baselineLabel = `Средн. ${formatMoney(baselineVal, S.currency, { compact: true })}`;
+    }
+
+    // Compute raw min/max for Y scale
+    let rawMin = 0;
+    let rawMax = 0;
+    if (mode === 'diverging') {
+      if (vis.income) rawMax = Math.max(rawMax, ...buckets.map((b) => Number(b.income || 0)));
+      if (vis.expense) rawMin = Math.min(rawMin, ...buckets.map((b) => -Number(b.expense || 0)));
+      if (vis.net) {
+        buckets.forEach((b) => {
+          rawMax = Math.max(rawMax, Number(b.net || 0));
+          rawMin = Math.min(rawMin, Number(b.net || 0));
+        });
+      }
+    } else if (mode === 'baseline') {
+      const vals = buckets.map((b) => Number(b[baselineKey] || 0));
+      rawMin = Math.min(baselineVal, ...vals);
+      rawMax = Math.max(baselineVal, ...vals);
+      if (canInc && canExp && rawMin >= 0) rawMin = -Math.max(500, Math.round(rawMax * 0.12));
+    } else if (mode === 'cumulative') {
+      cumRows.forEach((c) => {
+        if (vis.income) { rawMax = Math.max(rawMax, c.income); rawMin = Math.min(rawMin, c.income); }
+        if (vis.expense) { rawMax = Math.max(rawMax, c.expense); rawMin = Math.min(rawMin, c.expense); }
+        if (vis.net) { rawMax = Math.max(rawMax, c.net); rawMin = Math.min(rawMin, c.net); }
+      });
+    } else {
+      // 'bars' or 'line'
+      buckets.forEach((b) => {
+        if (vis.income) rawMax = Math.max(rawMax, Number(b.income || 0));
+        if (vis.expense) rawMax = Math.max(rawMax, Number(b.expense || 0));
+        if (vis.net) {
+          rawMax = Math.max(rawMax, Number(b.net || 0));
+          rawMin = Math.min(rawMin, Number(b.net || 0));
+        }
+      });
+    }
+
+    const scale = computeNiceScale(rawMin, rawMax, 4);
+    const scaleMaxAbs = Math.max(Math.abs(scale.min), Math.abs(scale.max), 1);
+
+    // Format ticks & compute dynamic padL so nothing ever clips
+    const formattedTicks = scale.ticks.map((v) => ({
+      val: v,
+      text: formatAxisMoney(v, S.currency, scaleMaxAbs)
+    }));
+    const maxTickChars = formattedTicks.reduce((m, t) => Math.max(m, t.text.length), 3);
+    const padL = Math.max(58, Math.ceil(maxTickChars * 6.8) + 18);
+
+    // Compute right-edge pill text and dynamic padR for baseline & cumulative modes
+    let endPillText = '';
+    let endPillVal = 0;
+    let endPillColor = '#16a34a';
+    let endPillSeriesKey = 'net';
+    if (mode === 'baseline' && buckets.length) {
+      const lastB = buckets[buckets.length - 1];
+      endPillVal = Number(lastB[baselineKey] || 0);
+      endPillText = formatAxisMoney(endPillVal, S.currency, Math.max(scaleMaxAbs, Math.abs(endPillVal)));
+      endPillColor = endPillVal >= baselineVal ? 'var(--lf-income)' : 'var(--lf-expense)';
+      endPillSeriesKey = baselineKey;
+    } else if (mode === 'cumulative' && cumRows.length) {
+      const lastC = cumRows[cumRows.length - 1];
+      if (vis.net) {
+        endPillVal = lastC.net;
+        endPillColor = lastC.net >= 0 ? 'var(--lf-net)' : 'var(--lf-expense)';
+        endPillSeriesKey = 'net';
+      } else if (vis.income) {
+        endPillVal = lastC.income;
+        endPillColor = 'var(--lf-income)';
+        endPillSeriesKey = 'income';
+      } else {
+        endPillVal = lastC.expense;
+        endPillColor = 'var(--lf-expense)';
+        endPillSeriesKey = 'expense';
+      }
+      endPillText = formatAxisMoney(endPillVal, S.currency, Math.max(scaleMaxAbs, Math.abs(endPillVal)));
+    }
+
+    const padR = endPillText
+      ? Math.max(68, Math.ceil(endPillText.length * 6.5) + 22)
+      : 18;
+
+    const plotW = Math.max(120, W - padL - padR);
+    const plotH = H - padT - padB;
+    const range = Math.max(1e-6, scale.max - scale.min);
+    const yAt = (val) => padT + plotH - ((val - scale.min) / range) * plotH;
+    const y0 = yAt(Math.max(scale.min, Math.min(scale.max, 0)));
+
+    // X positioning: bars/diverging use column centers; line/baseline/cumulative use edge-to-edge points
+    const isBandMode = mode === 'bars' || mode === 'diverging';
+    const colW = plotW / Math.max(1, buckets.length);
+    const xAt = (idx) => {
+      if (buckets.length <= 1) return padL + plotW / 2;
+      if (isBandMode) return padL + idx * colW + colW / 2;
+      return padL + (idx / (buckets.length - 1)) * plotW;
+    };
+
+    // Grid lines (crisp half-pixel strokes)
+    const gridHtml = formattedTicks.map((t) => {
+      const y = Math.round(yAt(t.val)) + 0.5;
+      const isZero = Math.abs(t.val) < 1e-6;
+      return `
+        <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" shape-rendering="crispEdges" class="${isZero ? 'lf-chart-zero-line' : 'lf-chart-grid-line'}" />
+        <text x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="lf-chart-axis-text">${esc(t.text)}</text>
+      `;
+    }).join('');
+
+    // Smart X-axis label stepping without collision
+    const maxXLabels = Math.max(2, Math.floor(plotW / 62));
+    const stepX = buckets.length <= maxXLabels ? 1 : Math.ceil(buckets.length / maxXLabels);
+    const xLabelsHtml = buckets.map((b, idx) => {
+      const isLast = idx === buckets.length - 1;
+      const isStep = idx % stepX === 0;
+      if (!isStep && !isLast) return '';
+      if (!isLast && isStep && stepX > 1 && (buckets.length - 1 - idx) < Math.ceil(stepX * 0.6)) return '';
+      return `<text x="${xAt(idx).toFixed(1)}" y="${H - 10}" text-anchor="middle" class="lf-chart-axis-text">${esc(b.label)}</text>`;
+    }).join('');
+
+    let defsHtml = `
+      <linearGradient id="lfIncBarGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--lf-income)" stop-opacity="0.96" />
+        <stop offset="100%" stop-color="var(--lf-income)" stop-opacity="0.68" />
+      </linearGradient>
+      <linearGradient id="lfExpBarGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--lf-expense)" stop-opacity="0.94" />
+        <stop offset="100%" stop-color="var(--lf-expense)" stop-opacity="0.66" />
+      </linearGradient>
+      <linearGradient id="lfExpBarDownGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--lf-expense)" stop-opacity="0.66" />
+        <stop offset="100%" stop-color="var(--lf-expense)" stop-opacity="0.94" />
+      </linearGradient>
+      <linearGradient id="lfIncAreaGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--lf-income)" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="var(--lf-income)" stop-opacity="0.01" />
+      </linearGradient>
+      <linearGradient id="lfExpAreaGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--lf-expense)" stop-opacity="0.20" />
+        <stop offset="100%" stop-color="var(--lf-expense)" stop-opacity="0.01" />
+      </linearGradient>
+      <linearGradient id="lfNetAreaGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--lf-net)" stop-opacity="0.24" />
+        <stop offset="100%" stop-color="var(--lf-net)" stop-opacity="0.01" />
+      </linearGradient>
+    `;
+
+    let seriesHtml = '';
+    const hoverPoints = buckets.map((b, idx) => ({
+      idx,
+      x: xAt(idx),
+      colX: isBandMode ? padL + idx * colW + 2 : Math.max(padL, xAt(idx) - Math.max(10, colW / 2)),
+      colW: isBandMode ? Math.max(8, colW - 4) : Math.max(16, Math.min(plotW, colW)),
+      fullLabel: b.fullLabel,
+      income: Number(b.income || 0),
+      expense: Number(b.expense || 0),
+      net: Number(b.net || 0),
+      cumIncome: cumRows[idx].income,
+      cumExpense: cumRows[idx].expense,
+      cumNet: cumRows[idx].net,
+      dots: []
+    }));
+
+    const showMarkers = buckets.length <= 24;
+
+    if (mode === 'bars') {
+      const barSeriesCount = (vis.income ? 1 : 0) + (vis.expense ? 1 : 0);
+      const groupGap = 3;
+      const barW = barSeriesCount > 0
+        ? Math.min(28, Math.max(6, (colW * 0.62 - (barSeriesCount - 1) * groupGap) / barSeriesCount))
+        : 0;
+      const groupTotalW = barSeriesCount * barW + Math.max(0, barSeriesCount - 1) * groupGap;
+
+      buckets.forEach((b, idx) => {
+        const cx = xAt(idx);
+        let curX = cx - groupTotalW / 2;
+
+        if (vis.income) {
+          const val = Number(b.income || 0);
+          if (val > 0) {
+            const topY = yAt(val);
+            const h = Math.max(2, y0 - topY);
+            seriesHtml += `<path d="${roundedBarPath(curX, y0 - h, barW, h, 4, 0)}" fill="url(#lfIncBarGrad)" />`;
+          }
+          hoverPoints[idx].dots.push({ y: yAt(val), color: 'var(--lf-income)' });
+          curX += barW + groupGap;
+        }
+        if (vis.expense) {
+          const val = Number(b.expense || 0);
+          if (val > 0) {
+            const topY = yAt(val);
+            const h = Math.max(2, y0 - topY);
+            seriesHtml += `<path d="${roundedBarPath(curX, y0 - h, barW, h, 4, 0)}" fill="url(#lfExpBarGrad)" />`;
+          }
+          hoverPoints[idx].dots.push({ y: yAt(val), color: 'var(--lf-expense)' });
+        }
+      });
+
+      if (vis.net) {
+        const netPts = buckets.map((b, idx) => ({ x: xAt(idx), y: yAt(Number(b.net || 0)) }));
+        netPts.forEach((p, idx) => hoverPoints[idx].dots.push({ y: p.y, color: 'var(--lf-net)' }));
+        if (netPts.length > 1) {
+          seriesHtml += `<path d="${buildMonotonePath(netPts)}" class="lf-net-line" pointer-events="none" />`;
+        }
+        if (showMarkers) {
+          seriesHtml += netPts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" class="lf-net-dot" pointer-events="none" />`).join('');
+        }
+      }
+    } else if (mode === 'line') {
+      const renderSmoothSeries = (key, color, areaGradId, strokeW) => {
+        const pts = buckets.map((b, idx) => ({ x: xAt(idx), y: yAt(Number(b[key] || 0)) }));
+        pts.forEach((p, idx) => hoverPoints[idx].dots.push({ y: p.y, color }));
+        if (!pts.length) return;
+        const lineD = buildMonotonePath(pts);
+        if (areaGradId && pts.length > 1) {
+          const areaD = `${lineD} L${pts[pts.length - 1].x.toFixed(1)},${y0.toFixed(1)} L${pts[0].x.toFixed(1)},${y0.toFixed(1)} Z`;
+          seriesHtml += `<path d="${areaD}" fill="url(#${areaGradId})" pointer-events="none" />`;
+        }
+        seriesHtml += `<path d="${lineD}" fill="none" stroke="${color}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
+        if (showMarkers) {
+          seriesHtml += pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="var(--bg-card)" stroke="${color}" stroke-width="2" pointer-events="none" />`).join('');
+        }
+      };
+
+      if (vis.income) renderSmoothSeries('income', 'var(--lf-income)', 'lfIncAreaGrad', 2.2);
+      if (vis.expense) renderSmoothSeries('expense', 'var(--lf-expense)', 'lfExpAreaGrad', 2.2);
+      if (vis.net) renderSmoothSeries('net', 'var(--lf-net)', '', 2.3);
+    } else if (mode === 'diverging') {
+      const barW = Math.min(34, Math.max(8, colW * 0.56));
+      buckets.forEach((b, idx) => {
+        const cx = xAt(idx);
+        const bx = cx - barW / 2;
+
+        if (vis.income) {
+          const val = Number(b.income || 0);
+          if (val > 0) {
+            const topY = yAt(val);
+            const h = Math.max(2, y0 - topY);
+            seriesHtml += `<path d="${roundedBarPath(bx, y0 - h, barW, h, 4, 0)}" fill="url(#lfIncBarGrad)" />`;
+          }
+          hoverPoints[idx].dots.push({ y: yAt(val), color: 'var(--lf-income)' });
+        }
+        if (vis.expense) {
+          const val = Number(b.expense || 0);
+          if (val > 0) {
+            const botY = yAt(-val);
+            const h = Math.max(2, botY - y0);
+            seriesHtml += `<path d="${roundedBarPath(bx, y0, barW, h, 0, 4)}" fill="url(#lfExpBarDownGrad)" />`;
+          }
+          hoverPoints[idx].dots.push({ y: yAt(-val), color: 'var(--lf-expense)' });
+        }
+      });
+
+      if (vis.net) {
+        const netPts = buckets.map((b, idx) => ({
+          x: xAt(idx),
+          y: yAt(Number(b.net || 0)),
+          net: Number(b.net || 0)
+        }));
+        netPts.forEach((p, idx) => {
+          hoverPoints[idx].dots.push({ y: p.y, color: p.net >= 0 ? 'var(--lf-income)' : 'var(--lf-expense)' });
+        });
+        if (netPts.length > 1) {
+          seriesHtml += `<path d="${buildMonotonePath(netPts)}" fill="none" stroke="var(--text-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.88" pointer-events="none" />`;
+        }
+        if (showMarkers) {
+          seriesHtml += netPts.map((p) => {
+            const dotColor = p.net >= 0 ? 'var(--lf-income)' : 'var(--lf-expense)';
+            return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="${dotColor}" stroke="var(--bg-card)" stroke-width="1.8" pointer-events="none" />`;
+          }).join('');
+        }
+      }
+    } else if (mode === 'baseline') {
+      const yBase = yAt(baselineVal);
+      const curvePts = buckets.map((b, idx) => ({
+        x: xAt(idx),
+        y: yAt(Number(b[baselineKey] || 0)),
+        val: Number(b[baselineKey] || 0)
+      }));
+      curvePts.forEach((p, idx) => {
+        hoverPoints[idx].dots.push({ y: p.y, color: p.val >= baselineVal ? 'var(--lf-income)' : 'var(--lf-expense)' });
+      });
+
+      if (curvePts.length) {
+        const lineD = buildMonotonePath(curvePts);
+        const areaD = curvePts.length > 1
+          ? `${lineD} L${curvePts[curvePts.length - 1].x.toFixed(1)},${yBase.toFixed(1)} L${curvePts[0].x.toFixed(1)},${yBase.toFixed(1)} Z`
+          : '';
+
+        defsHtml += `
+          <clipPath id="lfBaseAbove">
+            <rect x="${padL - 2}" y="${padT - 8}" width="${plotW + 4}" height="${Math.max(0, yBase - padT + 8).toFixed(1)}" />
+          </clipPath>
+          <clipPath id="lfBaseBelow">
+            <rect x="${padL - 2}" y="${yBase.toFixed(1)}" width="${plotW + 4}" height="${Math.max(0, padT + plotH - yBase + 8).toFixed(1)}" />
+          </clipPath>
+          <linearGradient id="lfBaseGreenGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--lf-income)" stop-opacity="0.30" />
+            <stop offset="100%" stop-color="var(--lf-income)" stop-opacity="0.02" />
+          </linearGradient>
+          <linearGradient id="lfBaseRedGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--lf-expense)" stop-opacity="0.02" />
+            <stop offset="100%" stop-color="var(--lf-expense)" stop-opacity="0.28" />
+          </linearGradient>
+        `;
+
+        const baseTagW = Math.max(88, Math.ceil(baselineLabel.length * 6.4) + 18);
+        const baseTagY = yBase > padT + 26 ? yBase - 21 : yBase + 5;
+        const lastP = curvePts[curvePts.length - 1];
+        const pillW = Math.max(52, Math.ceil(endPillText.length * 6.5) + 14);
+        const pillY = Math.max(padT, Math.min(padT + plotH - 20, lastP.y - 10));
+
+        seriesHtml = `
+          <g clip-path="url(#lfBaseAbove)" pointer-events="none">
+            ${areaD ? `<path d="${areaD}" fill="url(#lfBaseGreenGrad)" />` : ''}
+            <path d="${lineD}" fill="none" stroke="var(--lf-income)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <g clip-path="url(#lfBaseBelow)" pointer-events="none">
+            ${areaD ? `<path d="${areaD}" fill="url(#lfBaseRedGrad)" />` : ''}
+            <path d="${lineD}" fill="none" stroke="var(--lf-expense)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <line x1="${padL}" y1="${(Math.round(yBase) + 0.5)}" x2="${W - padR}" y2="${(Math.round(yBase) + 0.5)}" shape-rendering="crispEdges" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.85" pointer-events="none" />
+          <rect x="${(padL + 6).toFixed(1)}" y="${baseTagY.toFixed(1)}" width="${baseTagW}" height="17" rx="4" fill="var(--bg-card)" stroke="var(--border-card)" stroke-width="1" pointer-events="none" />
+          <text x="${(padL + 6 + baseTagW / 2).toFixed(1)}" y="${(baseTagY + 12).toFixed(1)}" text-anchor="middle" class="lf-chart-base-tag-text" pointer-events="none">${esc(baselineLabel)}</text>
+          <circle cx="${lastP.x.toFixed(1)}" cy="${lastP.y.toFixed(1)}" r="7" fill="${endPillColor}" opacity="0.22" pointer-events="none" />
+          <circle cx="${lastP.x.toFixed(1)}" cy="${lastP.y.toFixed(1)}" r="3.6" fill="${endPillColor}" stroke="var(--bg-card)" stroke-width="1.6" pointer-events="none" />
+          <rect x="${(W - padR + 6).toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW}" height="20" rx="4" fill="${endPillColor}" pointer-events="none" />
+          <text x="${(W - padR + 6 + pillW / 2).toFixed(1)}" y="${(pillY + 13.8).toFixed(1)}" text-anchor="middle" class="lf-chart-pill-text" pointer-events="none">${esc(endPillText)}</text>
+        `;
+      }
+    } else if (mode === 'cumulative') {
+      const renderCumSeries = (key, color, areaGradId, strokeW) => {
+        const pts = cumRows.map((c, idx) => ({ x: xAt(idx), y: yAt(c[key]) }));
+        pts.forEach((p, idx) => hoverPoints[idx].dots.push({ y: p.y, color }));
+        if (!pts.length) return;
+        const lineD = buildMonotonePath(pts);
+        if (areaGradId && pts.length > 1) {
+          const areaD = `${lineD} L${pts[pts.length - 1].x.toFixed(1)},${y0.toFixed(1)} L${pts[0].x.toFixed(1)},${y0.toFixed(1)} Z`;
+          seriesHtml += `<path d="${areaD}" fill="url(#${areaGradId})" pointer-events="none" />`;
+        }
+        seriesHtml += `<path d="${lineD}" fill="none" stroke="${color}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
+        if (showMarkers) {
+          seriesHtml += pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--bg-card)" stroke="${color}" stroke-width="1.8" pointer-events="none" />`).join('');
+        }
+      };
+
+      if (vis.income) renderCumSeries('income', 'var(--lf-income)', 'lfIncAreaGrad', 2.2);
+      if (vis.expense) renderCumSeries('expense', 'var(--lf-expense)', 'lfExpAreaGrad', 2.2);
+      if (vis.net) renderCumSeries('net', 'var(--lf-net)', 'lfNetAreaGrad', 2.5);
+
+      if (cumRows.length) {
+        const lastX = xAt(cumRows.length - 1);
+        const lastY = yAt(cumRows[cumRows.length - 1][endPillSeriesKey]);
+        const pillW = Math.max(52, Math.ceil(endPillText.length * 6.5) + 14);
+        const pillY = Math.max(padT, Math.min(padT + plotH - 20, lastY - 10));
+        seriesHtml += `
+          <line x1="${padL}" y1="${(Math.round(lastY) + 0.5)}" x2="${W - padR}" y2="${(Math.round(lastY) + 0.5)}" shape-rendering="crispEdges" stroke="${endPillColor}" stroke-width="1" stroke-dasharray="3 3" opacity="0.55" pointer-events="none" />
+          <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="7" fill="${endPillColor}" opacity="0.22" pointer-events="none" />
+          <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="3.6" fill="${endPillColor}" stroke="var(--bg-card)" stroke-width="1.6" pointer-events="none" />
+          <rect x="${(W - padR + 6).toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW}" height="20" rx="4" fill="${endPillColor}" pointer-events="none" />
+          <text x="${(W - padR + 6 + pillW / 2).toFixed(1)}" y="${(pillY + 13.8).toFixed(1)}" text-anchor="middle" class="lf-chart-pill-text" pointer-events="none">${esc(endPillText)}</text>
+        `;
+      }
+    }
+
+    // Hit zones for crisp pointer tracking
+    const hitHtml = hoverPoints.map((pt, idx) => {
+      const hitX = isBandMode
+        ? padL + idx * colW
+        : (idx === 0 ? padL : (hoverPoints[idx - 1].x + pt.x) / 2);
+      const hitEnd = isBandMode
+        ? padL + (idx + 1) * colW
+        : (idx === hoverPoints.length - 1 ? W - padR : (pt.x + hoverPoints[idx + 1].x) / 2);
+      const hitW = Math.max(10, hitEnd - hitX);
+      return `<rect x="${hitX.toFixed(1)}" y="${padT}" width="${hitW.toFixed(1)}" height="${plotH}" class="lf-chart-hit" data-lf-idx="${idx}" />`;
+    }).join('');
+
+    S.lastChartMeta = {
+      mode,
+      W,
+      H,
+      padL,
+      padR,
+      padT,
+      padB,
+      plotH,
+      baselineKey,
+      baselineVal,
+      baselineLabel,
+      canInc,
+      canExp,
+      vis,
+      points: hoverPoints
+    };
+
+    return `
+      <svg class="lf-chart-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Динамика доходов, расходов и чистой прибыли">
+        <defs>${defsHtml}</defs>
+        ${gridHtml}
+        <g data-lf-hover-layer="1" pointer-events="none">
+          <rect data-lf-hover-col="1" x="0" y="${padT}" width="0" height="${plotH}" rx="4" class="lf-chart-hover-col" style="display:none" />
+          <line data-lf-crosshair="1" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" class="lf-chart-crosshair" style="display:none" />
+        </g>
+        ${seriesHtml}
+        <g data-lf-hover-dots="1" pointer-events="none">
+          <circle data-lf-hover-dot="0" r="4.5" stroke="var(--bg-card)" stroke-width="2" style="display:none" />
+          <circle data-lf-hover-dot="1" r="4.5" stroke="var(--bg-card)" stroke-width="2" style="display:none" />
+          <circle data-lf-hover-dot="2" r="4.5" stroke="var(--bg-card)" stroke-width="2" style="display:none" />
+        </g>
+        ${xLabelsHtml}
+        ${hitHtml}
+      </svg>
+    `;
+  }
+
   function renderCashflowChartHtml(buckets) {
-    if (!buckets.length) {
+    S.lastChartBuckets = Array.isArray(buckets) ? buckets : [];
+    if (!S.lastChartBuckets.length) {
+      S.lastChartMeta = null;
       return `<div class="lf-empty">Нет данных за выбранный период</div>`;
     }
 
-    const canInc = hasPerm('view_revenue');
-    const canExp = hasPerm('view_expenses');
-
-    const W = 760;
-    const H = 235;
-    const padL = 56;
-    const padR = 18;
-    const padT = 18;
-    const padB = 30;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
-
-    let maxVal = 1000;
-    buckets.forEach((b) => {
-      if (canInc) maxVal = Math.max(maxVal, b.income);
-      if (canExp) maxVal = Math.max(maxVal, b.expense);
-      if (canInc && canExp) maxVal = Math.max(maxVal, Math.abs(b.net));
-    });
-    maxVal = Math.ceil(maxVal / 1000) * 1000;
-
-    const yFor = (val) => padT + plotH - (Math.max(0, val) / maxVal) * plotH;
-    const gridSteps = [0, 0.25, 0.5, 0.75, 1];
-    const colW = plotW / buckets.length;
-    const barW = Math.min(20, Math.max(6, (colW - 14) / (canInc && canExp ? 2 : 1)));
-
-    const gridLines = gridSteps.map((ratio) => {
-      const val = maxVal * ratio;
-      const y = yFor(val);
-      return `
-        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" class="lf-chart-grid-line" />
-        <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" class="lf-chart-axis-text">${esc(formatMoney(val, S.currency, { compact: true }))}</text>
-      `;
-    }).join('');
-
-    const netPoints = [];
-    const colsHtml = buckets.map((b, idx) => {
-      const cx = padL + idx * colW + colW / 2;
-      const x0 = padL + idx * colW + 2;
-      const incH = canInc ? (b.income / maxVal) * plotH : 0;
-      const expH = canExp ? (b.expense / maxVal) * plotH : 0;
-
-      const incX = canInc && canExp ? cx - barW - 1.5 : cx - barW / 2;
-      const expX = canInc && canExp ? cx + 1.5 : cx - barW / 2;
-
-      if (canInc && canExp) {
-        const netY = yFor(Math.max(0, b.net));
-        netPoints.push({ x: cx, y: netY, net: b.net });
-      }
-
-      const showLabel = buckets.length <= 10 || idx % Math.ceil(buckets.length / 8) === 0 || idx === buckets.length - 1;
-
-      return `
-        <g class="lf-chart-col-group"
-           data-tt-title="${esc(b.fullLabel)}"
-           data-tt-inc="${canInc ? esc(formatMoney(b.income, S.currency)) : 'Скрыто'}"
-           data-tt-exp="${canExp ? esc(formatMoney(b.expense, S.currency)) : 'Скрыто'}"
-           data-tt-net="${(canInc && canExp) ? esc(formatMoney(b.net, S.currency, { forcePlus: true })) : 'Скрыто'}">
-          <rect x="${x0.toFixed(1)}" y="${padT}" width="${Math.max(8, colW - 4).toFixed(1)}" height="${plotH}" rx="4" class="lf-chart-col-bg" />
-          ${canInc ? `<rect x="${incX.toFixed(1)}" y="${(padT + plotH - incH).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, incH).toFixed(1)}" rx="3" class="lf-bar-income" />` : ''}
-          ${canExp ? `<rect x="${expX.toFixed(1)}" y="${(padT + plotH - expH).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, expH).toFixed(1)}" rx="3" class="lf-bar-expense" />` : ''}
-          <rect x="${x0.toFixed(1)}" y="${padT}" width="${Math.max(8, colW - 4).toFixed(1)}" height="${plotH}" class="lf-chart-col-hit" />
-          ${showLabel ? `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" class="lf-chart-axis-text">${esc(b.label)}</text>` : ''}
-        </g>
-      `;
-    }).join('');
-
-    let netLineHtml = '';
-    if (canInc && canExp && netPoints.length > 1) {
-      const pts = netPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      netLineHtml = `
-        <polyline points="${pts}" class="lf-net-line" pointer-events="none" />
-        ${netPoints.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" class="lf-net-dot" pointer-events="none" />`).join('')}
-      `;
-    }
-
+    const svgHtml = buildCashflowSvgHtml(S.lastChartBuckets, S.chartMeasuredWidth);
     return `
       <div class="lf-chart-wrap" data-lf-chart="cashflow">
-        <svg class="lf-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-          ${gridLines}
-          ${colsHtml}
-          ${netLineHtml}
-        </svg>
+        ${svgHtml}
         <div class="lf-chart-tooltip" data-lf-tooltip="1"></div>
       </div>
     `;
+  }
+
+  function rerenderCashflowSvgOnly(wrap) {
+    if (!wrap || !S.lastChartBuckets || !S.lastChartBuckets.length) return;
+    const oldSvg = wrap.querySelector('.lf-chart-svg');
+    if (!oldSvg) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = buildCashflowSvgHtml(S.lastChartBuckets, S.chartMeasuredWidth);
+    const nextSvg = tmp.firstElementChild;
+    if (nextSvg) oldSvg.replaceWith(nextSvg);
+  }
+
+  function attachCashflowResizeObserver() {
+    if (S.chartResizeObserver) {
+      S.chartResizeObserver.disconnect();
+      S.chartResizeObserver = null;
+    }
+    if (!S.container) return;
+    const wrap = S.container.querySelector('[data-lf-chart="cashflow"]');
+    if (!wrap) return;
+
+    const syncWidth = () => {
+      const w = Math.round(wrap.clientWidth);
+      if (w > 120 && Math.abs(w - S.chartMeasuredWidth) >= 4) {
+        S.chartMeasuredWidth = w;
+        rerenderCashflowSvgOnly(wrap);
+      }
+    };
+
+    syncWidth();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      let rafId = 0;
+      S.chartResizeObserver = new ResizeObserver(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          if (wrap.isConnected) syncWidth();
+        });
+      });
+      S.chartResizeObserver.observe(wrap);
+    }
   }
 
   function renderDonutBreakdownHtml(items, totalAmount, centerLabel, clickTargetFolder) {
@@ -1526,17 +2136,59 @@
     `;
 
     const buckets = buildTimeBuckets(filteredAll);
+    const { vis: chartVis } = getActiveChartSeries(canInc, canExp);
+    const chartSubByMode = {
+      bars: 'Группировка по периоду · наведите для детализации',
+      line: 'Плавная динамика денежных потоков за период',
+      diverging: 'Доходы вверх от нуля, расходы вниз · кривая сальдо',
+      baseline: (canInc && canExp)
+        ? 'Отклонение чистой прибыли от безубыточности (0)'
+        : 'Отклонение показателя от среднего за период',
+      cumulative: 'Накопительный итог доходов, расходов и баланса'
+    };
+    const chartLegendHtml = S.chartMode === 'baseline' ? `
+      <div class="lf-legend-list">
+        <span class="lf-legend-pill is-static">
+          <span class="lf-legend-dot" style="background:var(--lf-income)"></span>
+          <span>${(canInc && canExp) ? 'Прибыль' : 'Выше среднего'}</span>
+        </span>
+        <span class="lf-legend-pill is-static">
+          <span class="lf-legend-dot" style="background:var(--lf-expense)"></span>
+          <span>${(canInc && canExp) ? 'Убыток' : 'Ниже среднего'}</span>
+        </span>
+      </div>
+    ` : `
+      <div class="lf-legend-list">
+        ${canInc ? `
+          <button type="button" class="lf-legend-pill ${chartVis.income ? '' : 'is-off'}" data-lf-chart-series="income" aria-pressed="${chartVis.income}">
+            <span class="lf-legend-dot" style="background:var(--lf-income)"></span><span>Доходы</span>
+          </button>` : ''}
+        ${canExp ? `
+          <button type="button" class="lf-legend-pill ${chartVis.expense ? '' : 'is-off'}" data-lf-chart-series="expense" aria-pressed="${chartVis.expense}">
+            <span class="lf-legend-dot" style="background:var(--lf-expense)"></span><span>Расходы</span>
+          </button>` : ''}
+        ${(canInc && canExp) ? `
+          <button type="button" class="lf-legend-pill ${chartVis.net ? '' : 'is-off'}" data-lf-chart-series="net" aria-pressed="${chartVis.net}">
+            <span class="lf-legend-dot" style="background:var(--lf-net)"></span><span>Чистая прибыль</span>
+          </button>` : ''}
+      </div>
+    `;
     const cashflowCard = (canInc || canExp) ? `
       <div class="lf-card">
-        <div class="lf-card-head">
-          <div>
+        <div class="lf-card-head lf-chart-card-head">
+          <div class="lf-chart-head-info">
             <h3 class="lf-card-title">${icon('chart', 14)} Доходы vs Расходы и Чистая прибыль</h3>
-            <div class="lf-card-sub">Наведите на столбец для детализации по периоду</div>
+            <div class="lf-card-sub">${esc(chartSubByMode[S.chartMode] || chartSubByMode.bars)}</div>
           </div>
-          <div class="lf-chart-legend">
-            ${canInc ? `<span class="lf-legend-item"><span class="lf-legend-dot" style="background:var(--cu-green)"></span>Доходы</span>` : ''}
-            ${canExp ? `<span class="lf-legend-item"><span class="lf-legend-dot" style="background:var(--cu-red)"></span>Расходы</span>` : ''}
-            ${(canInc && canExp) ? `<span class="lf-legend-item"><span class="lf-legend-dot" style="background:var(--cu-purple)"></span>Чистая прибыль</span>` : ''}
+          <div class="lf-chart-controls">
+            ${chartLegendHtml}
+            <div class="lf-seg-group lf-chart-mode-seg" role="group" aria-label="Тип графика">
+              <button type="button" class="lf-seg-btn ${S.chartMode === 'bars' ? 'is-active' : ''}" data-lf-chart-mode="bars" aria-pressed="${S.chartMode === 'bars'}" title="Столбцы доходов и расходов + линия прибыли">Столбцы</button>
+              <button type="button" class="lf-seg-btn ${S.chartMode === 'line' ? 'is-active' : ''}" data-lf-chart-mode="line" aria-pressed="${S.chartMode === 'line'}" title="Плавные линии доходов, расходов и прибыли">Линии</button>
+              <button type="button" class="lf-seg-btn ${S.chartMode === 'diverging' ? 'is-active' : ''}" data-lf-chart-mode="diverging" aria-pressed="${S.chartMode === 'diverging'}" title="Зеркальный баланс: доходы вверх, расходы вниз">Баланс</button>
+              <button type="button" class="lf-seg-btn ${S.chartMode === 'baseline' ? 'is-active' : ''}" data-lf-chart-mode="baseline" aria-pressed="${S.chartMode === 'baseline'}" title="Базовая линия: зелёная зона прибыли, красная убытка">Базовая</button>
+              <button type="button" class="lf-seg-btn ${S.chartMode === 'cumulative' ? 'is-active' : ''}" data-lf-chart-mode="cumulative" aria-pressed="${S.chartMode === 'cumulative'}" title="Накопительный cashflow за период">Накопление</button>
+            </div>
           </div>
         </div>
         <div class="lf-card-body">
@@ -2967,6 +3619,9 @@
         } catch (_) {}
       }
     }
+
+    // Keep cashflow SVG sized 1:1 with its container for crisp typography
+    attachCashflowResizeObserver();
   }
 
   // =========================================================================
@@ -3016,6 +3671,34 @@
       if (curBtn) {
         S.currency = curBtn.dataset.lfCurrency;
         saveUiPrefs({ currency: S.currency });
+        renderApp();
+        return;
+      }
+
+      // Cashflow chart mode switcher
+      const chartModeBtn = target.closest('[data-lf-chart-mode]');
+      if (chartModeBtn) {
+        const nextMode = chartModeBtn.dataset.lfChartMode;
+        if (CHART_MODES.includes(nextMode) && S.chartMode !== nextMode) {
+          S.chartMode = nextMode;
+          saveUiPrefs({ chartMode: S.chartMode });
+          renderApp();
+        }
+        return;
+      }
+
+      // Cashflow chart legend series toggle
+      const chartSeriesBtn = target.closest('[data-lf-chart-series]');
+      if (chartSeriesBtn) {
+        const key = chartSeriesBtn.dataset.lfChartSeries;
+        const canInc = hasPerm('view_revenue');
+        const canExp = hasPerm('view_expenses');
+        const { allowed, vis } = getActiveChartSeries(canInc, canExp);
+        if (!allowed[key]) return;
+        const visibleCount = Object.keys(vis).filter((k) => vis[k]).length;
+        if (vis[key] && visibleCount <= 1) return; // keep at least one series visible
+        S.chartSeries[key] = !vis[key];
+        saveUiPrefs({ chartSeries: S.chartSeries });
         renderApp();
         return;
       }
@@ -3468,35 +4151,126 @@
       renderApp();
     });
 
-    // Interactive SVG Chart Hover Tooltip
+    // Interactive SVG Chart Hover Tooltip, Crosshair & Active Dots
+    const hideCashflowHover = (wrap) => {
+      if (!wrap) return;
+      const tip = wrap.querySelector('[data-lf-tooltip]');
+      if (tip) tip.classList.remove('is-visible');
+      const ch = wrap.querySelector('[data-lf-crosshair]');
+      if (ch) ch.style.display = 'none';
+      const hc = wrap.querySelector('[data-lf-hover-col]');
+      if (hc) hc.style.display = 'none';
+      wrap.querySelectorAll('[data-lf-hover-dot]').forEach((d) => { d.style.display = 'none'; });
+    };
+
     container.addEventListener('mousemove', (e) => {
       if (window.LaconioFinanceDocs && window.LaconioFinanceDocs.handleMouseMove(e, container)) {
         return;
       }
-      const col = e.target.closest('.lf-chart-col-group');
       const wrap = e.target.closest('[data-lf-chart="cashflow"]');
       if (!wrap) return;
+      const hit = e.target.closest('.lf-chart-hit[data-lf-idx]');
+      const meta = S.lastChartMeta;
       const tip = wrap.querySelector('[data-lf-tooltip]');
-      if (!tip) return;
-
-      if (!col) {
-        tip.classList.remove('is-visible');
+      if (!tip || !meta || !hit) {
+        hideCashflowHover(wrap);
         return;
       }
 
-      tip.innerHTML = `
-        <div class="lf-tt-title">${esc(col.dataset.ttTitle)}</div>
-        <div class="lf-tt-row"><span>Доходы</span><strong class="lf-mono lf-amount-pos">${esc(col.dataset.ttInc)}</strong></div>
-        <div class="lf-tt-row"><span>Расходы</span><strong class="lf-mono lf-amount-neg">${esc(col.dataset.ttExp)}</strong></div>
-        <div class="lf-tt-row"><span>Чистая прибыль</span><strong class="lf-mono">${esc(col.dataset.ttNet)}</strong></div>
-      `;
+      const idx = Number(hit.dataset.lfIdx);
+      const pt = meta.points && meta.points[idx];
+      if (!pt) {
+        hideCashflowHover(wrap);
+        return;
+      }
+
+      const ch = wrap.querySelector('[data-lf-crosshair]');
+      if (ch) {
+        ch.setAttribute('x1', pt.x.toFixed(1));
+        ch.setAttribute('x2', pt.x.toFixed(1));
+        ch.style.display = '';
+      }
+      const hc = wrap.querySelector('[data-lf-hover-col]');
+      if (hc && (meta.mode === 'bars' || meta.mode === 'diverging')) {
+        hc.setAttribute('x', pt.colX.toFixed(1));
+        hc.setAttribute('width', pt.colW.toFixed(1));
+        hc.style.display = '';
+      } else if (hc) {
+        hc.style.display = 'none';
+      }
+
+      const dotEls = wrap.querySelectorAll('[data-lf-hover-dot]');
+      dotEls.forEach((dotEl, di) => {
+        const d = pt.dots && pt.dots[di];
+        if (d) {
+          dotEl.setAttribute('cx', pt.x.toFixed(1));
+          dotEl.setAttribute('cy', d.y.toFixed(1));
+          dotEl.setAttribute('fill', d.color);
+          dotEl.style.display = '';
+        } else {
+          dotEl.style.display = 'none';
+        }
+      });
+
+      const incStr = meta.canInc ? esc(formatMoney(pt.income, S.currency)) : 'Скрыто';
+      const expStr = meta.canExp ? esc(formatMoney(pt.expense, S.currency)) : 'Скрыто';
+      const netStr = (meta.canInc && meta.canExp) ? esc(formatMoney(pt.net, S.currency, { forcePlus: true })) : 'Скрыто';
+      const rows = [];
+
+      if (meta.mode === 'cumulative') {
+        if (meta.canInc) {
+          rows.push(`<div class="lf-tt-row"><span class="lf-tt-label"><span class="lf-tt-dot" style="background:var(--lf-income)"></span>Накопл. доходы</span><span class="lf-tt-val is-inc">${esc(formatMoney(pt.cumIncome, S.currency))}</span></div>`);
+        }
+        if (meta.canExp) {
+          rows.push(`<div class="lf-tt-row"><span class="lf-tt-label"><span class="lf-tt-dot" style="background:var(--lf-expense)"></span>Накопл. расходы</span><span class="lf-tt-val is-exp">${esc(formatMoney(pt.cumExpense, S.currency))}</span></div>`);
+        }
+        if (meta.canInc && meta.canExp) {
+          rows.push(`<div class="lf-tt-row"><span class="lf-tt-label"><span class="lf-tt-dot" style="background:var(--lf-net)"></span>Накопл. прибыль</span><span class="lf-tt-val is-net">${esc(formatMoney(pt.cumNet, S.currency, { forcePlus: true }))}</span></div>`);
+        }
+        rows.push('<div class="lf-tt-sep"></div>');
+        if (meta.canInc) rows.push(`<div class="lf-tt-row is-sub"><span>За период (доход)</span><span>${incStr}</span></div>`);
+        if (meta.canExp) rows.push(`<div class="lf-tt-row is-sub"><span>За период (расход)</span><span>${expStr}</span></div>`);
+      } else if (meta.mode === 'baseline') {
+        const primaryVal = pt[meta.baselineKey];
+        const diff = primaryVal - meta.baselineVal;
+        const diffCls = diff >= 0 ? 'is-inc' : 'is-exp';
+        const pLabel = meta.baselineKey === 'net' ? 'Чистая прибыль' : (meta.baselineKey === 'income' ? 'Доходы' : 'Расходы');
+        rows.push(`<div class="lf-tt-row"><span class="lf-tt-label"><span class="lf-tt-dot" style="background:${diff >= 0 ? 'var(--lf-income)' : 'var(--lf-expense)'}"></span>${pLabel}</span><span class="lf-tt-val ${diffCls}">${esc(formatMoney(primaryVal, S.currency, { forcePlus: meta.baselineKey === 'net' }))}</span></div>`);
+        if (meta.baselineVal !== 0) {
+          rows.push(`<div class="lf-tt-row is-sub"><span>Отклонение от базы</span><span class="lf-tt-val ${diffCls}">${esc(formatMoney(diff, S.currency, { forcePlus: true }))}</span></div>`);
+        }
+        if (meta.canInc && meta.canExp) {
+          rows.push('<div class="lf-tt-sep"></div>');
+          rows.push(`<div class="lf-tt-row is-sub"><span>Доходы</span><span>${incStr}</span></div>`);
+          rows.push(`<div class="lf-tt-row is-sub"><span>Расходы</span><span>${expStr}</span></div>`);
+        }
+      } else {
+        if (meta.canInc) {
+          rows.push(`<div class="lf-tt-row"><span class="lf-tt-label"><span class="lf-tt-dot" style="background:var(--lf-income)"></span>Доходы</span><span class="lf-tt-val is-inc">${incStr}</span></div>`);
+        }
+        if (meta.canExp) {
+          rows.push(`<div class="lf-tt-row"><span class="lf-tt-label"><span class="lf-tt-dot" style="background:var(--lf-expense)"></span>Расходы</span><span class="lf-tt-val is-exp">${expStr}</span></div>`);
+        }
+        if (meta.canInc && meta.canExp) {
+          rows.push(`<div class="lf-tt-row"><span class="lf-tt-label"><span class="lf-tt-dot" style="background:var(--lf-net)"></span>Чистая прибыль</span><span class="lf-tt-val ${pt.net >= 0 ? 'is-net' : 'is-exp'}">${netStr}</span></div>`);
+          if (pt.income > 0) {
+            const margin = ((pt.net / pt.income) * 100).toFixed(1);
+            rows.push('<div class="lf-tt-sep"></div>');
+            rows.push(`<div class="lf-tt-row is-sub"><span>Маржа периода</span><span>${margin}%</span></div>`);
+          }
+        }
+      }
+
+      tip.innerHTML = `<div class="lf-tt-title">${esc(pt.fullLabel)}</div>${rows.join('')}`;
 
       const rect = wrap.getBoundingClientRect();
-      let left = e.clientX - rect.left + 14;
-      let top = e.clientY - rect.top - 12;
-      if (left + 195 > rect.width) left = Math.max(8, e.clientX - rect.left - 195);
+      const tipW = 212;
+      const tipH = 124;
+      let left = e.clientX - rect.left + 16;
+      let top = e.clientY - rect.top - 18;
+      if (left + tipW > rect.width) left = Math.max(8, e.clientX - rect.left - tipW - 14);
       if (top < 6) top = 6;
-      if (top + 96 > rect.height) top = Math.max(6, rect.height - 100);
+      if (top + tipH > rect.height) top = Math.max(6, rect.height - tipH);
 
       tip.style.left = `${left}px`;
       tip.style.top = `${top}px`;
@@ -3504,8 +4278,11 @@
     });
 
     container.addEventListener('mouseleave', (e) => {
-      const tip = container.querySelector('[data-lf-tooltip]');
-      if (tip) tip.classList.remove('is-visible');
+      if (e.target && e.target.closest && e.target.closest('[data-lf-chart="cashflow"]')) {
+        hideCashflowHover(e.target.closest('[data-lf-chart="cashflow"]'));
+      } else {
+        hideCashflowHover(container.querySelector('[data-lf-chart="cashflow"]'));
+      }
       container.querySelectorAll('[data-lfd-tooltip]').forEach((t) => t.classList.remove('is-visible'));
     }, true);
   }
@@ -3554,6 +4331,11 @@
   }
 
   function destroy() {
+    if (S.chartResizeObserver) {
+      S.chartResizeObserver.disconnect();
+      S.chartResizeObserver = null;
+    }
+    S.lastChartMeta = null;
     if (S.boundKeydown) {
       document.removeEventListener('keydown', S.boundKeydown);
       S.boundKeydown = null;
