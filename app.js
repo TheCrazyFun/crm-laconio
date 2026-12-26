@@ -2899,7 +2899,12 @@
         githubWrite: false,
         githubDeploy: false,
         githubManageAccounts: false,
-        githubAiBridge: false
+        githubAiBridge: false,
+        serverReportView: false,
+        serverPowerControl: false,
+        serverConsoleCmd: false,
+        serverBackupManage: false,
+        serverNotifySubscribe: false
       }
     };
     state.roles.push(newRole);
@@ -5043,12 +5048,21 @@
         if (targetSrv.serverAnalytics.consoleLogs.length > 120) {
           targetSrv.serverAnalytics.consoleLogs = targetSrv.serverAnalytics.consoleLogs.slice(0, 120);
         }
+        if (window.LaconioServerOps && typeof window.LaconioServerOps.ingestConsoleLog === 'function') {
+          try {
+            window.LaconioServerOps.ingestConsoleLog(targetSrv.id, {
+              level: String(level || 'GIT').toUpperCase(),
+              source: String(source || 'GitHub'),
+              message: String(message || '')
+            });
+          } catch (_) {}
+        }
         if (
           targetSrv.id === state.activeServerId &&
           state.specialView === 'server-analytics' &&
           state.serverAnalyticsSubView !== 'players'
         ) {
-          renderMainCanvas();
+          if (!window.LaconioServerOps) renderMainCanvas();
         }
         return true;
       },
@@ -5624,8 +5638,24 @@
       color: '#64748b',
       serverStatus: { host: '—', playersOnline: 0, maxPlayers: 0, tps: '—', repo: '—' }
     };
-    if (srvDot) srvDot.style.background = safeSrv.color || '#22c55e';
-    if (srvLabel) srvLabel.textContent = srv ? `${safeSrv.shortName} • MCP` : safeSrv.shortName;
+    const opsDotState =
+      srv && window.LaconioServerOps && typeof window.LaconioServerOps.getServerState === 'function'
+        ? window.LaconioServerOps.getServerState(srv.id)
+        : null;
+    if (srvDot) {
+      if (opsDotState && opsDotState.status && opsDotState.status !== 'online') {
+        srvDot.style.background = opsDotState.dotColor || '#f59e0b';
+      } else {
+        srvDot.style.background = safeSrv.color || '#22c55e';
+      }
+    }
+    if (srvLabel) {
+      const suffix =
+        opsDotState && opsDotState.status && opsDotState.status !== 'online'
+          ? opsDotState.statusShortLabel
+          : 'MCP';
+      srvLabel.textContent = srv ? `${safeSrv.shortName} • ${suffix}` : safeSrv.shortName;
+    }
 
     const srvOpen = state.openPopover === 'server';
     if (srvBtn) srvBtn.setAttribute('aria-expanded', String(srvOpen));
@@ -7141,6 +7171,14 @@
       window.LaconioPlayerAnalytics.destroy();
     }
 
+    if (
+      !(state.specialView === 'server-analytics' && state.serverAnalyticsSubView !== 'players') &&
+      window.LaconioServerOps &&
+      typeof window.LaconioServerOps.destroy === 'function'
+    ) {
+      window.LaconioServerOps.destroy();
+    }
+
     if (state._mountedCanvasModule && state._mountedCanvasModule !== state.specialView) {
       if (state._mountedWindowModule !== state._mountedCanvasModule) {
         unmountExternalModuleSafe(state._mountedCanvasModule);
@@ -8040,6 +8078,18 @@
       return true;
     });
 
+    const opsState =
+      window.LaconioServerOps && typeof window.LaconioServerOps.getServerState === 'function'
+        ? window.LaconioServerOps.getServerState(srv.id)
+        : null;
+    const effTps = opsState && opsState.tpsOverride != null ? opsState.tpsOverride : a.tpsCurrent;
+    const effMspt = opsState && opsState.msptOverride != null ? opsState.msptOverride : a.msptCurrent;
+    const effOnline = opsState && opsState.playersOverride != null ? opsState.playersOverride : a.playersOnline;
+    const effDotColor = opsState ? opsState.dotColor : (effTps >= 19.5 ? 'var(--cu-green)' : 'var(--cu-amber)');
+    const effStatusSub = opsState && opsState.status !== 'online'
+      ? `${opsState.statusLabel} · MSPT: <strong>${effMspt} ms</strong>`
+      : `MSPT: <strong>${effMspt} ms</strong> (порог ${a.msptMax} ms)`;
+
     const devSectionHtml = canSeeDevDiag
       ? `
         <div class="srv-split-grid">
@@ -8047,7 +8097,7 @@
           <section class="srv-card">
             <div class="srv-card-head">
               <h3 class="srv-card-title">Нагрузка по плагинам и системам (Профайлер)</h3>
-              <span class="mono" style="font-size:11px;color:var(--text-muted)">MSPT ${a.msptCurrent} / ${a.msptMax} ms</span>
+              <span class="mono" style="font-size:11px;color:var(--text-muted)">MSPT ${effMspt} / ${a.msptMax} ms</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px">
               ${(a.tickConsumers || [])
@@ -8104,38 +8154,42 @@
                 </tbody>
               </table>
             </div>
-
-            <!-- Live Server Console -->
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap">
-              <h3 class="srv-card-title">Консоль сервера и MCP</h3>
-              <div class="cu-filter-group">
-                <button type="button" class="cu-filter-btn ${state.consoleFilter === 'all' ? 'active' : ''}" data-console-filter="all">Все</button>
-                <button type="button" class="cu-filter-btn ${state.consoleFilter === 'warn' ? 'active' : ''}" data-console-filter="warn">WARN/ERR</button>
-                <button type="button" class="cu-filter-btn ${state.consoleFilter === 'mcp' ? 'active' : ''}" data-console-filter="mcp">MCP</button>
-                <button type="button" class="cu-filter-btn ${state.consoleFilter === 'git' ? 'active' : ''}" data-console-filter="git">GIT</button>
+            ${!window.LaconioServerOps ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap">
+                <h3 class="srv-card-title">Консоль сервера и MCP</h3>
+                <div class="cu-filter-group">
+                  <button type="button" class="cu-filter-btn ${state.consoleFilter === 'all' ? 'active' : ''}" data-console-filter="all">Все</button>
+                  <button type="button" class="cu-filter-btn ${state.consoleFilter === 'warn' ? 'active' : ''}" data-console-filter="warn">WARN/ERR</button>
+                  <button type="button" class="cu-filter-btn ${state.consoleFilter === 'mcp' ? 'active' : ''}" data-console-filter="mcp">MCP</button>
+                  <button type="button" class="cu-filter-btn ${state.consoleFilter === 'git' ? 'active' : ''}" data-console-filter="git">GIT</button>
+                </div>
               </div>
-            </div>
-            <div class="srv-console-box">
-              ${filteredLogs
-                .map(
-                  (lg) => `
-                  <div class="srv-log-line">
-                    <span style="color:#6c7589">${esc(lg.time)}</span>
-                    <span class="log-lvl log-lvl-${esc(lg.level)}">${esc(lg.level)}</span>
-                    <span style="color:#93c5fd">[${esc(lg.source)}]</span>
-                    <span>${esc(lg.message)}</span>
-                  </div>
-                `
-                )
-                .join('')}
-            </div>
+              <div class="srv-console-box">
+                ${filteredLogs
+                  .map(
+                    (lg) => `
+                    <div class="srv-log-line">
+                      <span style="color:#6c7589">${esc(lg.time)}</span>
+                      <span class="log-lvl log-lvl-${esc(lg.level)}">${esc(lg.level)}</span>
+                      <span style="color:#93c5fd">[${esc(lg.source)}]</span>
+                      <span>${esc(lg.message)}</span>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>
+            ` : `
+              <div style="margin-top:auto;padding-top:8px;border-top:1px dashed var(--border-hairline);font-size:12px;color:var(--text-muted);line-height:1.45">
+                Все события плагинов, MCP, Git, бэкапы, бэклоги и ручные команды объединены в панели <strong>«Системный отчёт и консоль управления»</strong> выше.
+              </div>
+            `}
           </section>
         </div>
       `
       : `
         <div class="srv-card" style="text-align:center;padding:24px">
-          <div style="color:var(--cu-amber-text);font-weight:600;margin-bottom:4px">${iconSvg('lock', 15)} Профайлер тиков и консоль сервера ограничены RBAC</div>
-          <div style="font-size:12.5px;color:var(--text-secondary)">Роль «${esc(getRole(state.activeRoleId).name)}» видит общую сводку здоровья и онлайна сервера. Для доступа к профайлеру плагинов и консоли переключитесь на «Кодер» или «Владелец».</div>
+          <div style="color:var(--cu-amber-text);font-weight:600;margin-bottom:4px">${iconSvg('lock', 15)} Профайлер тиков и диагностика плагинов ограничены RBAC</div>
+          <div style="font-size:12.5px;color:var(--text-secondary)">Роль «${esc(getRole(state.activeRoleId).name)}» видит общую сводку здоровья и онлайна сервера. Для доступа к профайлеру плагинов переключитесь на «Кодер» или «Владелец».</div>
         </div>
       `;
 
@@ -8143,13 +8197,13 @@
       <div class="srv-analytics-wrap">
         <div class="srv-kpi-grid">
           <div class="srv-kpi-card">
-            <div class="srv-kpi-label"><span>TPS сервера</span><span class="status-dot" style="background:${tpsGood ? 'var(--cu-green)' : 'var(--cu-amber)'}"></span></div>
-            <div class="srv-kpi-val mono">${a.tpsCurrent} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.tpsTarget.toFixed(1)}</span></div>
-            <div class="srv-kpi-sub">MSPT: <strong>${a.msptCurrent} ms</strong> (порог ${a.msptMax} ms)</div>
+            <div class="srv-kpi-label"><span>TPS сервера</span><span id="srv-kpi-tps-dot" class="status-dot" style="background:${effDotColor}"></span></div>
+            <div class="srv-kpi-val mono"><span id="srv-kpi-tps-val">${Number(effTps).toFixed(2)}</span> <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.tpsTarget.toFixed(1)}</span></div>
+            <div class="srv-kpi-sub" id="srv-kpi-tps-sub">${effStatusSub}</div>
           </div>
           <div class="srv-kpi-card is-interactive" role="button" tabindex="0" data-srv-subview="players" title="Открыть подробную статистику игроков, активности и удержания">
             <div class="srv-kpi-label"><span>Игроки онлайн</span><span>Пик ${a.peakToday}</span></div>
-            <div class="srv-kpi-val">${a.playersOnline} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.playersMax}</span></div>
+            <div class="srv-kpi-val"><span id="srv-kpi-online-val">${effOnline}</span> <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.playersMax}</span></div>
             <div class="srv-kpi-sub">+${a.newPlayersToday} новых сегодня · Удержание D7: <strong>${esc(a.retention7d)}</strong></div>
             <div class="srv-kpi-action-hint"><span>Подробная статистика и фильтры</span><span aria-hidden="true">→</span></div>
           </div>
@@ -8175,6 +8229,8 @@
           </div>
         </div>
 
+        <div id="srv-ops-mount"></div>
+
         <section class="srv-card">
           <div class="srv-card-head">
             <h3 class="srv-card-title">Телеметрия за 24 часа: TPS и Онлайн</h3>
@@ -8192,6 +8248,63 @@
         ${devSectionHtml}
       </div>
     `;
+
+    const opsMount = container.querySelector('#srv-ops-mount');
+    if (opsMount && window.LaconioServerOps && typeof window.LaconioServerOps.render === 'function') {
+      window.LaconioServerOps.render(opsMount, buildServerOpsContext(srv));
+    }
+  }
+
+  function syncServerOpsKpis(serverId, opsState) {
+    renderTopbar();
+    if (state.specialView !== 'server-analytics' || state.serverAnalyticsSubView === 'players') return;
+    const srv = getActiveServer();
+    if (!srv || srv.id !== serverId || !opsState) return;
+    const a = srv.serverAnalytics || {
+      tpsCurrent: srv.serverStatus.tps || 20.0,
+      msptCurrent: 12.0,
+      msptMax: 50.0,
+      playersOnline: srv.serverStatus.playersOnline || 0
+    };
+    const effTps = opsState.tpsOverride != null ? opsState.tpsOverride : a.tpsCurrent;
+    const effMspt = opsState.msptOverride != null ? opsState.msptOverride : a.msptCurrent;
+    const effOnline = opsState.playersOverride != null ? opsState.playersOverride : a.playersOnline;
+
+    const dotEl = document.getElementById('srv-kpi-tps-dot');
+    const tpsValEl = document.getElementById('srv-kpi-tps-val');
+    const tpsSubEl = document.getElementById('srv-kpi-tps-sub');
+    const onlineEl = document.getElementById('srv-kpi-online-val');
+
+    if (dotEl) dotEl.style.background = opsState.dotColor || 'var(--cu-green)';
+    if (tpsValEl) tpsValEl.textContent = Number(effTps).toFixed(2);
+    if (tpsSubEl) {
+      tpsSubEl.innerHTML =
+        opsState.status !== 'online'
+          ? `${esc(opsState.statusLabel)} · MSPT: <strong>${esc(effMspt)} ms</strong>`
+          : `MSPT: <strong>${esc(effMspt)} ms</strong> (порог ${esc(a.msptMax)} ms)`;
+    }
+    if (onlineEl) onlineEl.textContent = String(effOnline);
+  }
+
+  function buildServerOpsContext(srv) {
+    return {
+      server: srv,
+      servers: state.servers || [],
+      role: getRole(state.activeRoleId),
+      user: getCurrentSimUser(),
+      userEmail: (state.userProfile && state.userProfile.email) || '',
+      accountId: activeLoadedAccountId || 'default',
+      hasRolePerm: (permId) => hasRolePerm(state.activeRoleId, permId),
+      showToast,
+      openRolesSettings: () => {
+        openRolesModal(state.activeRoleId);
+        if (state.modal && state.modal.type === 'roles-studio') {
+          state.modal.studioSubTab = 'perms';
+          renderModal();
+        }
+      },
+      onStatusChange: (serverId, nextState) => syncServerOpsKpis(serverId, nextState)
+    };
   }
 
   // =========================================================================
@@ -19735,6 +19848,7 @@
     openDirectMessage,
     openInviteUserModal,
     openSpecialView,
+    switchServer,
     openModuleWindow,
     closeModuleWindow,
     refreshBadges,

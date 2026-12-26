@@ -293,7 +293,8 @@
       zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
       user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
       sparkles: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"></path>',
-      github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path>'
+      github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path>',
+      server: '<rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line>'
     };
     return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.inbox}</svg>`;
   }
@@ -662,6 +663,10 @@
     return Boolean(evt && (evt.kind === 'github' || evt.source === 'github' || evt.type === 'github'));
   }
 
+  function isServerOpsEvent(evt) {
+    return Boolean(evt && (evt.kind === 'server_ops' || evt.source === 'server_ops' || evt.type === 'server_ops'));
+  }
+
   function isEventAllowedBySettings(evt) {
     const store = ensureStoreLoaded();
     const s = store.settings;
@@ -680,6 +685,13 @@
         const mKindGh = classifyEventMention(evt);
         const me = getMe();
         return Boolean(mKindGh === 'direct' || evt.targetUserId === me.id || evt.severity === 'error' || evt.severity === 'critical');
+      }
+      return true;
+    }
+
+    if (isServerOpsEvent(evt)) {
+      if (effLevel === 'direct_only') {
+        return Boolean(evt.severity === 'error' || evt.severity === 'critical');
       }
       return true;
     }
@@ -719,7 +731,8 @@
     for (const evt of store.events) {
       if (!evt || !evt.id) continue;
       const isGh = isGitHubEvent(evt);
-      if (!isGh && !findServer(evt.serverId)) continue;
+      const isSrvOps = isServerOpsEvent(evt);
+      if (!isGh && !isSrvOps && !findServer(evt.serverId)) continue;
       const fallbackSrv = getServers()[0];
       const resolvedServerId = findServer(evt.serverId) ? evt.serverId : (fallbackSrv ? fallbackSrv.id : evt.serverId);
       byId.set(evt.id, Object.assign({}, evt, { serverId: resolvedServerId, mentionKind: classifyEventMention(evt) }));
@@ -911,6 +924,7 @@
           it.title || '',
           it.repoFullName || '',
           isGitHubEvent(it) ? 'github git' : '',
+          isServerOpsEvent(it) ? 'server сервер статус бэкап консоль отчёт alert' : '',
           it.snippet || '',
           it.text || ''
         ];
@@ -954,6 +968,7 @@
   function recordEvent(rawEvt) {
     if (!rawEvt) return null;
     const isGh = isGitHubEvent(rawEvt);
+    const isSrvOps = isServerOpsEvent(rawEvt);
     const ctx = getCtx();
     const fallbackSrv = (ctx && ctx.currentServer) || getServers()[0] || null;
     const resolvedServerId =
@@ -973,7 +988,7 @@
 
     const isSelf = rawEvt.actorId && rawEvt.actorId === me.id;
     const isTest = Boolean(rawEvt.isTest);
-    if (!isGh && isSelf && !isTest && !mentionKind && rawEvt.type !== 'task_assigned' && rawEvt.type !== 'status_change') {
+    if (!isGh && !isSrvOps && isSelf && !isTest && !mentionKind && rawEvt.type !== 'task_assigned' && rawEvt.type !== 'status_change') {
       return null;
     }
 
@@ -1002,7 +1017,7 @@
       timestamp: rawEvt.timestamp || Date.now()
     };
 
-    let relevant = isGh || isTest || Boolean(mentionKind) || evt.targetUserId === me.id;
+    let relevant = isGh || isSrvOps || isTest || Boolean(mentionKind) || evt.targetUserId === me.id;
     if (!relevant && evt.taskId) {
       const hit = findTask(evt.serverId, evt.taskId);
       if (hit) {
@@ -1325,9 +1340,28 @@
     }
   }
 
+  function jumpToServerOps(evt) {
+    const store = ensureStoreLoaded();
+    if (store.settings.autoMarkReadOnOpen && evt && evt.id) {
+      markEventsRead([evt.id]);
+    }
+    closePopover();
+    const app = getApp();
+    if (evt && evt.serverId && app && typeof app.switchServer === 'function') {
+      try { app.switchServer(evt.serverId); } catch (_) {}
+    }
+    const ctx = getCtx();
+    if (ctx && typeof ctx.openSpecialView === 'function') {
+      ctx.openSpecialView('server-analytics');
+    } else if (app && typeof app.openSpecialView === 'function') {
+      app.openSpecialView('server-analytics');
+    }
+  }
+
   function jumpToEventTarget(evt) {
     if (!evt) return;
     if (isGitHubEvent(evt)) jumpToGitHub(evt);
+    else if (isServerOpsEvent(evt)) jumpToServerOps(evt);
     else if (evt.taskId) jumpToTask(evt.serverId, evt.taskId, [evt.id]);
     else if (evt.channelId) jumpToChannel(evt.serverId, evt.chatSpaceId, evt.channelId, evt.id);
   }
@@ -1412,7 +1446,8 @@
       status: { cls: 'is-status', html: '✓' },
       assigned: { cls: 'is-assigned', html: '•' },
       comment: { cls: 'is-comment', html: '⋯' },
-      github: { cls: 'is-status', html: svg('github', 9) }
+      github: { cls: 'is-status', html: svg('github', 9) },
+      server_ops: { cls: 'is-everyone', html: svg('server', 9) }
     };
     const m = map[kind] || map.comment;
     return `<span class="lci-avatar-badge ${m.cls}" aria-hidden="true">${m.html}</span>`;
@@ -1673,33 +1708,42 @@
 
   function renderEventRowHtml(evt, isFull) {
     const isGh = isGitHubEvent(evt);
-    const srv = findServer(evt.serverId) || (isGh ? getServers()[0] : null);
+    const isSrvOps = isServerOpsEvent(evt);
+    const srv = findServer(evt.serverId) || (isGh || isSrvOps ? getServers()[0] : null);
     if (!srv) return '';
     const hit = evt.taskId ? findTask(evt.serverId, evt.taskId) : null;
     const task = hit ? hit.task : null;
     const actor = isGh
       ? { id: 'github', name: evt.actorName || 'GitHub', initials: 'GH', avatarColor: '#24292f' }
-      : findUser(evt.actorId);
+      : isSrvOps
+        ? { id: 'server_ops', name: evt.actorName || 'Сервер', initials: 'SR', avatarColor: '#2563eb' }
+        : findUser(evt.actorId);
     const isUnread = !isEventRead(evt.id);
     const evtKey = `evt::${evt.id}`;
     const isSelected = isFull && ui.selectedFullKey === evtKey;
-    const replyOpen = !isFull && !isGh && ui.openReplyKey === evtKey;
+    const replyOpen = !isFull && !isGh && !isSrvOps && ui.openReplyKey === evtKey;
 
     const badgeKind = isGh
       ? 'github'
-      : evt.mentionKind ||
-        (evt.type === 'ai_review' ? 'ai' : evt.type === 'status_change' ? 'status' : evt.type === 'task_assigned' ? 'assigned' : 'comment');
+      : isSrvOps
+        ? 'server_ops'
+        : evt.mentionKind ||
+          (evt.type === 'ai_review' ? 'ai' : evt.type === 'status_change' ? 'status' : evt.type === 'task_assigned' ? 'assigned' : 'comment');
 
     const title = isGh
       ? evt.title || (evt.repoFullName ? `GitHub · ${evt.repoFullName}` : 'GitHub Hub')
-      : task
-        ? task.title
-        : `#${evt.channelName || 'общий'}`;
+      : isSrvOps
+        ? evt.title || `Статус сервера · ${shortServerLabel(srv)}`
+        : task
+          ? task.title
+          : `#${evt.channelName || 'общий'}`;
     const jumpAttrs = isGh
       ? `data-lci-jump-github="${esc(evt.id)}"`
-      : task
-        ? `data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`
-        : `data-lci-jump-channel="${esc(evt.channelId || '')}" data-lci-jump-cs="${esc(evt.chatSpaceId || '')}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`;
+      : isSrvOps
+        ? `data-lci-jump-server-ops="${esc(evt.id)}"`
+        : task
+          ? `data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`
+          : `data-lci-jump-channel="${esc(evt.channelId || '')}" data-lci-jump-cs="${esc(evt.chatSpaceId || '')}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`;
 
     const tag = isGh
       ? {
@@ -1707,20 +1751,27 @@
           label: 'GitHub',
           isGh: true
         }
-      : evt.mentionKind
+      : isSrvOps
         ? {
-            cls: `is-${evt.mentionKind}`,
-            label: evt.mentionKind === 'direct' ? '@я' : evt.mentionKind === 'everyone' ? '@everyone' : evt.mentionLabel || '@роль'
+            cls: evt.severity === 'error' ? 'is-everyone' : evt.severity === 'warn' ? 'is-ai' : 'is-status',
+            label: 'Сервер'
           }
-        : evt.type === 'status_change'
-          ? { cls: 'is-status', label: 'Статус' }
-          : evt.type === 'ai_review'
-            ? { cls: 'is-ai', label: 'ИИ-ревью' }
-            : null;
+        : evt.mentionKind
+          ? {
+              cls: `is-${evt.mentionKind}`,
+              label: evt.mentionKind === 'direct' ? '@я' : evt.mentionKind === 'everyone' ? '@everyone' : evt.mentionLabel || '@роль'
+            }
+          : evt.type === 'status_change'
+            ? { cls: 'is-status', label: 'Статус' }
+            : evt.type === 'ai_review'
+              ? { cls: 'is-ai', label: 'ИИ-ревью' }
+              : null;
 
     const avatarHtml = isGh
       ? `<span class="lci-avatar-fallback" style="width:32px;height:32px;background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-subtle);display:inline-flex;align-items:center;justify-content:center">${svg('github', 15)}</span>`
-      : renderAvatarHtml(actor, 32);
+      : isSrvOps
+        ? `<span class="lci-avatar-fallback" style="width:32px;height:32px;background:var(--cu-blue-soft);color:var(--cu-blue);border:1px solid rgba(37,99,235,0.22);display:inline-flex;align-items:center;justify-content:center">${svg('server', 15)}</span>`
+        : renderAvatarHtml(actor, 32);
 
     return `
       <article class="lci-row ${isUnread ? 'is-unread' : ''} ${isSelected ? 'is-selected' : ''} ${replyOpen ? 'is-reply-open' : ''}" data-lci-select-key="${esc(evtKey)}">
@@ -1745,7 +1796,7 @@
               ${esc(shortServerLabel(srv))}
             </span>
             <span class="lci-meta-sep">·</span>
-            <span class="lci-code-text">${isGh ? esc(evt.repoFullName || 'GitHub') : task ? esc(task.code) : `#${esc(evt.channelName || 'chat')}`}</span>
+            <span class="lci-code-text">${isGh ? esc(evt.repoFullName || 'GitHub') : isSrvOps ? 'Отчёт' : task ? esc(task.code) : `#${esc(evt.channelName || 'chat')}`}</span>
             ${task ? renderStatusPillHtml(srv, task) : ''}
             ${tag ? `<span class="lci-tag-micro ${tag.cls}" style="${tag.isGh ? 'display:inline-flex;align-items:center;gap:3px' : ''}">${tag.isGh ? svg('github', 10) : ''}${esc(tag.label)}</span>` : ''}
           </div>
@@ -1754,7 +1805,7 @@
         </div>
 
         <div class="lci-hover-bar">
-          ${!isGh ? `<button type="button" class="lci-hb-btn" data-lci-toggle-reply="${esc(evtKey)}" title="Ответить">${svg('message', 13)}</button>` : ''}
+          ${!isGh && !isSrvOps ? `<button type="button" class="lci-hb-btn" data-lci-toggle-reply="${esc(evtKey)}" title="Ответить">${svg('message', 13)}</button>` : ''}
           ${
             isUnread
               ? `<button type="button" class="lci-hb-btn" data-lci-mark-read="${esc(evt.id)}" title="Прочитано">${svg('check', 13)}</button>`
@@ -2237,6 +2288,36 @@
       `;
     }
 
+    if (evtHit && isServerOpsEvent(evtHit)) {
+      const srv = findServer(evtHit.serverId);
+      return `
+        <div class="lci-preview-topbar">
+          <div class="lci-preview-crumb">
+            ${svg('server', 14)}
+            <span>Состояние сервера</span>
+            ${srv ? `<span class="lci-meta-sep">/</span><span class="lci-code-text" style="color:var(--text-primary)">${esc(shortServerLabel(srv))}</span>` : ''}
+          </div>
+          <div class="lci-preview-topbar-actions">
+            <button type="button" class="lci-act-btn is-primary" data-lci-jump-server-ops="${esc(evtHit.id)}">
+              <span>Открыть консоль</span> ${svg('arrow-up-right', 13)}
+            </button>
+          </div>
+        </div>
+
+        <div class="lci-preview-scroll">
+          <div class="lci-preview-body">
+            <h2 class="lci-preview-title">${esc(evtHit.title || 'Системное сообщение сервера')}</h2>
+            <div class="lci-props-row">
+              ${srv ? `<div class="lci-prop"><span class="lci-srv-dot" style="background:${esc(srv.color || '#2563eb')}"></span><span>${esc(shortServerLabel(srv))}</span></div>` : ''}
+              <div class="lci-prop">${svg('server', 12)} <span>${esc(evtHit.actorName || 'Система')}</span></div>
+              <div class="lci-prop" style="color:var(--text-muted)">${esc(formatShortTime(evtHit.timestamp))}</div>
+            </div>
+            <div class="lci-preview-desc">${highlightMentionsHtml(evtHit.text || '')}</div>
+          </div>
+        </div>
+      `;
+    }
+
     if (evtHit && isGitHubEvent(evtHit)) {
       const srv = findServer(evtHit.serverId);
       return `
@@ -2513,6 +2594,16 @@
       const evtId = jumpGhBtn.dataset.lciJumpGithub;
       const foundEvt = collectAllEvents().find((ev) => ev.id === evtId) || { id: evtId, kind: 'github' };
       jumpToGitHub(foundEvt);
+      return;
+    }
+
+    const jumpSrvOpsBtn = t.closest('[data-lci-jump-server-ops]');
+    if (jumpSrvOpsBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const evtId = jumpSrvOpsBtn.dataset.lciJumpServerOps;
+      const foundEvt = collectAllEvents().find((ev) => ev.id === evtId) || { id: evtId, kind: 'server_ops' };
+      jumpToServerOps(foundEvt);
       return;
     }
 

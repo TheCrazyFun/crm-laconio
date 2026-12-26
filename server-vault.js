@@ -976,6 +976,9 @@
 
     await refreshMetaCache();
     refreshOpenLiveIndicators();
+    if (globalScope.LaconioServerOps && typeof globalScope.LaconioServerOps.notifyBackupEvent === 'function') {
+      try { globalScope.LaconioServerOps.notifyBackupEvent(record); } catch (_) {}
+    }
     return record;
   }
 

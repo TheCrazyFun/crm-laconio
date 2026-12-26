@@ -4591,7 +4591,12 @@
       { id: "githubWrite", group: "GitHub и репозитории", label: "Запись в репозитории (коммиты, ветки, PR, Issues)", description: "Редактировать код, создавать ветки, коммиты, Pull Requests и Issues." },
       { id: "githubDeploy", group: "GitHub и репозитории", label: "Запуск Actions, релизов и деплой плагинов", description: "Перезапускать CI/CD workflows, публиковать релизы и синхронизировать плагины на сервер." },
       { id: "githubManageAccounts", group: "GitHub и репозитории", label: "Управление аккаунтами GitHub, токенами и правами", description: "Подключать и удалять GitHub-аккаунты, настраивать матрицу доступа и политику ИИ." },
-      { id: "githubAiBridge", group: "GitHub и репозитории", label: "Доступ ИИ-агентов (Antigravity) к GitHub по запросу", description: "Позволять встроенным нейронкам и Antigravity читать репозитории, делать ревью и предлагать патчи." }
+      { id: "githubAiBridge", group: "GitHub и репозитории", label: "Доступ ИИ-агентов (Antigravity) к GitHub по запросу", description: "Позволять встроенным нейронкам и Antigravity читать репозитории, делать ревью и предлагать патчи." },
+      { id: "serverReportView", group: "Управление сервером и отчёты", label: "Просмотр системного отчёта и статуса сервера", description: "Видеть ленту системных отчётов, статус жизни сервера, бэкапы, бэклоги и сбои." },
+      { id: "serverPowerControl", group: "Управление сервером и отчёты", label: "Управление питанием сервера (Старт / Рестарт / Стоп)", description: "Включать, останавливать, перезапускать сервер, снимать зависание и включать режим техработ." },
+      { id: "serverConsoleCmd", group: "Управление сервером и отчёты", label: "Ввод команд в консоли сервера", description: "Выполнять команды в интерактивной консоли сервера с записью в системный отчёт." },
+      { id: "serverBackupManage", group: "Управление сервером и отчёты", label: "Запуск системных бэкапов из консоли", description: "Запускать ручные бэкапы и диагностику сохранения мира прямо из панели состояния." },
+      { id: "serverNotifySubscribe", group: "Управление сервером и отчёты", label: "Подписка на email-уведомления и алерты сервера", description: "Настраивать фильтры системных событий и получать отчёты на электронную почту и в Inbox." }
     ],
 
     roles: [
@@ -4631,7 +4636,12 @@
           githubWrite: true,
           githubDeploy: true,
           githubManageAccounts: true,
-          githubAiBridge: true
+          githubAiBridge: true,
+          serverReportView: true,
+          serverPowerControl: true,
+          serverConsoleCmd: true,
+          serverBackupManage: true,
+          serverNotifySubscribe: true
         }
       },
       {
@@ -4670,7 +4680,12 @@
           githubWrite: false,
           githubDeploy: false,
           githubManageAccounts: false,
-          githubAiBridge: true
+          githubAiBridge: true,
+          serverReportView: true,
+          serverPowerControl: false,
+          serverConsoleCmd: false,
+          serverBackupManage: true,
+          serverNotifySubscribe: true
         }
       },
       {
@@ -4709,7 +4724,12 @@
           githubWrite: true,
           githubDeploy: true,
           githubManageAccounts: false,
-          githubAiBridge: true
+          githubAiBridge: true,
+          serverReportView: true,
+          serverPowerControl: true,
+          serverConsoleCmd: true,
+          serverBackupManage: true,
+          serverNotifySubscribe: true
         }
       },
       {
@@ -4748,7 +4768,12 @@
           githubWrite: false,
           githubDeploy: false,
           githubManageAccounts: false,
-          githubAiBridge: false
+          githubAiBridge: false,
+          serverReportView: true,
+          serverPowerControl: false,
+          serverConsoleCmd: false,
+          serverBackupManage: false,
+          serverNotifySubscribe: true
         }
       },
       {
@@ -4787,7 +4812,12 @@
           githubWrite: false,
           githubDeploy: false,
           githubManageAccounts: false,
-          githubAiBridge: false
+          githubAiBridge: false,
+          serverReportView: false,
+          serverPowerControl: false,
+          serverConsoleCmd: false,
+          serverBackupManage: false,
+          serverNotifySubscribe: false
         }
       }
     ],
