@@ -3959,6 +3959,8 @@ body.compact-cards .ai-task-card {
   gap: 16px;
   max-width: none;
   width: 100%;
+  container-type: inline-size;
+  container-name: srv-analytics;
 }
 
 .srv-kpi-grid {
@@ -4111,6 +4113,30 @@ body.compact-cards .ai-task-card {
 
 .srv-split-grid > * {
   min-width: 0;
+}
+
+.srv-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@container srv-analytics (max-width: 960px) {
+  .srv-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container srv-analytics (max-width: 720px) {
+  .srv-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container srv-analytics (max-width: 480px) {
+  .srv-kpi-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 1020px) {

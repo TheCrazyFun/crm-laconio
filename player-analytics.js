@@ -2164,15 +2164,13 @@
               <option value="duration">Длительность / время</option>
             </select>
           </div>
-          <div class="pa-field" style="flex-direction:row;align-items:flex-end;gap:6px">
-            <div style="flex:1;display:flex;flex-direction:column;gap:4px">
-              <label for="pa-tm-window">Период</label>
-              <input id="pa-tm-window" type="text" value="За день / неделю" />
-            </div>
-            <button type="submit" class="pa-action-btn is-primary" style="height:30px">
-              ${icon('plus', 13)} <span>Добавить</span>
-            </button>
+          <div class="pa-field">
+            <label for="pa-tm-window">Период</label>
+            <input id="pa-tm-window" type="text" value="За день / неделю" />
           </div>
+          <button type="submit" class="pa-action-btn is-primary pa-telemetry-submit">
+            ${icon('plus', 13)} <span>Добавить</span>
+          </button>
         </form>
       </section>
 
