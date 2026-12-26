@@ -428,7 +428,23 @@
       { d: 78, type: 'income', cat: 'subscriptions', item: 'VIP Pass', party: 'Kira_Craft', srv: 'Laconio Paxmain', method: 'ЮKassa / СБП', status: 'completed', amount: 1490, note: 'Первая подписка игрока' },
       { d: 82, type: 'income', cat: 'customization', item: 'Крылья Эфира', party: 'SolarisGG', srv: 'Laconio Paxmain', method: 'Stripe / Visa', status: 'completed', amount: 1290, note: 'Косметический предмет' },
       { d: 85, type: 'expense', cat: 'hosting', item: 'Hetzner AX102 + TCPShield (2 мес назад)', party: 'Hetzner / TCPShield', srv: 'Общая инфраструктура', method: 'Корп. карта', status: 'completed', amount: 23400, note: 'Базовая инфраструктура проекта' },
-      { d: 87, type: 'income', cat: 'access', item: 'Доступ к Beta', party: 'ObsidianKing', srv: 'Laconio Paxmain', method: 'Crypto (USDT)', status: 'pending', amount: 590, note: 'Тестовый инвойс — проверка шлюза' }
+      { d: 87, type: 'income', cat: 'access', item: 'Доступ к Beta', party: 'ObsidianKing', srv: 'Laconio Paxmain', method: 'Crypto (USDT)', status: 'pending', amount: 590, note: 'Тестовый инвойс — проверка шлюза' },
+
+      // 96..345 days (historical yearly trend across months 4..12 ago)
+      { d: 98, type: 'income', cat: 'subscriptions', item: 'VIP Pass', party: 'ShadowVortex', srv: 'Laconio Paxmain', method: 'ЮKassa / СБП', status: 'completed', amount: 1490, note: 'Продление квартального статуса' },
+      { d: 112, type: 'expense', cat: 'hosting', item: 'Hetzner AX102 + OVH Game VPS', party: 'Hetzner / OVH', srv: 'Общая инфраструктура', method: 'Корп. карта', status: 'completed', amount: 25600, note: 'Выделенные ноды за 4-й месяц' },
+      { d: 124, type: 'income', cat: 'skins', item: 'Пак брони "Обсидиан"', party: 'ObsidianKing', srv: 'Laconio Anarchy PvP', method: 'Карта РФ', status: 'completed', amount: 1890, note: 'Сезонная распродажа' },
+      { d: 142, type: 'expense', cat: 'payroll', item: 'Выплата — разработка и баланс', party: 'Иван Морозов', srv: 'Laconio Paxmain', method: 'Расчётный счёт', status: 'completed', amount: 31000, note: 'Обновление кланов и экономики' },
+      { d: 158, type: 'income', cat: 'subscriptions', item: 'MVP Eternal', party: 'Valkyrie_99', srv: 'Laconio Paxmain', method: 'Stripe / Visa', status: 'completed', amount: 4990, note: 'Долгосрочный статус игрока' },
+      { d: 176, type: 'income', cat: 'currency', item: 'Пакет 5 000 Лаконов', party: 'SolarisGG', srv: 'Laconio Anarchy PvP', method: 'Crypto (USDT)', status: 'completed', amount: 2190, note: 'Пополнение перед вайпом' },
+      { d: 194, type: 'expense', cat: 'procurement', item: 'Рекламная кампания (YouTube / TG)', party: 'Creator Network', srv: 'Общая инфраструктура', method: 'Расчётный счёт', status: 'completed', amount: 19800, note: 'Привлечение аудитории на релиз' },
+      { d: 214, type: 'income', cat: 'subscriptions', item: 'Season Pass S4', party: 'Kira_Craft', srv: 'Laconio Mini-Games', method: 'ЮKassa / СБП', status: 'completed', amount: 1190, note: 'Пропуск мини-игр' },
+      { d: 232, type: 'expense', cat: 'hosting', item: 'Инфраструктура и DDoS-защита', party: 'Hetzner / TCPShield', srv: 'Общая инфраструктура', method: 'Корп. карта', status: 'completed', amount: 22900, note: 'Плановый счёт за серверы' },
+      { d: 256, type: 'income', cat: 'customization', item: 'Крылья Эфира', party: 'AetherDrifter', srv: 'Laconio Paxmain', method: 'ЮKassa / СБП', status: 'completed', amount: 1290, note: 'Коллекционная косметика' },
+      { d: 278, type: 'expense', cat: 'payroll', item: 'Выплата команде и модерации', party: 'Команда Laconio', srv: 'Общая инфраструктура', method: 'Расчётный счёт', status: 'completed', amount: 27500, note: 'Поддержка серверов и тикетов' },
+      { d: 298, type: 'income', cat: 'skins', item: 'Скин "Дракон Пустоты"', party: 'NordicWolf', srv: 'Laconio Paxmain', method: 'Карта РФ', status: 'completed', amount: 1590, note: 'Лимитированный релиз скина' },
+      { d: 318, type: 'expense', cat: 'tools', item: 'SaaS, API и резервные копии', party: 'OpenRouter / Backblaze', srv: 'Общая инфраструктура', method: 'Корп. карта', status: 'completed', amount: 8900, note: 'Годовая подписка и облачные бэкапы' },
+      { d: 339, type: 'income', cat: 'subscriptions', item: 'MVP Eternal', party: 'IronBastian', srv: 'Laconio Paxmain', method: 'Stripe / Visa', status: 'completed', amount: 4990, note: 'Ранний основатель сезона' }
     ];
 
     return raw.map((r, idx) => ({
@@ -738,6 +754,25 @@
 
   const CHART_MODES = ['bars', 'line', 'diverging', 'baseline', 'cumulative'];
 
+  const PERIOD_PRESETS = [
+    { id: '7d', label: '7д', title: 'Неделя (7 дней)' },
+    { id: '14d', label: '14д', title: '2 недели (14 дней)' },
+    { id: '30d', label: '30д', title: 'Месяц (30 дней)' },
+    { id: '90d', label: '90д', title: 'Квартал (90 дней)' },
+    { id: '1y', label: '1г', title: 'Год (365 дней)' },
+    { id: 'all', label: 'Всё', title: 'Вся статистика' },
+    { id: 'custom', label: 'Свой', title: 'Произвольный диапазон дат' }
+  ];
+  const VALID_PERIODS = PERIOD_PRESETS.map((p) => p.id);
+
+  const CHART_GRANULARITIES = [
+    { id: 'auto', label: 'Авто', title: 'Автоматический шаг под выбранный период' },
+    { id: 'day', label: 'Дни', title: 'Разбивка по дням' },
+    { id: 'week', label: 'Недели', title: 'Разбивка по неделям' },
+    { id: 'month', label: 'Месяцы', title: 'Разбивка по месяцам' }
+  ];
+  const VALID_GRANULARITIES = CHART_GRANULARITIES.map((g) => g.id);
+
   const S = {
     container: null,
     ctx: null,
@@ -745,7 +780,7 @@
     permsStore: null,
 
     // Global toolbar filters
-    period: uiPrefs.period || '30d', // '7d' | '30d' | '90d' | 'all' | 'custom'
+    period: VALID_PERIODS.includes(uiPrefs.period) ? uiPrefs.period : '30d', // '7d' | '14d' | '30d' | '90d' | '1y' | 'all' | 'custom'
     dateFrom: uiPrefs.dateFrom || daysAgoIso(30),
     dateTo: uiPrefs.dateTo || daysAgoIso(0),
     server: uiPrefs.server || 'all',
@@ -754,6 +789,7 @@
 
     // Cashflow chart view state
     chartMode: CHART_MODES.includes(uiPrefs.chartMode) ? uiPrefs.chartMode : 'bars',
+    chartGranularity: VALID_GRANULARITIES.includes(uiPrefs.chartGranularity) ? uiPrefs.chartGranularity : 'auto',
     chartSeries: Object.assign(
       { income: true, expense: true, net: true },
       uiPrefs.chartSeries && typeof uiPrefs.chartSeries === 'object' ? uiPrefs.chartSeries : {}
@@ -911,11 +947,18 @@
   function getPeriodBounds() {
     const today = daysAgoIso(0);
     if (S.period === '7d') return { from: daysAgoIso(6), to: today, days: 7 };
+    if (S.period === '14d') return { from: daysAgoIso(13), to: today, days: 14 };
     if (S.period === '30d') return { from: daysAgoIso(29), to: today, days: 30 };
     if (S.period === '90d') return { from: daysAgoIso(89), to: today, days: 90 };
+    if (S.period === '1y') return { from: daysAgoIso(364), to: today, days: 365 };
     if (S.period === 'custom') {
-      const from = S.dateFrom || '2000-01-01';
-      const to = S.dateTo || '2099-12-31';
+      let from = S.dateFrom || daysAgoIso(29);
+      let to = S.dateTo || today;
+      if (from > to) {
+        const tmp = from;
+        from = to;
+        to = tmp;
+      }
       const diff = Math.max(1, Math.round((parseIso(to) - parseIso(from)) / 86400000) + 1);
       return { from, to, days: diff };
     }
@@ -980,11 +1023,25 @@
       }
     });
 
-    // Normalize MRR to 30-day run-rate if period != 30d
+    // Normalize MRR to 30-day run-rate across the active period
     const bounds = getPeriodBounds();
-    const mrrNormalized = S.period === '7d'
-      ? Math.round(mrr * (30 / 7))
-      : (S.period === '90d' ? Math.round(mrr / 3) : mrr);
+    let spanDays = Math.max(1, bounds.days);
+    if (S.period === 'all') {
+      let minIso = '';
+      let maxIso = '';
+      txList.forEach((tx) => {
+        if (!tx || !tx.date) return;
+        const dStr = String(tx.date).slice(0, 10);
+        if (!minIso || dStr < minIso) minIso = dStr;
+        if (!maxIso || dStr > maxIso) maxIso = dStr;
+      });
+      if (minIso && maxIso) {
+        spanDays = Math.max(30, Math.round((parseIso(maxIso) - parseIso(minIso)) / 86400000) + 1);
+      } else {
+        spanDays = 30;
+      }
+    }
+    const mrrNormalized = Math.round(mrr * (30 / spanDays));
 
     const netProfit = grossIncome - totalExpense;
     const marginPct = grossIncome > 0 ? (netProfit / grossIncome) * 100 : 0;
@@ -1010,16 +1067,58 @@
     return Math.round(((curr - prev) / Math.abs(prev)) * 100);
   }
 
-  function buildTimeBuckets(txList) {
-    const bounds = getPeriodBounds();
-    const buckets = [];
+  function getChartRangeInfo(txList) {
+    let from = '';
+    let to = '';
+    let days = 0;
 
-    if (S.period === '7d' || (S.period === 'custom' && bounds.days <= 14)) {
-      const totalDays = Math.min(bounds.days, 14);
-      const start = parseIso(bounds.from);
-      for (let i = 0; i < totalDays; i++) {
-        const d = new Date(start.getTime() + i * 86400000);
-        const iso = formatIsoDate(d);
+    if (S.period === 'all') {
+      (txList || []).forEach((tx) => {
+        if (!tx || !tx.date) return;
+        const dStr = String(tx.date).slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return;
+        if (!from || dStr < from) from = dStr;
+        if (!to || dStr > to) to = dStr;
+      });
+      if (!from || !to) {
+        return { from: null, to: null, days: 0, granularity: 'month', rangeLabel: '' };
+      }
+      days = Math.max(1, Math.round((parseIso(to) - parseIso(from)) / 86400000) + 1);
+    } else {
+      const b = getPeriodBounds();
+      from = b.from;
+      to = b.to;
+      days = Math.max(1, b.days);
+    }
+
+    let granularity = VALID_GRANULARITIES.includes(S.chartGranularity) ? S.chartGranularity : 'auto';
+    if (granularity === 'auto') {
+      granularity = days <= 31 ? 'day' : (days <= 120 ? 'week' : 'month');
+    } else if (granularity === 'day' && days > 366) {
+      granularity = 'week';
+    } else if (granularity === 'week' && days > 1825) {
+      granularity = 'month';
+    }
+
+    const rangeLabel = from === to
+      ? formatDateRu(from)
+      : `${formatDateRu(from)} — ${formatDateRu(to)}`;
+
+    return { from, to, days, granularity, rangeLabel };
+  }
+
+  function buildTimeBuckets(txList, rangeInfo) {
+    const info = rangeInfo || getChartRangeInfo(txList);
+    if (!info.from || !info.to) return [];
+
+    const buckets = [];
+    const start = parseIso(info.from);
+    const end = parseIso(info.to);
+
+    if (info.granularity === 'day') {
+      let cur = new Date(start.getTime());
+      while (cur <= end) {
+        const iso = formatIsoDate(cur);
         buckets.push({
           key: iso,
           label: formatShortDate(iso),
@@ -1030,20 +1129,23 @@
           expense: 0,
           net: 0
         });
+        cur = new Date(cur.getTime() + 86400000);
       }
-    } else if (S.period === '30d' || (S.period === 'custom' && bounds.days <= 45)) {
-      const step = 5;
-      const start = parseIso(bounds.from);
-      const end = parseIso(bounds.to);
+    } else if (info.granularity === 'week') {
+      const totalWeeks = Math.ceil(info.days / 7);
       let cur = new Date(start.getTime());
       while (cur <= end) {
-        const bEnd = new Date(Math.min(end.getTime(), cur.getTime() + (step - 1) * 86400000));
+        const bEnd = new Date(Math.min(end.getTime(), cur.getTime() + 6 * 86400000));
         const fromIso = formatIsoDate(cur);
         const toIso = formatIsoDate(bEnd);
         buckets.push({
           key: `${fromIso}_${toIso}`,
-          label: formatShortDate(fromIso),
-          fullLabel: `${formatDateRu(fromIso)} — ${formatDateRu(toIso)}`,
+          label: (totalWeeks <= 7 && fromIso !== toIso)
+            ? `${formatShortDate(fromIso)}–${formatShortDate(toIso)}`
+            : formatShortDate(fromIso),
+          fullLabel: fromIso === toIso
+            ? formatDateRu(fromIso)
+            : `${formatDateRu(fromIso)} — ${formatDateRu(toIso)}`,
           from: fromIso,
           to: toIso,
           income: 0,
@@ -1053,28 +1155,33 @@
         cur = new Date(bEnd.getTime() + 86400000);
       }
     } else {
-      // Group by month or 2-week windows for 90d / all
-      const map = {};
-      txList.forEach((tx) => {
-        const ym = tx.date.slice(0, 7);
-        if (!map[ym]) {
-          map[ym] = {
-            key: ym,
-            label: `${RU_MONTHS_SHORT[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`,
-            fullLabel: formatMonthRu(ym),
-            from: `${ym}-01`,
-            to: `${ym}-31`,
-            income: 0,
-            expense: 0,
-            net: 0
-          };
+      const startYm = info.from.slice(0, 7);
+      const endYm = info.to.slice(0, 7);
+      let [y, m] = startYm.split('-').map(Number);
+      const [endY, endM] = endYm.split('-').map(Number);
+      while (y < endY || (y === endY && m <= endM)) {
+        const ym = `${y}-${String(m).padStart(2, '0')}`;
+        const lastDay = new Date(y, m, 0, 12, 0, 0).getDate();
+        buckets.push({
+          key: ym,
+          label: `${RU_MONTHS_SHORT[m - 1]} ${String(y).slice(2)}`,
+          fullLabel: formatMonthRu(ym),
+          from: `${ym}-01`,
+          to: `${ym}-${String(lastDay).padStart(2, '0')}`,
+          income: 0,
+          expense: 0,
+          net: 0
+        });
+        m += 1;
+        if (m > 12) {
+          m = 1;
+          y += 1;
         }
-      });
-      Object.keys(map).sort().forEach((k) => buckets.push(map[k]));
+      }
     }
 
-    txList.forEach((tx) => {
-      if (tx.status === 'refunded') return;
+    (txList || []).forEach((tx) => {
+      if (!tx || tx.status === 'refunded') return;
       for (let i = 0; i < buckets.length; i++) {
         const b = buckets[i];
         if (tx.date >= b.from && tx.date <= b.to) {
@@ -1672,10 +1779,11 @@
 
     if (mode === 'bars') {
       const barSeriesCount = (vis.income ? 1 : 0) + (vis.expense ? 1 : 0);
-      const groupGap = 3;
-      const barW = barSeriesCount > 0
-        ? Math.min(28, Math.max(6, (colW * 0.62 - (barSeriesCount - 1) * groupGap) / barSeriesCount))
+      const groupGap = colW < 10 ? 1 : 3;
+      const maxFitBarW = barSeriesCount > 0
+        ? Math.max(1.5, (colW * 0.72 - (barSeriesCount - 1) * groupGap) / barSeriesCount)
         : 0;
+      const barW = barSeriesCount > 0 ? Math.min(28, maxFitBarW) : 0;
       const groupTotalW = barSeriesCount * barW + Math.max(0, barSeriesCount - 1) * groupGap;
 
       buckets.forEach((b, idx) => {
@@ -1733,7 +1841,7 @@
       if (vis.expense) renderSmoothSeries('expense', 'var(--lf-expense)', 'lfExpAreaGrad', 2.2);
       if (vis.net) renderSmoothSeries('net', 'var(--lf-net)', '', 2.3);
     } else if (mode === 'diverging') {
-      const barW = Math.min(34, Math.max(8, colW * 0.56));
+      const barW = Math.min(34, Math.max(2, colW * 0.58));
       buckets.forEach((b, idx) => {
         const cx = xAt(idx);
         const bx = cx - barW / 2;
@@ -1878,7 +1986,7 @@
       const hitEnd = isBandMode
         ? padL + (idx + 1) * colW
         : (idx === hoverPoints.length - 1 ? W - padR : (pt.x + hoverPoints[idx + 1].x) / 2);
-      const hitW = Math.max(10, hitEnd - hitX);
+      const hitW = Math.max(2, hitEnd - hitX);
       return `<rect x="${hitX.toFixed(1)}" y="${padT}" width="${hitW.toFixed(1)}" height="${plotH}" class="lf-chart-hit" data-lf-idx="${idx}" />`;
     }).join('');
 
@@ -2135,16 +2243,23 @@
       </div>
     `;
 
-    const buckets = buildTimeBuckets(filteredAll);
+    const rangeInfo = getChartRangeInfo(filteredAll);
+    const buckets = buildTimeBuckets(filteredAll, rangeInfo);
+    const granularityLabelMap = {
+      day: 'По дням',
+      week: 'По неделям',
+      month: 'По месяцам'
+    };
+    const activeGranularityLabel = granularityLabelMap[rangeInfo.granularity] || 'По периоду';
     const { vis: chartVis } = getActiveChartSeries(canInc, canExp);
     const chartSubByMode = {
-      bars: 'Группировка по периоду · наведите для детализации',
-      line: 'Плавная динамика денежных потоков за период',
-      diverging: 'Доходы вверх от нуля, расходы вниз · кривая сальдо',
+      bars: `${activeGranularityLabel} · наведите для детализации`,
+      line: `Плавная динамика денежных потоков (${activeGranularityLabel.toLowerCase()})`,
+      diverging: `Доходы вверх от нуля, расходы вниз (${activeGranularityLabel.toLowerCase()})`,
       baseline: (canInc && canExp)
-        ? 'Отклонение чистой прибыли от безубыточности (0)'
-        : 'Отклонение показателя от среднего за период',
-      cumulative: 'Накопительный итог доходов, расходов и баланса'
+        ? `Отклонение чистой прибыли от безубыточности (${activeGranularityLabel.toLowerCase()})`
+        : `Отклонение показателя от среднего (${activeGranularityLabel.toLowerCase()})`,
+      cumulative: `Накопительный итог доходов, расходов и баланса (${activeGranularityLabel.toLowerCase()})`
     };
     const chartLegendHtml = S.chartMode === 'baseline' ? `
       <div class="lf-legend-list">
@@ -2189,6 +2304,32 @@
               <button type="button" class="lf-seg-btn ${S.chartMode === 'baseline' ? 'is-active' : ''}" data-lf-chart-mode="baseline" aria-pressed="${S.chartMode === 'baseline'}" title="Базовая линия: зелёная зона прибыли, красная убытка">Базовая</button>
               <button type="button" class="lf-seg-btn ${S.chartMode === 'cumulative' ? 'is-active' : ''}" data-lf-chart-mode="cumulative" aria-pressed="${S.chartMode === 'cumulative'}" title="Накопительный cashflow за период">Накопление</button>
             </div>
+          </div>
+        </div>
+        <div class="lf-chart-period-bar">
+          <div class="lf-chart-filter-group">
+            <span class="lf-chart-filter-label">Период</span>
+            <div class="lf-seg-group" role="group" aria-label="Период статистики">
+              ${PERIOD_PRESETS.map((p) => `
+                <button type="button" class="lf-seg-btn ${S.period === p.id ? 'is-active' : ''}" data-lf-period="${p.id}" aria-pressed="${S.period === p.id}" title="${esc(p.title)}">${p.label}</button>
+              `).join('')}
+            </div>
+            ${S.period === 'custom' ? `
+              <div class="lf-date-range">
+                <input type="date" data-lf-date-bound="from" value="${esc(S.dateFrom)}" aria-label="Дата начала" />
+                <span>—</span>
+                <input type="date" data-lf-date-bound="to" value="${esc(S.dateTo)}" aria-label="Дата окончания" />
+              </div>
+            ` : ''}
+          </div>
+          <div class="lf-chart-filter-group">
+            <span class="lf-chart-filter-label">Шаг</span>
+            <div class="lf-seg-group" role="group" aria-label="Группировка по времени">
+              ${CHART_GRANULARITIES.map((g) => `
+                <button type="button" class="lf-seg-btn ${S.chartGranularity === g.id ? 'is-active' : ''}" data-lf-chart-granularity="${g.id}" aria-pressed="${S.chartGranularity === g.id}" title="${esc(g.title)}">${g.label}</button>
+              `).join('')}
+            </div>
+            ${rangeInfo.rangeLabel ? `<span class="lf-chart-range-meta lf-mono">${esc(rangeInfo.rangeLabel)}</span>` : ''}
           </div>
         </div>
         <div class="lf-card-body">
@@ -3481,14 +3622,8 @@
         <div class="lf-toolbar">
           <div class="lf-toolbar-left">
             <div class="lf-seg-group" role="group" aria-label="Период">
-              ${[
-                { id: '7d', label: '7 дней' },
-                { id: '30d', label: '30 дней' },
-                { id: '90d', label: '90 дней' },
-                { id: 'all', label: 'Всё время' },
-                { id: 'custom', label: 'Даты' }
-              ].map((p) => `
-                <button type="button" class="lf-seg-btn ${S.period === p.id ? 'is-active' : ''}" data-lf-period="${p.id}">${p.label}</button>
+              ${PERIOD_PRESETS.map((p) => `
+                <button type="button" class="lf-seg-btn ${S.period === p.id ? 'is-active' : ''}" data-lf-period="${p.id}" aria-pressed="${S.period === p.id}" title="${esc(p.title)}">${p.label}</button>
               `).join('')}
             </div>
 
@@ -3660,9 +3795,24 @@
       // Period buttons
       const periodBtn = target.closest('[data-lf-period]');
       if (periodBtn) {
-        S.period = periodBtn.dataset.lfPeriod;
-        saveUiPrefs({ period: S.period });
-        renderApp();
+        const nextPeriod = periodBtn.dataset.lfPeriod;
+        if (VALID_PERIODS.includes(nextPeriod)) {
+          S.period = nextPeriod;
+          saveUiPrefs({ period: S.period });
+          renderApp();
+        }
+        return;
+      }
+
+      // Cashflow chart time granularity switcher
+      const granularityBtn = target.closest('[data-lf-chart-granularity]');
+      if (granularityBtn) {
+        const nextGran = granularityBtn.dataset.lfChartGranularity;
+        if (VALID_GRANULARITIES.includes(nextGran) && S.chartGranularity !== nextGran) {
+          S.chartGranularity = nextGran;
+          saveUiPrefs({ chartGranularity: S.chartGranularity });
+          renderApp();
+        }
         return;
       }
 

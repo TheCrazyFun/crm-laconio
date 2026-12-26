@@ -851,6 +851,43 @@
   height: 28px;
 }
 
+.lf-chart-period-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 9px var(--density-card-pad, 18px);
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-card);
+}
+
+.lf-chart-filter-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lf-chart-filter-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.lf-chart-range-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  padding-left: 2px;
+}
+
 .lf-chart-wrap {
   position: relative;
   width: 100%;
@@ -1941,6 +1978,13 @@
     justify-content: flex-start;
   }
   .lf-chart-mode-seg {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .lf-chart-period-bar {
+    gap: 8px 10px;
+  }
+  .lf-chart-period-bar .lf-seg-group {
     flex-wrap: wrap;
     height: auto;
   }
