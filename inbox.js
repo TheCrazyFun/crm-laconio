@@ -292,7 +292,8 @@
       at: '<circle cx="12" cy="12" r="4"></circle><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"></path>',
       zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
       user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
-      sparkles: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"></path>'
+      sparkles: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"></path>',
+      github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path><path d="M9 18c-4.51 2-5-2-7-2"></path>'
     };
     return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.inbox}</svg>`;
   }
@@ -657,6 +658,10 @@
     return null;
   }
 
+  function isGitHubEvent(evt) {
+    return Boolean(evt && (evt.kind === 'github' || evt.source === 'github' || evt.type === 'github'));
+  }
+
   function isEventAllowedBySettings(evt) {
     const store = ensureStoreLoaded();
     const s = store.settings;
@@ -669,6 +674,15 @@
 
     const effLevel = getEffectiveServerLevel(evt.serverId);
     if (effLevel === 'none') return false;
+
+    if (isGitHubEvent(evt)) {
+      if (effLevel === 'direct_only') {
+        const mKindGh = classifyEventMention(evt);
+        const me = getMe();
+        return Boolean(mKindGh === 'direct' || evt.targetUserId === me.id || evt.severity === 'error' || evt.severity === 'critical');
+      }
+      return true;
+    }
 
     const mKind = classifyEventMention(evt);
     if (mKind === 'everyone' && (s.suppressEveryone || srvRule.suppressEveryone)) return false;
@@ -703,8 +717,12 @@
     const byId = new Map();
 
     for (const evt of store.events) {
-      if (!evt || !evt.id || !findServer(evt.serverId)) continue;
-      byId.set(evt.id, Object.assign({}, evt, { mentionKind: classifyEventMention(evt) }));
+      if (!evt || !evt.id) continue;
+      const isGh = isGitHubEvent(evt);
+      if (!isGh && !findServer(evt.serverId)) continue;
+      const fallbackSrv = getServers()[0];
+      const resolvedServerId = findServer(evt.serverId) ? evt.serverId : (fallbackSrv ? fallbackSrv.id : evt.serverId);
+      byId.set(evt.id, Object.assign({}, evt, { serverId: resolvedServerId, mentionKind: classifyEventMention(evt) }));
     }
 
     for (const srv of getServers()) {
@@ -890,6 +908,9 @@
           it.task ? it.task.code : '',
           it.task ? it.task.title : '',
           it.channelName || '',
+          it.title || '',
+          it.repoFullName || '',
+          isGitHubEvent(it) ? 'github git' : '',
           it.snippet || '',
           it.text || ''
         ];
@@ -931,29 +952,48 @@
   // =========================================================================
 
   function recordEvent(rawEvt) {
-    if (!rawEvt || !rawEvt.serverId) return null;
+    if (!rawEvt) return null;
+    const isGh = isGitHubEvent(rawEvt);
+    const ctx = getCtx();
+    const fallbackSrv = (ctx && ctx.currentServer) || getServers()[0] || null;
+    const resolvedServerId =
+      rawEvt.serverId && rawEvt.serverId !== '*' && findServer(rawEvt.serverId)
+        ? rawEvt.serverId
+        : fallbackSrv
+          ? fallbackSrv.id
+          : rawEvt.serverId || '';
+    if (!resolvedServerId) return null;
+
     const store = ensureStoreLoaded();
     const me = getMe();
     const roles = getRoles();
-    const text = String(rawEvt.text || '').trim();
+    const text = String(rawEvt.text || rawEvt.message || rawEvt.body || rawEvt.title || '').trim();
     const mention = detectMentions(text, me, roles);
     const mentionKind = rawEvt.mentionKind || (mention.direct ? 'direct' : mention.role ? 'role' : mention.everyone ? 'everyone' : null);
 
     const isSelf = rawEvt.actorId && rawEvt.actorId === me.id;
     const isTest = Boolean(rawEvt.isTest);
-    if (isSelf && !isTest && !mentionKind && rawEvt.type !== 'task_assigned' && rawEvt.type !== 'status_change') {
+    if (!isGh && isSelf && !isTest && !mentionKind && rawEvt.type !== 'task_assigned' && rawEvt.type !== 'status_change') {
       return null;
     }
 
     const evt = {
       id: rawEvt.id || `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      type: rawEvt.type || 'task_comment',
-      serverId: rawEvt.serverId,
+      type: rawEvt.type || (isGh ? 'github' : 'task_comment'),
+      kind: rawEvt.kind || (isGh ? 'github' : null),
+      source: rawEvt.source || (isGh ? 'github' : null),
+      title: rawEvt.title || '',
+      repoFullName: rawEvt.repoFullName || rawEvt.repo || '',
+      repoId: rawEvt.repoId || '',
+      tabId: rawEvt.tabId || 'monitor',
+      severity: rawEvt.severity || '',
+      actorName: rawEvt.actorName || '',
+      serverId: resolvedServerId,
       taskId: rawEvt.taskId || null,
       chatSpaceId: rawEvt.chatSpaceId || null,
       channelId: rawEvt.channelId || null,
       channelName: rawEvt.channelName || null,
-      actorId: rawEvt.actorId || 'u-ivan',
+      actorId: rawEvt.actorId || (isGh ? 'github' : 'u-ivan'),
       targetUserId: rawEvt.targetUserId || '',
       nextStatus: rawEvt.nextStatus || null,
       mentionKind,
@@ -962,7 +1002,7 @@
       timestamp: rawEvt.timestamp || Date.now()
     };
 
-    let relevant = isTest || Boolean(mentionKind) || evt.targetUserId === me.id;
+    let relevant = isGh || isTest || Boolean(mentionKind) || evt.targetUserId === me.id;
     if (!relevant && evt.taskId) {
       const hit = findTask(evt.serverId, evt.taskId);
       if (hit) {
@@ -986,16 +1026,22 @@
     if (isEventAllowedBySettings(evt) && !store.settings.dnd) {
       triggerBadgePulse();
       if (store.settings.playSound) playChime();
-      if (store.settings.showToasts) {
+      if (store.settings.showToasts && rawEvt.silent !== true) {
         const srv = findServer(evt.serverId);
-        const actor = findUser(evt.actorId);
-        const label = evt.taskId
-          ? ((findTask(evt.serverId, evt.taskId) || {}).task || {}).code || 'Задача'
-          : `#${evt.channelName || 'чат'}`;
+        const actor = isGh
+          ? { name: evt.actorName || 'GitHub' }
+          : findUser(evt.actorId);
+        const label = isGh
+          ? (evt.repoFullName || 'GitHub Hub')
+          : evt.taskId
+            ? ((findTask(evt.serverId, evt.taskId) || {}).task || {}).code || 'Задача'
+            : `#${evt.channelName || 'чат'}`;
         showToast(
-          `${srv ? srv.shortName : 'Hub'} · ${label} — ${actor.name}: ${text.slice(0, 72)}`,
-          evt.mentionKind === 'direct' ? 'info' : 'success',
-          'Открыть →',
+          isGh
+            ? `GitHub · ${label} — ${(evt.title || text).slice(0, 76)}`
+            : `${srv ? srv.shortName : 'Hub'} · ${label} — ${actor.name}: ${text.slice(0, 72)}`,
+          evt.severity === 'error' ? 'warning' : evt.mentionKind === 'direct' ? 'info' : 'success',
+          isGh ? 'GitHub →' : 'Открыть →',
           () => jumpToEventTarget(evt)
         );
       }
@@ -1252,9 +1298,37 @@
     }
   }
 
+  function jumpToGitHub(evt) {
+    const store = ensureStoreLoaded();
+    if (store.settings.autoMarkReadOnOpen && evt && evt.id) {
+      markEventsRead([evt.id]);
+    }
+    closePopover();
+    const ctx = getCtx();
+    const app = getApp();
+    if (ctx && typeof ctx.openSpecialView === 'function') {
+      ctx.openSpecialView('github-hub');
+    } else if (app && typeof app.openSpecialView === 'function') {
+      app.openSpecialView('github-hub');
+    } else {
+      const btn = document.querySelector('[data-open-special="github-hub"]');
+      if (btn) btn.click();
+    }
+    if (evt && window.LaconioGitHub) {
+      try {
+        if (evt.repoId && typeof window.LaconioGitHub.openRepo === 'function') {
+          window.LaconioGitHub.openRepo(evt.repoId, evt.tabId || 'monitor');
+        } else if (evt.tabId && typeof window.LaconioGitHub.openTab === 'function') {
+          window.LaconioGitHub.openTab(evt.tabId);
+        }
+      } catch (_) {}
+    }
+  }
+
   function jumpToEventTarget(evt) {
     if (!evt) return;
-    if (evt.taskId) jumpToTask(evt.serverId, evt.taskId, [evt.id]);
+    if (isGitHubEvent(evt)) jumpToGitHub(evt);
+    else if (evt.taskId) jumpToTask(evt.serverId, evt.taskId, [evt.id]);
     else if (evt.channelId) jumpToChannel(evt.serverId, evt.chatSpaceId, evt.channelId, evt.id);
   }
 
@@ -1337,7 +1411,8 @@
       ai: { cls: 'is-ai', html: '✦' },
       status: { cls: 'is-status', html: '✓' },
       assigned: { cls: 'is-assigned', html: '•' },
-      comment: { cls: 'is-comment', html: '⋯' }
+      comment: { cls: 'is-comment', html: '⋯' },
+      github: { cls: 'is-status', html: svg('github', 9) }
     };
     const m = map[kind] || map.comment;
     return `<span class="lci-avatar-badge ${m.cls}" aria-hidden="true">${m.html}</span>`;
@@ -1597,41 +1672,61 @@
   }
 
   function renderEventRowHtml(evt, isFull) {
-    const srv = findServer(evt.serverId);
+    const isGh = isGitHubEvent(evt);
+    const srv = findServer(evt.serverId) || (isGh ? getServers()[0] : null);
     if (!srv) return '';
     const hit = evt.taskId ? findTask(evt.serverId, evt.taskId) : null;
     const task = hit ? hit.task : null;
-    const actor = findUser(evt.actorId);
+    const actor = isGh
+      ? { id: 'github', name: evt.actorName || 'GitHub', initials: 'GH', avatarColor: '#24292f' }
+      : findUser(evt.actorId);
     const isUnread = !isEventRead(evt.id);
     const evtKey = `evt::${evt.id}`;
     const isSelected = isFull && ui.selectedFullKey === evtKey;
-    const replyOpen = !isFull && ui.openReplyKey === evtKey;
+    const replyOpen = !isFull && !isGh && ui.openReplyKey === evtKey;
 
-    const badgeKind =
-      evt.mentionKind ||
-      (evt.type === 'ai_review' ? 'ai' : evt.type === 'status_change' ? 'status' : evt.type === 'task_assigned' ? 'assigned' : 'comment');
+    const badgeKind = isGh
+      ? 'github'
+      : evt.mentionKind ||
+        (evt.type === 'ai_review' ? 'ai' : evt.type === 'status_change' ? 'status' : evt.type === 'task_assigned' ? 'assigned' : 'comment');
 
-    const title = task ? task.title : `#${evt.channelName || 'общий'}`;
-    const jumpAttrs = task
-      ? `data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`
-      : `data-lci-jump-channel="${esc(evt.channelId || '')}" data-lci-jump-cs="${esc(evt.chatSpaceId || '')}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`;
+    const title = isGh
+      ? evt.title || (evt.repoFullName ? `GitHub · ${evt.repoFullName}` : 'GitHub Hub')
+      : task
+        ? task.title
+        : `#${evt.channelName || 'общий'}`;
+    const jumpAttrs = isGh
+      ? `data-lci-jump-github="${esc(evt.id)}"`
+      : task
+        ? `data-lci-jump-task="${esc(task.id)}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`
+        : `data-lci-jump-channel="${esc(evt.channelId || '')}" data-lci-jump-cs="${esc(evt.chatSpaceId || '')}" data-lci-jump-server="${esc(srv.id)}" data-lci-mark-ids="${esc(evt.id)}"`;
 
-    const tag = evt.mentionKind
+    const tag = isGh
       ? {
-          cls: `is-${evt.mentionKind}`,
-          label: evt.mentionKind === 'direct' ? '@я' : evt.mentionKind === 'everyone' ? '@everyone' : evt.mentionLabel || '@роль'
+          cls: evt.severity === 'error' ? 'is-everyone' : 'is-status',
+          label: 'GitHub',
+          isGh: true
         }
-      : evt.type === 'status_change'
-        ? { cls: 'is-status', label: 'Статус' }
-        : evt.type === 'ai_review'
-          ? { cls: 'is-ai', label: 'ИИ-ревью' }
-          : null;
+      : evt.mentionKind
+        ? {
+            cls: `is-${evt.mentionKind}`,
+            label: evt.mentionKind === 'direct' ? '@я' : evt.mentionKind === 'everyone' ? '@everyone' : evt.mentionLabel || '@роль'
+          }
+        : evt.type === 'status_change'
+          ? { cls: 'is-status', label: 'Статус' }
+          : evt.type === 'ai_review'
+            ? { cls: 'is-ai', label: 'ИИ-ревью' }
+            : null;
+
+    const avatarHtml = isGh
+      ? `<span class="lci-avatar-fallback" style="width:32px;height:32px;background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-subtle);display:inline-flex;align-items:center;justify-content:center">${svg('github', 15)}</span>`
+      : renderAvatarHtml(actor, 32);
 
     return `
       <article class="lci-row ${isUnread ? 'is-unread' : ''} ${isSelected ? 'is-selected' : ''} ${replyOpen ? 'is-reply-open' : ''}" data-lci-select-key="${esc(evtKey)}">
         <div class="lci-unread-gutter">${isUnread ? '<span class="lci-unread-dot"></span>' : ''}</div>
         <div class="lci-avatar-wrap">
-          ${renderAvatarHtml(actor, 32)}
+          ${avatarHtml}
           ${renderAvatarBadgeHtml(badgeKind)}
         </div>
         <div class="lci-row-body">
@@ -1650,16 +1745,16 @@
               ${esc(shortServerLabel(srv))}
             </span>
             <span class="lci-meta-sep">·</span>
-            <span class="lci-code-text">${task ? esc(task.code) : `#${esc(evt.channelName || 'chat')}`}</span>
+            <span class="lci-code-text">${isGh ? esc(evt.repoFullName || 'GitHub') : task ? esc(task.code) : `#${esc(evt.channelName || 'chat')}`}</span>
             ${task ? renderStatusPillHtml(srv, task) : ''}
-            ${tag ? `<span class="lci-tag-micro ${tag.cls}">${esc(tag.label)}</span>` : ''}
+            ${tag ? `<span class="lci-tag-micro ${tag.cls}" style="${tag.isGh ? 'display:inline-flex;align-items:center;gap:3px' : ''}">${tag.isGh ? svg('github', 10) : ''}${esc(tag.label)}</span>` : ''}
           </div>
 
           ${replyOpen ? renderQuickReplyBoxHtml(evtKey, srv, task, evt) : ''}
         </div>
 
         <div class="lci-hover-bar">
-          <button type="button" class="lci-hb-btn" data-lci-toggle-reply="${esc(evtKey)}" title="Ответить">${svg('message', 13)}</button>
+          ${!isGh ? `<button type="button" class="lci-hb-btn" data-lci-toggle-reply="${esc(evtKey)}" title="Ответить">${svg('message', 13)}</button>` : ''}
           ${
             isUnread
               ? `<button type="button" class="lci-hb-btn" data-lci-mark-read="${esc(evt.id)}" title="Прочитано">${svg('check', 13)}</button>`
@@ -1670,7 +1765,7 @@
               ? `<button type="button" class="lci-hb-btn ${isBookmarked(srv.id, task.id) ? 'is-bookmarked' : ''}" data-lci-bookmark-server="${esc(srv.id)}" data-lci-bookmark-task="${esc(task.id)}" title="Закладка">${svg(isBookmarked(srv.id, task.id) ? 'bookmark-fill' : 'bookmark', 13)}</button>`
               : ''
           }
-          <button type="button" class="lci-hb-btn is-primary" ${jumpAttrs} title="Перейти">${svg('arrow-up-right', 14)}</button>
+          <button type="button" class="lci-hb-btn is-primary" ${jumpAttrs} title="${isGh ? 'Открыть GitHub Hub' : 'Перейти'}">${svg('arrow-up-right', 14)}</button>
         </div>
       </article>
     `;
@@ -2142,6 +2237,36 @@
       `;
     }
 
+    if (evtHit && isGitHubEvent(evtHit)) {
+      const srv = findServer(evtHit.serverId);
+      return `
+        <div class="lci-preview-topbar">
+          <div class="lci-preview-crumb">
+            ${svg('github', 14)}
+            <span>GitHub Hub</span>
+            ${evtHit.repoFullName ? `<span class="lci-meta-sep">/</span><span class="lci-code-text" style="color:var(--text-primary)">${esc(evtHit.repoFullName)}</span>` : ''}
+          </div>
+          <div class="lci-preview-topbar-actions">
+            <button type="button" class="lci-act-btn is-primary" data-lci-jump-github="${esc(evtHit.id)}">
+              <span>Открыть GitHub Hub</span> ${svg('arrow-up-right', 13)}
+            </button>
+          </div>
+        </div>
+
+        <div class="lci-preview-scroll">
+          <div class="lci-preview-body">
+            <h2 class="lci-preview-title">${esc(evtHit.title || (evtHit.repoFullName ? `Событие в ${evtHit.repoFullName}` : 'Событие GitHub'))}</h2>
+            <div class="lci-props-row">
+              ${srv ? `<div class="lci-prop"><span class="lci-srv-dot" style="background:${esc(srv.color || '#5f55ee')}"></span><span>${esc(shortServerLabel(srv))}</span></div>` : ''}
+              <div class="lci-prop">${svg('github', 12)} <span>${esc(evtHit.repoFullName || 'GitHub')}</span></div>
+              <div class="lci-prop" style="color:var(--text-muted)">${esc(formatShortTime(evtHit.timestamp))}</div>
+            </div>
+            <div class="lci-preview-desc">${highlightMentionsHtml(evtHit.text || '')}</div>
+          </div>
+        </div>
+      `;
+    }
+
     if (evtHit) {
       const srv = findServer(evtHit.serverId);
       const actor = findUser(evtHit.actorId);
@@ -2378,6 +2503,16 @@
       store.settings.perServer[sid].level = store.settings.perServer[sid].level === 'mute' ? 'inherit' : 'mute';
       saveStore();
       refresh();
+      return;
+    }
+
+    const jumpGhBtn = t.closest('[data-lci-jump-github]');
+    if (jumpGhBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const evtId = jumpGhBtn.dataset.lciJumpGithub;
+      const foundEvt = collectAllEvents().find((ev) => ev.id === evtId) || { id: evtId, kind: 'github' };
+      jumpToGitHub(foundEvt);
       return;
     }
 

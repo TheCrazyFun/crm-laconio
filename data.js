@@ -4586,7 +4586,12 @@
       { id: "deafenMembers", group: "Голосовые каналы и ники", label: "Глушить участников (Server Deafen)", description: "Отключать звук участникам ниже по рангу." },
       { id: "kickMembers", group: "Голосовые каналы и ники", label: "Выгонять / перемещать из голоса", description: "Отключать или перемещать участников между голосовыми каналами." },
       { id: "changeNickname", group: "Голосовые каналы и ники", label: "Смена своего ника в канале", description: "Задавать себе отображаемый никнейм внутри канала." },
-      { id: "manageNicknames", group: "Голосовые каналы и ники", label: "Управление никами других участников", description: "Менять или сбрасывать канальные ники участников ниже по рангу." }
+      { id: "manageNicknames", group: "Голосовые каналы и ники", label: "Управление никами других участников", description: "Менять или сбрасывать канальные ники участников ниже по рангу." },
+      { id: "githubAccess", group: "GitHub и репозитории", label: "Доступ к GitHub Hub и мониторингу", description: "Открывать встроенный GitHub Hub, просматривать доступные репозитории, коммиты и мониторинг." },
+      { id: "githubWrite", group: "GitHub и репозитории", label: "Запись в репозитории (коммиты, ветки, PR, Issues)", description: "Редактировать код, создавать ветки, коммиты, Pull Requests и Issues." },
+      { id: "githubDeploy", group: "GitHub и репозитории", label: "Запуск Actions, релизов и деплой плагинов", description: "Перезапускать CI/CD workflows, публиковать релизы и синхронизировать плагины на сервер." },
+      { id: "githubManageAccounts", group: "GitHub и репозитории", label: "Управление аккаунтами GitHub, токенами и правами", description: "Подключать и удалять GitHub-аккаунты, настраивать матрицу доступа и политику ИИ." },
+      { id: "githubAiBridge", group: "GitHub и репозитории", label: "Доступ ИИ-агентов (Antigravity) к GitHub по запросу", description: "Позволять встроенным нейронкам и Antigravity читать репозитории, делать ревью и предлагать патчи." }
     ],
 
     roles: [
@@ -4621,7 +4626,12 @@
           deafenMembers: true,
           kickMembers: true,
           changeNickname: true,
-          manageNicknames: true
+          manageNicknames: true,
+          githubAccess: true,
+          githubWrite: true,
+          githubDeploy: true,
+          githubManageAccounts: true,
+          githubAiBridge: true
         }
       },
       {
@@ -4655,7 +4665,12 @@
           deafenMembers: true,
           kickMembers: true,
           changeNickname: true,
-          manageNicknames: true
+          manageNicknames: true,
+          githubAccess: true,
+          githubWrite: false,
+          githubDeploy: false,
+          githubManageAccounts: false,
+          githubAiBridge: true
         }
       },
       {
@@ -4689,7 +4704,12 @@
           deafenMembers: false,
           kickMembers: false,
           changeNickname: true,
-          manageNicknames: false
+          manageNicknames: false,
+          githubAccess: true,
+          githubWrite: true,
+          githubDeploy: true,
+          githubManageAccounts: false,
+          githubAiBridge: true
         }
       },
       {
@@ -4723,7 +4743,12 @@
           deafenMembers: true,
           kickMembers: true,
           changeNickname: true,
-          manageNicknames: true
+          manageNicknames: true,
+          githubAccess: false,
+          githubWrite: false,
+          githubDeploy: false,
+          githubManageAccounts: false,
+          githubAiBridge: false
         }
       },
       {
@@ -4757,7 +4782,12 @@
           deafenMembers: false,
           kickMembers: false,
           changeNickname: true,
-          manageNicknames: false
+          manageNicknames: false,
+          githubAccess: false,
+          githubWrite: false,
+          githubDeploy: false,
+          githubManageAccounts: false,
+          githubAiBridge: false
         }
       }
     ],

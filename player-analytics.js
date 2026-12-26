@@ -1269,7 +1269,7 @@
     const pts = computed.timeline || [];
     const vis = ui.seriesVisible;
     const isCryptoMode = ui.chartMode === 'candle' || ui.chartMode === 'baseline';
-    const W = 760;
+    const W = Math.max(820, Math.min(1680, Math.round(((mountedContainer && mountedContainer.clientWidth) || 1280) - 64)));
     const H = 220;
     const padL = 38;
     const padR = isCryptoMode ? 48 : 16;
@@ -1583,11 +1583,15 @@
             <div class="pa-seg" role="group" aria-label="Порог активной сессии">
               ${thresholds.map((t) => `<button type="button" class="pa-seg-btn ${ui.thresholdMin === t.val ? 'is-active' : ''}" data-pa-threshold="${t.val}">${t.label}</button>`).join('')}
             </div>
-            <label class="pa-threshold-custom" title="Задать свой порог в минутах">
-              <span>свой</span>
-              <input id="pa-threshold-input" type="number" min="5" max="600" step="5" value="${esc(ui.thresholdMin)}" aria-label="Свой порог в минутах" />
-              <span>м</span>
-            </label>
+            <div class="pa-threshold-custom ${![30, 60, 120, 180].includes(ui.thresholdMin) ? 'is-custom-active' : ''}" data-pa-threshold-stepper="1" title="Задать свой порог в минутах (кнопки ±5м, колесо мыши или ввод вручную; Shift — шаг 15м)">
+              <span class="pa-threshold-prefix">свой</span>
+              <button type="button" class="pa-step-btn" data-pa-threshold-step="-5" aria-label="Уменьшить порог на 5 минут" ${ui.thresholdMin <= 5 ? 'disabled' : ''}>−</button>
+              <div class="pa-threshold-val-wrap">
+                <input id="pa-threshold-input" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(ui.thresholdMin)}" aria-label="Свой порог в минутах" />
+                <span class="pa-threshold-unit">м</span>
+              </div>
+              <button type="button" class="pa-step-btn" data-pa-threshold-step="5" aria-label="Увеличить порог на 5 минут" ${ui.thresholdMin >= 600 ? 'disabled' : ''}>+</button>
+            </div>
           </div>
         </div>
 
@@ -1909,7 +1913,7 @@
                 ${renderLegendSwatch('lvl-4')}
                 ${renderLegendSwatch('lvl-5')}
                 <span>${hmPalette === 'color' ? 'Пик' : 'Больше'}</span>
-                ${hmSelectedSet.size > 0 ? '<button type="button" class="pa-hm-legend-reset" data-pa-hm-legend-reset="1" title="Сбросить выделение">Сброс</button>' : ''}
+                <button type="button" class="pa-hm-legend-reset ${hmSelectedSet.size > 0 ? '' : 'is-hidden'}" data-pa-hm-legend-reset="1" aria-hidden="${hmSelectedSet.size === 0}" tabindex="${hmSelectedSet.size > 0 ? '0' : '-1'}" title="Сбросить выделение">Сброс</button>
               </div>
             </div>
           </div>
@@ -2309,6 +2313,13 @@
       btn.classList.toggle('is-legend-dimmed', selectedSet.size > 0 && !isSel && !isHov);
       btn.setAttribute('aria-pressed', String(isSel));
     });
+    const resetBtn = wrap.querySelector('[data-pa-hm-legend-reset]');
+    if (resetBtn) {
+      const hidden = selectedSet.size === 0;
+      resetBtn.classList.toggle('is-hidden', hidden);
+      resetBtn.setAttribute('aria-hidden', String(hidden));
+      resetBtn.setAttribute('tabindex', hidden ? '-1' : '0');
+    }
   }
 
   function findScrollContainer(el) {
@@ -2477,6 +2488,19 @@
   // 9. Event Delegation
   // =========================================================================
 
+  function applyThresholdMinutes(ui, nextVal) {
+    const cleaned = typeof nextVal === 'string' ? nextVal.replace(/[^\d]/g, '') : nextVal;
+    const v = clamp(Math.round(Number(cleaned) || 60), 5, 600);
+    if (ui.thresholdMin === v) {
+      const inp = mountedContainer && mountedContainer.querySelector('#pa-threshold-input');
+      if (inp && inp.value !== String(v)) inp.value = String(v);
+      return;
+    }
+    ui.thresholdMin = v;
+    ui.playersPage = 1;
+    renderView();
+  }
+
   function onClick(e) {
     if (!mountedContainer || !currentCtx || !currentCtx.server) return;
     const target = e.target;
@@ -2500,9 +2524,15 @@
 
     const threshBtn = target.closest('[data-pa-threshold]');
     if (threshBtn) {
-      ui.thresholdMin = Number(threshBtn.dataset.paThreshold) || 60;
-      ui.playersPage = 1;
-      renderView();
+      applyThresholdMinutes(ui, Number(threshBtn.dataset.paThreshold) || 60);
+      return;
+    }
+
+    const stepBtn = target.closest('[data-pa-threshold-step]');
+    if (stepBtn && !stepBtn.disabled) {
+      const step = Number(stepBtn.dataset.paThresholdStep) || 0;
+      const mult = e.shiftKey ? 3 : 1;
+      applyThresholdMinutes(ui, (Number(ui.thresholdMin) || 60) + step * mult);
       return;
     }
 
@@ -2572,14 +2602,15 @@
       const idx = ui.heatmapSelectedLevels.indexOf(key);
       if (idx >= 0) ui.heatmapSelectedLevels.splice(idx, 1);
       else ui.heatmapSelectedLevels.push(key);
-      renderView();
+      syncHeatmapHighlight(mountedContainer, ui);
       return;
     }
 
     if (target.closest('[data-pa-hm-legend-reset]')) {
       ui.heatmapSelectedLevels = [];
       ui.heatmapHoverLevel = null;
-      renderView();
+      syncHeatmapHighlight(mountedContainer, ui);
+      hideTooltip();
       return;
     }
 
@@ -2740,10 +2771,7 @@
       ui.playersPage = 1;
       renderView();
     } else if (target.id === 'pa-threshold-input') {
-      const v = clamp(Math.round(Number(target.value) || 60), 5, 600);
-      ui.thresholdMin = v;
-      ui.playersPage = 1;
-      renderView();
+      applyThresholdMinutes(ui, target.value);
     } else if (target.id === 'pa-date-from') {
       ui.customFrom = target.value;
       renderView();
@@ -2902,6 +2930,51 @@
     hideTooltip();
   }
 
+  function onFocusIn(e) {
+    const target = e.target;
+    if (target && target.id === 'pa-threshold-input') {
+      try {
+        target.select();
+      } catch (_) {}
+    }
+  }
+
+  function onContainerKeyDown(e) {
+    if (!mountedContainer || !currentCtx || !currentCtx.server) return;
+    const target = e.target;
+    if (!target || target.id !== 'pa-threshold-input') return;
+    const ui = getUiState(currentCtx.server.id);
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const mult = e.shiftKey ? 3 : 1;
+      const delta = (e.key === 'ArrowUp' ? 5 : -5) * mult;
+      const cur = Number(String(target.value).replace(/[^\d]/g, '')) || Number(ui.thresholdMin) || 60;
+      applyThresholdMinutes(ui, cur + delta);
+      const nextInp = mountedContainer && mountedContainer.querySelector('#pa-threshold-input');
+      if (nextInp) {
+        nextInp.focus();
+        try { nextInp.select(); } catch (_) {}
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      applyThresholdMinutes(ui, target.value);
+      try { target.blur(); } catch (_) {}
+    }
+  }
+
+  function onWheel(e) {
+    if (!mountedContainer || !currentCtx || !currentCtx.server) return;
+    const target = e.target;
+    if (!target || !target.closest) return;
+    const stepper = target.closest('[data-pa-threshold-stepper]');
+    if (!stepper) return;
+    e.preventDefault();
+    const ui = getUiState(currentCtx.server.id);
+    const mult = e.shiftKey ? 3 : 1;
+    const dir = e.deltaY < 0 ? 1 : -1;
+    applyThresholdMinutes(ui, (Number(ui.thresholdMin) || 60) + dir * 5 * mult);
+  }
+
   function bindContainer(el) {
     el.addEventListener('click', onClick);
     el.addEventListener('input', onInput);
@@ -2909,6 +2982,9 @@
     el.addEventListener('submit', onSubmit);
     el.addEventListener('mousemove', onMouseMove);
     el.addEventListener('mouseleave', onMouseLeave);
+    el.addEventListener('focusin', onFocusIn);
+    el.addEventListener('keydown', onContainerKeyDown);
+    el.addEventListener('wheel', onWheel, { passive: false });
     if (!keydownHandler) {
       keydownHandler = (e) => {
         if (e.key === 'Escape' && currentCtx && currentCtx.server) {
@@ -2933,6 +3009,9 @@
     el.removeEventListener('submit', onSubmit);
     el.removeEventListener('mousemove', onMouseMove);
     el.removeEventListener('mouseleave', onMouseLeave);
+    el.removeEventListener('focusin', onFocusIn);
+    el.removeEventListener('keydown', onContainerKeyDown);
+    el.removeEventListener('wheel', onWheel);
   }
 
   // =========================================================================

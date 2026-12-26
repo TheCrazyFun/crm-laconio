@@ -1339,6 +1339,29 @@
     });
   }
 
+  function normalizeRolesWithDefaultPerms(rolesList) {
+    if (!Array.isArray(rolesList)) return rolesList;
+    const rawRoles = Array.isArray(RAW.roles) ? RAW.roles : [];
+    const permDefs = Array.isArray(RAW.rolePermissionDefs) ? RAW.rolePermissionDefs : [];
+    for (const r of rolesList) {
+      if (!r || typeof r !== 'object') continue;
+      if (!r.perms || typeof r.perms !== 'object') r.perms = {};
+      const defRole = rawRoles.find((dr) => dr.id === r.id);
+      const defPerms = (defRole && defRole.perms) || {};
+      for (const pd of permDefs) {
+        if (!pd || !pd.id) continue;
+        if (r.perms[pd.id] === undefined) {
+          if (Object.prototype.hasOwnProperty.call(defPerms, pd.id)) {
+            r.perms[pd.id] = Boolean(defPerms[pd.id]);
+          } else {
+            r.perms[pd.id] = Boolean(r.isOwner || r.perms.admin);
+          }
+        }
+      }
+    }
+    return rolesList;
+  }
+
   function serializeDmThreadsForSnapshot(threads) {
     if (!threads || typeof threads !== 'object') return {};
     try {
@@ -1380,6 +1403,12 @@
           window.LaconioStudioData && typeof window.LaconioStudioData.exportSnapshot === 'function'
             ? window.LaconioStudioData.exportSnapshot()
             : null,
+        github:
+          window.LaconioGitHub && typeof window.LaconioGitHub.exportSnapshot === 'function'
+            ? window.LaconioGitHub.exportSnapshot()
+            : window.LaconioGitHubCore && typeof window.LaconioGitHubCore.exportSnapshot === 'function'
+              ? window.LaconioGitHubCore.exportSnapshot()
+              : null,
         servers: serializeServersForSnapshot(state.servers)
       };
       await saveAssetToIndexedDb(keys.idbWorkspaceKey, snapshot);
@@ -1398,7 +1427,7 @@
     freshServers.forEach(initServerRuntime);
 
     state.workspace = JSON.parse(JSON.stringify(RAW.workspace || { name: 'Hub Laconio' }));
-    state.roles = JSON.parse(JSON.stringify(RAW.roles || []));
+    state.roles = normalizeRolesWithDefaultPerms(JSON.parse(JSON.stringify(RAW.roles || [])));
     state.users = JSON.parse(JSON.stringify(RAW.users || []));
     state.servers = freshServers;
     state.activeServerId = RAW.defaultServerId || (freshServers[0] && freshServers[0].id) || 'srv-paxmain';
@@ -1563,6 +1592,19 @@
           console.warn('[Hub Laconio] Studio snapshot restore error:', err);
         }
       }
+      const ghSnap = wsSnapshot.github || wsSnapshot.githubSnapshot;
+      if (ghSnap && typeof ghSnap === 'object') {
+        try {
+          if (window.LaconioGitHub && typeof window.LaconioGitHub.importSnapshot === 'function') {
+            window.LaconioGitHub.importSnapshot(ghSnap);
+          } else if (window.LaconioGitHubCore && typeof window.LaconioGitHubCore.importSnapshot === 'function') {
+            window.LaconioGitHubCore.importSnapshot(ghSnap);
+          }
+        } catch (err) {
+          console.warn('[Hub Laconio] GitHub snapshot restore error:', err);
+        }
+      }
+      normalizeRolesWithDefaultPerms(state.roles);
       applyStudioLabsFlagsSafe();
     } else {
       ensureTelegramCoreInit();
@@ -1691,6 +1733,12 @@
         window.LaconioStudioData && typeof window.LaconioStudioData.exportSnapshot === 'function'
           ? window.LaconioStudioData.exportSnapshot()
           : null,
+      github:
+        window.LaconioGitHub && typeof window.LaconioGitHub.exportSnapshot === 'function'
+          ? window.LaconioGitHub.exportSnapshot()
+          : window.LaconioGitHubCore && typeof window.LaconioGitHubCore.exportSnapshot === 'function'
+            ? window.LaconioGitHubCore.exportSnapshot()
+            : null,
       server: srv
     };
     const payload = JSON.stringify(snapshot, null, 2);
@@ -1723,7 +1771,9 @@
         parsed.theme ||
         parsed.regionalPrefs ||
         parsed.telegramSnapshot ||
-        parsed.studioSnapshot
+        parsed.studioSnapshot ||
+        parsed.github ||
+        parsed.githubSnapshot
       );
       if (!hasKnownData) {
         showToast('В файле не найдены данные профиля или логотипа Hub Laconio', 'warning');
@@ -1775,6 +1825,19 @@
           applyStudioLabsFlagsSafe();
         } catch (err) {
           console.warn('[Hub Laconio] Studio snapshot import error:', err);
+        }
+      }
+
+      const parsedGhSnap = parsed.github || parsed.githubSnapshot;
+      if (parsedGhSnap && typeof parsedGhSnap === 'object') {
+        try {
+          if (window.LaconioGitHub && typeof window.LaconioGitHub.importSnapshot === 'function') {
+            window.LaconioGitHub.importSnapshot(parsedGhSnap);
+          } else if (window.LaconioGitHubCore && typeof window.LaconioGitHubCore.importSnapshot === 'function') {
+            window.LaconioGitHubCore.importSnapshot(parsedGhSnap);
+          }
+        } catch (err) {
+          console.warn('[Hub Laconio] GitHub snapshot import error:', err);
         }
       }
 
@@ -2230,6 +2293,28 @@
     return html;
   }
 
+  function formatAgentMd(text) {
+    const raw = String(text || '');
+    if (raw.indexOf('\n') === -1) return formatInlineMd(raw);
+    const lines = raw.split(/\r?\n/);
+    const out = [];
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        out.push('<div style="height:4px"></div>');
+      } else if (/^###\s+/.test(trimmed)) {
+        out.push(`<div style="font-size:12px;font-weight:700;color:var(--text-primary);margin:4px 0 2px">${formatInlineMd(trimmed.replace(/^###\s+/, ''))}</div>`);
+      } else if (/^##\s+/.test(trimmed)) {
+        out.push(`<div style="font-size:12.5px;font-weight:700;color:var(--text-primary);margin:5px 0 2px">${formatInlineMd(trimmed.replace(/^##\s+/, ''))}</div>`);
+      } else if (/^[-*•]\s+/.test(trimmed)) {
+        out.push(`<div style="padding-left:10px;position:relative;margin:1px 0"><span style="position:absolute;left:0;color:var(--text-muted)">•</span>${formatInlineMd(trimmed.replace(/^[-*•]\s+/, ''))}</div>`);
+      } else {
+        out.push(`<div style="margin:1px 0">${formatInlineMd(trimmed)}</div>`);
+      }
+    }
+    return out.join('');
+  }
+
   function getNextFreeUsername(usersList) {
     const taken = new Set();
     if (state.userProfile && state.userProfile.username) {
@@ -2461,6 +2546,7 @@
       maximize: `<svg ${base}><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
       'panel-left': `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>`,
       'help-circle': `<svg ${base}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+      github: `<svg ${base}><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>`,
       google: `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>`
     };
     return map[name] || map.folder;
@@ -2795,7 +2881,12 @@
         deafenMembers: false,
         kickMembers: false,
         changeNickname: true,
-        manageNicknames: false
+        manageNicknames: false,
+        githubAccess: false,
+        githubWrite: false,
+        githubDeploy: false,
+        githubManageAccounts: false,
+        githubAiBridge: false
       }
     };
     state.roles.push(newRole);
@@ -4209,6 +4300,10 @@
       key += `moderation-hub`;
       label = t('nav.moderationHubTitle');
       sub = srv.shortName;
+    } else if (state.specialView === 'github-hub') {
+      key += `github-hub`;
+      label = t('nav.githubHubTitle');
+      sub = srv.shortName;
     } else if (loc && loc.branch && (loc.branch.type === 'kb' || loc.branch.type === 'kb-view')) {
       key += `kb|${loc.branch.id}|${curArt ? curArt.id : ''}`;
       label = curArt ? curArt.title.split('—')[0].trim() : tr(loc.branch.name);
@@ -4357,6 +4452,7 @@
         { action: 'open-special', val: 'obsidian-graph', checked: state.specialView === 'obsidian-graph', label: t('nav.obsidianGraph') },
         { action: 'open-special', val: 'boards-hub', checked: state.specialView === 'boards-hub', label: t('nav.boardsHub') },
         { action: 'open-special', val: 'studio-hub', checked: state.specialView === 'studio-hub', label: t('nav.studioHub') },
+        { action: 'open-special', val: 'github-hub', checked: state.specialView === 'github-hub', label: t('nav.githubHubTitle') },
         { action: 'open-special', val: 'dms-hub', checked: state.specialView === 'dms-hub', label: t('nav.dmsHub') },
         { action: 'open-special', val: 'discord-hub', checked: state.specialView === 'discord-hub', label: t('nav.discordHub') },
         { action: 'open-special', val: 'server-analytics', checked: state.specialView === 'server-analytics', label: t('nav.serverStatus') },
@@ -4770,6 +4866,16 @@
         globalName: 'LaconioStudio'
       };
     }
+    if (moduleId === 'github-hub') {
+      return {
+        id: 'github-hub',
+        title: t('nav.githubHubTitle'),
+        shortTitle: t('nav.githubHub'),
+        icon: 'github',
+        color: 'var(--accent-primary)',
+        globalName: 'LaconioGitHub'
+      };
+    }
     return null;
   }
 
@@ -4787,6 +4893,22 @@
     try {
       if (window.LaconioModeration && typeof window.LaconioModeration.getPendingCount === 'function') {
         const n = Number(window.LaconioModeration.getPendingCount());
+        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  function getGitHubAlertCountSafe() {
+    try {
+      if (!hasRolePerm(state.activeRoleId, 'githubAccess')) return 0;
+      const ctx = buildLaconioContext();
+      if (window.LaconioGitHub && typeof window.LaconioGitHub.getAlertCount === 'function') {
+        const n = Number(window.LaconioGitHub.getAlertCount(ctx));
+        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+      }
+      if (window.LaconioGitHubCore && typeof window.LaconioGitHubCore.getAlertCount === 'function') {
+        const n = Number(window.LaconioGitHubCore.getAlertCount(ctx));
         return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
       }
     } catch (_) {}
@@ -4815,6 +4937,17 @@
     document.querySelectorAll('[data-moderation-unread-badge]').forEach((el) => {
       el.textContent = modPending > 99 ? '99+' : String(modPending);
       el.classList.toggle('hidden', modPending <= 0);
+    });
+    const ghAlerts = getGitHubAlertCountSafe();
+    const ghSidebarBadge = document.getElementById('sidebar-github-alert-badge');
+    if (ghSidebarBadge) {
+      ghSidebarBadge.textContent = ghAlerts > 99 ? '99+' : String(ghAlerts);
+      ghSidebarBadge.classList.toggle('hidden', ghAlerts <= 0);
+      ghSidebarBadge.title = `${t('nav.githubHubTitle')}: ${ghAlerts}`;
+    }
+    document.querySelectorAll('[data-github-alert-badge]').forEach((el) => {
+      el.textContent = ghAlerts > 99 ? '99+' : String(ghAlerts);
+      el.classList.toggle('hidden', ghAlerts <= 0);
     });
     if (window.LaconioInbox && typeof window.LaconioInbox.refresh === 'function') {
       try { window.LaconioInbox.refresh(); } catch (_) {}
@@ -4872,7 +5005,89 @@
       },
       openKbArticle: (articleId) => openKbArticle(articleId),
       renderKbArticleHtml: (art) => renderKbArticleHtml(art),
-      showToast: (msg, type) => showToast(msg, type)
+      openSpecialView: (viewId) => openSpecialView(viewId),
+      openModuleWindow: (modId) => openModuleWindow(modId),
+      pushGitConsoleLog: (serverId, source, level, message) => {
+        const targetSrv =
+          (serverId && serverId !== '*' && (state.servers || []).find((s) => s.id === serverId)) ||
+          getActiveServer();
+        if (!targetSrv) return false;
+        if (!targetSrv.serverAnalytics || typeof targetSrv.serverAnalytics !== 'object') {
+          targetSrv.serverAnalytics = { consoleLogs: [] };
+        }
+        if (!Array.isArray(targetSrv.serverAnalytics.consoleLogs)) {
+          targetSrv.serverAnalytics.consoleLogs = [];
+        }
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const ts = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        targetSrv.serverAnalytics.consoleLogs.unshift({
+          time: ts,
+          level: String(level || 'GIT').toUpperCase(),
+          source: String(source || 'GitHub'),
+          message: String(message || '')
+        });
+        if (targetSrv.serverAnalytics.consoleLogs.length > 120) {
+          targetSrv.serverAnalytics.consoleLogs = targetSrv.serverAnalytics.consoleLogs.slice(0, 120);
+        }
+        if (
+          targetSrv.id === state.activeServerId &&
+          state.specialView === 'server-analytics' &&
+          state.serverAnalyticsSubView !== 'players'
+        ) {
+          renderMainCanvas();
+        }
+        return true;
+      },
+      recordInboxEvent: (evt) => {
+        if (window.LaconioInbox && typeof window.LaconioInbox.recordEvent === 'function') {
+          try {
+            return window.LaconioInbox.recordEvent(
+              Object.assign({ serverId: state.activeServerId, kind: 'github', source: 'github' }, evt || {})
+            );
+          } catch (_) {}
+        }
+        return null;
+      },
+      createLinkedTask: (opts) => {
+        const o = opts || {};
+        const repoName = String(o.repoFullName || '').trim();
+        const issueRef = o.issueNumber ? `#${o.issueNumber}` : '';
+        const ghMetaLine = repoName ? `\n\n[GitHub: ${repoName}${issueRef ? ` ${issueRef}` : ''}]` : '';
+        const tags = ['github'];
+        if (repoName) {
+          const shortRepo = repoName.split('/').pop();
+          if (shortRepo) tags.push(shortRepo);
+        }
+        if (issueRef) tags.push(issueRef);
+        const res = createQuickTask({
+          title: o.title || 'Задача из GitHub',
+          description: `${String(o.description || '').trim()}${ghMetaLine}`.trim(),
+          priority: o.priority || 'medium',
+          serverId: o.serverId && o.serverId !== '*' ? o.serverId : state.activeServerId,
+          tags,
+          source: 'human'
+        });
+        if (res && res.ok && res.task) {
+          showToast(
+            `Задача ${res.task.code} создана из GitHub`,
+            'success',
+            'Открыть →',
+            () => navigateToTask(res.serverId, res.task.id)
+          );
+          return Object.assign({}, res, { id: res.task.id, code: res.task.code });
+        }
+        return res;
+      },
+      openRolesSettings: (roleId) => {
+        openRolesModal(roleId || state.activeRoleId);
+        if (state.modal && state.modal.type === 'roles-studio') {
+          state.modal.studioSubTab = 'perms';
+          renderModal();
+        }
+      },
+      refreshBadges: () => refreshBadges(),
+      showToast: (msg, type, actionLabel, actionCb) => showToast(msg, type, actionLabel, actionCb)
     };
   }
 
@@ -4933,7 +5148,7 @@
       getRoles: () => state.roles || [],
       setRoles: (nextRoles) => {
         if (Array.isArray(nextRoles)) {
-          state.roles = nextRoles;
+          state.roles = normalizeRolesWithDefaultPerms(nextRoles);
         }
       },
       getUsers: () => state.users || [],
@@ -4970,6 +5185,25 @@
         window.LaconioServerVault.init(buildServerVaultContext);
       } catch (err) {
         console.warn('[Hub Laconio] ServerVault init error:', err);
+      }
+    }
+  }
+
+  let githubCoreInitialized = false;
+  function initGitHubCoreSafe() {
+    if (githubCoreInitialized) return;
+    if (window.LaconioGitHubCore && typeof window.LaconioGitHubCore.init === 'function') {
+      githubCoreInitialized = true;
+      try {
+        window.LaconioGitHubCore.init(buildLaconioContext());
+        if (typeof window.LaconioGitHubCore.subscribe === 'function') {
+          window.LaconioGitHubCore.subscribe(() => {
+            try { refreshBadges(); } catch (_) {}
+          });
+        }
+        refreshBadges();
+      } catch (err) {
+        console.warn('[Hub Laconio] GitHubCore init error:', err);
       }
     }
   }
@@ -5146,6 +5380,9 @@
     const L = (ru, uk, en) => (lang === 'en' ? en : lang === 'uk' ? uk : ru);
     const srv = getActiveServer();
 
+    const isTestPanel = mw.id === 'tickets-hub' || mw.id === 'finance-hub' || mw.id === 'moderation-hub';
+    const mwIconBg = String(meta.color || '').startsWith('var(') ? 'var(--accent-primary-soft)' : `${meta.color}1a`;
+
     if (mw.minimized) {
       if (state._mountedWindowModule) {
         if (state._mountedCanvasModule !== state._mountedWindowModule) {
@@ -5159,7 +5396,7 @@
           <button type="button" class="mw-minimized-restore" data-mw-action="restore" title="${esc(L('Развернуть окно', 'Розгорнути вікно', 'Restore window'))}">
             <span class="mw-title-ico" style="color:${esc(meta.color)}">${iconSvg(meta.icon, 14)}</span>
             <span class="mw-minimized-name">${esc(meta.title)}</span>
-            <span class="cu-test-tag">TEST</span>
+            ${isTestPanel ? '<span class="cu-test-tag">TEST</span>' : ''}
           </button>
           <button type="button" class="mw-ctrl-btn" data-mw-action="expand" title="${esc(L('Открыть в рабочей области', 'Відкрити в робочій області', 'Open in workspace canvas'))}">
             ${iconSvg('maximize', 13)}
@@ -5184,9 +5421,9 @@
       <div class="mw-window" data-mw-id="${esc(mw.id)}">
         <header class="mw-titlebar">
           <div class="mw-titlebar-left">
-            <span class="mw-title-ico" style="background:${esc(meta.color)}1a;color:${esc(meta.color)}">${iconSvg(meta.icon, 14)}</span>
+            <span class="mw-title-ico" style="background:${esc(mwIconBg)};color:${esc(meta.color)}">${iconSvg(meta.icon, 14)}</span>
             <strong class="mw-title-text">${esc(meta.title)}</strong>
-            <span class="cu-test-tag">TEST</span>
+            ${isTestPanel ? '<span class="cu-test-tag">TEST</span>' : ''}
             <span class="mw-server-pill">${esc(srv.shortName)}</span>
           </div>
           <div class="mw-titlebar-actions">
@@ -5847,6 +6084,7 @@
         { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
         { group: 'Интерфейс', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, иерархии, CRM-карточки, схемы и студия рисования', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
         { group: 'Интерфейс', icon: 'studio', title: t('nav.studioHub'), sub: 'Склад ресурсов, исходники, промпты/ИИ, встроенные инструменты и Labs R&D', badge: 'Студия', kind: 'special', value: 'studio-hub', keywords: 'studio студия склад warehouse assets 3d sprites textures tools prompts ai мастерская ресурсы ассеты код' },
+        { group: 'Интерфейс', icon: 'github', title: t('nav.githubHubTitle'), sub: 'Репозитории, коммиты, PR/Issues, CI/CD Actions, релизы, плагины и ИИ-мост', badge: hasRolePerm(state.activeRoleId, 'githubAccess') ? 'GitHub' : 'Закрыто', locked: !hasRolePerm(state.activeRoleId, 'githubAccess'), kind: 'special', value: 'github-hub', keywords: 'github git repo pr actions plugins commits issues releases гитхаб гит репозитории коммиты плагины релизы' },
         { group: 'Интерфейс', icon: 'flask', title: `${t('nav.studioHub')} → Labs`, sub: 'R&D лаборатория: тестовые серверы, плагины, мини-игры, боты и механики', badge: 'Labs', kind: 'studio-tab', value: 'labs', keywords: 'labs лабс эксперименты r&d beta alpha плагины серверы мини-игры боты механики студия studio' },
         { group: 'Интерфейс', icon: 'send', title: t('nav.dmsHub'), sub: 'Личные диалоги в стиле Telegram (1-на-1)', badge: 'Telegram', kind: 'special', value: 'dms-hub', keywords: 'dm direct telegram личные сообщения лс чат переписка' },
         { group: 'Интерфейс', icon: 'server', title: t('nav.discordHub'), sub: 'Серверы в стиле Discord: текстовые и голосовые каналы, RBAC', badge: 'Discord', kind: 'special', value: 'discord-hub', keywords: 'discord servers chat voice дискорд серверы голос каналы связь' },
@@ -6330,6 +6568,7 @@
     const unreadServers = getServerChatsUnreadCount(srv);
     const ticketsUnread = getTicketsUnreadCountSafe();
     const moderationPending = getModerationPendingCountSafe();
+    const githubAlerts = getGitHubAlertCountSafe();
     const tpsVal = (srv.serverAnalytics && srv.serverAnalytics.tpsCurrent) || srv.serverStatus.tps || 20.0;
     const tpsHealthy = Number(tpsVal) >= 19.5;
     const tpsColor = tpsHealthy ? 'var(--cu-green-text)' : 'var(--cu-amber-text)';
@@ -6344,6 +6583,7 @@
     const isGraph = state.specialView === 'obsidian-graph';
     const isBoardsHub = state.specialView === 'boards-hub';
     const isStudioHub = state.specialView === 'studio-hub';
+    const isGithubHub = state.specialView === 'github-hub';
     const isAiCorner = !state.specialView && curLoc.branch.type === 'ai-board';
     const isKb = !state.specialView && curLoc.branch.type === 'kb';
     const isTickets = state.specialView === 'tickets-hub';
@@ -6355,6 +6595,7 @@
       (!state.specialView && curLoc.branch.type !== 'chat' && !isAiCorner && !isKb);
     const aiLocked = aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none';
     const kbLocked = kbLoc && getBranchEffectiveAccess(kbLoc, state.activeRoleId) === 'none';
+    const githubLocked = !hasRolePerm(state.activeRoleId, 'githubAccess');
 
     const role = getRole(state.activeRoleId);
     const displayUser = getCurrentSimUser();
@@ -6432,6 +6673,20 @@
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.studio'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.studioHub'))}</span>
         </button>
+        <div class="cu-rail-split-row ${isGithubHub ? 'active' : ''}">
+          <button type="button" class="cu-rail-item cu-rail-split-main ${isGithubHub ? 'active' : ''} ${githubLocked ? 'is-locked' : ''}" data-open-special="github-hub" title="${esc(t('nav.githubHubTitle'))}">
+            <span class="cu-rail-ico">
+              ${githubLocked ? iconSvg('lock', 15) : iconSvg('github', 16)}
+              <span class="cu-rail-badge cu-rail-badge-ico ${!githubLocked && githubAlerts > 0 ? '' : 'hidden'}" data-github-alert-badge>${githubAlerts > 99 ? '99+' : githubAlerts}</span>
+            </span>
+            <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.github'))}</span>
+            <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.githubHub'))}</span>
+            <span id="sidebar-github-alert-badge" class="cu-unread-badge cu-rail-meta-pill ${!githubLocked && githubAlerts > 0 ? '' : 'hidden'}" data-github-alert-badge>${githubAlerts > 99 ? '99+' : githubAlerts}</span>
+          </button>
+          <button type="button" class="cu-nav-popout-btn cu-rail-popout-btn" data-open-module-window="github-hub" title="Открыть GitHub Hub в отдельном окне" aria-label="Открыть GitHub Hub в отдельном окне">
+            ${iconSvg('external-link', 12)}
+          </button>
+        </div>
         ${
           aiLoc
             ? `<button type="button" class="cu-rail-item cu-rail-item-expanded-only ${isAiCorner ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}" title="${esc(t('nav.aiCorner'))}">
@@ -6564,6 +6819,8 @@
       const unreadServers = getServerChatsUnreadCount(srv);
       const ticketsUnread = getTicketsUnreadCountSafe();
       const moderationPending = getModerationPendingCountSafe();
+      const githubAlerts = getGitHubAlertCountSafe();
+      const githubLocked = !hasRolePerm(state.activeRoleId, 'githubAccess');
       mobileNavEl.innerHTML = `
         <button type="button" class="cu-nav-item ${state.specialView === 'home' ? 'active' : ''}" data-open-special="home">
           ${iconSvg('home', 14)}
@@ -6572,6 +6829,11 @@
         <button type="button" class="cu-nav-item ${state.specialView === 'studio-hub' ? 'active' : ''}" data-open-special="studio-hub">
           ${iconSvg('studio', 14)}
           <span class="tree-label">${esc(t('nav.studioHub'))}</span>
+        </button>
+        <button type="button" class="cu-nav-item ${state.specialView === 'github-hub' ? 'active' : ''} ${githubLocked ? 'is-locked' : ''}" data-open-special="github-hub">
+          ${githubLocked ? iconSvg('lock', 13) : iconSvg('github', 14)}
+          <span class="tree-label">${esc(t('nav.githubHub'))}</span>
+          <span class="cu-unread-badge ${!githubLocked && githubAlerts > 0 ? '' : 'hidden'}" data-github-alert-badge>${githubAlerts > 99 ? '99+' : githubAlerts}</span>
         </button>
         <button type="button" class="cu-nav-item ${state.specialView === 'dms-hub' ? 'active' : ''}" data-open-special="dms-hub">
           ${iconSvg('send', 14)}
@@ -6798,6 +7060,7 @@
       state.specialView === 'tickets-hub' ||
       state.specialView === 'finance-hub' ||
       state.specialView === 'moderation-hub' ||
+      state.specialView === 'github-hub' ||
       state.specialView === 'boards-hub' ||
       state.specialView === 'studio-hub' ||
       state.specialView === 'inbox-hub';
@@ -7101,24 +7364,31 @@
       return;
     }
 
-    // Special View 3 & 4: Test Module Panels (Tickets & Telegram Bot / Financial Report / Moderation Center)
-    if (state.specialView === 'tickets-hub' || state.specialView === 'finance-hub' || state.specialView === 'moderation-hub') {
+    // Special View 3 & 4: External Module Panels (GitHub Hub / Tickets / Financial Report / Moderation Center)
+    if (
+      state.specialView === 'tickets-hub' ||
+      state.specialView === 'finance-hub' ||
+      state.specialView === 'moderation-hub' ||
+      state.specialView === 'github-hub'
+    ) {
       const modId = state.specialView;
       const meta = getTestModuleMeta(modId);
+      const isTestPanel = modId !== 'github-hub';
       const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
       const L = (ru, uk, en) => (lang === 'en' ? en : lang === 'uk' ? uk : ru);
       const openInWindow = Boolean(state.moduleWindow && !state.moduleWindow.minimized && state.moduleWindow.id === modId);
+      const avatarInk = String(meta.color || '').startsWith('var(') ? 'color:var(--accent-primary-ink);' : '';
       headerEl.innerHTML = `
         <div class="cu-breadcrumb-bar">
           <div class="cu-breadcrumbs" style="overflow:hidden">
-            <span class="cu-space-avatar" style="background:${esc(meta.color)};width:18px;height:18px;flex-shrink:0">${iconSvg(meta.icon, 11)}</span>
+            <span class="cu-space-avatar" style="background:${esc(meta.color)};${avatarInk}width:18px;height:18px;flex-shrink:0">${iconSvg(meta.icon, 11)}</span>
             <span style="white-space:nowrap;flex-shrink:0">${esc(srv.shortName)}</span>
             <span class="cu-crumb-sep">/</span>
             <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(meta.title)}</strong>
-            <span class="cu-test-tag">TEST</span>
+            ${isTestPanel ? '<span class="cu-test-tag">TEST</span>' : ''}
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-            <button type="button" class="btn btn-xs btn-ghost" data-open-module-window="${esc(modId)}" title="${esc(L('Открыть в отдельном тестовом окне', 'Відкрити в окремому тестовому вікні', 'Open in standalone floating window'))}">
+            <button type="button" class="btn btn-xs btn-ghost" data-open-module-window="${esc(modId)}" title="${esc(L('Открыть в отдельном окне', 'Відкрити в окремому вікні', 'Open in standalone floating window'))}">
               ${iconSvg('external-link', 12)} <span>${esc(L('В окне', 'У вікні', 'Pop out'))}</span>
             </button>
           </div>
@@ -7335,6 +7605,8 @@
     const unreadDms = getUnreadDmCount();
     const unreadServers = getServerChatsUnreadCount(srv);
     const ticketsUnread = getTicketsUnreadCountSafe();
+    const githubAlerts = getGitHubAlertCountSafe();
+    const githubLocked = !hasRolePerm(state.activeRoleId, 'githubAccess');
 
     const cards = [
       {
@@ -7361,6 +7633,22 @@
         accent: 'studio',
         pill: '<span class="cu-home-card-pill">Labs</span>',
         attrs: 'data-open-special="studio-hub"'
+      },
+      {
+        title: t('nav.githubHub'),
+        desc: L(
+          'Мультиаккаунтный GitHub Hub: репозитории Hub Laconio, серверов и плагинов, код, PR/Issues, CI/CD Actions, релизы и мост с Antigravity AI.',
+          'Мультиакаунтний GitHub Hub: репозиторії Hub Laconio, серверів і плагінів, код, PR/Issues, CI/CD Actions, релізи та міст із Antigravity AI.',
+          'Multi-account GitHub Hub: repositories for Hub Laconio, servers & plugins, in-app code editor, PR/Issues, CI/CD Actions, releases, and Antigravity AI bridge.'
+        ),
+        icon: 'github',
+        tone: 'slate',
+        accent: 'github',
+        locked: Boolean(githubLocked),
+        pill: !githubLocked
+          ? `<span class="cu-home-card-pill is-unread ${githubAlerts > 0 ? '' : 'hidden'}" data-github-alert-badge="1">${githubAlerts}</span>`
+          : '',
+        attrs: 'data-open-special="github-hub"'
       },
       {
         title: t('nav.obsidianGraph'),
@@ -7673,8 +7961,8 @@
 
     // Build Dual-Metric 24h Telemetry SVG Chart (TPS + Online)
     const pts = a.history24h || [];
-    const W = 720;
-    const H = 175;
+    const W = Math.max(760, Math.min(1680, Math.round(((container && container.clientWidth) || 1280) - 84)));
+    const H = 190;
     const padL = 34;
     const padR = 32;
     const padT = 16;
@@ -7682,6 +7970,7 @@
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const maxOnline = Math.max(10, ...pts.map((p) => p.online), a.playersMax * 0.75);
+    const hitW = pts.length > 1 ? Math.max(24, plotW / pts.length) : plotW;
 
     const xAt = (i) => padL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2);
     const yTps = (v) => padT + (1 - Math.max(0, Math.min(1, (v - 16) / 4))) * plotH;
@@ -7722,7 +8011,7 @@
               <circle cx="${x}" cy="${yo}" r="3" fill="#7b68ee"/>
               <circle cx="${x}" cy="${yt}" r="${spike ? 4.5 : 3.2}" fill="${spike ? '#ef4444' : '#22c55e'}"/>
               <text x="${x}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--text-muted)">${esc(p.time)}</text>
-              <rect x="${(xAt(i) - 22).toFixed(1)}" y="${padT}" width="44" height="${plotH}" fill="transparent" style="cursor:pointer"
+              <rect x="${(xAt(i) - hitW / 2).toFixed(1)}" y="${padT}" width="${hitW.toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:pointer"
                     data-chart-idx="${i}" data-chart-time="${esc(p.time)}" data-chart-tps="${p.tps}" data-chart-mspt="${p.mspt}" data-chart-online="${p.online}"/>
             `;
           })
@@ -10382,9 +10671,14 @@
 
     const scenListEl = document.getElementById('agent-scenarios-list');
     if (scenListEl) {
-      scenListEl.innerHTML = (srv.agentDemoScenarios || [])
+      const ghBridgeAllowed = !aiLocked && hasRolePerm(state.activeRoleId, 'githubAiBridge') && Boolean(window.LaconioGitHub || window.LaconioGitHubCore);
+      const baseChips = (srv.agentDemoScenarios || [])
         .map((sc) => `<button type="button" class="cu-sparkle-chip" data-run-scenario="${esc(sc.id)}" title="${esc(sc.title)}" ${aiLocked || state.agentBusy ? 'disabled' : ''}>✦ ${esc(sc.shortLabel || sc.title)}</button>`)
         .join('');
+      const ghChips = ghBridgeAllowed
+        ? `<button type="button" class="cu-sparkle-chip" data-run-scenario="gh-monitor-ci" title="Проверить статус GitHub, коммиты и упавшие CI/Actions" ${state.agentBusy ? 'disabled' : ''}>${iconSvg('github', 11)} GitHub: мониторинг и CI</button><button type="button" class="cu-sparkle-chip" data-run-scenario="gh-review-pr" title="Сделать ревью открытых PR и проверить плагины в GitHub" ${state.agentBusy ? 'disabled' : ''}>${iconSvg('github', 11)} Ревью PR и плагинов</button>`
+        : '';
+      scenListEl.innerHTML = baseChips + ghChips;
     }
 
     const agentInput = document.getElementById('agent-input');
@@ -10404,9 +10698,19 @@
             ? `<div class="trace-steps">${m.steps.map((st) => `<div class="trace-step ${st.state === 'done' ? 'done' : st.state === 'active' ? 'active' : ''}"><span class="trace-icon">${st.state === 'done' ? `<span style="color:var(--cu-green)">${iconSvg('check', 11)}</span>` : st.state === 'active' ? `<span class="spinner-mini"></span>` : `<span style="width:5px;height:5px;border-radius:50%;background:var(--text-muted)"></span>`}</span><span>${esc(st.title)}</span></div>`).join('')}</div>`
             : '';
           const actionsHtml = m.actions && m.actions.length
-            ? `<div class="agent-result-actions">${m.actions.map((a) => a.action === 'open-kb' ? `<button type="button" class="btn btn-xs btn-primary" data-open-kb="${esc(a.value)}">${esc(a.label)}</button>` : a.action === 'open-task' ? `<button type="button" class="btn btn-xs btn-success-soft" data-open-task="${esc(a.value)}">${esc(a.label)}</button>` : `<button type="button" class="btn btn-xs" data-branch-id="${esc(a.value)}">${esc(a.label)}</button>`).join('')}</div>`
+            ? `<div class="agent-result-actions">${m.actions
+                .map((a) => {
+                  if (a.action === 'gh-ai-action' || a.ghActionId) {
+                    const cls = a.kind === 'primary' ? 'btn-primary' : a.kind === 'danger' ? 'btn-danger-soft' : '';
+                    return `<button type="button" class="btn btn-xs ${cls}" data-gh-ai-action="${esc(a.ghActionId || a.id || '')}" data-gh-ai-payload="${esc(JSON.stringify(a.payload || {}))}" data-gh-ai-requires-approval="${a.requiresApproval ? '1' : '0'}">${esc(a.label)}</button>`;
+                  }
+                  if (a.action === 'open-kb') return `<button type="button" class="btn btn-xs btn-primary" data-open-kb="${esc(a.value)}">${esc(a.label)}</button>`;
+                  if (a.action === 'open-task') return `<button type="button" class="btn btn-xs btn-success-soft" data-open-task="${esc(a.value)}">${esc(a.label)}</button>`;
+                  return `<button type="button" class="btn btn-xs" data-branch-id="${esc(a.value)}">${esc(a.label)}</button>`;
+                })
+                .join('')}</div>`
             : '';
-          return `<div class="agent-bubble assistant"><div class="agent-bubble-header"><span class="model-badge ${mClass}">${esc(m.modelName || 'Gemini 4 Neon')}</span><span style="color:var(--text-muted)">${esc(m.time)}</span></div>${stepsHtml}${m.text ? `<div>${formatInlineMd(m.text)}</div>` : ''}${actionsHtml}</div>`;
+          return `<div class="agent-bubble assistant"><div class="agent-bubble-header"><span class="model-badge ${mClass}">${esc(m.modelName || 'Gemini 4 Neon')}</span><span style="color:var(--text-muted)">${esc(m.time)}</span></div>${stepsHtml}${m.text ? `<div>${formatAgentMd(m.text)}</div>` : ''}${actionsHtml}</div>`;
         })
         .join('');
       agentFeedEl.scrollTop = agentFeedEl.scrollHeight;
@@ -10457,6 +10761,14 @@
 
   function runAgentScenario(scenarioId) {
     if (state.agentBusy) return;
+    if (scenarioId === 'gh-monitor-ci') {
+      runCustomAgentPrompt('GitHub: покажи мониторинг, открытые PR и упавшие CI/Actions');
+      return;
+    }
+    if (scenarioId === 'gh-review-pr') {
+      runCustomAgentPrompt('GitHub: сделай ревью открытых PR и проверь статус плагинов');
+      return;
+    }
     const srv = getActiveServer();
     const aiLoc = findFirstBranchByType('ai-board') || findFirstBranchByType('dev-board');
     if (aiLoc && getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none') {
@@ -10614,6 +10926,73 @@
         (sc.id === 'sc-alcohol-cooking' && (lower.includes('алкогол') || lower.includes('таверн')))
       ) {
         runAgentScenario(sc.id);
+        return;
+      }
+    }
+
+    const ghBridge =
+      (window.LaconioGitHub && window.LaconioGitHub.aiBridge) ||
+      (window.LaconioGitHubCore && window.LaconioGitHubCore.aiBridge) ||
+      null;
+    if (ghBridge && typeof ghBridge.handlePrompt === 'function') {
+      let ghRes = null;
+      try {
+        ghRes = ghBridge.handlePrompt(promptText.trim(), buildLaconioContext());
+      } catch (err) {
+        console.warn('[Hub Laconio] GitHub AI Bridge error:', err);
+      }
+      if (ghRes && ghRes.handled) {
+        const aiSplit = window.LaconioAISplit && typeof window.LaconioAISplit.getState === 'function'
+          ? window.LaconioAISplit.getState()
+          : null;
+        if (!(aiSplit && aiSplit.open && aiSplit.isAI)) {
+          state.rightPanelOpen = true;
+        }
+        state.rightTab = 'agent';
+        state.agentBusy = true;
+        const model = getActiveModel();
+        srv._agentMessages.push({ id: `ag-u-${Date.now()}`, role: 'user', time: 'Только что', text: promptText.trim() });
+        const assistantMsg = {
+          id: `ag-a-${Date.now()}`,
+          role: 'assistant',
+          modelId: model.id,
+          modelName: `${model.name} · GitHub Bridge`,
+          time: 'Только что',
+          steps: [
+            { title: 'Проверка прав доступа GitHub AI Bridge', state: 'active' },
+            { title: ghRes.title || 'Анализ репозиториев, PR и CI/Actions', state: 'pending' }
+          ],
+          text: '',
+          actions: []
+        };
+        srv._agentMessages.push(assistantMsg);
+        renderAll();
+
+        let ghStep = 0;
+        const finishGhStep = () => {
+          assistantMsg.steps[ghStep].state = 'done';
+          ghStep += 1;
+          if (ghStep < assistantMsg.steps.length) {
+            assistantMsg.steps[ghStep].state = 'active';
+            renderRightPanel();
+            setTimeout(finishGhStep, 220);
+            return;
+          }
+          assistantMsg.text = ghRes.markdown || ghRes.title || 'Анализ GitHub завершён.';
+          assistantMsg.actions = Array.isArray(ghRes.actions)
+            ? ghRes.actions.map((act) => ({
+                action: 'gh-ai-action',
+                ghActionId: act.id,
+                label: act.label,
+                kind: act.kind || 'default',
+                payload: act.payload || {},
+                requiresApproval: Boolean(ghRes.requiresApproval)
+              }))
+            : [];
+          state.agentBusy = false;
+          renderAll();
+        };
+        setTimeout(finishGhStep, 220);
         return;
       }
     }
@@ -10986,6 +11365,7 @@
     });
   }
   function openRolesModal(selectedRoleId) {
+    normalizeRolesWithDefaultPerms(state.roles);
     const sorted = getSortedRoles();
     const defId = selectedRoleId || (sorted[1] ? sorted[1].id : sorted[0].id);
     openModal({
@@ -14969,6 +15349,11 @@
     }
 
     const pop = ensureHomePeekPopover();
+    if (card.dataset && card.dataset.homeAccent) {
+      pop.setAttribute('data-home-accent', card.dataset.homeAccent);
+    } else {
+      pop.removeAttribute('data-home-accent');
+    }
     const iconHtml = iconSrc ? iconSrc.outerHTML : '';
     const badgesHtml = badgesSrc ? badgesSrc.innerHTML : '';
     const curLang =
@@ -17228,6 +17613,56 @@
     if (rightTabBtn) { state.rightTab = rightTabBtn.dataset.rightTab; renderRightPanel(); return; }
     const scenBtn = target.closest('[data-run-scenario]');
     if (scenBtn) { runAgentScenario(scenBtn.dataset.runScenario); return; }
+
+    const ghAiActionBtn = target.closest('[data-gh-ai-action]');
+    if (ghAiActionBtn) {
+      e.stopPropagation();
+      const actionId = ghAiActionBtn.dataset.ghAiAction;
+      let payload = {};
+      try {
+        if (ghAiActionBtn.dataset.ghAiPayload) payload = JSON.parse(ghAiActionBtn.dataset.ghAiPayload);
+      } catch (_) {}
+      const requiresApproval = ghAiActionBtn.dataset.ghAiRequiresApproval === '1';
+      const isNavOnly = actionId === 'open_github_repo' || actionId === 'open_github_pr' || actionId === 'open_github_hub';
+      if (!isNavOnly && !hasRolePerm(state.activeRoleId, 'githubAiBridge')) {
+        showToast(`Нет права «Доступ ИИ-агентов к GitHub» для роли «${getRole(state.activeRoleId).name}»`, 'warning');
+        return;
+      }
+      if (!isNavOnly && requiresApproval && !hasRolePerm(state.activeRoleId, 'approveAiTasks')) {
+        showToast(`Требуется право «Одобрение задач от ИИ» для выполнения действия роли «${getRole(state.activeRoleId).name}»`, 'warning');
+        return;
+      }
+      const ghBridge =
+        (window.LaconioGitHub && window.LaconioGitHub.aiBridge) ||
+        (window.LaconioGitHubCore && window.LaconioGitHubCore.aiBridge) ||
+        null;
+      if (!ghBridge || typeof ghBridge.executeAction !== 'function') {
+        showToast('Модуль GitHub AI Bridge недоступен', 'warning');
+        return;
+      }
+      const handleExecResult = (res) => {
+        if (res && res.ok === false) {
+          showToast(res.error || res.message || 'Не удалось выполнить действие GitHub', 'warning');
+        } else if (res && res.message) {
+          showToast(res.message, 'success');
+        }
+        refreshBadges();
+        renderAll();
+      };
+      try {
+        const execOut = ghBridge.executeAction(actionId, payload, buildLaconioContext());
+        if (execOut && typeof execOut.then === 'function') {
+          execOut.then(handleExecResult).catch((err) => {
+            showToast(`Ошибка GitHub AI: ${(err && err.message) || err}`, 'warning');
+          });
+        } else {
+          handleExecResult(execOut);
+        }
+      } catch (err) {
+        showToast(`Ошибка GitHub AI: ${(err && err.message) || err}`, 'warning');
+      }
+      return;
+    }
   });
 
   // Change listeners
@@ -19134,6 +19569,7 @@
       } finally {
         document.documentElement.classList.remove('auth-boot-pending');
         initServerVaultSafe();
+        initGitHubCoreSafe();
         if (window.LaconioInbox && typeof window.LaconioInbox.init === 'function') {
           try { window.LaconioInbox.init(); } catch (_) {}
         }
@@ -19147,6 +19583,7 @@
     document.documentElement.classList.remove('auth-boot-pending');
     renderAll();
     initServerVaultSafe();
+    initGitHubCoreSafe();
     if (window.LaconioInbox && typeof window.LaconioInbox.init === 'function') {
       try { window.LaconioInbox.init(); } catch (_) {}
     }
