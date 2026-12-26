@@ -396,7 +396,7 @@
         keys: ['Ctrl + K']
       },
       'ai-board': {
-        title: L('ИИ-Уголок', 'ШІ-Куточок', 'AI Corner'),
+        title: L('ИИ-Агент', 'ШІ-Агент', 'AI Agent'),
         icon: 'sparkles',
         summary: L(
           'Изолированная доска автономных задач для нейросетей (Gemini, Claude, GPT).',
@@ -405,7 +405,7 @@
         ),
         tips: [
           L('Используйте кнопку Antigravity AI внизу левой панели для режима Split-Screen или Full-Screen.', 'Використовуйте кнопку Antigravity AI внизу лівої панелі для режиму Split-Screen або Full-Screen.', 'Use the Antigravity AI button at the bottom-left rail for Split-Screen or Full-Screen.'),
-          L('Задачи из ИИ-Уголка удобно переводить в колонку ревью перед выпуском на сервер.', 'Завдання із ШІ-Куточка зручно переводити у колонку рев’ю перед випуском на сервер.', 'Route completed agent tasks through AI review before pushing live.')
+          L('Задачи из ИИ-Агента удобно переводить в колонку ревью перед выпуском на сервер.', 'Завдання із ШІ-Агента зручно переводити у колонку рев’ю перед випуском на сервер.', 'Route completed agent tasks through AI review before pushing live.')
         ],
         keys: ['Ctrl + Shift + \\']
       },

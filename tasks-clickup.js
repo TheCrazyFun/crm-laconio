@@ -3529,7 +3529,7 @@
                 <option value="dev-board" ${initType === 'dev-board' ? 'selected' : ''}>Список задач (доска / список / календарь)</option>
                 <option value="chat" ${initType === 'chat' ? 'selected' : ''}>Текстовый канал (чат)</option>
                 <option value="kb" ${initType === 'kb' ? 'selected' : ''}>База знаний (KB)</option>
-                <option value="ai-board" ${initType === 'ai-board' ? 'selected' : ''}>AI-доска (Уголок нейросетей)</option>
+                <option value="ai-board" ${initType === 'ai-board' ? 'selected' : ''}>AI-доска (ИИ-Агент)</option>
               </select>
             </div>
             <div class="cut-field"><label>Название</label><input class="cut-pop-input" id="cut-ls-name" required placeholder="Например: Бэклог релиза или #разработка" /></div>

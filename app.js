@@ -1331,6 +1331,19 @@
       const savedPositions = srv._obsPositions && typeof srv._obsPositions === 'object' ? srv._obsPositions : null;
       const savedActivity = Array.isArray(srv._activityLog) && srv._activityLog.length ? srv._activityLog : null;
       initServerRuntime(srv);
+      (srv.spaces || []).forEach((sp) => {
+        (sp.folders || []).forEach((fl) => {
+          (fl.branches || []).forEach((br) => {
+            if (br && br.type === 'ai-board' && typeof br.name === 'string') {
+              if (br.name === 'Уголок нейросетей (AI)') {
+                br.name = 'ИИ-Агент';
+              } else if (/^Уголок ИИ\b/i.test(br.name)) {
+                br.name = br.name.replace(/^Уголок ИИ\b/i, 'ИИ-Агент');
+              }
+            }
+          });
+        });
+      });
       srv._executedScenarios = new Set(savedExec);
       if (savedMessages) srv._agentMessages = savedMessages;
       if (savedPositions) srv._obsPositions = savedPositions;
@@ -6089,7 +6102,7 @@
         { group: 'Интерфейс', icon: 'send', title: t('nav.dmsHub'), sub: 'Личные диалоги в стиле Telegram (1-на-1)', badge: 'Telegram', kind: 'special', value: 'dms-hub', keywords: 'dm direct telegram личные сообщения лс чат переписка' },
         { group: 'Интерфейс', icon: 'server', title: t('nav.discordHub'), sub: 'Серверы в стиле Discord: текстовые и голосовые каналы, RBAC', badge: 'Discord', kind: 'special', value: 'discord-hub', keywords: 'discord servers chat voice дискорд серверы голос каналы связь' },
         { group: 'Интерфейс', icon: 'shield', title: t('nav.moderationHubTitle'), sub: 'Вызовы /helpop, Telegram-чат, сессии бота, Discord, дистанционные баны/муты и RCON', badge: 'Модер.', kind: 'special', value: 'moderation-hub', keywords: 'moderation mod модерация модер бан мут жалобы вызовы rcon telegram discord' },
-        { group: 'Интерфейс', icon: 'sparkles', title: 'Уголок нейросетей (AI)', sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai уголок нейросети gemini claude gpt' },
+        { group: 'Интерфейс', icon: 'sparkles', title: t('nav.aiCorner'), sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai ии агент ии-агент нейросети gemini claude gpt' },
         { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? 'Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
         { group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с 48 иконками и Apple эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
         { group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на борде разработчиков или через MCP', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp' },
@@ -8496,7 +8509,7 @@
         : taskObj
         ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-jump-task-code="${esc(taskObj.code)}">Открыть ${esc(taskObj.code)} на доске</button>`
         : selectedNode.refType === 'ai'
-        ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-branch-id="${esc((findFirstBranchByType('ai-board') || { branch: { id: state.activeBranchId } }).branch.id)}">Открыть в Уголке ИИ</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%" data-branch-id="${esc((findFirstBranchByType('ai-board') || { branch: { id: state.activeBranchId } }).branch.id)}">Открыть в ИИ-Агенте</button>`
         : '';
 
     return `
@@ -9534,7 +9547,7 @@
       return inv.targetType === 'voice' ? 'ПРИГЛАШЕНИЕ В ГОЛОСОВОЙ КАНАЛ' : 'ПРИГЛАШЕНИЕ В КАНАЛ';
     }
     if (inv.targetType === 'kb') return 'ПРИГЛАШЕНИЕ В БАЗУ ЗНАНИЙ';
-    if (inv.targetType === 'ai-board') return 'ПРИГЛАШЕНИЕ В УГОЛОК ИИ';
+    if (inv.targetType === 'ai-board') return 'ПРИГЛАШЕНИЕ В ИИ-АГЕНТ';
     return 'ПРИГЛАШЕНИЕ В ПРОСТРАНСТВО / ДОСКУ';
   }
 
@@ -10908,7 +10921,7 @@
       if (!existingAi) srv.aiTasks.unshift(aiObj);
       else Object.assign(existingAi, aiObj);
       const aiBr = findFirstBranchByType('ai-board');
-      if (aiBr) actions.push({ label: 'Уголок ИИ', action: 'open-branch', value: aiBr.branch.id });
+      if (aiBr) actions.push({ label: 'ИИ-Агент', action: 'open-branch', value: aiBr.branch.id });
     }
 
     srv._activityLog.unshift({ id: `act-${Date.now()}`, time: 'Только что', model: model.name, text: `${scenario.shortLabel || scenario.title}: обновлена БЗ и отправлено на проверку.` });
@@ -11013,7 +11026,7 @@
       steps: [
         { title: `Чтение Базы знаний и профайлера «${srv.shortName}»`, state: 'active' },
         { title: swarmEnabled ? 'Координация Swarm-воркеров' : `Анализ узкого места на ${srv.serverStatus.host}`, state: 'pending' },
-        { title: 'Фиксация результата в Уголке ИИ', state: 'pending' }
+        { title: 'Фиксация результата в ИИ-Агенте', state: 'pending' }
       ],
       text: '',
       actions: []
@@ -11047,8 +11060,8 @@
         _fresh: true
       });
       const aiBr = findFirstBranchByType('ai-board');
-      assistantMsg.text = `Готово! Запрос обработан моделью **${model.name}** (\`${state.activeEffort}\`) и записан в Уголок ИИ как **${nextCode}**.`;
-      assistantMsg.actions = aiBr ? [{ label: 'Открыть Уголок ИИ', action: 'open-branch', value: aiBr.branch.id }] : [];
+      assistantMsg.text = `Готово! Запрос обработан моделью **${model.name}** (\`${state.activeEffort}\`) и записан в ИИ-Агент как **${nextCode}**.`;
+      assistantMsg.actions = aiBr ? [{ label: 'Открыть ИИ-Агент', action: 'open-branch', value: aiBr.branch.id }] : [];
       state.agentBusy = false;
       renderAll();
     };
@@ -12171,7 +12184,7 @@
       if (item.kind === 'chatSpace') return 'Сервер чата';
       if (item.kind === 'channel') return item.targetType === 'voice' ? 'Голосовой' : 'Канал';
       if (item.targetType === 'kb') return 'База знаний';
-      if (item.targetType === 'ai-board') return 'Уголок ИИ';
+      if (item.targetType === 'ai-board') return 'ИИ-Агент';
       return 'Доска / Список';
     };
 
@@ -18542,7 +18555,7 @@
                 userOverrides: [],
                 branches: [
                   { id: brBoard, name: 'Задачи', type: 'dev-board', icon: 'kanban', spaceFilter: spDev, permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' }, userOverrides: [] },
-                  { id: brAi, name: 'Уголок нейросетей (AI)', type: 'ai-board', icon: 'sparkles', permissions: { owner: 'edit', partner: 'view', coder: 'edit', designer: 'none', moderator: 'none' }, userOverrides: [] },
+                  { id: brAi, name: 'ИИ-Агент', type: 'ai-board', icon: 'sparkles', permissions: { owner: 'edit', partner: 'view', coder: 'edit', designer: 'none', moderator: 'none' }, userOverrides: [] },
                   { id: brChat, name: 'Чат проекта', type: 'chat', icon: 'message', permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' }, userOverrides: [] }
                 ]
               }
