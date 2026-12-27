@@ -2573,6 +2573,7 @@
       'headphones-off': `<svg ${base}><path d="M3 18v-6a9 9 0 0 1 14.7-7M21 12v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
       clipboard: `<svg ${base}><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>`,
       'check-square': `<svg ${base}><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
+      'square-check': `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m9 12 2 2 4-4"/></svg>`,
       smartphone: `<svg ${base}><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
       refresh: `<svg ${base}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
       shuffle: `<svg ${base}><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`,
@@ -6721,7 +6722,7 @@
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.home'))}</span>
         </button>
         <button type="button" class="cu-rail-item ${isSpaces ? 'active' : ''} ${state.spacesPanelOpen ? 'is-panel-open' : ''}" data-rail-action="spaces" ${railTipAttrs(t('rail.spaces'), { title: t('nav.tasks') })} aria-expanded="${String(Boolean(state.spacesPanelOpen))}">
-          <span class="cu-rail-ico">${iconSvg('kanban', 16)}</span>
+          <span class="cu-rail-ico">${iconSvg('square-check', 16)}</span>
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.spaces'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.tasks'))}</span>
           <span class="cu-rail-chevron" aria-hidden="true">${iconSvg('chevron-right', 13)}</span>
