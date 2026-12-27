@@ -167,6 +167,8 @@
     aiUrlInput: null,
     aiUrlResetBtn: null,
     aiStatusPill: null,
+    aiStatusDot: null,
+    aiStatusLabel: null,
     infoBar: null,
     infoText: null,
     infoExtBtn: null,
@@ -362,10 +364,10 @@
           </button>
         </div>
 
-        <span class="aisw-ai-status-pill" id="aisw-ai-status-pill">
-          <span class="status-dot online" aria-hidden="true"></span>
-          <span>Синхронизировано с Hub Laconio</span>
-        </span>
+        <button type="button" class="aisw-ai-status-pill" id="aisw-ai-status-pill" title="Настройки Antigravity AI (Gemini API / SDK)">
+          <span class="aisw-status-dot is-offline" id="aisw-ai-status-dot" aria-hidden="true"></span>
+          <span class="aisw-ai-status-label" id="aisw-ai-status-label">Синхронизировано с Hub Laconio</span>
+        </button>
 
         <form class="aisw-ai-url-form hidden" id="aisw-ai-url-form">
           <input type="text" inputmode="url" class="aisw-url-input" id="aisw-ai-url-input" placeholder="https://... или http://localhost:3000" autocomplete="off" />
@@ -451,6 +453,8 @@
     dom.aiUrlInput = workspace.querySelector('#aisw-ai-url-input');
     dom.aiUrlResetBtn = workspace.querySelector('#aisw-ai-url-reset');
     dom.aiStatusPill = workspace.querySelector('#aisw-ai-status-pill');
+    dom.aiStatusDot = workspace.querySelector('#aisw-ai-status-dot');
+    dom.aiStatusLabel = workspace.querySelector('#aisw-ai-status-label');
     dom.infoBar = workspace.querySelector('#aisw-info-bar');
     dom.infoText = workspace.querySelector('#aisw-info-text');
     dom.infoExtBtn = workspace.querySelector('#aisw-info-ext-btn');
@@ -476,6 +480,18 @@
     dom.closeBtn.addEventListener('click', () => close());
 
     dom.reloadBtn.addEventListener('click', () => reloadWorkspace());
+
+    if (dom.aiStatusPill) {
+      dom.aiStatusPill.addEventListener('click', () => {
+        if (window.LaconioAIUI && typeof window.LaconioAIUI.openSettingsModal === 'function') {
+          window.LaconioAIUI.openSettingsModal();
+        }
+      });
+    }
+
+    window.addEventListener('laconio:ai-status-change', () => {
+      syncAiStatusPill();
+    });
 
     dom.aiTabNative.addEventListener('click', () => {
       state.aiViewMode = 'native';
@@ -594,9 +610,13 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA' || (document.activeElement && document.activeElement.isContentEditable)) {
         return;
       }
-      // Do not close if a Hub modal above is open
+      // Do not close if a Hub modal or AI Studio settings/lightbox overlay above is open
       const modalRoot = document.getElementById('modal-root');
       if (modalRoot && !modalRoot.classList.contains('hidden')) return;
+      const aiSettings = document.getElementById('laconio-ai-settings-root');
+      if (aiSettings && !aiSettings.classList.contains('hidden')) return;
+      const aiLightbox = document.getElementById('laconio-ai-lightbox-root');
+      if (aiLightbox && !aiLightbox.classList.contains('hidden')) return;
       close();
     });
 
@@ -725,6 +745,63 @@
     return 'Закрыто';
   }
 
+  function getAiStatusSummary() {
+    if (window.LaconioAIUI && typeof window.LaconioAIUI.getStatusSummary === 'function') {
+      try {
+        const summary = window.LaconioAIUI.getStatusSummary();
+        if (summary && typeof summary === 'object') return summary;
+      } catch (_) {}
+    }
+    if (window.LaconioAIEngine && typeof window.LaconioAIEngine.getConnectionStatus === 'function') {
+      try {
+        const st = window.LaconioAIEngine.getConnectionStatus();
+        if (st && typeof st === 'object') {
+          return {
+            label: st.label || 'Antigravity AI',
+            tone: st.tone || (st.connected ? 'ok' : 'offline'),
+            mode: st.mode || 'gemini-direct',
+            detail: st.detail || '',
+          };
+        }
+      } catch (_) {}
+    }
+    return {
+      label: 'Синхронизировано с Hub Laconio',
+      tone: 'ok',
+      mode: 'demo',
+      detail: 'MCP & Swarm',
+    };
+  }
+
+  function syncAiStatusPill() {
+    if (!dom.mounted) return;
+    const summary = getAiStatusSummary();
+    const tone = summary.tone === 'ok' || summary.tone === 'warn' || summary.tone === 'busy' || summary.tone === 'offline'
+      ? summary.tone
+      : 'offline';
+
+    if (dom.aiStatusDot) {
+      dom.aiStatusDot.className = `aisw-status-dot is-${tone}`;
+    }
+    if (dom.aiStatusLabel) {
+      dom.aiStatusLabel.textContent = summary.label || 'Antigravity AI';
+    }
+    if (dom.aiStatusPill) {
+      const tipParts = [summary.label || 'Antigravity AI'];
+      if (summary.detail) tipParts.push(summary.detail);
+      tipParts.push('Нажмите для настроек');
+      dom.aiStatusPill.title = tipParts.join(' · ');
+      dom.aiStatusPill.setAttribute('data-tone', tone);
+    }
+
+    if (state.open && state.isAI && state.aiViewMode === 'native' && dom.subtitle) {
+      const modeText = summary.detail
+        ? `Antigravity AI Studio · ${summary.label} · ${summary.detail}`
+        : `Antigravity AI Studio · ${summary.label}`;
+      dom.subtitle.textContent = modeText;
+    }
+  }
+
   function renderFallbackFeed() {
     if (!dom.fallbackFeed) return;
     dom.fallbackFeed.innerHTML = state.fallbackHistory
@@ -809,12 +886,16 @@
 
     const activeUrl = getActiveEmbedUrl();
     if (state.isAI) {
-      dom.subtitle.textContent =
-        state.aiViewMode === 'url'
-          ? activeUrl
-            ? extractHostLabel(activeUrl)
-            : 'Подключите веб / локальный URL Antigravity'
-          : 'Встроенный ИИ-ассистент Hub Laconio · MCP & Swarm';
+      if (state.aiViewMode === 'url') {
+        dom.subtitle.textContent = activeUrl
+          ? extractHostLabel(activeUrl)
+          : 'Подключите веб / локальный URL Antigravity';
+      } else {
+        const aiSummary = getAiStatusSummary();
+        dom.subtitle.textContent = aiSummary.detail
+          ? `Antigravity AI Studio · ${aiSummary.label} · ${aiSummary.detail}`
+          : `Antigravity AI Studio · ${aiSummary.label}`;
+      }
     } else {
       dom.subtitle.textContent = activeUrl ? extractHostLabel(activeUrl) : 'Встроенный инструмент Hub Laconio';
     }
@@ -838,6 +919,9 @@
       dom.aiTabUrl.setAttribute('aria-selected', String(isUrlMode));
       dom.aiUrlForm.classList.toggle('hidden', !isUrlMode);
       dom.aiStatusPill.classList.toggle('hidden', isUrlMode);
+      if (!isUrlMode) {
+        syncAiStatusPill();
+      }
       if (isUrlMode && document.activeElement !== dom.aiUrlInput) {
         dom.aiUrlInput.value = state.customAIUrl || '';
       }
@@ -901,9 +985,15 @@
       render();
       return;
     }
-    // For native AI workspace, briefly highlight refresh & focus input
+    // For native AI Studio workspace, refresh status pill & focus composer without clearing input/attachments
+    syncAiStatusPill();
+    if (window.LaconioAIUI && typeof window.LaconioAIUI.isMounted === 'function' && window.LaconioAIUI.isMounted() && typeof window.LaconioAIUI.render === 'function') {
+      try {
+        window.LaconioAIUI.render({});
+      } catch (_) {}
+    }
     const agentInput = document.getElementById('agent-input') || dom.fallbackInput;
-    if (agentInput && typeof agentInput.focus === 'function') {
+    if (agentInput && !agentInput.disabled && typeof agentInput.focus === 'function') {
       agentInput.focus();
     }
   }

@@ -471,9 +471,59 @@ html.ai-split-resizing .aisw-drag-shield {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-xs, 12px);
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
   color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs, 12px);
+  font-weight: 500;
   white-space: nowrap;
+  cursor: pointer;
+  max-width: 100%;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.aisw-ai-status-pill:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.aisw-ai-status-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aisw-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.aisw-status-dot.is-ok {
+  background: var(--cu-green);
+  box-shadow: 0 0 0 2.5px var(--cu-green-soft);
+}
+
+.aisw-status-dot.is-warn {
+  background: var(--cu-amber);
+  box-shadow: 0 0 0 2.5px var(--cu-amber-soft);
+}
+
+.aisw-status-dot.is-offline {
+  background: var(--text-muted);
+  box-shadow: 0 0 0 2px var(--bg-subtle);
+}
+
+.aisw-status-dot.is-busy {
+  background: var(--cu-blue);
+  box-shadow: 0 0 0 2.5px var(--cu-blue-soft);
 }
 
 .aisw-ai-status-pill.hidden {
@@ -559,13 +609,22 @@ html.ai-split-resizing .aisw-drag-shield {
 /* Always keep hosted #right-tab-agent visible even if right drawer switched to Team Chat */
 .aisw-native-host > #right-tab-agent {
   display: flex !important;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
   width: 100%;
   background: var(--bg-brain);
+  overflow: hidden;
+}
+
+/* Keep CRM modals (e.g. Task Detail opened from AI action chip) above fullscreen AI workspace */
+html.ai-split-fullscreen #modal-root {
+  z-index: 175;
 }
 
 /* Centered spacious layout when Antigravity AI is Full-Screen */
+.aisw-workspace.is-mode-fullscreen .aisw-native-host > #right-tab-agent #laconio-ai-session-bar,
 .aisw-workspace.is-mode-fullscreen .aisw-native-host > #right-tab-agent .cu-model-row,
 .aisw-workspace.is-mode-fullscreen .aisw-native-host > #right-tab-agent #agent-rbac-lock,
 .aisw-workspace.is-mode-fullscreen .aisw-native-host > #right-tab-agent #antigravity-widget-shell,

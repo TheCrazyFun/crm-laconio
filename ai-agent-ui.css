@@ -1,0 +1,2039 @@
+/* ==========================================================================
+   Hub Laconio — Antigravity AI Studio UI Styles (v0.43.0)
+   Tokens: tokens.css (Full Light & Dark theme support)
+   Reparenting-safe: scoped to #right-tab-agent, .lai-*, and dedicated modals
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Right Tab Agent Container Overrides & Full-Screen Alignment
+   -------------------------------------------------------------------------- */
+
+#right-tab-agent {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.aisw-workspace.is-mode-fullscreen .aisw-native-host > #right-tab-agent #laconio-ai-session-bar {
+  max-width: 880px;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.aisw-workspace.is-mode-fullscreen .aisw-native-host > #right-tab-agent #agent-feed {
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Session & Connection Bar (Top Strip inside #right-tab-agent)
+   -------------------------------------------------------------------------- */
+
+.lai-session-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-brain);
+  flex-shrink: 0;
+  min-width: 0;
+  z-index: 12;
+}
+
+.lai-session-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.lai-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.lai-conn-pill:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-card-hover);
+}
+
+.lai-conn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.lai-conn-dot.is-ok {
+  background: var(--cu-green);
+  box-shadow: 0 0 0 2.5px var(--cu-green-soft);
+}
+
+.lai-conn-dot.is-warn {
+  background: var(--cu-amber);
+  box-shadow: 0 0 0 2.5px var(--cu-amber-soft);
+}
+
+.lai-conn-dot.is-offline {
+  background: var(--text-muted);
+  box-shadow: 0 0 0 2px var(--bg-subtle);
+}
+
+.lai-conn-dot.is-busy {
+  background: var(--cu-blue);
+  box-shadow: 0 0 0 2.5px var(--cu-blue-soft);
+  animation: laiPulseDot 1.1s ease-in-out infinite;
+}
+
+@keyframes laiPulseDot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.28); opacity: 0.7; }
+}
+
+.lai-session-anchor {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lai-session-trigger {
+  width: 100%;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+  min-width: 0;
+  transition: border-color 0.13s ease, background 0.13s ease;
+}
+
+.lai-session-trigger:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-card);
+}
+
+.lai-session-trigger-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+.lai-session-count {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: var(--r-pill);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.lai-session-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.lai-icon-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--r-xs);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.lai-icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.lai-icon-btn.is-danger:hover:not(:disabled) {
+  background: var(--cu-red-soft);
+  border-color: rgba(220, 38, 38, 0.22);
+  color: var(--cu-red-text);
+}
+
+.lai-icon-btn.is-active {
+  background: var(--accent-primary-soft);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.lai-new-chat-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.lai-new-chat-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-card-hover);
+}
+
+/* Compact inline bar for narrower Right Drawer */
+#right-tab-agent:not(.lai-is-wide) .lai-new-chat-label {
+  display: none;
+}
+
+.ai-split-active #right-tab-agent .lai-new-chat-label {
+  display: inline;
+}
+
+/* Inline Rename Row */
+.lai-rename-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.lai-rename-row.hidden {
+  display: none;
+}
+
+.lai-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12px;
+  outline: none;
+}
+
+.lai-rename-input:focus {
+  box-shadow: 0 0 0 2px var(--accent-primary-soft);
+}
+
+/* Session Switcher Popover */
+.lai-session-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: auto;
+  width: min(300px, calc(100vw - 32px));
+  max-height: 320px;
+  background: var(--bg-popover);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.lai-session-popover.hidden {
+  display: none;
+}
+
+.lai-session-popover-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.lai-session-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lai-session-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--r-xs);
+  border: 1px solid transparent;
+  transition: background 0.11s ease, border-color 0.11s ease;
+}
+
+.lai-session-item:hover {
+  background: var(--bg-hover);
+}
+
+.lai-session-item.is-active {
+  background: var(--accent-primary-soft);
+  border-color: var(--border-strong);
+}
+
+.lai-session-item-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-primary);
+}
+
+.lai-session-item-title {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lai-session-item-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lai-session-item-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+  flex-shrink: 0;
+}
+
+.lai-session-popover-foot {
+  padding: 6px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   3. Setup Banner & Empty State Welcome Card
+   -------------------------------------------------------------------------- */
+
+.lai-setup-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.42;
+  flex-shrink: 0;
+}
+
+.lai-setup-banner-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.lai-setup-banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cu-amber);
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+.lai-setup-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.lai-welcome-card {
+  margin: 0;
+  flex-shrink: 0;
+  padding: 18px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.lai-welcome-emblem {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.lai-welcome-title {
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
+}
+
+.lai-welcome-desc {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  max-width: 380px;
+  line-height: 1.45;
+}
+
+.lai-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.lai-starter-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  transition: border-color 0.13s ease, background 0.13s ease, transform 0.12s ease;
+}
+
+.lai-starter-chip:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-card-hover);
+  transform: translateY(-1px);
+}
+
+.lai-starter-chip-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lai-starter-chip-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+/* --------------------------------------------------------------------------
+   4. Rich Message Feed Cards
+   -------------------------------------------------------------------------- */
+
+.lai-msg {
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.54;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.lai-msg.is-user {
+  background: var(--accent-primary-soft);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  margin-left: 16px;
+  align-self: flex-end;
+  max-width: calc(100% - 16px);
+}
+
+.lai-msg.is-assistant {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+  width: 100%;
+}
+
+.ai-split-active #right-tab-agent .lai-msg.is-user {
+  max-width: 78%;
+}
+
+.lai-msg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.lai-msg-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.lai-msg-mode-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+}
+
+.lai-msg-time {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lai-user-text {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lai-slash-inline {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--r-2xs);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  color: var(--text-primary);
+  margin-right: 4px;
+}
+
+/* User Message Multimodal Attachments */
+.lai-msg-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lai-msg-att-img {
+  width: 96px;
+  height: 74px;
+  border-radius: var(--r-xs);
+  object-fit: cover;
+  border: 1px solid var(--border-card);
+  cursor: zoom-in;
+  background: var(--bg-subtle);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.lai-msg-att-img:hover {
+  transform: scale(1.02);
+  border-color: var(--border-strong);
+}
+
+.lai-msg-att-audio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  max-width: 100%;
+}
+
+.lai-msg-att-audio audio {
+  height: 28px;
+  max-width: 210px;
+}
+
+.lai-msg-att-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  font-size: 11.5px;
+  color: var(--text-primary);
+  max-width: 220px;
+}
+
+.lai-msg-att-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Thinking Accordion */
+.lai-thinking {
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.lai-thinking > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.lai-thinking > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lai-thinking > summary:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.lai-thinking-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lai-thinking-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lai-thinking-body {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  max-height: 240px;
+  overflow-y: auto;
+  font-family: var(--font-sans);
+}
+
+/* Tool Call Trace Cards */
+.lai-tools-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lai-tool-card {
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.lai-tool-card.is-error {
+  border-color: rgba(220, 38, 38, 0.28);
+  background: var(--cu-red-soft);
+}
+
+.lai-tool-card > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 6px 9px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.lai-tool-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lai-tool-status {
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lai-tool-status.is-done { color: var(--cu-green-text); }
+.lai-tool-status.is-error { color: var(--cu-red-text); }
+
+.lai-tool-label {
+  font-weight: 600;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lai-tool-name {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  padding: 1px 5px;
+  border-radius: var(--r-2xs);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  flex-shrink: 0;
+}
+
+.lai-tool-summary {
+  padding: 0 9px 6px 30px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.lai-tool-details {
+  border-top: 1px solid var(--border-hairline);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg-canvas);
+}
+
+.lai-tool-json-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.lai-tool-json {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--r-2xs);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  overflow-x: auto;
+  max-height: 180px;
+}
+
+/* Markdown Typography */
+.lai-md {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.56;
+}
+
+.lai-md p {
+  margin: 0;
+}
+
+.lai-md h1, .lai-md h2, .lai-md h3, .lai-md h4 {
+  margin: 4px 0 1px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.lai-md h1 { font-size: 16px; }
+.lai-md h2 { font-size: 14.5px; }
+.lai-md h3 { font-size: 13.5px; }
+.lai-md h4 { font-size: 13px; }
+
+.lai-md ul, .lai-md ol {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lai-md li {
+  margin: 0;
+}
+
+.lai-md blockquote {
+  margin: 2px 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--border-strong);
+  background: var(--bg-subtle);
+  border-radius: 0 var(--r-2xs) var(--r-2xs) 0;
+  color: var(--text-secondary);
+}
+
+.lai-md hr {
+  border: none;
+  border-top: 1px solid var(--border-hairline);
+  margin: 4px 0;
+}
+
+.lai-md a {
+  color: var(--cu-blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lai-md a:hover {
+  opacity: 0.82;
+}
+
+.lai-inline-code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: var(--r-2xs);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+}
+
+/* Fenced Code Block */
+.lai-code-block {
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-card);
+  background: var(--bg-canvas);
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.lai-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-hairline);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lai-code-lang {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+.lai-code-copy {
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border-radius: var(--r-2xs);
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 500;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.lai-code-copy:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.lai-code-block pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+/* Markdown Tables */
+.lai-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-hairline);
+}
+
+.lai-md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.lai-md th, .lai-md td {
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--border-hairline);
+  text-align: left;
+}
+
+.lai-md th {
+  background: var(--bg-subtle);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lai-md tr:last-child td {
+  border-bottom: none;
+}
+
+/* Generated Images */
+.lai-images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.lai-gen-image-card {
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.lai-gen-image-card img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+  background: var(--bg-canvas);
+}
+
+.lai-gen-image-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.lai-gen-image-alt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+
+/* Artifacts Card */
+.lai-artifacts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lai-artifact-card {
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.lai-artifact-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+
+.lai-artifact-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lai-artifact-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lai-artifact-kind {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: var(--r-2xs);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.lai-artifact-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.lai-artifact-body {
+  padding: 10px;
+  max-height: 300px;
+  overflow: auto;
+  background: var(--bg-card);
+}
+
+.lai-artifact-body.hidden {
+  display: none;
+}
+
+.lai-artifact-body pre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.48;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.lai-artifact-iframe {
+  width: 100%;
+  height: 240px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--r-xs);
+  background: #ffffff;
+}
+
+/* Error Notice inside Assistant Message */
+.lai-msg-error {
+  padding: 8px 10px;
+  border-radius: var(--r-xs);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  background: var(--cu-red-soft);
+  color: var(--cu-red-text);
+  font-size: 12px;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Assistant Message Footer Actions */
+.lai-msg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-hairline);
+  opacity: 0.78;
+  transition: opacity 0.14s ease;
+}
+
+.lai-msg.is-assistant:hover .lai-msg-footer,
+.lai-msg.is-assistant:focus-within .lai-msg-footer {
+  opacity: 1;
+}
+
+.lai-msg-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.lai-msg-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 23px;
+  padding: 0 7px;
+  border-radius: var(--r-2xs);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.lai-msg-act-btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.lai-msg-act-btn.is-speaking {
+  background: var(--cu-blue-soft);
+  border-color: var(--cu-blue);
+  color: var(--cu-blue);
+}
+
+.lai-usage-badge {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Streaming Typing Indicator */
+.lai-typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+}
+
+.lai-typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  animation: laiBounce 1.2s infinite ease-in-out;
+}
+
+.lai-typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+.lai-typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes laiBounce {
+  0%, 80%, 100% { transform: scale(0.75); opacity: 0.45; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   5. Enhanced Composer Dock, Attachments, Voice & Slash Popover
+   -------------------------------------------------------------------------- */
+
+#agent-bottom-dock.lai-dock-upgraded {
+  position: relative;
+  padding: 9px 12px 12px;
+  gap: 7px;
+}
+
+.lai-attachments-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lai-attachments-strip.hidden {
+  display: none;
+}
+
+.lai-att-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 4px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  max-width: 195px;
+}
+
+.lai-att-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-2xs);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bg-card);
+}
+
+.lai-att-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-2xs);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.lai-att-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lai-att-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lai-att-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lai-att-remove {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.lai-att-remove:hover {
+  background: var(--cu-red-soft);
+  color: var(--cu-red-text);
+}
+
+/* Voice Bar */
+.lai-voice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--r-xs);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  background: var(--cu-red-soft);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.lai-voice-bar.hidden {
+  display: none;
+}
+
+.lai-voice-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lai-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cu-red);
+  flex-shrink: 0;
+  animation: laiPulseDot 0.9s ease-in-out infinite;
+}
+
+.lai-voice-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+/* Composer Box */
+.lai-composer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-card);
+  background: var(--bg-input);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+  overflow: hidden;
+}
+
+.lai-composer-box:focus-within {
+  border-color: var(--border-strong);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 2px var(--accent-primary-soft);
+}
+
+#agent-bottom-dock.lai-dock-upgraded #agent-input {
+  width: 100%;
+  min-width: 0;
+  flex: none;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 9px 11px 6px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  min-height: 40px;
+  max-height: 160px;
+  overflow-y: auto;
+  resize: none;
+  box-shadow: none;
+}
+
+#agent-bottom-dock.lai-dock-upgraded #agent-input:focus {
+  border: none;
+  box-shadow: none;
+}
+
+.lai-composer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.lai-toolbar-left,
+.lai-toolbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.lai-tool-btn {
+  height: 27px;
+  min-width: 27px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.lai-tool-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.lai-tool-btn.is-recording {
+  background: var(--cu-red-soft);
+  border-color: var(--cu-red);
+  color: var(--cu-red-text);
+}
+
+.lai-tool-btn.is-recording .lai-rec-indicator {
+  animation: laiPulseDot 0.85s ease-in-out infinite;
+}
+
+.lai-tool-btn-chip {
+  padding: 0 7px;
+  border-color: var(--border-hairline);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.lai-send-btn-stop {
+  background: var(--cu-red-soft) !important;
+  border-color: var(--cu-red) !important;
+  color: var(--cu-red-text) !important;
+}
+
+/* Slash Command Autocomplete Popover */
+.lai-slash-popover {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 4px);
+  background: var(--bg-popover);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
+  z-index: 98;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.lai-slash-popover.hidden {
+  display: none;
+}
+
+.lai-slash-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  border-radius: var(--r-xs);
+  padding: 6px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  color: var(--text-primary);
+  transition: background 0.1s ease;
+}
+
+.lai-slash-item:hover,
+.lai-slash-item.is-selected {
+  background: var(--accent-primary-soft);
+}
+
+.lai-slash-cmd {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.lai-slash-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Drag & Drop Overlay inside #right-tab-agent */
+.lai-drop-overlay {
+  position: absolute;
+  inset: 8px;
+  border-radius: var(--r-lg);
+  border: 2px dashed var(--accent-primary);
+  background: var(--bg-popover);
+  opacity: 0.96;
+  z-index: 99;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  text-align: center;
+  padding: 20px;
+}
+
+.lai-drop-overlay.hidden {
+  display: none;
+}
+
+.lai-drop-title {
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lai-drop-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   6. Dedicated AI Settings Modal (#laconio-ai-settings-root)
+   -------------------------------------------------------------------------- */
+
+.lai-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 220;
+  padding: 18px;
+}
+
+.lai-modal-overlay.hidden {
+  display: none !important;
+}
+
+.lai-modal-card {
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text-primary);
+}
+
+.lai-modal-head {
+  padding: 16px 20px 13px;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.lai-modal-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lai-modal-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lai-modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.lai-modal-foot {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.lai-modal-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Mode Selector Cards */
+.lai-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .lai-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lai-mode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 11px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  transition: border-color 0.13s ease, background 0.13s ease, box-shadow 0.13s ease;
+}
+
+.lai-mode-card:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-card-hover);
+}
+
+.lai-mode-card.is-selected {
+  background: var(--bg-card);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-primary-soft);
+}
+
+.lai-mode-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+
+.lai-mode-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lai-mode-card-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent-primary-soft);
+  color: var(--text-primary);
+}
+
+.lai-mode-card-desc {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.38;
+}
+
+/* Form Fields inside AI Settings Modal */
+.lai-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lai-field-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .lai-field-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lai-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lai-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lai-field-link {
+  font-size: 11.5px;
+  color: var(--cu-blue);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.lai-field-link:hover {
+  text-decoration: underline;
+}
+
+.lai-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lai-input,
+.lai-select,
+.lai-textarea {
+  width: 100%;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-card);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 0.13s ease, box-shadow 0.13s ease, background 0.13s ease;
+}
+
+.lai-input:focus,
+.lai-select:focus,
+.lai-textarea:focus {
+  border-color: var(--border-strong);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 2px var(--accent-primary-soft);
+}
+
+.lai-input.is-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.lai-textarea {
+  resize: vertical;
+  min-height: 70px;
+  line-height: 1.45;
+}
+
+.lai-field-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* Toggle Switches */
+.lai-toggles-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+}
+
+.lai-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.lai-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lai-toggle-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lai-toggle-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lai-switch {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+.lai-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.lai-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-pill);
+  background: var(--border-strong);
+  transition: background 0.15s ease;
+}
+
+.lai-switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  transition: transform 0.15s ease;
+}
+
+.lai-switch input:checked + .lai-switch-track {
+  background: var(--cu-green);
+}
+
+.lai-switch input:checked + .lai-switch-track::after {
+  transform: translateX(15px);
+}
+
+/* Connection Test Bar */
+.lai-test-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lai-test-result {
+  flex: 1 1 200px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.lai-test-result.hidden {
+  display: none;
+}
+
+.lai-test-result.is-ok {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: var(--cu-green-soft);
+  color: var(--cu-green-text);
+}
+
+.lai-test-result.is-err {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: var(--cu-red-soft);
+  color: var(--cu-red-text);
+}
+
+/* Collapsible SDK Helper Card */
+.lai-sdk-helper {
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.lai-sdk-helper > summary {
+  padding: 9px 12px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lai-sdk-helper > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lai-sdk-helper-body {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  line-height: 1.48;
+}
+
+.lai-cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: var(--r-xs);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-card);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   7. Image Lightbox Overlay (#laconio-ai-lightbox-root)
+   -------------------------------------------------------------------------- */
+
+.lai-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 18, 0.82);
+  backdrop-filter: blur(5px);
+  z-index: 240;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.lai-lightbox-overlay.hidden {
+  display: none !important;
+}
+
+.lai-lightbox-box {
+  max-width: min(92vw, 1080px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.lai-lightbox-box img {
+  max-width: 100%;
+  max-height: calc(84vh - 48px);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-modal);
+  background: var(--bg-card);
+  object-fit: contain;
+}
+
+.lai-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+
+.lai-lightbox-caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+
+.lai-lightbox-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Buttons Helper inside AI Studio */
+.lai-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 11px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.lai-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--border-strong);
+}
+
+.lai-btn-primary {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  font-weight: 600;
+}
+
+.lai-btn-primary:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+  border-color: var(--accent-primary-hover);
+  color: var(--accent-primary-ink);
+}
+
+.lai-btn-xs {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}

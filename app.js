@@ -5270,6 +5270,73 @@
     }
   }
 
+  function exitFullscreenAiForCanvasNav() {
+    try {
+      const aiSplit =
+        window.LaconioAISplit && typeof window.LaconioAISplit.getState === 'function'
+          ? window.LaconioAISplit.getState()
+          : null;
+      if (aiSplit && aiSplit.open && aiSplit.mode === 'fullscreen') {
+        if (window.innerWidth > 900 && typeof window.LaconioAISplit.setMode === 'function') {
+          window.LaconioAISplit.setMode('split-right');
+        } else if (typeof window.LaconioAISplit.close === 'function') {
+          window.LaconioAISplit.close();
+        }
+      }
+    } catch (_) {}
+  }
+
+  let aiStudioInitialized = false;
+  function initAiStudioSafe() {
+    if (aiStudioInitialized) return;
+    aiStudioInitialized = true;
+    try {
+      if (window.LaconioAICrmTools && typeof window.LaconioAICrmTools.connectBridge === 'function') {
+        window.LaconioAICrmTools.connectBridge({
+          getActiveServer: () => getActiveServer(),
+          getState: () => state,
+          getUsers: () => state.users || [],
+          getRoles: () => state.roles || [],
+          renderAll: () => renderAll(),
+          persistState: () => {
+            try {
+              if (activeLoadedAccountId) {
+                saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+              } else {
+                persistProfileState({ markCustomized: false });
+              }
+            } catch (_) {}
+          },
+          showToast: (msg, type, actionLabel, actionCb) => showToast(msg, type, actionLabel, actionCb),
+          openBranch: (branchId) => {
+            exitFullscreenAiForCanvasNav();
+            selectBranch(branchId);
+          },
+          openTask: (taskId) => {
+            openTaskDetailModal(taskId);
+          },
+          openKbArticle: (articleId) => {
+            exitFullscreenAiForCanvasNav();
+            openKbArticle(articleId);
+          },
+          openSpecialView: (viewId) => {
+            exitFullscreenAiForCanvasNav();
+            openSpecialView(viewId);
+          }
+        });
+      }
+    } catch (err) {
+      console.warn('[Hub Laconio] AI CRM Tools bridge init error:', err);
+    }
+    try {
+      if (window.LaconioAIUI && typeof window.LaconioAIUI.mount === 'function') {
+        window.LaconioAIUI.mount();
+      }
+    } catch (err) {
+      console.warn('[Hub Laconio] AI Studio UI mount error:', err);
+    }
+  }
+
   function refreshServerVaultPopoverIndicator() {
     if (state.openPopover !== 'server') return;
     const btn = document.getElementById('open-server-vault-btn');
@@ -11130,51 +11197,79 @@
     if (agentFeedEl) agentFeedEl.classList.toggle('hidden', widgetNeedsAuth);
     if (bottomDock) bottomDock.classList.toggle('hidden', widgetNeedsAuth);
 
-    const scenListEl = document.getElementById('agent-scenarios-list');
-    if (scenListEl) {
-      const ghBridgeAllowed = !aiLocked && hasRolePerm(state.activeRoleId, 'githubAiBridge') && Boolean(window.LaconioGitHub || window.LaconioGitHubCore);
-      const baseChips = (srv.agentDemoScenarios || [])
-        .map((sc) => `<button type="button" class="cu-sparkle-chip" data-run-scenario="${esc(sc.id)}" title="${esc(sc.title)}" ${aiLocked || state.agentBusy ? 'disabled' : ''}>✦ ${esc(sc.shortLabel || sc.title)}</button>`)
-        .join('');
-      const ghChips = ghBridgeAllowed
-        ? `<button type="button" class="cu-sparkle-chip" data-run-scenario="gh-monitor-ci" title="Проверить статус GitHub, коммиты и упавшие CI/Actions" ${state.agentBusy ? 'disabled' : ''}>${iconSvg('github', 11)} GitHub: мониторинг и CI</button><button type="button" class="cu-sparkle-chip" data-run-scenario="gh-review-pr" title="Сделать ревью открытых PR и проверить плагины в GitHub" ${state.agentBusy ? 'disabled' : ''}>${iconSvg('github', 11)} Ревью PR и плагинов</button>`
-        : '';
-      scenListEl.innerHTML = baseChips + ghChips;
-    }
+    const ghBridgeAllowed = !aiLocked && hasRolePerm(state.activeRoleId, 'githubAiBridge') && Boolean(window.LaconioGitHub || window.LaconioGitHubCore);
+    const ghChips = ghBridgeAllowed
+      ? `<button type="button" class="cu-sparkle-chip" data-run-scenario="gh-monitor-ci" title="Проверить статус GitHub, коммиты и упавшие CI/Actions" ${state.agentBusy ? 'disabled' : ''}>${iconSvg('github', 11)} GitHub: мониторинг и CI</button><button type="button" class="cu-sparkle-chip" data-run-scenario="gh-review-pr" title="Сделать ревью открытых PR и проверить плагины в GitHub" ${state.agentBusy ? 'disabled' : ''}>${iconSvg('github', 11)} Ревью PR и плагинов</button>`
+      : '';
 
-    const agentInput = document.getElementById('agent-input');
-    const agentSendBtn = document.getElementById('agent-send-btn');
-    if (agentInput) {
-      agentInput.disabled = aiLocked || state.agentBusy;
-      agentInput.placeholder = aiLocked ? `Недоступно для роли «${currentRole.name}»` : `Задача для ${srv.shortName} (${activeModel.name})...`;
-    }
-    if (agentSendBtn) agentSendBtn.disabled = aiLocked || state.agentBusy;
+    const featuresMap = {};
+    (state.aiFeatureToggles || []).forEach((ft) => {
+      if (ft && ft.id) featuresMap[ft.id] = Boolean(ft.enabled);
+    });
 
-    if (agentFeedEl && !widgetNeedsAuth) {
-      agentFeedEl.innerHTML = (srv._agentMessages || [])
-        .map((m) => {
-          if (m.role === 'user') return `<div class="agent-bubble user"><div>${esc(m.text)}</div></div>`;
-          const mClass = getModelClass(m.modelName || m.modelId);
-          const stepsHtml = m.steps && m.steps.length
-            ? `<div class="trace-steps">${m.steps.map((st) => `<div class="trace-step ${st.state === 'done' ? 'done' : st.state === 'active' ? 'active' : ''}"><span class="trace-icon">${st.state === 'done' ? `<span style="color:var(--cu-green)">${iconSvg('check', 11)}</span>` : st.state === 'active' ? `<span class="spinner-mini"></span>` : `<span style="width:5px;height:5px;border-radius:50%;background:var(--text-muted)"></span>`}</span><span>${esc(st.title)}</span></div>`).join('')}</div>`
-            : '';
-          const actionsHtml = m.actions && m.actions.length
-            ? `<div class="agent-result-actions">${m.actions
-                .map((a) => {
-                  if (a.action === 'gh-ai-action' || a.ghActionId) {
-                    const cls = a.kind === 'primary' ? 'btn-primary' : a.kind === 'danger' ? 'btn-danger-soft' : '';
-                    return `<button type="button" class="btn btn-xs ${cls}" data-gh-ai-action="${esc(a.ghActionId || a.id || '')}" data-gh-ai-payload="${esc(JSON.stringify(a.payload || {}))}" data-gh-ai-requires-approval="${a.requiresApproval ? '1' : '0'}">${esc(a.label)}</button>`;
-                  }
-                  if (a.action === 'open-kb') return `<button type="button" class="btn btn-xs btn-primary" data-open-kb="${esc(a.value)}">${esc(a.label)}</button>`;
-                  if (a.action === 'open-task') return `<button type="button" class="btn btn-xs btn-success-soft" data-open-task="${esc(a.value)}">${esc(a.label)}</button>`;
-                  return `<button type="button" class="btn btn-xs" data-branch-id="${esc(a.value)}">${esc(a.label)}</button>`;
-                })
-                .join('')}</div>`
-            : '';
-          return `<div class="agent-bubble assistant"><div class="agent-bubble-header"><span class="model-badge ${mClass}">${esc(m.modelName || 'Gemini 4 Neon')}</span><span style="color:var(--text-muted)">${esc(m.time)}</span></div>${stepsHtml}${m.text ? `<div>${formatAgentMd(m.text)}</div>` : ''}${actionsHtml}</div>`;
-        })
-        .join('');
-      agentFeedEl.scrollTop = agentFeedEl.scrollHeight;
+    if (window.LaconioAIUI && typeof window.LaconioAIUI.render === 'function') {
+      try {
+        if (typeof window.LaconioAIUI.isMounted === 'function' && !window.LaconioAIUI.isMounted() && typeof window.LaconioAIUI.mount === 'function') {
+          window.LaconioAIUI.mount();
+        }
+        window.LaconioAIUI.render({
+          server: srv,
+          activeModel,
+          activeEffort: state.activeEffort,
+          aiLocked,
+          lockedRoleName: currentRole ? currentRole.name : '',
+          githubChipsHtml: ghChips,
+          demoScenarios: srv.agentDemoScenarios || [],
+          agentBusy: state.agentBusy,
+          features: featuresMap,
+          onFallbackPrompt: (text) => runCustomAgentPrompt(text, { skipAIUI: true })
+        });
+      } catch (err) {
+        console.warn('[Hub Laconio] LaconioAIUI render error:', err);
+      }
+    } else {
+      const scenListEl = document.getElementById('agent-scenarios-list');
+      if (scenListEl) {
+        const baseChips = (srv.agentDemoScenarios || [])
+          .map((sc) => `<button type="button" class="cu-sparkle-chip" data-run-scenario="${esc(sc.id)}" title="${esc(sc.title)}" ${aiLocked || state.agentBusy ? 'disabled' : ''}>✦ ${esc(sc.shortLabel || sc.title)}</button>`)
+          .join('');
+        scenListEl.innerHTML = baseChips + ghChips;
+      }
+
+      const agentInput = document.getElementById('agent-input');
+      const agentSendBtn = document.getElementById('agent-send-btn');
+      if (agentInput) {
+        agentInput.disabled = aiLocked || state.agentBusy;
+        agentInput.placeholder = aiLocked ? `Недоступно для роли «${currentRole.name}»` : `Задача для ${srv.shortName} (${activeModel.name})...`;
+      }
+      if (agentSendBtn) agentSendBtn.disabled = aiLocked || state.agentBusy;
+
+      if (agentFeedEl && !widgetNeedsAuth) {
+        agentFeedEl.innerHTML = (srv._agentMessages || [])
+          .map((m) => {
+            if (m.role === 'user') return `<div class="agent-bubble user"><div>${esc(m.text)}</div></div>`;
+            const mClass = getModelClass(m.modelName || m.modelId);
+            const stepsHtml = m.steps && m.steps.length
+              ? `<div class="trace-steps">${m.steps.map((st) => `<div class="trace-step ${st.state === 'done' ? 'done' : st.state === 'active' ? 'active' : ''}"><span class="trace-icon">${st.state === 'done' ? `<span style="color:var(--cu-green)">${iconSvg('check', 11)}</span>` : st.state === 'active' ? `<span class="spinner-mini"></span>` : `<span style="width:5px;height:5px;border-radius:50%;background:var(--text-muted)"></span>`}</span><span>${esc(st.title)}</span></div>`).join('')}</div>`
+              : '';
+            const actionsHtml = m.actions && m.actions.length
+              ? `<div class="agent-result-actions">${m.actions
+                  .map((a) => {
+                    if (a.action === 'gh-ai-action' || a.ghActionId) {
+                      const cls = a.kind === 'primary' ? 'btn-primary' : a.kind === 'danger' ? 'btn-danger-soft' : '';
+                      return `<button type="button" class="btn btn-xs ${cls}" data-gh-ai-action="${esc(a.ghActionId || a.id || '')}" data-gh-ai-payload="${esc(JSON.stringify(a.payload || {}))}" data-gh-ai-requires-approval="${a.requiresApproval ? '1' : '0'}">${esc(a.label)}</button>`;
+                    }
+                    if (a.action === 'open-kb') return `<button type="button" class="btn btn-xs btn-primary" data-open-kb="${esc(a.value)}">${esc(a.label)}</button>`;
+                    if (a.action === 'open-task') return `<button type="button" class="btn btn-xs btn-success-soft" data-open-task="${esc(a.value)}">${esc(a.label)}</button>`;
+                    return `<button type="button" class="btn btn-xs" data-branch-id="${esc(a.value)}">${esc(a.label)}</button>`;
+                  })
+                  .join('')}</div>`
+              : '';
+            return `<div class="agent-bubble assistant"><div class="agent-bubble-header"><span class="model-badge ${mClass}">${esc(m.modelName || 'Gemini 4 Neon')}</span><span style="color:var(--text-muted)">${esc(m.time)}</span></div>${stepsHtml}${m.text ? `<div>${formatAgentMd(m.text)}</div>` : ''}${actionsHtml}</div>`;
+          })
+          .join('');
+        agentFeedEl.scrollTop = agentFeedEl.scrollHeight;
+      }
     }
 
     // Sync Right Drawer Team Chat with active text channel
@@ -11248,7 +11343,13 @@
       return;
     }
 
-    state.rightPanelOpen = true;
+    const aiSplitScen =
+      window.LaconioAISplit && typeof window.LaconioAISplit.getState === 'function'
+        ? window.LaconioAISplit.getState()
+        : null;
+    if (!(aiSplitScen && aiSplitScen.open && aiSplitScen.isAI)) {
+      state.rightPanelOpen = true;
+    }
     state.rightTab = 'agent';
     state.agentBusy = true;
 
@@ -11376,19 +11477,15 @@
     return actions;
   }
 
-  function runCustomAgentPrompt(promptText) {
-    if (state.agentBusy || !promptText.trim()) return;
+  function runCustomAgentPrompt(promptText, opts) {
+    const trimmed = String(promptText == null ? '' : promptText).trim();
+    if (state.agentBusy || !trimmed) return;
     const srv = getActiveServer();
-    const lower = promptText.toLowerCase();
-    for (const sc of srv.agentDemoScenarios || []) {
-      if (
-        (sc.id === 'sc-rebalance-factory' && (lower.includes('каркас') || lower.includes('титан'))) ||
-        (sc.id === 'sc-cannon-design' && lower.includes('пушк')) ||
-        (sc.id === 'sc-alcohol-cooking' && (lower.includes('алкогол') || lower.includes('таверн')))
-      ) {
-        runAgentScenario(sc.id);
-        return;
-      }
+    const aiLoc = findFirstBranchByType('ai-board') || findFirstBranchByType('dev-board');
+    const aiLocked = !canUseAiAgent(state.activeRoleId) || (aiLoc ? getBranchEffectiveAccess(aiLoc, state.activeRoleId) === 'none' : false);
+    if (aiLocked) {
+      showToast(`ИИ-агент закрыт для роли «${getRole(state.activeRoleId).name}»`, 'warning');
+      return;
     }
 
     const ghBridge =
@@ -11398,7 +11495,7 @@
     if (ghBridge && typeof ghBridge.handlePrompt === 'function') {
       let ghRes = null;
       try {
-        ghRes = ghBridge.handlePrompt(promptText.trim(), buildLaconioContext());
+        ghRes = ghBridge.handlePrompt(trimmed, buildLaconioContext());
       } catch (err) {
         console.warn('[Hub Laconio] GitHub AI Bridge error:', err);
       }
@@ -11412,7 +11509,7 @@
         state.rightTab = 'agent';
         state.agentBusy = true;
         const model = getActiveModel();
-        srv._agentMessages.push({ id: `ag-u-${Date.now()}`, role: 'user', time: 'Только что', text: promptText.trim() });
+        srv._agentMessages.push({ id: `ag-u-${Date.now()}`, role: 'user', time: 'Только что', text: trimmed });
         const assistantMsg = {
           id: `ag-a-${Date.now()}`,
           role: 'assistant',
@@ -11458,13 +11555,55 @@
       }
     }
 
-    state.rightPanelOpen = true;
+    const aiUiReady = Boolean(
+      window.LaconioAIUI &&
+      typeof window.LaconioAIUI.submitPrompt === 'function' &&
+      (typeof window.LaconioAIUI.isMounted !== 'function' || window.LaconioAIUI.isMounted())
+    );
+    const engineConfigured = Boolean(
+      window.LaconioAIEngine &&
+      typeof window.LaconioAIEngine.isConfigured === 'function' &&
+      window.LaconioAIEngine.isConfigured()
+    );
+    const isDirectStudioCmd = /^\/(image|settings|clear)(\s|$)/i.test(trimmed);
+    if (aiUiReady && !(opts && opts.skipAIUI) && (engineConfigured || isDirectStudioCmd)) {
+      const aiSplit = window.LaconioAISplit && typeof window.LaconioAISplit.getState === 'function'
+        ? window.LaconioAISplit.getState()
+        : null;
+      if (!(aiSplit && aiSplit.open && aiSplit.isAI)) {
+        state.rightPanelOpen = true;
+      }
+      state.rightTab = 'agent';
+      renderTopbar();
+      renderRightPanel();
+      window.LaconioAIUI.submitPrompt(trimmed);
+      return;
+    }
+
+    const lower = trimmed.toLowerCase();
+    for (const sc of srv.agentDemoScenarios || []) {
+      if (
+        (sc.id === 'sc-rebalance-factory' && (lower.includes('каркас') || lower.includes('титан'))) ||
+        (sc.id === 'sc-cannon-design' && lower.includes('пушк')) ||
+        (sc.id === 'sc-alcohol-cooking' && (lower.includes('алкогол') || lower.includes('таверн')))
+      ) {
+        runAgentScenario(sc.id);
+        return;
+      }
+    }
+
+    const aiSplitDemo = window.LaconioAISplit && typeof window.LaconioAISplit.getState === 'function'
+      ? window.LaconioAISplit.getState()
+      : null;
+    if (!(aiSplitDemo && aiSplitDemo.open && aiSplitDemo.isAI)) {
+      state.rightPanelOpen = true;
+    }
     state.rightTab = 'agent';
     state.agentBusy = true;
     const model = getActiveModel();
     const swarmEnabled = state.aiFeatureToggles.some((f) => f.id === 'swarm' && f.enabled) || lower.startsWith('/swarm');
 
-    srv._agentMessages.push({ id: `ag-u-${Date.now()}`, role: 'user', time: 'Только что', text: promptText.trim() });
+    srv._agentMessages.push({ id: `ag-u-${Date.now()}`, role: 'user', time: 'Только что', text: trimmed });
     const assistantMsg = {
       id: `ag-a-${Date.now()}`,
       role: 'assistant',
@@ -11497,7 +11636,7 @@
         id: `ai-custom-${Date.now()}`,
         code: nextCode,
         topic: swarmEnabled ? 'Swarm-операции' : 'Авто-рефакторинг и баги',
-        title: promptText.trim().slice(0, 68),
+        title: trimmed.slice(0, 68),
         agentModel: model.name,
         status: 'completed',
         duration: '8 сек',
@@ -16076,7 +16215,9 @@
         target.closest('#laconio-quick-task-root') ||
         target.closest('#laconio-server-vault-modal') ||
         target.closest('#laconio-inbox-popover') ||
-        target.closest('#laconio-inbox-full'))
+        target.closest('#laconio-inbox-full') ||
+        target.closest('#laconio-ai-settings-root') ||
+        target.closest('#laconio-ai-lightbox-root'))
     ) {
       return;
     }
@@ -16468,6 +16609,7 @@
     }
     const specBtn = target.closest('[data-open-special]');
     if (specBtn) {
+      if (specBtn.closest('#ai-split-workspace')) exitFullscreenAiForCanvasNav();
       openSpecialView(specBtn.dataset.openSpecial);
       return;
     }
@@ -17984,6 +18126,7 @@
         state.spacesPanelOpen = false;
         saveSpacesPanelPreference(false);
       }
+      if (branchEl.closest('#ai-split-workspace')) exitFullscreenAiForCanvasNav();
       selectBranch(branchEl.dataset.branchId);
       return;
     }
@@ -18035,7 +18178,7 @@
     if (rejectBtn) { e.stopPropagation(); rejectTask(rejectBtn.dataset.rejectTask); return; }
 
     const openKbBtn = target.closest('[data-open-kb]');
-    if (openKbBtn) { e.stopPropagation(); if (openKbBtn.dataset.closeAfter) closeModal(); openKbArticle(openKbBtn.dataset.openKb); return; }
+    if (openKbBtn) { e.stopPropagation(); if (openKbBtn.dataset.closeAfter) closeModal(); if (openKbBtn.closest('#ai-split-workspace')) exitFullscreenAiForCanvasNav(); openKbArticle(openKbBtn.dataset.openKb); return; }
 
     const jumpCodeBtn = target.closest('[data-jump-task-code]');
     if (jumpCodeBtn) {
@@ -18131,7 +18274,10 @@
     if (
       e.target &&
       e.target.closest &&
-      (e.target.closest('#laconio-auth-gate') || e.target.closest('#laconio-server-vault-modal'))
+      (e.target.closest('#laconio-auth-gate') ||
+        e.target.closest('#laconio-server-vault-modal') ||
+        e.target.closest('#laconio-ai-settings-root') ||
+        e.target.closest('#laconio-ai-lightbox-root'))
     ) {
       return;
     }
@@ -18374,7 +18520,9 @@
       (e.target.closest('#laconio-auth-gate') ||
         e.target.closest('#laconio-footer-popout') ||
         e.target.closest('#laconio-quick-task-root') ||
-        e.target.closest('#laconio-server-vault-modal'))
+        e.target.closest('#laconio-server-vault-modal') ||
+        e.target.closest('#laconio-ai-settings-root') ||
+        e.target.closest('#laconio-ai-lightbox-root'))
     ) {
       return;
     }
@@ -18601,7 +18749,9 @@
       (e.target.closest('#laconio-auth-gate') ||
         e.target.closest('#laconio-footer-popout') ||
         e.target.closest('#laconio-quick-task-root') ||
-        e.target.closest('#laconio-server-vault-modal'))
+        e.target.closest('#laconio-server-vault-modal') ||
+        e.target.closest('#laconio-ai-settings-root') ||
+        e.target.closest('#laconio-ai-lightbox-root'))
     ) {
       return;
     }
@@ -19143,6 +19293,10 @@
     }
 
     if (e.target.id === 'agent-form') {
+      if (e._laconioHandled || (window.LaconioAIUI && typeof window.LaconioAIUI.isMounted === 'function' && window.LaconioAIUI.isMounted())) {
+        e.preventDefault();
+        return;
+      }
       e.preventDefault();
       const inp = document.getElementById('agent-input');
       if (inp && inp.value.trim()) { const val = inp.value; inp.value = ''; runCustomAgentPrompt(val); }
@@ -19652,6 +19806,10 @@
       }
     }
     if (e.key === 'Escape') {
+      const aiLightbox = document.getElementById('laconio-ai-lightbox-root');
+      if (aiLightbox && !aiLightbox.classList.contains('hidden')) return;
+      const aiSettings = document.getElementById('laconio-ai-settings-root');
+      if (aiSettings && !aiSettings.classList.contains('hidden')) return;
       if (window.LaconioGuide && typeof window.LaconioGuide.isTourActive === 'function' && window.LaconioGuide.isTourActive()) {
         e.preventDefault();
         window.LaconioGuide.stopTour();
@@ -19921,6 +20079,7 @@
     initGlobalRailInteractions();
     initOverlayWindowObserver();
     syncRightPanelEdgeTab();
+    initAiStudioSafe();
     if (window.LaconioAuth && window.LaconioAuthUI) {
       try {
         window.LaconioAuthUI.init();
@@ -20180,6 +20339,10 @@
       voiceSeconds: state.voiceSeconds
     })
   };
+
+  if (typeof window.showToast !== 'function') {
+    window.showToast = showToast;
+  }
 
   // Public Contract Bridge for Auth Popout, Quick Task Creator & Test Modules (v0.19.0)
   window.LaconioApp = {
