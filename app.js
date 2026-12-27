@@ -63,6 +63,10 @@
   const HOME_GRID_COLS_STORAGE_PREFIX = 'crm_laconio_home_grid_cols_v1_';
   const HOME_GRID_COL_OPTIONS = [2, 3, 4, 5, 6];
   const RAIL_EXPANDED_STORAGE_KEY = 'crm_laconio_rail_expanded_v1';
+  const RAIL_WIDTH_STORAGE_KEY = 'crm_laconio_rail_width_v1';
+  const RAIL_EXPAND_THRESHOLD = 120;
+  const RAIL_MIN_EXPANDED_W = 184;
+  const RAIL_MAX_EXPANDED_W = 340;
   const SPACES_PANEL_STORAGE_KEY = 'crm_laconio_spaces_panel_open_v1';
   const CHAT_HUB_MODE_STORAGE_KEY = 'crm_laconio_chat_hub_mode_v1';
   const THEME_OPTIONS = [
@@ -108,6 +112,32 @@
     try {
       window.localStorage.setItem(RAIL_EXPANDED_STORAGE_KEY, expanded ? '1' : '0');
     } catch (_) {}
+  }
+
+  function loadRailWidthPreference() {
+    try {
+      const raw = Number(window.localStorage.getItem(RAIL_WIDTH_STORAGE_KEY));
+      if (Number.isFinite(raw) && raw >= RAIL_MIN_EXPANDED_W && raw <= RAIL_MAX_EXPANDED_W) {
+        return Math.round(raw);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveRailWidthPreference(px) {
+    const num = Math.round(Number(px));
+    if (!Number.isFinite(num)) return;
+    const clamped = Math.max(RAIL_MIN_EXPANDED_W, Math.min(RAIL_MAX_EXPANDED_W, num));
+    try {
+      window.localStorage.setItem(RAIL_WIDTH_STORAGE_KEY, String(clamped));
+    } catch (_) {}
+  }
+
+  function applySavedRailWidth() {
+    const saved = loadRailWidthPreference();
+    if (saved) {
+      document.documentElement.style.setProperty('--rail-expanded-w', `${saved}px`);
+    }
   }
 
   function loadSpacesPanelPreference() {
@@ -255,6 +285,7 @@
   }
 
   function toggleDesktopSidebar() {
+    hideRailTooltip();
     if (window.innerWidth >= 1024) {
       state.railExpanded = !state.railExpanded;
       saveRailExpandedPreference(state.railExpanded);
@@ -6656,24 +6687,47 @@
     const expanded = Boolean(state.railExpanded);
     const sidebarToggleTitle = expanded ? t('rail.toggleSidebar') : t('rail.expandSidebar');
     const sidebarToggleShort = expanded ? t('rail.toggleSidebar').split('(')[0].trim() : t('rail.expandSidebar').split('(')[0].trim();
+    const aiSplit = getAiSplitStateSafe();
+    const isAiSplitOpen = Boolean(aiSplit && aiSplit.open && aiSplit.isAI);
+    const aiSplitLabel = isAiSplitOpen ? 'Свернуть Antigravity AI' : 'Antigravity AI';
+    const aiSplitTitle = isAiSplitOpen ? 'Свернуть Antigravity AI' : 'Antigravity AI · Split-Screen / Full-Screen';
+    const quickCreateShort = t('rail.quickCreate').split('(')[0].trim();
+
+    function railTipAttrs(label, opts) {
+      const cfg = opts || {};
+      const titleText = cfg.title || label;
+      const ariaText = cfg.ariaLabel || label;
+      let attrs = `data-rail-tooltip="${esc(label)}" aria-label="${esc(ariaText)}"`;
+      if (cfg.meta) {
+        attrs += ` data-rail-tooltip-meta="${esc(cfg.meta)}"`;
+      }
+      if (cfg.metaColor) {
+        attrs += ` data-rail-tooltip-meta-color="${esc(cfg.metaColor)}"`;
+      }
+      if (expanded && titleText) {
+        attrs += ` title="${esc(titleText)}"`;
+      }
+      return attrs;
+    }
 
     railEl.classList.toggle('is-expanded', expanded);
+    if (expanded) hideRailTooltip();
 
     railEl.innerHTML = `
       <div class="cu-rail-top">
-        <button type="button" class="cu-rail-item ${isHome ? 'active' : ''}" data-open-special="home" title="${esc(t('nav.home'))}">
+        <button type="button" class="cu-rail-item ${isHome ? 'active' : ''}" data-open-special="home" ${railTipAttrs(t('rail.home'), { title: t('nav.home') })}>
           <span class="cu-rail-ico">${iconSvg('home', 16)}</span>
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.home'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.home'))}</span>
         </button>
-        <button type="button" class="cu-rail-item ${isSpaces ? 'active' : ''} ${state.spacesPanelOpen ? 'is-panel-open' : ''}" data-rail-action="spaces" title="${esc(t('nav.tasks'))}" aria-expanded="${String(Boolean(state.spacesPanelOpen))}">
+        <button type="button" class="cu-rail-item ${isSpaces ? 'active' : ''} ${state.spacesPanelOpen ? 'is-panel-open' : ''}" data-rail-action="spaces" ${railTipAttrs(t('rail.spaces'), { title: t('nav.tasks') })} aria-expanded="${String(Boolean(state.spacesPanelOpen))}">
           <span class="cu-rail-ico">${iconSvg('kanban', 16)}</span>
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.spaces'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.tasks'))}</span>
           <span class="cu-rail-chevron" aria-hidden="true">${iconSvg('chevron-right', 13)}</span>
         </button>
         <div class="cu-rail-divider" aria-hidden="true"></div>
-        <button type="button" class="cu-rail-item ${isDms ? 'active' : ''}" data-open-special="dms-hub" title="${esc(t('nav.dmsHub'))}">
+        <button type="button" class="cu-rail-item ${isDms ? 'active' : ''}" data-open-special="dms-hub" ${railTipAttrs(t('rail.dms'), { title: t('nav.dmsHub') })}>
           <span class="cu-rail-ico">
             ${iconSvg('send', 15)}
             ${unreadDms > 0 ? `<span class="cu-rail-badge cu-rail-badge-ico">${unreadDms > 99 ? '99+' : unreadDms}</span>` : ''}
@@ -6682,7 +6736,7 @@
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.dmsHub'))}</span>
           ${unreadDms > 0 ? `<span class="cu-unread-badge cu-rail-meta-pill">${unreadDms > 99 ? '99+' : unreadDms}</span>` : ''}
         </button>
-        <button type="button" class="cu-rail-item ${isDiscord ? 'active' : ''}" data-open-special="discord-hub" title="${esc(t('nav.discordHub'))}">
+        <button type="button" class="cu-rail-item ${isDiscord ? 'active' : ''}" data-open-special="discord-hub" ${railTipAttrs(t('rail.discord'), { title: t('nav.discordHub') })}>
           <span class="cu-rail-ico">
             ${iconSvg('server', 16)}
             ${unreadServers > 0 ? `<span class="cu-rail-badge cu-rail-badge-ico">${unreadServers > 99 ? '99+' : unreadServers}</span>` : ''}
@@ -6692,7 +6746,7 @@
           ${unreadServers > 0 ? `<span class="cu-unread-badge cu-rail-meta-pill">${unreadServers > 99 ? '99+' : unreadServers}</span>` : ''}
         </button>
         <div class="cu-rail-divider" aria-hidden="true"></div>
-        <button type="button" class="cu-rail-item ${isServer ? 'active' : ''}" data-open-special="server-analytics" title="${esc(t('nav.serverStatus'))} (${Number(tpsVal).toFixed(1)} TPS)">
+        <button type="button" class="cu-rail-item ${isServer ? 'active' : ''}" data-open-special="server-analytics" ${railTipAttrs(t('rail.server'), { title: `${t('nav.serverStatus')} (${Number(tpsVal).toFixed(1)} TPS)`, meta: `${Number(tpsVal).toFixed(1)} TPS`, metaColor: tpsColor })}>
           <span class="cu-rail-ico">
             ${iconSvg('activity', 16)}
             <span class="cu-rail-dot ${tpsHealthy ? 'is-ok' : 'is-warn'}" aria-hidden="true"></span>
@@ -6701,23 +6755,23 @@
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.serverStatus'))}</span>
           <span class="cu-rail-tps mono" style="color:${tpsColor}">${Number(tpsVal).toFixed(1)} TPS</span>
         </button>
-        <button type="button" class="cu-rail-item ${isGraph ? 'active' : ''}" data-open-special="obsidian-graph" title="${esc(t('nav.obsidianGraph'))}">
+        <button type="button" class="cu-rail-item ${isGraph ? 'active' : ''}" data-open-special="obsidian-graph" ${railTipAttrs(t('rail.graph'), { title: t('nav.obsidianGraph') })}>
           <span class="cu-rail-ico">${iconSvg('network', 16)}</span>
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.graph'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.obsidianGraph'))}</span>
         </button>
-        <button type="button" class="cu-rail-item ${isBoardsHub ? 'active' : ''}" data-open-special="boards-hub" title="${esc(t('nav.boardsHub'))}">
+        <button type="button" class="cu-rail-item ${isBoardsHub ? 'active' : ''}" data-open-special="boards-hub" ${railTipAttrs(t('rail.boards'), { title: t('nav.boardsHub') })}>
           <span class="cu-rail-ico">${iconSvg('boards', 16)}</span>
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.boards'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.boardsHub'))}</span>
         </button>
-        <button type="button" class="cu-rail-item ${isStudioHub ? 'active' : ''}" data-open-special="studio-hub" title="${esc(t('nav.studioHub'))}">
+        <button type="button" class="cu-rail-item ${isStudioHub ? 'active' : ''}" data-open-special="studio-hub" ${railTipAttrs(t('rail.studio'), { title: t('nav.studioHub') })}>
           <span class="cu-rail-ico">${iconSvg('studio', 16)}</span>
           <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.studio'))}</span>
           <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.studioHub'))}</span>
         </button>
         <div class="cu-rail-split-row ${isGithubHub ? 'active' : ''}">
-          <button type="button" class="cu-rail-item cu-rail-split-main ${isGithubHub ? 'active' : ''} ${githubLocked ? 'is-locked' : ''}" data-open-special="github-hub" title="${esc(t('nav.githubHubTitle'))}">
+          <button type="button" class="cu-rail-item cu-rail-split-main ${isGithubHub ? 'active' : ''} ${githubLocked ? 'is-locked' : ''}" data-open-special="github-hub" ${railTipAttrs(t('rail.github'), { title: t('nav.githubHubTitle') })}>
             <span class="cu-rail-ico">
               ${githubLocked ? iconSvg('lock', 15) : iconSvg('github', 16)}
               <span class="cu-rail-badge cu-rail-badge-ico ${!githubLocked && githubAlerts > 0 ? '' : 'hidden'}" data-github-alert-badge>${githubAlerts > 99 ? '99+' : githubAlerts}</span>
@@ -6732,7 +6786,7 @@
         </div>
         ${
           aiLoc
-            ? `<button type="button" class="cu-rail-item cu-rail-item-expanded-only ${isAiCorner ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}" title="${esc(t('nav.aiCorner'))}">
+            ? `<button type="button" class="cu-rail-item cu-rail-item-expanded-only ${isAiCorner ? 'active' : ''} ${aiLocked ? 'is-locked' : ''}" data-branch-id="${esc(aiLoc.branch.id)}" ${railTipAttrs(t('nav.aiCorner'))}>
                 <span class="cu-rail-ico">${aiLocked ? iconSvg('lock', 15) : `<span class="cu-sparkle-grad" style="font-size:14px;line-height:1">✦</span>`}</span>
                 <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.aiCorner'))}</span>
               </button>`
@@ -6740,7 +6794,7 @@
         }
         ${
           kbLoc
-            ? `<button type="button" class="cu-rail-item ${isKb ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}" title="${esc(t('nav.knowledgeBase'))}">
+            ? `<button type="button" class="cu-rail-item ${isKb ? 'active' : ''} ${kbLocked ? 'is-locked' : ''}" data-branch-id="${esc(kbLoc.branch.id)}" ${railTipAttrs(t('rail.kb'), { title: t('nav.knowledgeBase') })}>
                 <span class="cu-rail-ico">${kbLocked ? iconSvg('lock', 15) : iconSvg('book', 16)}</span>
                 <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.kb'))}</span>
                 <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.knowledgeBase'))}</span>
@@ -6754,7 +6808,7 @@
         </div>
 
         <div class="cu-rail-split-row ${isTickets ? 'active' : ''}">
-          <button type="button" class="cu-rail-item cu-rail-split-main ${isTickets ? 'active' : ''}" data-open-special="tickets-hub" title="${esc(t('nav.ticketsHubTitle'))}">
+          <button type="button" class="cu-rail-item cu-rail-split-main ${isTickets ? 'active' : ''}" data-open-special="tickets-hub" ${railTipAttrs(t('rail.tickets'), { title: t('nav.ticketsHubTitle') })}>
             <span class="cu-rail-ico">
               ${iconSvg('ticket', 16)}
               <span class="cu-rail-badge cu-rail-badge-ico ${ticketsUnread > 0 ? '' : 'hidden'}" data-tickets-unread-badge>${ticketsUnread > 99 ? '99+' : ticketsUnread}</span>
@@ -6769,7 +6823,7 @@
         </div>
 
         <div class="cu-rail-split-row ${isFinance ? 'active' : ''}">
-          <button type="button" class="cu-rail-item cu-rail-split-main ${isFinance ? 'active' : ''}" data-open-special="finance-hub" title="${esc(t('nav.financeHub'))}">
+          <button type="button" class="cu-rail-item cu-rail-split-main ${isFinance ? 'active' : ''}" data-open-special="finance-hub" ${railTipAttrs(t('rail.finance'), { title: t('nav.financeHub') })}>
             <span class="cu-rail-ico">${iconSvg('wallet', 16)}</span>
             <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.finance'))}</span>
             <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.financeHub'))}</span>
@@ -6780,7 +6834,7 @@
         </div>
 
         <div class="cu-rail-split-row ${isModeration ? 'active' : ''}">
-          <button type="button" class="cu-rail-item cu-rail-split-main ${isModeration ? 'active' : ''}" data-open-special="moderation-hub" title="${esc(t('nav.moderationHubTitle'))}">
+          <button type="button" class="cu-rail-item cu-rail-split-main ${isModeration ? 'active' : ''}" data-open-special="moderation-hub" ${railTipAttrs(t('nav.moderationHub'), { title: t('nav.moderationHubTitle') })}>
             <span class="cu-rail-ico">
               ${iconSvg('shield', 16)}
               <span class="cu-rail-badge cu-rail-badge-ico ${moderationPending > 0 ? '' : 'hidden'}" data-moderation-unread-badge>${moderationPending > 99 ? '99+' : moderationPending}</span>
@@ -6795,38 +6849,34 @@
         </div>
       </div>
       <div class="cu-rail-bottom">
-        <button id="rail-quick-create-btn" type="button" class="cu-rail-util-btn cu-rail-create-btn" data-rail-action="quick-create" title="${esc(t('rail.quickCreate'))}" aria-label="${esc(t('rail.quickCreate'))}">
+        <button id="rail-quick-create-btn" type="button" class="cu-rail-util-btn cu-rail-create-btn" data-rail-action="quick-create" ${railTipAttrs(quickCreateShort, { title: t('rail.quickCreate'), ariaLabel: t('rail.quickCreate'), meta: 'Alt+N' })}>
           ${iconSvg('plus', 15)}
-          <span class="cu-rail-util-label">${esc(t('rail.quickCreate').split('(')[0].trim())}</span>
+          <span class="cu-rail-util-label">${esc(quickCreateShort)}</span>
         </button>
-        ${(() => {
-          const aiSplit = getAiSplitStateSafe();
-          const isAiSplitOpen = Boolean(aiSplit && aiSplit.open && aiSplit.isAI);
-          return `<button id="rail-ai-split-btn" type="button" class="cu-rail-util-btn cu-rail-ai-btn ${isAiSplitOpen ? 'active is-open' : ''}" data-rail-action="toggle-ai-split" title="${isAiSplitOpen ? 'Свернуть Antigravity AI' : 'Antigravity AI · Split-Screen / Full-Screen'}" aria-label="Antigravity AI" aria-expanded="${String(isAiSplitOpen)}">
+        <button id="rail-ai-split-btn" type="button" class="cu-rail-util-btn cu-rail-ai-btn ${isAiSplitOpen ? 'active is-open' : ''}" data-rail-action="toggle-ai-split" ${railTipAttrs(aiSplitLabel, { title: aiSplitTitle, ariaLabel: 'Antigravity AI' })} aria-expanded="${String(isAiSplitOpen)}">
           <span class="cu-ai-orb-icon" aria-hidden="true">✦</span>
           <span class="cu-rail-util-label">Antigravity AI</span>
           <span class="cu-rail-ai-dot" aria-hidden="true"></span>
-        </button>`;
-        })()}
+        </button>
         ${(() => {
           const isGuideOpen = Boolean(window.LaconioGuide && typeof window.LaconioGuide.isPanelOpen === 'function' && window.LaconioGuide.isPanelOpen());
           const gState = window.LaconioGuide && typeof window.LaconioGuide.getState === 'function' ? window.LaconioGuide.getState() : null;
           const gDone = Boolean(gState && gState.tourCompleted);
           const gStats = gState && gState.stats ? gState.stats : { done: 0, total: 6 };
           const gAllDone = gDone && gStats.done === gStats.total;
-          return `<button id="rail-guide-btn" type="button" class="cu-rail-util-btn cu-rail-guide-btn ${isGuideOpen ? 'active is-open' : ''}" data-rail-action="toggle-guide" title="${esc(t('rail.guide'))}" aria-label="${esc(t('rail.guide'))}" aria-expanded="${String(isGuideOpen)}">
+          return `<button id="rail-guide-btn" type="button" class="cu-rail-util-btn cu-rail-guide-btn ${isGuideOpen ? 'active is-open' : ''}" data-rail-action="toggle-guide" ${railTipAttrs(t('rail.guideShort'), { title: t('rail.guide'), ariaLabel: t('rail.guide'), meta: 'Alt+H' })} aria-expanded="${String(isGuideOpen)}">
           ${iconSvg('help-circle', 16)}
           <span class="cu-rail-util-label">${esc(t('rail.guideShort'))}</span>
           <span class="cu-rail-guide-dot" aria-hidden="true" style="${gDone ? 'display:none' : ''}"></span>
           <span class="cu-rail-guide-pill ${gAllDone ? 'is-done' : ''}">${gAllDone ? '✓' : `${gStats.done}/${gStats.total}`}</span>
         </button>`;
         })()}
-        <button id="rail-sidebar-toggle-btn" type="button" class="cu-rail-util-btn ${expanded ? 'active' : ''}" data-rail-action="toggle-sidebar" title="${esc(sidebarToggleTitle)}" aria-label="${esc(sidebarToggleTitle)}" aria-pressed="${String(expanded)}">
+        <button id="rail-sidebar-toggle-btn" type="button" class="cu-rail-util-btn ${expanded ? 'active' : ''}" data-rail-action="toggle-sidebar" ${railTipAttrs(sidebarToggleShort, { title: sidebarToggleTitle, ariaLabel: sidebarToggleTitle, meta: 'Ctrl+\\' })} aria-pressed="${String(expanded)}">
           ${iconSvg('panel-left', 15)}
           <span class="cu-rail-util-label">${esc(sidebarToggleShort)}</span>
         </button>
         <div class="cu-rail-profile-row">
-          <button type="button" class="cu-rail-avatar-btn" data-footer-popout-toggle="1" title="${esc(displayUser.name)} (@${esc(displayUser.username || 'username1')}) · ${esc(statusMeta.label)}" aria-label="${esc(displayUser.name)}">
+          <button type="button" class="cu-rail-avatar-btn" data-footer-popout-toggle="1" ${railTipAttrs(displayUser.name, { title: `${displayUser.name} (@${displayUser.username || 'username1'}) · ${statusMeta.label}`, ariaLabel: displayUser.name, meta: statusMeta.label })}>
             <span class="cu-footer-avatar-wrap">
               ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
               <span class="cu-user-status-dot ${statusMeta.cls}"></span>
@@ -6842,7 +6892,239 @@
           </button>
         </div>
       </div>
+      <div class="cu-rail-resizer" data-rail-resizer="1" role="separator" aria-orientation="vertical" aria-label="Изменить ширину левой панели" title="Потяните, чтобы расширить или сузить панель (двойной клик — переключить)"></div>
     `;
+  }
+
+  let railTooltipEl = null;
+  let railTooltipTarget = null;
+  let railInteractionsBound = false;
+
+  function ensureRailTooltip() {
+    if (!railTooltipEl || !railTooltipEl.isConnected) {
+      railTooltipEl = document.getElementById('cu-rail-tooltip');
+      if (!railTooltipEl) {
+        railTooltipEl = document.createElement('div');
+        railTooltipEl.id = 'cu-rail-tooltip';
+        railTooltipEl.className = 'cu-rail-tooltip';
+        railTooltipEl.setAttribute('role', 'tooltip');
+        railTooltipEl.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(railTooltipEl);
+      }
+    }
+    return railTooltipEl;
+  }
+
+  function hideRailTooltip() {
+    railTooltipTarget = null;
+    if (railTooltipEl) {
+      railTooltipEl.classList.remove('is-visible');
+      railTooltipEl.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function showRailTooltip(triggerEl) {
+    if (!triggerEl) {
+      hideRailTooltip();
+      return;
+    }
+    const railEl = document.getElementById('cu-global-rail');
+    if (!railEl || railEl.classList.contains('is-expanded') || railEl.classList.contains('is-resizing')) {
+      hideRailTooltip();
+      return;
+    }
+    const label = triggerEl.getAttribute('data-rail-tooltip');
+    if (!label) {
+      hideRailTooltip();
+      return;
+    }
+    const meta = triggerEl.getAttribute('data-rail-tooltip-meta') || '';
+    const metaColor = triggerEl.getAttribute('data-rail-tooltip-meta-color') || '';
+    const tip = ensureRailTooltip();
+    tip.textContent = '';
+
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = label;
+    tip.appendChild(labelSpan);
+
+    if (meta) {
+      const metaSpan = document.createElement('span');
+      metaSpan.className = 'cu-rail-tooltip-meta';
+      metaSpan.textContent = meta;
+      if (metaColor) metaSpan.style.color = metaColor;
+      tip.appendChild(metaSpan);
+    }
+
+    const railRect = railEl.getBoundingClientRect();
+    const rect = triggerEl.getBoundingClientRect();
+    const centerY = Math.max(20, Math.min(window.innerHeight - 20, rect.top + rect.height / 2));
+
+    tip.style.left = `${Math.round(railRect.right + 10)}px`;
+    tip.style.top = `${Math.round(centerY)}px`;
+    tip.classList.add('is-visible');
+    tip.setAttribute('aria-hidden', 'false');
+    railTooltipTarget = triggerEl;
+  }
+
+  function initGlobalRailInteractions() {
+    if (railInteractionsBound) return;
+    railInteractionsBound = true;
+
+    let activeDrag = null;
+
+    document.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'touch') return;
+      const railEl = document.getElementById('cu-global-rail');
+      if (!railEl || !railEl.contains(e.target)) return;
+      if (railEl.classList.contains('is-expanded') || railEl.classList.contains('is-resizing')) {
+        hideRailTooltip();
+        return;
+      }
+      const trigger = e.target.closest('[data-rail-tooltip]');
+      if (!trigger || !railEl.contains(trigger)) {
+        hideRailTooltip();
+        return;
+      }
+      if (trigger === railTooltipTarget) return;
+      showRailTooltip(trigger);
+    });
+
+    document.addEventListener('pointerout', (e) => {
+      if (!railTooltipTarget) return;
+      if (e.relatedTarget && railTooltipTarget.contains(e.relatedTarget)) return;
+      const railEl = document.getElementById('cu-global-rail');
+      const nextTrigger =
+        e.relatedTarget && railEl && railEl.contains(e.relatedTarget) && e.relatedTarget.closest
+          ? e.relatedTarget.closest('[data-rail-tooltip]')
+          : null;
+      if (nextTrigger && nextTrigger !== railTooltipTarget) {
+        showRailTooltip(nextTrigger);
+        return;
+      }
+      hideRailTooltip();
+    });
+
+    document.addEventListener('focusin', (e) => {
+      const railEl = document.getElementById('cu-global-rail');
+      if (!railEl || !railEl.contains(e.target)) return;
+      if (railEl.classList.contains('is-expanded') || railEl.classList.contains('is-resizing')) {
+        hideRailTooltip();
+        return;
+      }
+      const trigger = e.target.closest('[data-rail-tooltip]');
+      if (!trigger || !railEl.contains(trigger)) return;
+      try {
+        if (!trigger.matches(':focus-visible')) return;
+      } catch (_) {}
+      showRailTooltip(trigger);
+    });
+
+    document.addEventListener('focusout', (e) => {
+      if (railTooltipTarget && e.target.closest && e.target.closest('[data-rail-tooltip]') === railTooltipTarget) {
+        hideRailTooltip();
+      }
+    });
+
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        hideRailTooltip();
+        const resizer = e.target.closest('[data-rail-resizer]');
+        if (!resizer || e.button !== 0 || window.innerWidth < 1024) return;
+        const railEl = document.getElementById('cu-global-rail');
+        const appEl = document.getElementById('app');
+        if (!railEl) return;
+
+        e.preventDefault();
+        const railRect = railEl.getBoundingClientRect();
+        const rootScale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
+        const vw = window.innerWidth;
+        const baseCollapsedW = vw >= 2400 ? 68 : vw >= 1920 ? 62 : vw <= 1439 ? 54 : 58;
+        const collapsedW = Math.round(baseCollapsedW * rootScale);
+
+        activeDrag = {
+          pointerId: e.pointerId,
+          resizer,
+          railEl,
+          appEl,
+          railLeft: railRect.left,
+          startX: e.clientX,
+          collapsedW,
+          lastRawW: railRect.width,
+          moved: false
+        };
+
+        try {
+          resizer.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        railEl.classList.add('is-resizing');
+        document.body.classList.add('cu-rail-resizing');
+      },
+      true
+    );
+
+    document.addEventListener('pointermove', (e) => {
+      if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+      if (!activeDrag.moved && Math.abs(e.clientX - activeDrag.startX) < 3) return;
+      activeDrag.moved = true;
+
+      const rawW = Math.max(activeDrag.collapsedW, Math.min(RAIL_MAX_EXPANDED_W, e.clientX - activeDrag.railLeft));
+      activeDrag.lastRawW = rawW;
+      activeDrag.railEl.style.width = `${Math.round(rawW)}px`;
+
+      const shouldExpand = rawW >= RAIL_EXPAND_THRESHOLD;
+      activeDrag.railEl.classList.toggle('is-expanded', shouldExpand);
+      if (activeDrag.appEl) {
+        activeDrag.appEl.classList.toggle('rail-expanded', shouldExpand);
+      }
+    });
+
+    function finishRailDrag(e) {
+      if (!activeDrag || (e && e.pointerId !== activeDrag.pointerId)) return;
+      const drag = activeDrag;
+      activeDrag = null;
+
+      try {
+        if (drag.resizer && drag.resizer.hasPointerCapture && drag.resizer.hasPointerCapture(drag.pointerId)) {
+          drag.resizer.releasePointerCapture(drag.pointerId);
+        }
+      } catch (_) {}
+
+      drag.railEl.classList.remove('is-resizing');
+      drag.railEl.style.width = '';
+      document.body.classList.remove('cu-rail-resizing');
+
+      if (drag.moved) {
+        if (drag.lastRawW >= RAIL_EXPAND_THRESHOLD) {
+          const finalW = Math.max(RAIL_MIN_EXPANDED_W, Math.min(RAIL_MAX_EXPANDED_W, Math.round(drag.lastRawW)));
+          saveRailWidthPreference(finalW);
+          document.documentElement.style.setProperty('--rail-expanded-w', `${finalW}px`);
+          state.railExpanded = true;
+          saveRailExpandedPreference(true);
+        } else {
+          state.railExpanded = false;
+          saveRailExpandedPreference(false);
+        }
+        syncResponsiveShell();
+        renderGlobalNavRail();
+        renderDesktopMenubar();
+      }
+    }
+
+    document.addEventListener('pointerup', finishRailDrag);
+    document.addEventListener('pointercancel', finishRailDrag);
+
+    document.addEventListener('dblclick', (e) => {
+      const resizer = e.target.closest('[data-rail-resizer]');
+      if (!resizer || window.innerWidth < 1024) return;
+      e.preventDefault();
+      toggleDesktopSidebar();
+    });
+
+    document.addEventListener('click', () => hideRailTooltip(), true);
+    document.addEventListener('scroll', () => hideRailTooltip(), true);
+    window.addEventListener('blur', () => hideRailTooltip());
+    window.addEventListener('resize', () => hideRailTooltip());
   }
 
   // =========================================================================
@@ -19582,6 +19864,8 @@
 
   async function bootLaconioApp() {
     applyStudioLabsFlagsSafe();
+    applySavedRailWidth();
+    initGlobalRailInteractions();
     initOverlayWindowObserver();
     syncRightPanelEdgeTab();
     if (window.LaconioAuth && window.LaconioAuthUI) {
