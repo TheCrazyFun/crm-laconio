@@ -62,8 +62,6 @@
   const DENSITY_STORAGE_KEY = 'crm_laconio_density_v1';
   const HOME_GRID_COLS_STORAGE_PREFIX = 'crm_laconio_home_grid_cols_v1_';
   const HOME_GRID_COL_OPTIONS = [2, 3, 4, 5, 6];
-  const HOME_CARD_STYLE_STORAGE_PREFIX = 'crm_laconio_home_card_style_v1_';
-  const HOME_CARD_STYLE_OPTIONS = ['classic', 'color'];
   const RAIL_EXPANDED_STORAGE_KEY = 'crm_laconio_rail_expanded_v1';
   const SPACES_PANEL_STORAGE_KEY = 'crm_laconio_spaces_panel_open_v1';
   const CHAT_HUB_MODE_STORAGE_KEY = 'crm_laconio_chat_hub_mode_v1';
@@ -239,64 +237,6 @@
     }
     document.querySelectorAll('[data-home-grid-cols]').forEach((btn) => {
       const active = parseInt(btn.getAttribute('data-home-grid-cols'), 10) === norm;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-    if ((!opts || !opts.skipPersist) && typeof persistProfileState === 'function') {
-      persistProfileState({ markCustomized: true });
-    }
-    return norm;
-  }
-
-  function normalizeHomeCardStyle(val) {
-    return val === 'color' ? 'color' : 'classic';
-  }
-
-  function getHomeCardStyleStorageKey(accIdOverride) {
-    try {
-      const keys = typeof getActiveStorageKeys === 'function' ? getActiveStorageKeys(accIdOverride) : null;
-      const accKey = (keys && keys.accountId) || 'default';
-      return `${HOME_CARD_STYLE_STORAGE_PREFIX}${accKey}`;
-    } catch (_) {
-      return `${HOME_CARD_STYLE_STORAGE_PREFIX}default`;
-    }
-  }
-
-  function loadHomeCardStylePreference() {
-    if (
-      typeof state !== 'undefined' &&
-      state.userProfile &&
-      state.userProfile.prefs &&
-      HOME_CARD_STYLE_OPTIONS.includes(state.userProfile.prefs.homeCardStyle)
-    ) {
-      return state.userProfile.prefs.homeCardStyle;
-    }
-    try {
-      const saved = window.localStorage.getItem(getHomeCardStyleStorageKey());
-      if (HOME_CARD_STYLE_OPTIONS.includes(saved)) return saved;
-    } catch (_) {}
-    return 'classic';
-  }
-
-  function applyHomeCardStyle(mode, opts) {
-    const norm = normalizeHomeCardStyle(mode);
-    if (typeof state !== 'undefined' && state.userProfile) {
-      if (!state.userProfile.prefs) state.userProfile.prefs = {};
-      state.userProfile.prefs.homeCardStyle = norm;
-    }
-    try {
-      window.localStorage.setItem(getHomeCardStyleStorageKey(), norm);
-    } catch (_) {}
-    const wrap = document.querySelector('.cu-home-wrap');
-    if (wrap) {
-      wrap.setAttribute('data-home-card-style', norm);
-    }
-    const pop = document.getElementById('cu-home-peek-popover');
-    if (pop) {
-      pop.setAttribute('data-home-card-style', norm);
-    }
-    document.querySelectorAll('[data-home-card-style-btn]').forEach((btn) => {
-      const active = btn.getAttribute('data-home-card-style-btn') === norm;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
@@ -7959,7 +7899,6 @@
       .join('');
 
     const homeGridCols = loadHomeGridColsPreference();
-    const homeCardStyle = loadHomeCardStylePreference();
     const homeScaleMeta = {
       2: L('2 в ряд — Крупные', '2 в ряд — Великі', '2 per row — Large'),
       3: L('3 в ряд — Большие', '3 в ряд — Більші', '3 per row — Big'),
@@ -7969,7 +7908,7 @@
     };
 
     container.innerHTML = `
-      <div class="cu-home-wrap" data-home-cols="${homeGridCols}" data-home-card-style="${homeCardStyle}">
+      <div class="cu-home-wrap" data-home-cols="${homeGridCols}">
         <header class="cu-home-hero">
           <div class="cu-home-hero-copy">
             <h1 class="cu-home-title">
@@ -7982,25 +7921,12 @@
               ${esc(role.description || L('Выберите нужный раздел или пространство ниже для быстрого перехода.', 'Оберіть потрібний розділ або простір нижче для швидкого переходу.', 'Choose a section or space below to jump right in.'))}
             </p>
           </div>
-          <div class="cu-home-hero-controls">
-            <div class="cu-home-style-bar" role="group" aria-label="${esc(L('Стиль карточек', 'Стиль карток', 'Card style'))}">
-              <span class="cu-home-scale-label" aria-hidden="true"><span>${esc(L('Карточки', 'Картки', 'Cards'))}</span></span>
-              <div class="cu-home-scale-pills">
-                <button type="button" class="cu-home-style-btn ${homeCardStyle === 'classic' ? 'is-active' : ''}" data-home-card-style-btn="classic" aria-pressed="${homeCardStyle === 'classic'}" title="${esc(L('Спокойный монохромный стиль карточек (до редизайна)', 'Спокійний монохромний стиль карток (до редизайну)', 'Calm monochrome card style (pre-redesign)'))}">
-                  <span class="cu-home-style-dot is-classic" aria-hidden="true"></span><span>${esc(L('Классика', 'Класика', 'Classic'))}</span>
-                </button>
-                <button type="button" class="cu-home-style-btn ${homeCardStyle === 'color' ? 'is-active' : ''}" data-home-card-style-btn="color" aria-pressed="${homeCardStyle === 'color'}" title="${esc(L('Откатить на цветной градиентный стиль карточек', 'Повернути кольоровий градієнтний стиль карток', 'Switch back to colored gradient card style'))}">
-                  <span class="cu-home-style-dot is-color" aria-hidden="true"></span><span>${esc(L('Цветные', 'Кольорові', 'Color'))}</span>
-                </button>
-              </div>
-            </div>
-            <div class="cu-home-scale-bar" role="group" aria-label="${esc(L('Масштаб сетки плиток', 'Масштаб сітки плиток', 'Tile grid scale'))}">
-              <span class="cu-home-scale-label" aria-hidden="true">${iconSvg('boards', 13)}<span>${esc(L('Сетка', 'Сітка', 'Grid'))}</span></span>
-              <div class="cu-home-scale-pills">
-                ${HOME_GRID_COL_OPTIONS.map(
-                  (n) => `<button type="button" class="cu-home-scale-btn ${homeGridCols === n ? 'is-active' : ''}" data-home-grid-cols="${n}" aria-pressed="${homeGridCols === n}" title="${esc(homeScaleMeta[n] || `${n}`)}">${n}</button>`
-                ).join('')}
-              </div>
+          <div class="cu-home-scale-bar" role="group" aria-label="${esc(L('Масштаб сетки плиток', 'Масштаб сітки плиток', 'Tile grid scale'))}">
+            <span class="cu-home-scale-label" aria-hidden="true">${iconSvg('boards', 13)}<span>${esc(L('Сетка', 'Сітка', 'Grid'))}</span></span>
+            <div class="cu-home-scale-pills">
+              ${HOME_GRID_COL_OPTIONS.map(
+                (n) => `<button type="button" class="cu-home-scale-btn ${homeGridCols === n ? 'is-active' : ''}" data-home-grid-cols="${n}" aria-pressed="${homeGridCols === n}" title="${esc(homeScaleMeta[n] || `${n}`)}">${n}</button>`
+              ).join('')}
             </div>
           </div>
         </header>
@@ -15554,7 +15480,6 @@
     } else {
       pop.removeAttribute('data-home-accent');
     }
-    pop.setAttribute('data-home-card-style', loadHomeCardStylePreference());
     const iconHtml = iconSrc ? iconSrc.outerHTML : '';
     const badgesHtml = badgesSrc ? badgesSrc.innerHTML : '';
     const curLang =
@@ -16204,11 +16129,6 @@
     const homeColsBtn = target.closest('[data-home-grid-cols]');
     if (homeColsBtn) {
       applyHomeGridCols(homeColsBtn.dataset.homeGridCols);
-      return;
-    }
-    const homeStyleBtn = target.closest('[data-home-card-style-btn]');
-    if (homeStyleBtn) {
-      applyHomeCardStyle(homeStyleBtn.getAttribute('data-home-card-style-btn'));
       return;
     }
     const specBtn = target.closest('[data-open-special]');
