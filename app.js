@@ -289,12 +289,15 @@
     if (window.innerWidth >= 1024) {
       state.railExpanded = !state.railExpanded;
       saveRailExpandedPreference(state.railExpanded);
-    } else {
-      state.mobileNavOpen = !state.mobileNavOpen;
-      if (state.mobileNavOpen) {
-        state.mobileSearchOpen = false;
-        if (window.innerWidth < 1120) state.rightPanelOpen = false;
-      }
+      syncResponsiveShell();
+      syncRailExpandedDom();
+      renderDesktopMenubar();
+      return;
+    }
+    state.mobileNavOpen = !state.mobileNavOpen;
+    if (state.mobileNavOpen) {
+      state.mobileSearchOpen = false;
+      if (window.innerWidth < 1120) state.rightPanelOpen = false;
     }
     syncResponsiveShell();
     renderGlobalNavRail();
@@ -6698,7 +6701,7 @@
       const cfg = opts || {};
       const titleText = cfg.title || label;
       const ariaText = cfg.ariaLabel || label;
-      let attrs = `data-rail-tooltip="${esc(label)}" aria-label="${esc(ariaText)}"`;
+      let attrs = `data-rail-tooltip="${esc(label)}" data-rail-title="${esc(titleText)}" aria-label="${esc(ariaText)}"`;
       if (cfg.meta) {
         attrs += ` data-rail-tooltip-meta="${esc(cfg.meta)}"`;
       }
@@ -6851,13 +6854,15 @@
       </div>
       <div class="cu-rail-bottom">
         <button id="rail-quick-create-btn" type="button" class="cu-rail-util-btn cu-rail-create-btn" data-rail-action="quick-create" ${railTipAttrs(quickCreateShort, { title: t('rail.quickCreate'), ariaLabel: t('rail.quickCreate'), meta: 'Alt+N' })}>
-          ${iconSvg('plus', 15)}
+          <span class="cu-rail-util-ico">${iconSvg('plus', 15)}</span>
           <span class="cu-rail-util-label">${esc(quickCreateShort)}</span>
         </button>
         <button id="rail-ai-split-btn" type="button" class="cu-rail-util-btn cu-rail-ai-btn ${isAiSplitOpen ? 'active is-open' : ''}" data-rail-action="toggle-ai-split" ${railTipAttrs(aiSplitLabel, { title: aiSplitTitle, ariaLabel: 'Antigravity AI' })} aria-expanded="${String(isAiSplitOpen)}">
-          <span class="cu-ai-orb-icon" aria-hidden="true">✦</span>
+          <span class="cu-rail-util-ico">
+            <span class="cu-ai-orb-icon" aria-hidden="true">✦</span>
+            <span class="cu-rail-ai-dot" aria-hidden="true"></span>
+          </span>
           <span class="cu-rail-util-label">Antigravity AI</span>
-          <span class="cu-rail-ai-dot" aria-hidden="true"></span>
         </button>
         ${(() => {
           const isGuideOpen = Boolean(window.LaconioGuide && typeof window.LaconioGuide.isPanelOpen === 'function' && window.LaconioGuide.isPanelOpen());
@@ -6866,21 +6871,25 @@
           const gStats = gState && gState.stats ? gState.stats : { done: 0, total: 6 };
           const gAllDone = gDone && gStats.done === gStats.total;
           return `<button id="rail-guide-btn" type="button" class="cu-rail-util-btn cu-rail-guide-btn ${isGuideOpen ? 'active is-open' : ''}" data-rail-action="toggle-guide" ${railTipAttrs(t('rail.guideShort'), { title: t('rail.guide'), ariaLabel: t('rail.guide'), meta: 'Alt+H' })} aria-expanded="${String(isGuideOpen)}">
-          ${iconSvg('help-circle', 16)}
+          <span class="cu-rail-util-ico">
+            ${iconSvg('help-circle', 16)}
+            <span class="cu-rail-guide-dot" aria-hidden="true" style="${gDone ? 'display:none' : ''}"></span>
+          </span>
           <span class="cu-rail-util-label">${esc(t('rail.guideShort'))}</span>
-          <span class="cu-rail-guide-dot" aria-hidden="true" style="${gDone ? 'display:none' : ''}"></span>
           <span class="cu-rail-guide-pill ${gAllDone ? 'is-done' : ''}">${gAllDone ? '✓' : `${gStats.done}/${gStats.total}`}</span>
         </button>`;
         })()}
         <button id="rail-sidebar-toggle-btn" type="button" class="cu-rail-util-btn ${expanded ? 'active' : ''}" data-rail-action="toggle-sidebar" ${railTipAttrs(sidebarToggleShort, { title: sidebarToggleTitle, ariaLabel: sidebarToggleTitle, meta: 'Ctrl+\\' })} aria-pressed="${String(expanded)}">
-          ${iconSvg('panel-left', 15)}
+          <span class="cu-rail-util-ico">${iconSvg('panel-left', 15)}</span>
           <span class="cu-rail-util-label">${esc(sidebarToggleShort)}</span>
         </button>
         <div class="cu-rail-profile-row">
           <button type="button" class="cu-rail-avatar-btn" data-footer-popout-toggle="1" ${railTipAttrs(displayUser.name, { title: `${displayUser.name} (@${displayUser.username || 'username1'}) · ${statusMeta.label}`, ariaLabel: displayUser.name, meta: statusMeta.label })}>
-            <span class="cu-footer-avatar-wrap">
-              ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
-              <span class="cu-user-status-dot ${statusMeta.cls}"></span>
+            <span class="cu-rail-util-ico">
+              <span class="cu-footer-avatar-wrap">
+                ${renderAvatarCircleHtml(displayUser, { bgColor: avatarBg })}
+                <span class="cu-user-status-dot ${statusMeta.cls}"></span>
+              </span>
             </span>
             <span class="cu-rail-profile-meta">
               <span class="cu-footer-profile-name">${esc(displayUser.name)}</span>
@@ -6895,6 +6904,45 @@
       </div>
       <div class="cu-rail-resizer" data-rail-resizer="1" role="separator" aria-orientation="vertical" aria-label="Изменить ширину левой панели" title="Потяните, чтобы расширить или сузить панель (двойной клик — переключить)"></div>
     `;
+  }
+
+  function syncRailExpandedDom() {
+    const railEl = document.getElementById('cu-global-rail');
+    if (!railEl || !railEl.children.length) {
+      renderGlobalNavRail();
+      return;
+    }
+    const expanded = Boolean(state.railExpanded);
+    railEl.classList.toggle('is-expanded', expanded);
+    if (expanded) hideRailTooltip();
+
+    const sidebarToggleTitle = expanded ? t('rail.toggleSidebar') : t('rail.expandSidebar');
+    const sidebarToggleShort = expanded ? t('rail.toggleSidebar').split('(')[0].trim() : t('rail.expandSidebar').split('(')[0].trim();
+
+    railEl.querySelectorAll('[data-rail-tooltip]').forEach((btn) => {
+      if (expanded) {
+        const titleText = btn.getAttribute('data-rail-title') || btn.getAttribute('data-rail-tooltip') || '';
+        if (titleText) btn.setAttribute('title', titleText);
+      } else {
+        btn.removeAttribute('title');
+      }
+    });
+
+    const toggleBtn = document.getElementById('rail-sidebar-toggle-btn');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('active', expanded);
+      toggleBtn.setAttribute('aria-pressed', String(expanded));
+      toggleBtn.setAttribute('aria-label', sidebarToggleTitle);
+      toggleBtn.setAttribute('data-rail-tooltip', sidebarToggleShort);
+      toggleBtn.setAttribute('data-rail-title', sidebarToggleTitle);
+      if (expanded) {
+        toggleBtn.setAttribute('title', sidebarToggleTitle);
+      } else {
+        toggleBtn.removeAttribute('title');
+      }
+      const labelEl = toggleBtn.querySelector('.cu-rail-util-label');
+      if (labelEl) labelEl.textContent = sidebarToggleShort;
+    }
   }
 
   let railTooltipEl = null;
@@ -7091,8 +7139,6 @@
         }
       } catch (_) {}
 
-      drag.railEl.classList.remove('is-resizing');
-      drag.railEl.style.width = '';
       document.body.classList.remove('cu-rail-resizing');
 
       if (drag.moved) {
@@ -7106,9 +7152,15 @@
           state.railExpanded = false;
           saveRailExpandedPreference(false);
         }
+        drag.railEl.classList.remove('is-resizing');
+        void drag.railEl.offsetWidth;
+        drag.railEl.style.width = '';
         syncResponsiveShell();
-        renderGlobalNavRail();
+        syncRailExpandedDom();
         renderDesktopMenubar();
+      } else {
+        drag.railEl.classList.remove('is-resizing');
+        drag.railEl.style.width = '';
       }
     }
 
