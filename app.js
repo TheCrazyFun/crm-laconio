@@ -19595,6 +19595,9 @@
             await saveAccountWorkspaceSnapshot(activeLoadedAccountId);
           }
           closeAllTransientUiForAuthTransition();
+          if (payload && payload.isNew && window.LaconioGuide && typeof window.LaconioGuide.markNewAccount === 'function') {
+            try { window.LaconioGuide.markNewAccount(account.id); } catch (_) {}
+          }
           await loadAccountIntoAppState(account);
           window.LaconioAuthUI.closeGate();
         });
@@ -19609,6 +19612,9 @@
           const prevProfileTab = wasProfileModalOpen ? state.modal.activeTab || 'profile' : 'profile';
           closeAllTransientUiForAuthTransition();
           if (toAccount) {
+            if (payload && payload.isNew && window.LaconioGuide && typeof window.LaconioGuide.markNewAccount === 'function') {
+              try { window.LaconioGuide.markNewAccount(toAccount.id); } catch (_) {}
+            }
             await loadAccountIntoAppState(toAccount);
             window.LaconioAuthUI.closeGate();
             if (wasProfileModalOpen) {
@@ -19678,6 +19684,9 @@
 
         const boot = await window.LaconioAuth.bootstrap();
         if (boot && boot.authenticated && boot.account) {
+          if (boot.isNew && window.LaconioGuide && typeof window.LaconioGuide.markNewAccount === 'function') {
+            try { window.LaconioGuide.markNewAccount(boot.account.id); } catch (_) {}
+          }
           await loadAccountIntoAppState(boot.account);
           window.LaconioAuthUI.closeGate();
         } else {

@@ -3,7 +3,8 @@
    Exposes window.LaconioGuide:
      { init, refresh, togglePanel, openPanel, closePanel, isPanelOpen,
        startTour, stopTour, isTourActive, getState, renderHomeWidget,
-       renderHomeBannerHtml, renderHomeCardsSectionHtml, syncRailButton }
+       renderHomeBannerHtml, renderHomeCardsSectionHtml, syncRailButton,
+       markNewAccount, dismissHomeBanner, shouldShowHomeBanner }
    ========================================================================== */
 (function () {
   'use strict';
@@ -125,20 +126,37 @@
   // Per-Account Persistence
   // =========================================================================
 
+  function getAuthAccountId() {
+    try {
+      if (window.LaconioAuth && typeof window.LaconioAuth.getCurrentAccountId === 'function') {
+        const aid = window.LaconioAuth.getCurrentAccountId();
+        if (aid) return String(aid);
+      }
+    } catch (_) {}
+    return '';
+  }
+
   function getActiveUserId() {
+    const authId = getAuthAccountId();
+    if (authId) return authId;
     const ctx = getCtx();
     if (ctx && ctx.currentUser && ctx.currentUser.id) return String(ctx.currentUser.id);
     return 'default';
   }
 
-  function defaultStore() {
-    return {
-      tourCompleted: false,
-      lastTourStep: 0,
-      checklist: {},
-      homeBannerCollapsed: false,
-      visitedViews: []
-    };
+  function defaultStore(overrides) {
+    return Object.assign(
+      {
+        tourCompleted: false,
+        lastTourStep: 0,
+        checklist: {},
+        homeBannerCollapsed: false,
+        homeBannerDismissed: false,
+        isNewAccountOnboarding: false,
+        visitedViews: []
+      },
+      overrides || {}
+    );
   }
 
   function ensureStoreLoaded() {
@@ -149,15 +167,93 @@
       const raw = window.localStorage.getItem(STORAGE_PREFIX + uid);
       if (raw) {
         const parsed = JSON.parse(raw);
+        const hasFlag = parsed && Object.prototype.hasOwnProperty.call(parsed, 'isNewAccountOnboarding');
         ui.store = Object.assign(defaultStore(), parsed || {}, {
           checklist: Object.assign({}, parsed && parsed.checklist),
-          visitedViews: Array.isArray(parsed && parsed.visitedViews) ? parsed.visitedViews.slice() : []
+          visitedViews: Array.isArray(parsed && parsed.visitedViews) ? parsed.visitedViews.slice() : [],
+          isNewAccountOnboarding: hasFlag ? Boolean(parsed.isNewAccountOnboarding) : false,
+          homeBannerDismissed: hasFlag
+            ? Boolean(parsed.homeBannerDismissed)
+            : Boolean((parsed && parsed.homeBannerDismissed) || (parsed && parsed.tourCompleted))
         });
         return ui.store;
       }
     } catch (_) {}
-    ui.store = defaultStore();
+
+    const hasAuthAccount = Boolean(getAuthAccountId());
+    if (hasAuthAccount) {
+      let migrated = defaultStore({
+        isNewAccountOnboarding: false,
+        homeBannerDismissed: true
+      });
+      try {
+        const legacyRaw = window.localStorage.getItem(STORAGE_PREFIX + 'u-alexey');
+        if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          if (legacy && typeof legacy === 'object') {
+            migrated = Object.assign(migrated, {
+              tourCompleted: Boolean(legacy.tourCompleted),
+              lastTourStep: Number(legacy.lastTourStep) || 0,
+              checklist: Object.assign({}, legacy.checklist),
+              visitedViews: Array.isArray(legacy.visitedViews) ? legacy.visitedViews.slice() : []
+            });
+          }
+        }
+      } catch (_) {}
+      ui.store = migrated;
+      saveStore();
+      return ui.store;
+    }
+
+    ui.store = defaultStore({
+      isNewAccountOnboarding: true,
+      homeBannerDismissed: false
+    });
     return ui.store;
+  }
+
+  function markNewAccount(accountId) {
+    const uid = accountId ? String(accountId) : getActiveUserId();
+    const fresh = defaultStore({
+      isNewAccountOnboarding: true,
+      homeBannerDismissed: false
+    });
+    ui.currentUserId = uid;
+    ui.store = fresh;
+    try {
+      window.localStorage.setItem(STORAGE_PREFIX + uid, JSON.stringify(fresh));
+    } catch (_) {}
+    return fresh;
+  }
+
+  function shouldShowHomeBanner(store) {
+    const s = store || ensureStoreLoaded();
+    if (!s || !s.isNewAccountOnboarding) return false;
+    if (s.homeBannerDismissed) return false;
+    const total = CHECKLIST_IDS.length;
+    const done = CHECKLIST_IDS.filter((id) => Boolean(s.checklist && s.checklist[id])).length;
+    const allDone = Boolean(s.tourCompleted && done === total);
+    if (s.tourCompleted || allDone) return false;
+    return true;
+  }
+
+  function dismissHomeBanner() {
+    const store = ensureStoreLoaded();
+    store.homeBannerDismissed = true;
+    saveStore();
+    refreshHomeMountInPlace();
+    syncRailButton();
+    const app = getApp();
+    if (app && typeof app.showToast === 'function') {
+      app.showToast(
+        L(
+          'Панель обучения закрыта. Гайд и подсказки всегда доступны по кнопке «?» снизу слева (Alt + H).',
+          'Панель навчання закрито. Гайд і підказки завжди доступні за кнопкою «?» знизу зліва (Alt + H).',
+          'Onboarding banner closed. Guide & Tips are always available via the “?” button bottom-left (Alt + H).'
+        ),
+        'info'
+      );
+    }
   }
 
   function saveStore() {
@@ -241,6 +337,13 @@
           changed = true;
         }
       } catch (_) {}
+    }
+
+    if (store.tourCompleted || getChecklistStats().done === CHECKLIST_IDS.length) {
+      if (!store.homeBannerDismissed) {
+        store.homeBannerDismissed = true;
+        changed = true;
+      }
     }
 
     if (changed) saveStore();
@@ -889,6 +992,7 @@
 
   function renderHomeBannerHtml() {
     const store = ensureStoreLoaded();
+    if (!shouldShowHomeBanner(store)) return '';
     const stats = getChecklistStats();
     const allDone = store.tourCompleted && stats.done === stats.total;
     const isCompact = Boolean(store.homeBannerCollapsed);
@@ -953,6 +1057,9 @@
           </button>
           <button type="button" class="lcg-home-banner-toggle" data-guide-action="toggle-home-banner" title="${esc(isCompact ? L('Развернуть баннер', 'Розгорнути банер', 'Expand banner') : L('Свернуть баннер', 'Згорнути банер', 'Collapse banner'))}" aria-label="${esc(isCompact ? L('Развернуть баннер', 'Розгорнути банер', 'Expand banner') : L('Свернуть баннер', 'Згорнути банер', 'Collapse banner'))}">
             ${icon(isCompact ? 'chevron-down' : 'chevron-up', 15)}
+          </button>
+          <button type="button" class="lcg-home-banner-close" data-guide-action="dismiss-home-banner" title="${esc(L('Закрыть навсегда', 'Закрити назавжди', 'Dismiss permanently'))}" aria-label="${esc(L('Закрыть панель обучения навсегда', 'Закрити панель навчання назавжди', 'Dismiss onboarding banner permanently'))}">
+            ${icon('close', 15)}
           </button>
         </div>
       </div>
@@ -1057,11 +1164,21 @@
   }
 
   function refreshHomeMountInPlace() {
-    const banner = document.querySelector('.lcg-home-banner[data-lcg-banner="1"]');
-    if (banner) {
+    const existingBanner = document.querySelector('.lcg-home-banner[data-lcg-banner="1"]');
+    const nextBannerHtml = renderHomeBannerHtml().trim();
+    if (existingBanner && !nextBannerHtml) {
+      existingBanner.remove();
+    } else if (existingBanner && nextBannerHtml) {
       const wrap = document.createElement('div');
-      wrap.innerHTML = renderHomeBannerHtml().trim();
-      if (wrap.firstElementChild) banner.replaceWith(wrap.firstElementChild);
+      wrap.innerHTML = nextBannerHtml;
+      if (wrap.firstElementChild) existingBanner.replaceWith(wrap.firstElementChild);
+    } else if (!existingBanner && nextBannerHtml) {
+      const hero = document.querySelector('.cu-home-wrap .cu-home-hero');
+      if (hero) {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = nextBannerHtml;
+        if (wrap.firstElementChild) hero.insertAdjacentElement('afterend', wrap.firstElementChild);
+      }
     }
     const section = document.getElementById('home-guide-section');
     if (section) {
@@ -1661,6 +1778,7 @@
   function completeTour() {
     const store = ensureStoreLoaded();
     store.tourCompleted = true;
+    store.homeBannerDismissed = true;
     store.lastTourStep = 0;
     store.checklist.tour_done = true;
     saveStore();
@@ -1859,6 +1977,9 @@
           if (id === 'tour_done' && store.checklist[id]) {
             store.tourCompleted = true;
           }
+          if (store.tourCompleted || getChecklistStats().done === CHECKLIST_IDS.length) {
+            store.homeBannerDismissed = true;
+          }
           saveStore();
           refreshHomeMountInPlace();
           renderOverlay();
@@ -1879,7 +2000,10 @@
       if (target.closest('[data-lcg-reset-progress]')) {
         e.preventDefault();
         e.stopPropagation();
-        ui.store = defaultStore();
+        ui.store = defaultStore({
+          isNewAccountOnboarding: false,
+          homeBannerDismissed: true
+        });
         saveStore();
         refreshHomeMountInPlace();
         renderOverlay();
@@ -1975,6 +2099,10 @@
       refreshHomeMountInPlace();
       return true;
     }
+    if (act === 'dismiss-home-banner') {
+      dismissHomeBanner();
+      return true;
+    }
     if (act === 'open-panel' || act.startsWith('open-panel:')) {
       const tab = act.includes(':') ? act.split(':')[1] : 'overview';
       openPanel(tab);
@@ -2025,6 +2153,9 @@
     renderHomeWidget,
     renderHomeBannerHtml,
     renderHomeCardsSectionHtml,
-    syncRailButton
+    syncRailButton,
+    markNewAccount,
+    dismissHomeBanner,
+    shouldShowHomeBanner
   };
 })();

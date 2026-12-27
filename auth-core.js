@@ -1768,7 +1768,7 @@
     const publicAcc = cloneAccount(newAccount);
     emit('accounts-changed', { accounts: getAccounts() });
     if (prevId && prevId !== newAccount.id) {
-      emit('switch', { fromAccountId: prevId, toAccount: publicAcc });
+      emit('switch', { fromAccountId: prevId, toAccount: publicAcc, isNew: true });
     } else {
       emit('login', { account: publicAcc, isNew: true });
     }
@@ -2543,7 +2543,7 @@
     if (o.emitEvent !== false) {
       emit('accounts-changed', { accounts: getAccounts() });
       if (prevId && prevId !== account.id) {
-        emit('switch', { fromAccountId: prevId, toAccount: publicAcc });
+        emit('switch', { fromAccountId: prevId, toAccount: publicAcc, isNew });
       } else {
         emit('login', { account: publicAcc, isNew });
       }
@@ -2658,7 +2658,7 @@
     const publicAcc = cloneAccount(account);
     emit('accounts-changed', { accounts: getAccounts() });
     if (prevId && prevId !== account.id) {
-      emit('switch', { fromAccountId: prevId, toAccount: publicAcc });
+      emit('switch', { fromAccountId: prevId, toAccount: publicAcc, isNew });
     } else {
       emit('login', { account: publicAcc, isNew });
     }
@@ -2792,6 +2792,7 @@
               return {
                 authenticated: true,
                 account: res.account,
+                isNew: Boolean(res.isNew),
                 reason: 'oauth-callback',
                 hasLegacyProfile: hasLegacyV14Profile()
               };
@@ -2832,6 +2833,7 @@
             return {
               authenticated: true,
               account: res.account,
+              isNew: Boolean(res.isNew),
               reason: 'oauth-callback',
               hasLegacyProfile: hasLegacyV14Profile()
             };
@@ -2857,6 +2859,7 @@
           return {
             authenticated: true,
             account: res.account,
+            isNew: Boolean(res.isNew),
             reason: 'oauth-callback',
             hasLegacyProfile: hasLegacyV14Profile()
           };
@@ -3197,9 +3200,9 @@
     const publicAcc = cloneAccount(acc);
     emit('accounts-changed', { accounts: getAccounts() });
     if (prevId && prevId !== acc.id) {
-      emit('switch', { fromAccountId: prevId, toAccount: publicAcc });
+      emit('switch', { fromAccountId: prevId, toAccount: publicAcc, isNew: false });
     } else {
-      emit('login', { account: publicAcc, isNew: true });
+      emit('login', { account: publicAcc, isNew: false });
     }
 
     return { ok: true, account: publicAcc };
