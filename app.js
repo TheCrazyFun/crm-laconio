@@ -7513,6 +7513,11 @@
     contentEl.classList.toggle('is-clickup-tasks-mode', isClickUpTasksActive);
     contentEl.classList.toggle('is-boards-hub-mode', state.specialView === 'boards-hub');
     contentEl.classList.toggle('is-studio-hub-mode', state.specialView === 'studio-hub');
+    const isServerAnalyticsPlayers =
+      state.specialView === 'server-analytics' &&
+      state.serverAnalyticsSubView === 'players' &&
+      Boolean(window.LaconioPlayerAnalytics && typeof window.LaconioPlayerAnalytics.render === 'function');
+    contentEl.classList.toggle('is-server-analytics-mode', state.specialView === 'server-analytics' && !isServerAnalyticsPlayers);
 
     if (state.specialView !== 'inbox-hub' && window.LaconioInbox && typeof window.LaconioInbox.destroyFullView === 'function') {
       try { window.LaconioInbox.destroyFullView(); } catch (_) {}
@@ -8414,7 +8419,9 @@
 
     // Build Dual-Metric 24h Telemetry SVG Chart (TPS + Online)
     const pts = a.history24h || [];
-    const W = Math.max(760, Math.min(1680, Math.round(((container && container.clientWidth) || 1280) - 84)));
+    const availW = (container && container.clientWidth) || 1280;
+    const estLeftW = availW >= 1080 ? Math.round(availW * 0.58) : availW;
+    const W = Math.max(520, Math.min(1120, estLeftW - 64));
     const H = 190;
     const padL = 34;
     const padR = 32;
@@ -8582,7 +8589,7 @@
               </div>
             ` : `
               <div style="margin-top:auto;padding-top:8px;border-top:1px dashed var(--border-hairline);font-size:12px;color:var(--text-muted);line-height:1.45">
-                Все события плагинов, MCP, Git, бэкапы, бэклоги и ручные команды объединены в панели <strong>«Системный отчёт и консоль управления»</strong> выше.
+                Все события плагинов, MCP, Git, бэкапы, бэклоги и ручные команды объединены в панели <strong>«Системный отчёт и консоль управления»</strong> справа.
               </div>
             `}
           </section>
@@ -8596,58 +8603,62 @@
       `;
 
     container.innerHTML = `
-      <div class="srv-analytics-wrap">
-        <div class="srv-kpi-grid">
-          <div class="srv-kpi-card">
-            <div class="srv-kpi-label"><span>TPS сервера</span><span id="srv-kpi-tps-dot" class="status-dot" style="background:${effDotColor}"></span></div>
-            <div class="srv-kpi-val mono"><span id="srv-kpi-tps-val">${Number(effTps).toFixed(2)}</span> <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.tpsTarget.toFixed(1)}</span></div>
-            <div class="srv-kpi-sub" id="srv-kpi-tps-sub">${effStatusSub}</div>
-          </div>
-          <div class="srv-kpi-card is-interactive" role="button" tabindex="0" data-srv-subview="players" title="Открыть подробную статистику игроков, активности и удержания">
-            <div class="srv-kpi-label"><span>Игроки онлайн</span><span>Пик ${a.peakToday}</span></div>
-            <div class="srv-kpi-val"><span id="srv-kpi-online-val">${effOnline}</span> <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.playersMax}</span></div>
-            <div class="srv-kpi-sub">+${a.newPlayersToday} новых сегодня · Удержание D7: <strong>${esc(a.retention7d)}</strong></div>
-            <div class="srv-kpi-action-hint"><span>Подробная статистика и фильтры</span><span aria-hidden="true">→</span></div>
-          </div>
-          <div class="srv-kpi-card">
-            <div class="srv-kpi-label"><span>RAM и CPU</span><span>Диск ${a.diskUsedGb}/${a.diskMaxGb} GB</span></div>
-            <div class="srv-kpi-val">${a.ramUsedGb} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.ramMaxGb} GB</span></div>
-            <div class="srv-kpi-sub">Загрузка CPU: <strong>${a.cpuPercent}%</strong> · Хост <span class="mono">${esc(srv.serverStatus.host)}</span></div>
-          </div>
-          <div class="srv-kpi-card">
-            <div class="srv-kpi-label"><span>Чанки и сущности</span></div>
-            <div class="srv-kpi-val">${Number(a.chunksLoaded).toLocaleString('ru-RU')}</div>
-            <div class="srv-kpi-sub">${Number(a.entitiesCount).toLocaleString('ru-RU')} сущностей · ${esc(a.activeSystemsLabel)}</div>
-          </div>
-          <div class="srv-kpi-card">
-            <div class="srv-kpi-label"><span>Аптайм и сеть</span></div>
-            <div class="srv-kpi-val">${esc(a.uptime)}</div>
-            <div class="srv-kpi-sub">Средний пинг: <strong>${a.avgPingMs} ms</strong></div>
-          </div>
-          <div class="srv-kpi-card">
-            <div class="srv-kpi-label"><span>Интеграция Antigravity</span></div>
-            <div class="srv-kpi-val" style="font-size:15px;color:var(--cu-green-text)">MCP Active</div>
-            <div class="srv-kpi-sub mono" style="font-size:11px">${esc(srv.serverStatus.repo)}</div>
-          </div>
-        </div>
-
-        <div id="srv-ops-mount"></div>
-
-        <section class="srv-card">
-          <div class="srv-card-head">
-            <h3 class="srv-card-title">Телеметрия за 24 часа: TPS и Онлайн</h3>
-            <div style="display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--text-muted)">
-              <span><span style="display:inline-block;width:9px;height:3px;background:#22c55e;vertical-align:middle;margin-right:4px"></span>TPS</span>
-              <span><span style="display:inline-block;width:9px;height:3px;background:#7b68ee;vertical-align:middle;margin-right:4px"></span>Онлайн</span>
+      <div class="srv-analytics-wrap srv-analytics-split-shell">
+        <div class="srv-analytics-main">
+          <div class="srv-kpi-grid">
+            <div class="srv-kpi-card">
+              <div class="srv-kpi-label"><span>TPS сервера</span><span id="srv-kpi-tps-dot" class="status-dot" style="background:${effDotColor}"></span></div>
+              <div class="srv-kpi-val mono"><span id="srv-kpi-tps-val">${Number(effTps).toFixed(2)}</span> <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.tpsTarget.toFixed(1)}</span></div>
+              <div class="srv-kpi-sub" id="srv-kpi-tps-sub">${effStatusSub}</div>
+            </div>
+            <div class="srv-kpi-card is-interactive" role="button" tabindex="0" data-srv-subview="players" title="Открыть подробную статистику игроков, активности и удержания">
+              <div class="srv-kpi-label"><span>Игроки онлайн</span><span>Пик ${a.peakToday}</span></div>
+              <div class="srv-kpi-val"><span id="srv-kpi-online-val">${effOnline}</span> <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.playersMax}</span></div>
+              <div class="srv-kpi-sub">+${a.newPlayersToday} новых сегодня · Удержание D7: <strong>${esc(a.retention7d)}</strong></div>
+              <div class="srv-kpi-action-hint"><span>Подробная статистика и фильтры</span><span aria-hidden="true">→</span></div>
+            </div>
+            <div class="srv-kpi-card">
+              <div class="srv-kpi-label"><span>RAM и CPU</span><span>Диск ${a.diskUsedGb}/${a.diskMaxGb} GB</span></div>
+              <div class="srv-kpi-val">${a.ramUsedGb} <span style="font-size:12.5px;font-weight:500;color:var(--text-muted)">/ ${a.ramMaxGb} GB</span></div>
+              <div class="srv-kpi-sub">Загрузка CPU: <strong>${a.cpuPercent}%</strong> · Хост <span class="mono">${esc(srv.serverStatus.host)}</span></div>
+            </div>
+            <div class="srv-kpi-card">
+              <div class="srv-kpi-label"><span>Чанки и сущности</span></div>
+              <div class="srv-kpi-val">${Number(a.chunksLoaded).toLocaleString('ru-RU')}</div>
+              <div class="srv-kpi-sub">${Number(a.entitiesCount).toLocaleString('ru-RU')} сущностей · ${esc(a.activeSystemsLabel)}</div>
+            </div>
+            <div class="srv-kpi-card">
+              <div class="srv-kpi-label"><span>Аптайм и сеть</span></div>
+              <div class="srv-kpi-val">${esc(a.uptime)}</div>
+              <div class="srv-kpi-sub">Средний пинг: <strong>${a.avgPingMs} ms</strong></div>
+            </div>
+            <div class="srv-kpi-card">
+              <div class="srv-kpi-label"><span>Интеграция Antigravity</span></div>
+              <div class="srv-kpi-val" style="font-size:15px;color:var(--cu-green-text)">MCP Active</div>
+              <div class="srv-kpi-sub mono" style="font-size:11px">${esc(srv.serverStatus.repo)}</div>
             </div>
           </div>
-          <div class="srv-chart-stage">
-            ${chartSvg}
-            <div id="srv-chart-tooltip" class="srv-chart-tooltip hidden"></div>
-          </div>
-        </section>
 
-        ${devSectionHtml}
+          <section class="srv-card">
+            <div class="srv-card-head">
+              <h3 class="srv-card-title">Телеметрия за 24 часа: TPS и Онлайн</h3>
+              <div style="display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--text-muted)">
+                <span><span style="display:inline-block;width:9px;height:3px;background:#22c55e;vertical-align:middle;margin-right:4px"></span>TPS</span>
+                <span><span style="display:inline-block;width:9px;height:3px;background:#7b68ee;vertical-align:middle;margin-right:4px"></span>Онлайн</span>
+              </div>
+            </div>
+            <div class="srv-chart-stage">
+              ${chartSvg}
+              <div id="srv-chart-tooltip" class="srv-chart-tooltip hidden"></div>
+            </div>
+          </section>
+
+          ${devSectionHtml}
+        </div>
+
+        <aside class="srv-ops-pane" aria-label="Боковая панель системного отчёта и консоли">
+          <div id="srv-ops-mount" class="srv-ops-mount"></div>
+        </aside>
       </div>
     `;
 

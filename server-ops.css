@@ -1188,3 +1188,119 @@
     max-width: none;
   }
 }
+
+/* ==========================================================================
+   Docked Tall Right Pane Mode (Chat-Style Console in Telemetry Split View)
+   ========================================================================== */
+.srv-ops-pane .sops-card {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px 15px 12px;
+  gap: 10px;
+}
+
+.srv-ops-pane .sops-head {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.srv-ops-pane .sops-head-left {
+  flex: none;
+}
+
+.srv-ops-pane .sops-head-actions {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.srv-ops-pane .sops-sim-menu {
+  left: 0;
+  right: auto;
+}
+
+.srv-ops-pane .sops-controls-bar,
+.srv-ops-pane .sops-incident-banner,
+.srv-ops-pane .sops-confirm-strip,
+.srv-ops-pane .sops-toolbar {
+  flex-shrink: 0;
+}
+
+.srv-ops-pane .sops-controls-bar {
+  padding: 8px 10px;
+  gap: 7px;
+}
+
+.srv-ops-pane .sops-toolbar-right {
+  flex: 1 1 100%;
+  justify-content: space-between;
+}
+
+.srv-ops-pane .sops-search-input {
+  max-width: none;
+  flex: 1 1 140px;
+}
+
+.srv-ops-pane .sops-console-shell {
+  flex: 1 1 auto;
+  min-height: 200px;
+}
+
+.srv-ops-pane .sops-feed {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  gap: 5px;
+}
+
+.srv-ops-pane .sops-row {
+  padding: 6px 9px;
+  gap: 3px;
+}
+
+.srv-ops-pane .sops-msg {
+  flex-basis: 100%;
+}
+
+.srv-ops-pane .sops-cmd-area {
+  flex-shrink: 0;
+}
+
+.srv-ops-pane .sops-locked-box {
+  margin: auto 0;
+}
+
+@container srv-analytics (max-width: 980px) {
+  .srv-ops-pane .sops-card {
+    border: 1px solid var(--border-card);
+    border-radius: 10px;
+    box-shadow: var(--shadow-card);
+    height: auto;
+  }
+
+  .srv-ops-pane .sops-feed {
+    height: 440px;
+    max-height: 520px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .srv-ops-pane .sops-card {
+    border: 1px solid var(--border-card);
+    border-radius: 10px;
+    box-shadow: var(--shadow-card);
+    height: auto;
+  }
+
+  .srv-ops-pane .sops-feed {
+    height: 440px;
+    max-height: 520px;
+  }
+}

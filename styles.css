@@ -3970,6 +3970,14 @@ body.compact-cards .ai-task-card {
    Dedicated View: Server Analytics & Dev Diagnostics (Состояние сервера)
    ========================================================================== */
 
+.cu-canvas-content.is-server-analytics-mode {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .srv-analytics-wrap {
   display: flex;
   flex-direction: column;
@@ -3980,9 +3988,51 @@ body.compact-cards .ai-task-card {
   container-name: srv-analytics;
 }
 
+.srv-analytics-wrap.srv-analytics-split-shell {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 36%, 540px);
+  gap: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: srv-analytics;
+}
+
+.srv-analytics-main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--density-card-pad, 18px) 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  container-type: inline-size;
+  container-name: srv-analytics-main;
+}
+
+.srv-ops-pane {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border-hairline);
+  background: var(--bg-card);
+}
+
+.srv-ops-mount {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .srv-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 11px;
 }
 
@@ -4123,7 +4173,7 @@ body.compact-cards .ai-task-card {
 
 .srv-split-grid {
   display: grid;
-  grid-template-columns: 1.18fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   min-width: 0;
 }
@@ -4138,33 +4188,37 @@ body.compact-cards .ai-task-card {
   overflow-x: auto;
 }
 
-@container srv-analytics (max-width: 960px) {
+@container srv-analytics-main (max-width: 620px) {
   .srv-split-grid {
     grid-template-columns: 1fr;
   }
 }
 
-@container srv-analytics (max-width: 720px) {
-  .srv-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container srv-analytics (max-width: 480px) {
+@container srv-analytics-main (max-width: 460px) {
   .srv-kpi-grid {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 1020px) {
-  .srv-split-grid {
-    grid-template-columns: 1fr;
+@container srv-analytics (max-width: 980px) {
+  .srv-analytics-wrap.srv-analytics-split-shell {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
   }
-}
 
-@media (max-width: 960px) {
-  .srv-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .srv-analytics-main {
+    overflow: visible;
+    flex: none;
+    padding: 14px 16px 18px;
+  }
+
+  .srv-ops-pane {
+    height: auto;
+    border-left: none;
+    border-top: 1px solid var(--border-hairline);
+    padding: 14px 16px 24px;
+    background: transparent;
   }
 }
 
@@ -8623,7 +8677,7 @@ body.compact-cards .ai-task-card {
   }
 
   .srv-kpi-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
   }
 
@@ -8679,8 +8733,12 @@ body.compact-cards .ai-task-card {
     width: 100%;
   }
 
+  .srv-analytics-wrap.srv-analytics-split-shell {
+    grid-template-columns: minmax(0, 1fr) clamp(420px, 36%, 580px);
+  }
+
   .srv-kpi-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
   }
 
@@ -8793,8 +8851,27 @@ body.compact-cards .ai-task-card {
     transform: translateX(0);
   }
 
+  .srv-analytics-wrap.srv-analytics-split-shell {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .srv-analytics-main {
+    overflow: visible;
+    flex: none;
+    padding: 14px 16px 18px;
+  }
+
+  .srv-ops-pane {
+    height: auto;
+    border-left: none;
+    border-top: 1px solid var(--border-hairline);
+    padding: 14px 16px 24px;
+    background: transparent;
+  }
+
   .cu-docs-layout,
-  .srv-split-grid,
   .srv-two-col,
   .chat-view-grid,
   .kb-two-col-list {
