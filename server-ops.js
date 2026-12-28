@@ -132,7 +132,9 @@
     lastVaultBackupIds: new Set(),
     boundDocClick: null,
     boundEscKey: null,
-    boundResize: null
+    boundResize: null,
+    draggingScrollbar: false,
+    pendingRenderAfterDrag: false
   };
 
   // =========================================================================
@@ -1808,10 +1810,107 @@
     return '';
   }
 
+  function syncCustomScrollbar(feedEl) {
+    const feed = feedEl || document.getElementById('sops-feed-scroll');
+    const track = document.getElementById('sops-vscroll-track');
+    const thumb = document.getElementById('sops-vscroll-thumb');
+    if (!feed || !track || !thumb) return;
+    const maxScroll = Math.max(0, feed.scrollHeight - feed.clientHeight);
+    if (maxScroll <= 2) {
+      track.classList.add('is-hidden');
+      return;
+    }
+    track.classList.remove('is-hidden');
+    const trackH = track.clientHeight || feed.clientHeight;
+    const pad = 4;
+    const usableH = Math.max(40, trackH - pad * 2);
+    const rawThumbH = Math.round((feed.clientHeight / Math.max(1, feed.scrollHeight)) * usableH);
+    const minThumbH = Math.min(76, Math.max(40, Math.round(usableH * 0.55)));
+    const thumbH = Math.max(minThumbH, Math.min(usableH, rawThumbH));
+    const maxThumbTop = Math.max(1, usableH - thumbH);
+    const ratio = Math.max(0, Math.min(1, feed.scrollTop / maxScroll));
+    const thumbTop = pad + Math.round(ratio * maxThumbTop);
+    thumb.style.height = `${thumbH}px`;
+    thumb.style.transform = `translateY(${thumbTop}px)`;
+  }
+
+  function bindCustomScrollbar(feed, track, thumb) {
+    if (!feed || !track || !thumb) return;
+    let startY = 0;
+    let startScrollTop = 0;
+    let maxThumbTop = 1;
+    let maxScroll = 1;
+    let activePointerId = null;
+
+    const finishDrag = (pointerId) => {
+      if (!ui.draggingScrollbar) return;
+      ui.draggingScrollbar = false;
+      activePointerId = null;
+      track.classList.remove('is-dragging');
+      document.body.style.userSelect = '';
+      if (pointerId != null && typeof track.releasePointerCapture === 'function') {
+        try { track.releasePointerCapture(pointerId); } catch (_) {}
+      }
+      if (ui.pendingRenderAfterDrag) {
+        ui.pendingRenderAfterDrag = false;
+        renderPanel();
+      }
+    };
+
+    track.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      e.stopPropagation();
+      maxScroll = Math.max(0, feed.scrollHeight - feed.clientHeight);
+      if (maxScroll <= 2) return;
+
+      const pad = 4;
+      const trackRect = track.getBoundingClientRect();
+      const usableH = Math.max(40, trackRect.height - pad * 2);
+      const thumbH = thumb.offsetHeight || Math.min(76, usableH);
+      maxThumbTop = Math.max(1, usableH - thumbH);
+
+      if (e.target !== thumb && !thumb.contains(e.target)) {
+        const relY = e.clientY - trackRect.top - pad - thumbH / 2;
+        const ratio = Math.max(0, Math.min(1, relY / maxThumbTop));
+        feed.scrollTop = ratio * maxScroll;
+        syncScrollButtons(feed);
+      }
+
+      startY = e.clientY;
+      startScrollTop = feed.scrollTop;
+      activePointerId = e.pointerId;
+      ui.draggingScrollbar = true;
+      track.classList.add('is-dragging');
+      document.body.style.userSelect = 'none';
+      if (typeof track.setPointerCapture === 'function') {
+        try { track.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+    });
+
+    track.addEventListener('pointermove', (e) => {
+      if (!ui.draggingScrollbar) return;
+      if (activePointerId != null && e.pointerId !== activePointerId) return;
+      const dy = e.clientY - startY;
+      feed.scrollTop = Math.max(0, Math.min(maxScroll, startScrollTop + (dy / maxThumbTop) * maxScroll));
+      syncScrollButtons(feed);
+    });
+
+    track.addEventListener('pointerup', (e) => finishDrag(e.pointerId));
+    track.addEventListener('pointercancel', (e) => finishDrag(e.pointerId));
+
+    track.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      feed.scrollTop += e.deltaY;
+      syncScrollButtons(feed);
+    }, { passive: false });
+  }
+
   function syncScrollButtons(feedEl) {
     const feed = feedEl || document.getElementById('sops-feed-scroll');
     const topBtn = document.getElementById('sops-scroll-top-btn');
     const bottomBtn = document.getElementById('sops-scroll-bottom-btn');
+    if (feed) syncCustomScrollbar(feed);
     if (!feed || !topBtn || !bottomBtn) return;
     const maxScroll = Math.max(0, feed.scrollHeight - feed.clientHeight);
     const canScroll = maxScroll > 36;
@@ -1823,6 +1922,10 @@
 
   function renderPanel(opts) {
     if (!ui.container || !ui.ctx || !ui.ctx.server) return;
+    if (ui.draggingScrollbar) {
+      ui.pendingRenderAfterDrag = true;
+      return;
+    }
     const resetScroll = Boolean(opts && opts.resetScroll);
     const prevFeed = document.getElementById('sops-feed-scroll');
     const hasPrevFeed = Boolean(!resetScroll && prevFeed && ui.container.contains(prevFeed));
@@ -2047,6 +2150,11 @@
                 : `<div class="sops-feed-empty">По текущему фильтру событий нет. Попробуйте переключить вкладку на «Все» или сбросить поиск.</div>`
               }
             </div>
+            <div class="sops-vscroll-track" id="sops-vscroll-track" aria-hidden="true">
+              <div class="sops-vscroll-thumb" id="sops-vscroll-thumb">
+                <span class="sops-vscroll-grip"></span>
+              </div>
+            </div>
             <div class="sops-scroll-nav" aria-label="Быстрая прокрутка ленты">
               <button type="button" class="sops-scroll-btn" id="sops-scroll-top-btn" data-sops-scroll="top" title="В самый верх" aria-label="Прокрутить в самый верх">
                 ${icon('arrowUp', 14)}
@@ -2079,6 +2187,8 @@
     }
 
     const nextFeed = document.getElementById('sops-feed-scroll');
+    const nextTrack = document.getElementById('sops-vscroll-track');
+    const nextThumb = document.getElementById('sops-vscroll-thumb');
     if (nextFeed) {
       if (!resetScroll && prevScrollTop > 0) {
         const heightDelta = prevScrollHeight > 0 ? Math.max(0, nextFeed.scrollHeight - prevScrollHeight) : 0;
@@ -2086,6 +2196,7 @@
         nextFeed.scrollTop = Math.min(targetTop, Math.max(0, nextFeed.scrollHeight - nextFeed.clientHeight));
       }
       nextFeed.addEventListener('scroll', () => syncScrollButtons(nextFeed), { passive: true });
+      bindCustomScrollbar(nextFeed, nextTrack, nextThumb);
       requestAnimationFrame(() => syncScrollButtons(nextFeed));
     }
 
