@@ -6482,6 +6482,12 @@
 
     // Knowledge Base (Wiki)
     for (const art of (srv.knowledgeBase && srv.knowledgeBase.articles) || []) {
+      const cat = ((srv.knowledgeBase && srv.knowledgeBase.categories) || []).find((c) => c.id === art.categoryId);
+      const artAccess =
+        window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.getEffectiveArticleAccess === 'function'
+          ? window.LaconioKnowledgeBase.getEffectiveArticleAccess(art, state.activeRoleId, state.roles, kbAccess, cat)
+          : kbAccess;
+      if (artAccess === 'none') continue;
       const secText = (art.sections || []).map((s) => `${s.heading || ''} ${s.body || ''}`).join(' ');
       allCatalog.push({
         bucket: 'wiki',
@@ -6489,11 +6495,11 @@
         icon: 'book',
         title: art.title,
         sub: art.summary || art.repoPath || 'Документация сервера',
-        badge: kbAccess === 'none' ? 'Закрыто' : '',
-        locked: kbAccess === 'none',
+        badge: artAccess === 'view' ? 'Чтение' : '',
+        locked: false,
         kind: 'kb',
         value: art.id,
-        keywords: `${art.repoPath || ''} ${secText}`
+        keywords: `${art.repoPath || ''} ${(art.tags || []).join(' ')} ${secText}`
       });
     }
 
@@ -7728,6 +7734,15 @@
       state.serverAnalyticsSubView === 'players' &&
       Boolean(window.LaconioPlayerAnalytics && typeof window.LaconioPlayerAnalytics.render === 'function');
     contentEl.classList.toggle('is-server-analytics-mode', state.specialView === 'server-analytics' && !isServerAnalyticsPlayers);
+    const isKbWikiActive =
+      !state.specialView &&
+      Boolean(window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.render === 'function') &&
+      findBranchLocation(state.activeBranchId).branch.type === 'kb';
+    contentEl.classList.toggle('is-kb-wiki-mode', isKbWikiActive);
+
+    if (!isKbWikiActive && window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.destroy === 'function') {
+      try { window.LaconioKnowledgeBase.destroy(); } catch (_) {}
+    }
 
     if (state.specialView !== 'inbox-hub' && window.LaconioInbox && typeof window.LaconioInbox.destroyFullView === 'function') {
       try { window.LaconioInbox.destroyFullView(); } catch (_) {}
@@ -8113,7 +8128,10 @@
           </div>
         `;
       } else if (loc.branch.type === 'kb') {
-        viewTabsHtml = `<button type="button" class="cu-view-tab active">${iconSvg('book', 13)} <span>База знаний · Живая вики</span></button>`;
+        viewTabsHtml =
+          window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.render === 'function'
+            ? ''
+            : `<button type="button" class="cu-view-tab active">${iconSvg('book', 13)} <span>База знаний · Живая вики</span></button>`;
       } else if (loc.branch.type === 'chat') {
         viewTabsHtml = `<button type="button" class="cu-view-tab active">${iconSvg('message', 13)} <span>Канал и события</span></button>`;
       }
@@ -8243,7 +8261,7 @@
 
     if (loc.branch.type === 'dev-board') renderDevTasksView(contentEl, loc, access);
     else if (loc.branch.type === 'ai-board') renderAiBoardView(contentEl);
-    else if (loc.branch.type === 'kb') renderKbView(contentEl);
+    else if (loc.branch.type === 'kb') renderKbView(contentEl, loc, access);
     else if (loc.branch.type === 'chat') renderChatHubView(contentEl);
   }
 
@@ -10156,7 +10174,48 @@
     `;
   }
 
-  function renderKbView(container) {
+  function buildKbContext(loc, access) {
+    const srv = getActiveServer();
+    return {
+      server: srv,
+      state,
+      loc,
+      roles: getSortedRoles(),
+      users: state.users || [],
+      activeRoleId: state.activeRoleId,
+      currentUser: getCurrentSimUser(),
+      branchAccess: access || 'edit',
+      globalSearch: state.globalSearch || '',
+      iconSvg,
+      esc,
+      showToast,
+      persist: () => saveAccountWorkspaceSnapshot(),
+      renderAll,
+      openKbArticle,
+      openTask: openTaskDetailModal,
+      runScenario: runAgentScenario,
+      switchRole: (roleId) => {
+        state.activeRoleId = roleId;
+        renderAll();
+      },
+      shareToChat: (art) => {
+        addTeamChatMessage(`Делюсь статьёй БЗ: **${art.title}**`, true);
+        showToast(`Ссылка на «${art.title}» отправлена в чат`, 'success');
+      },
+      openInGraph: (artId) => {
+        state.obsSelectedNodeId = artId;
+        state.obsInspectorOpen = true;
+        state.specialView = 'obsidian-graph';
+        renderAll();
+      }
+    };
+  }
+
+  function renderKbView(container, loc, access) {
+    if (window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.render === 'function') {
+      window.LaconioKnowledgeBase.render(container, buildKbContext(loc, access));
+      return;
+    }
     const srv = getActiveServer();
     const kb = srv.knowledgeBase || { categories: [], articles: [] };
     const categories = kb.categories || [];

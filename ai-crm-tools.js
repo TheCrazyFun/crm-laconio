@@ -1092,21 +1092,48 @@
     if (!srv) return { ok: false, summary: 'Активный сервер не найден.', data: [], actions: [] };
 
     var kb = srv.knowledgeBase || { categories: [], articles: [] };
+    var categories = Array.isArray(kb.categories) ? kb.categories : [];
+    var catById = {};
+    for (var ci = 0; ci < categories.length; ci++) {
+      if (categories[ci] && categories[ci].id) catById[categories[ci].id] = categories[ci];
+    }
     var articles = Array.isArray(kb.articles) ? kb.articles : [];
     var query = args && args.query ? String(args.query).trim().toLowerCase() : '';
     var catFilter = args && args.category ? String(args.category).trim().toLowerCase() : '';
     var includeContent = Boolean(args && args.include_content);
 
+    var getPolicy = function (a) {
+      if (window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.getAiAccessPolicy === 'function') {
+        return window.LaconioKnowledgeBase.getAiAccessPolicy(a, catById[a.categoryId]);
+      }
+      var cat = catById[a.categoryId];
+      var val = (a && a.aiAccess) || (cat && cat.defaultAiAccess) || 'allow';
+      return val === 'deny' || val === 'summary' ? val : 'allow';
+    };
+
+    var restrictedCount = 0;
     var filtered = articles.filter(function (a) {
       if (!a) return false;
+      var policy = getPolicy(a);
+      if (policy === 'deny') {
+        restrictedCount += 1;
+        return false;
+      }
       if (catFilter && catFilter !== 'all') {
         var catId = String(a.categoryId || '').toLowerCase();
         if (catId !== catFilter && catId.indexOf(catFilter) === -1) return false;
       }
       if (query) {
-        var secText = Array.isArray(a.sections)
-          ? a.sections.map(function (s) { return (s.heading || '') + ' ' + (s.body || ''); }).join(' ')
-          : '';
+        var secText = '';
+        if (policy !== 'summary') {
+          if (window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.extractArticlePlainText === 'function') {
+            secText = window.LaconioKnowledgeBase.extractArticlePlainText(a);
+          } else {
+            secText = Array.isArray(a.sections)
+              ? a.sections.map(function (s) { return (s.heading || '') + ' ' + (s.body || ''); }).join(' ')
+              : '';
+          }
+        }
         var hay = [
           a.id, a.title, a.subtitle, a.summary,
           Array.isArray(a.tags) ? a.tags.join(' ') : '',
@@ -1118,9 +1145,15 @@
     });
 
     var mapped = filtered.map(function (a, idx) {
+      var policy = getPolicy(a);
       var item = {
         id: a.id,
         categoryId: a.categoryId || 'mechanics',
+        docType: a.docType || 'note',
+        status: a.status || 'published',
+        priority: a.priority || 'medium',
+        aiAccess: policy,
+        aiNote: a.aiNote || '',
         title: a.title,
         subtitle: a.subtitle || '',
         updatedAt: a.updatedAt || '',
@@ -1129,11 +1162,16 @@
         tags: Array.isArray(a.tags) ? a.tags : [],
         summary: a.summary || ''
       };
-      if (includeContent && idx < 4) {
+      if (policy === 'summary') {
+        item.aiRestriction = 'summary_only';
+      } else if (includeContent && idx < 4) {
         item.sections = Array.isArray(a.sections) ? a.sections : [];
         if (a.recipeTable) item.recipeTable = a.recipeTable;
         if (Array.isArray(a.materials)) item.materials = a.materials;
         if (Array.isArray(a.stations)) item.stations = a.stations;
+        if (window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.extractArticlePlainText === 'function') {
+          item.contentText = window.LaconioKnowledgeBase.extractArticlePlainText(a);
+        }
       }
       return item;
     });
@@ -1148,10 +1186,11 @@
 
     return {
       ok: true,
-      summary: 'Найдено статей Базы знаний: ' + mapped.length + '.',
+      summary: 'Найдено статей Базы знаний: ' + mapped.length + (restrictedCount ? ' (скрыто политикой ИИ: ' + restrictedCount + ').' : '.'),
       data: {
-        categories: kb.categories || [],
-        articles: mapped
+        categories: categories,
+        articles: mapped,
+        restrictedCount: restrictedCount
       },
       actions: actions
     };
@@ -1250,9 +1289,29 @@
       .slice(0, 24);
     var id = 'kb-' + (slug || 'doc') + '-' + String(Date.now()).slice(-4);
 
+    var blocks = [];
+    for (var si = 0; si < sections.length; si++) {
+      if (sections[si].heading) {
+        blocks.push({ id: 'blk-h-' + id + '-' + si, type: 'heading', level: 2, text: sections[si].heading });
+      }
+      if (sections[si].body) {
+        blocks.push({ id: 'blk-t-' + id + '-' + si, type: 'text', body: sections[si].body });
+      }
+    }
+    if (!blocks.length) {
+      blocks.push({ id: 'blk-t-' + id + '-0', type: 'text', body: summary });
+    }
+
     var article = {
       id: id,
       categoryId: categoryId,
+      parentId: null,
+      docType: 'note',
+      status: 'draft',
+      priority: (args && args.priority) || 'medium',
+      favorite: false,
+      aiAccess: 'allow',
+      aiNote: '',
       title: title,
       subtitle: String((args && args.subtitle) || ('Создано Antigravity AI • ' + (srv.shortName || srv.name))).trim(),
       updatedAt: 'Только что',
@@ -1262,6 +1321,8 @@
       tags: tags,
       summary: summary,
       sections: sections,
+      blocks: blocks,
+      comments: [],
       autoUpdateHistory: [
         {
           commit: 'ai-doc',
@@ -1753,12 +1814,35 @@
             };
           })
         },
-        knowledgeBase: {
-          total: kbArticles.length,
-          titles: kbArticles.slice(0, 12).map(function (a) {
-            return { id: a.id, title: a.title, categoryId: a.categoryId || 'mechanics' };
-          })
-        },
+        knowledgeBase: (function () {
+          var kbCats = (srv.knowledgeBase && Array.isArray(srv.knowledgeBase.categories)) ? srv.knowledgeBase.categories : [];
+          var catMap = {};
+          for (var ci = 0; ci < kbCats.length; ci++) {
+            if (kbCats[ci] && kbCats[ci].id) catMap[kbCats[ci].id] = kbCats[ci];
+          }
+          var aiVisible = kbArticles.filter(function (a) {
+            if (!a) return false;
+            var pol = window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.getAiAccessPolicy === 'function'
+              ? window.LaconioKnowledgeBase.getAiAccessPolicy(a, catMap[a.categoryId])
+              : (a.aiAccess || (catMap[a.categoryId] && catMap[a.categoryId].defaultAiAccess) || 'allow');
+            return pol !== 'deny';
+          });
+          return {
+            total: kbArticles.length,
+            aiAccessible: aiVisible.length,
+            aiRestricted: kbArticles.length - aiVisible.length,
+            titles: aiVisible.slice(0, 12).map(function (a) {
+              return {
+                id: a.id,
+                title: a.title,
+                categoryId: a.categoryId || 'mechanics',
+                status: a.status || 'published',
+                priority: a.priority || 'medium',
+                aiAccess: a.aiAccess || 'allow'
+              };
+            })
+          };
+        })(),
         tickets: {
           total: srvTickets.length,
           open: openTickets.length,
