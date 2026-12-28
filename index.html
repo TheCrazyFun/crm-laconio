@@ -40,7 +40,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./tokens.css?v=0.38.0" />
-  <link rel="stylesheet" href="./styles.css?v=0.43.1" />
+  <link rel="stylesheet" href="./styles.css?v=0.44.0" />
   <link rel="stylesheet" href="./tasks-clickup.css?v=0.40.0" />
   <link rel="stylesheet" href="./tasks-docs.css?v=0.38.0" />
   <link rel="stylesheet" href="./discord-ui.css?v=0.38.0" />
@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="./tickets.css?v=0.38.0" />
   <link rel="stylesheet" href="./finance.css?v=0.41.3" />
   <link rel="stylesheet" href="./finance-docs.css?v=0.38.0" />
-  <link rel="stylesheet" href="./moderation.css?v=0.38.0" />
+  <link rel="stylesheet" href="./moderation.css?v=0.44.0" />
   <link rel="stylesheet" href="./boards.css?v=0.38.0" />
   <link rel="stylesheet" href="./call-stage.css?v=0.38.0" />
   <link rel="stylesheet" href="./graph-studio.css?v=0.39.0" />
@@ -117,7 +117,6 @@
             <input id="global-search-input" type="search" data-i18n-placeholder="topbar.searchPlaceholder" placeholder="Поиск: каналы #, задачи, вики, интерфейс..." autocomplete="off" />
             <kbd id="global-search-kbd" class="cu-kbd" title="Открыть быстрый поиск и переходы (Ctrl + K)">Ctrl + K</kbd>
           </div>
-          <div id="global-search-popover" class="cu-popover cu-search-popover hidden" role="listbox" aria-label="Быстрый поиск Hub Laconio"></div>
         </div>
 
         <div class="cu-theme-anchor">
@@ -315,6 +314,12 @@
   <!-- Dynamic Modals (Share & Permissions, Task Detail, New Task, Create/Edit Space, New Server, Profile Settings) -->
   <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
 
+  <!-- Centered Command Palette / Quick Search (Ctrl + K) -->
+  <div id="global-search-overlay" class="qs-overlay hidden" role="dialog" aria-modal="true" aria-label="Быстрый поиск Hub Laconio">
+    <div class="qs-backdrop" data-qs-close="1"></div>
+    <div id="global-search-popover" class="qs-dialog" role="combobox" aria-expanded="true" aria-haspopup="listbox"></div>
+  </div>
+
   <!-- Universal Floating Context Menu (Right-Click on Spaces, Folders, Lists, Tasks, Channels, Members, Messages) -->
   <div id="context-menu" class="ctx-menu hidden" role="menu"></div>
 
@@ -342,7 +347,7 @@
   <script src="./tickets.js?v=0.38.0"></script>
   <script src="./finance-docs.js?v=0.38.0"></script>
   <script src="./finance.js?v=0.41.3"></script>
-  <script src="./moderation.js?v=0.38.0"></script>
+  <script src="./moderation.js?v=0.44.0"></script>
   <script src="./boards-core.js?v=0.38.0"></script>
   <script src="./boards-nodes.js?v=0.38.0"></script>
   <script src="./boards-edges.js?v=0.38.0"></script>
@@ -368,6 +373,6 @@
   <script src="./ai-crm-tools.js?v=0.43.0"></script>
   <script src="./ai-agent-engine.js?v=0.43.0"></script>
   <script src="./ai-agent-ui.js?v=0.43.0"></script>
-  <script src="./app.js?v=0.43.1"></script>
+  <script src="./app.js?v=0.44.0"></script>
 </body>
 </html>

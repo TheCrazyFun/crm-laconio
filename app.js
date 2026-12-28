@@ -2025,7 +2025,9 @@
     lastEditableFocusEl: null,
     openModelFlyoutId: null,
     searchOpen: false,
-    searchCategory: 'all', // 'all' | 'ui' | 'spaces' | 'channels' | 'tasks' | 'wiki'
+    searchCategory: 'all', // 'all' | 'channels' | 'tasks' | 'wiki' | 'people' | 'actions'
+    searchMode: '', // '' | '#' | '@' | '>'
+    searchQuery: '',
     searchActiveIndex: 0,
 
     // Dev / AI / KB Filters
@@ -6171,10 +6173,62 @@
   }
 
   // =========================================================================
-  // Discord / Hub Laconio Quick Switcher & Search Palette (#global-search-input)
+  // Centered Notion / Discord / Linear Command Palette (Ctrl + K)
   // =========================================================================
 
+  const QS_RECENT_KEY = 'laconio_qs_recent_v1';
+  const QS_CATS = [
+    { id: 'all', label: 'Все' },
+    { id: 'channels', label: 'Каналы' },
+    { id: 'tasks', label: 'Задачи' },
+    { id: 'wiki', label: 'Вики' },
+    { id: 'people', label: 'Команда' },
+    { id: 'actions', label: 'Действия' }
+  ];
+  const QS_MODE_META = {
+    '#': { label: 'Каналы', cat: 'channels', placeholder: 'Найти текстовый или голосовой канал...' },
+    '@': { label: 'Команда', cat: 'people', placeholder: 'Найти участника или роль...' },
+    '>': { label: 'Действия', cat: 'actions', placeholder: 'Найти раздел, пространство или команду...' }
+  };
+
   let lastQuickSearchItems = [];
+
+  function loadQuickSearchRecent() {
+    try {
+      const raw = window.localStorage.getItem(QS_RECENT_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveQuickSearchRecent(item) {
+    if (!item || !item.kind || !item.value) return;
+    if (item.kind === 'action' && item.value === 'toggle-theme') return;
+    const entry = {
+      kind: item.kind,
+      value: item.value,
+      title: item.title,
+      sub: item.sub || '',
+      icon: item.icon || 'search',
+      dotColor: item.dotColor || '',
+      channelKind: item.channelKind || '',
+      badge: item.badge || ''
+    };
+    const prev = loadQuickSearchRecent().filter((r) => !(r.kind === entry.kind && r.value === entry.value));
+    const next = [entry, ...prev].slice(0, 5);
+    try {
+      window.localStorage.setItem(QS_RECENT_KEY, JSON.stringify(next));
+    } catch (_) {}
+  }
+
+  function clearQuickSearchRecent() {
+    try {
+      window.localStorage.removeItem(QS_RECENT_KEY);
+    } catch (_) {}
+  }
 
   function highlightMatchHtml(text, query) {
     const raw = String(text || '');
@@ -6190,29 +6244,31 @@
     );
   }
 
-  function getQuickSearchItems(rawQuery, catFilter) {
+  function qsMatchScore(item, ql) {
+    if (!ql) return 0;
+    const title = String(item.title || '').toLowerCase();
+    const sub = String(item.sub || '').toLowerCase();
+    const kw = String(item.keywords || '').toLowerCase();
+    if (title === ql) return 100;
+    if (title.startsWith(ql)) return 85;
+    if (title.includes(` ${ql}`)) return 72;
+    if (title.includes(ql)) return 60;
+    if (sub.includes(ql)) return 40;
+    if (kw.includes(ql)) return 25;
+    return -1;
+  }
+
+  function getQuickSearchItems(rawQuery, catFilter, modePrefix) {
     const srv = getActiveServer();
     const trimmed = String(rawQuery || '').trim();
-    let prefix = '';
+    let mode = modePrefix || '';
     let q = trimmed;
-    if (trimmed.startsWith('#') || trimmed.startsWith('@') || trimmed.startsWith('>')) {
-      prefix = trimmed[0];
+    if (!mode && (trimmed.startsWith('#') || trimmed.startsWith('@') || trimmed.startsWith('>'))) {
+      mode = trimmed[0];
       q = trimmed.slice(1).trim();
     }
     const ql = q.toLowerCase();
-
-    const effectiveCat =
-      prefix === '#'
-        ? 'channels'
-        : prefix === '>' || prefix === '@'
-        ? 'ui'
-        : catFilter || 'all';
-
-    const items = [];
-    const matches = (fields) => {
-      if (!ql) return true;
-      return fields.some((f) => String(f || '').toLowerCase().includes(ql));
-    };
+    const effectiveCat = mode && QS_MODE_META[mode] ? QS_MODE_META[mode].cat : (catFilter || 'all');
 
     const devLoc = findFirstBranchByType('dev-board');
     const aiLoc = findFirstBranchByType('ai-board');
@@ -6220,286 +6276,502 @@
     const aiAccess = aiLoc ? getBranchEffectiveAccess(aiLoc, state.activeRoleId) : 'edit';
     const kbAccess = kbLoc ? getBranchEffectiveAccess(kbLoc, state.activeRoleId) : 'edit';
 
-    // 1. UI Views, Actions, Roles & Servers
-    if (effectiveCat === 'all' || effectiveCat === 'ui') {
-      const uiEntries = [
-        { group: 'Интерфейс', icon: 'home', title: 'Главная', sub: `Общая навигация по разделам и пространствам · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'home', keywords: 'home main главная головна навигация старт обзор' },
-        { group: 'Интерфейс', icon: 'activity', title: 'Состояние сервера', sub: `Аналитика TPS, RAM, консоль · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг' },
-        { group: 'Интерфейс', icon: 'users', title: 'Состояние сервера → Статистика игроков', sub: `Онлайн, реально активные (≥1ч), постоянные игроки, удержание и фильтры · ${srv.shortName}`, badge: 'Аналитика', kind: 'srv-subview', value: 'players', keywords: 'players online active retention игроки онлайн активные постоянные статистика сессии удержание фильтры' },
-        { group: 'Интерфейс', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф и дерево зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
-        { group: 'Интерфейс', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, иерархии, CRM-карточки, схемы и студия рисования', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
-        { group: 'Интерфейс', icon: 'studio', title: t('nav.studioHub'), sub: 'Склад ресурсов, исходники, промпты/ИИ, встроенные инструменты и Labs R&D', badge: 'Студия', kind: 'special', value: 'studio-hub', keywords: 'studio студия склад warehouse assets 3d sprites textures tools prompts ai мастерская ресурсы ассеты код' },
-        { group: 'Интерфейс', icon: 'github', title: t('nav.githubHubTitle'), sub: 'Репозитории, коммиты, PR/Issues, CI/CD Actions, релизы, плагины и ИИ-мост', badge: hasRolePerm(state.activeRoleId, 'githubAccess') ? 'GitHub' : 'Закрыто', locked: !hasRolePerm(state.activeRoleId, 'githubAccess'), kind: 'special', value: 'github-hub', keywords: 'github git repo pr actions plugins commits issues releases гитхаб гит репозитории коммиты плагины релизы' },
-        { group: 'Интерфейс', icon: 'flask', title: `${t('nav.studioHub')} → Labs`, sub: 'R&D лаборатория: тестовые серверы, плагины, мини-игры, боты и механики', badge: 'Labs', kind: 'studio-tab', value: 'labs', keywords: 'labs лабс эксперименты r&d beta alpha плагины серверы мини-игры боты механики студия studio' },
-        { group: 'Интерфейс', icon: 'send', title: t('nav.dmsHub'), sub: 'Личные диалоги в стиле Telegram (1-на-1)', badge: 'Telegram', kind: 'special', value: 'dms-hub', keywords: 'dm direct telegram личные сообщения лс чат переписка' },
-        { group: 'Интерфейс', icon: 'server', title: t('nav.discordHub'), sub: 'Серверы в стиле Discord: текстовые и голосовые каналы, RBAC', badge: 'Discord', kind: 'special', value: 'discord-hub', keywords: 'discord servers chat voice дискорд серверы голос каналы связь' },
-        { group: 'Интерфейс', icon: 'shield', title: t('nav.moderationHubTitle'), sub: 'Вызовы /helpop, Telegram-чат, сессии бота, Discord, дистанционные баны/муты и RCON', badge: 'Модер.', kind: 'special', value: 'moderation-hub', keywords: 'moderation mod модерация модер бан мут жалобы вызовы rcon telegram discord' },
-        { group: 'Интерфейс', icon: 'sparkles', title: t('nav.aiCorner'), sub: 'Изолированная борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'Раздел', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai ии агент ии-агент нейросети gemini claude gpt' },
-        { group: 'Интерфейс', icon: 'book', title: 'База знаний', sub: 'Живая документация, рецепты и хроника', badge: kbAccess === 'none' ? 'Закрыто' : 'Раздел', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация' },
-        { group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с 48 иконками и Apple эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
-        { group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на борде разработчиков или через MCP', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp' },
-        { group: 'Быстрые действия', icon: 'hash', title: 'Создать канал (текст / голос)', sub: 'Добавить текстовый или голосовой канал с RBAC', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат' },
-        { group: 'Быстрые действия', icon: 'cog', title: 'Настройки профиля', sub: `${state.userProfile.name} · Google Antigravity, аватар, тема`, badge: 'Профиль', kind: 'action', value: 'open-profile', keywords: 'profile settings профиль аккаунт google' },
-        { group: 'Быстрые действия', icon: 'sparkles', title: 'Переключить тему интерфейса', sub: 'Светлая или Тёмная', badge: getThemeMeta(state.theme).label, kind: 'action', value: 'toggle-theme', keywords: 'theme dark light тема светлая тёмная' },
-        { group: 'Быстрые действия', icon: 'bot', title: state.rightPanelOpen ? 'Скрыть панель ИИ-агента' : 'Открыть панель ИИ-агента', sub: 'Боковая панель Antigravity и быстрого чата', badge: 'Панель', kind: 'action', value: 'toggle-right-panel', keywords: 'panel drawer agent панель ии агент' },
-        { group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — Разделить экран (Split-Screen)', sub: 'Открыть Antigravity AI рядом с Hub Laconio', badge: 'AI Split', kind: 'action', value: 'open-ai-split-right', keywords: 'antigravity ai split screen разделить экран ии' },
-        { group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — На весь экран (Full-Screen)', sub: 'Полноэкранное рабочее пространство Antigravity AI внутри Hub', badge: 'AI Full', kind: 'action', value: 'open-ai-split-fullscreen', keywords: 'antigravity ai fullscreen полный экран ии' }
-      ];
+    // Collect full catalog tagged with bucket
+    const navEntries = [
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'home', title: 'Главная', sub: `Обзор разделов и пространств · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'home', keywords: 'home main главная головна навигация старт обзор', featured: true },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'activity', title: 'Состояние сервера', sub: `TPS, RAM, логи и диагностика · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг', featured: true },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'users', title: 'Статистика игроков', sub: `Онлайн, активность, удержание · ${srv.shortName}`, badge: 'Аналитика', kind: 'srv-subview', value: 'players', keywords: 'players online active retention игроки онлайн активные постоянные статистика сессии удержание' },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, схемы и холст', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'studio', title: t('nav.studioHub'), sub: 'Ресурсы, исходники, промпты и Labs', badge: 'Студия', kind: 'special', value: 'studio-hub', keywords: 'studio студия склад warehouse assets 3d sprites textures tools prompts ai мастерская ресурсы ассеты код' },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'github', title: t('nav.githubHubTitle'), sub: 'Репозитории, коммиты, PR и плагины', badge: hasRolePerm(state.activeRoleId, 'githubAccess') ? 'GitHub' : 'Закрыто', locked: !hasRolePerm(state.activeRoleId, 'githubAccess'), kind: 'special', value: 'github-hub', keywords: 'github git repo pr actions plugins commits issues releases гитхаб гит репозитории коммиты плагины релизы' },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'flask', title: `${t('nav.studioHub')} → Labs`, sub: 'Эксперименты, тестовые серверы и боты', badge: 'Labs', kind: 'studio-tab', value: 'labs', keywords: 'labs лабс эксперименты r&d beta alpha плагины серверы мини-игры боты механики студия studio' },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'send', title: t('nav.dmsHub'), sub: 'Личные диалоги в стиле Telegram', badge: 'ЛС', kind: 'special', value: 'dms-hub', keywords: 'dm direct telegram личные сообщения лс чат переписка', featured: true },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'server', title: t('nav.discordHub'), sub: 'Серверы Discord, текстовые и голосовые каналы', badge: 'Discord', kind: 'special', value: 'discord-hub', keywords: 'discord servers chat voice дискорд серверы голос каналы связь', featured: true },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'shield', title: t('nav.moderationHubTitle'), sub: 'Вызовы, жалобы, наказания и RCON-мост', badge: 'Модерация', kind: 'special', value: 'moderation-hub', keywords: 'moderation mod модерация модер бан мут жалобы вызовы rcon telegram discord', featured: true },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'sparkles', title: t('nav.aiCorner'), sub: 'Борда автономных задач ИИ', badge: aiAccess === 'none' ? 'Закрыто' : 'ИИ', locked: aiAccess === 'none', kind: 'branch', value: aiLoc && aiLoc.branch.id, keywords: 'ai ии агент ии-агент нейросети gemini claude gpt' },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'book', title: 'База знаний', sub: 'Документация, рецепты и хроника', badge: kbAccess === 'none' ? 'Закрыто' : 'Вики', locked: kbAccess === 'none', kind: 'branch', value: kbLoc && kbLoc.branch.id, keywords: 'docs wiki бз база знаний вики документация', featured: true }
+    ];
 
-      if (devLoc) {
-        const dAcc = getBranchEffectiveAccess(devLoc, state.activeRoleId);
-        uiEntries.splice(3, 0, {
-          group: 'Интерфейс',
-          icon: 'kanban',
-          title: 'Задачи',
-          sub: `${devLoc.space.name} · Доска и Список задач`,
-          badge: dAcc === 'none' ? 'Закрыто' : 'Задачи',
-          locked: dAcc === 'none',
+    if (devLoc) {
+      const dAcc = getBranchEffectiveAccess(devLoc, state.activeRoleId);
+      navEntries.splice(1, 0, {
+        bucket: 'actions',
+        group: 'Быстрый переход',
+        icon: 'kanban',
+        title: 'Задачи',
+        sub: `${devLoc.space.name} · Доска и Список`,
+        badge: dAcc === 'none' ? 'Закрыто' : 'Задачи',
+        locked: dAcc === 'none',
+        kind: 'branch',
+        value: devLoc.branch.id,
+        keywords: 'dev board kanban list борда задачи разработка',
+        featured: true
+      });
+    }
+
+    const actionEntries = [
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на доске разработчиков', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp', featured: true },
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'hash', title: 'Создать канал', sub: 'Текстовый или голосовой канал с правами', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат', featured: true },
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с иконкой или эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'sparkles', title: 'Переключить тему', sub: `Сейчас: ${getThemeMeta(state.theme).label}`, badge: 'Тема', kind: 'action', value: 'toggle-theme', keywords: 'theme dark light тема светлая тёмная', featured: true },
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — Split-Screen', sub: 'Открыть AI-ассистент рядом с Hub', badge: 'AI', kind: 'action', value: 'open-ai-split-right', keywords: 'antigravity ai split screen разделить экран ии', featured: true },
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'sparkles', title: 'Antigravity AI — На весь экран', sub: 'Полноэкранное рабочее пространство AI', badge: 'AI', kind: 'action', value: 'open-ai-split-fullscreen', keywords: 'antigravity ai fullscreen полный экран ии' },
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'bot', title: state.rightPanelOpen ? 'Скрыть панель ИИ-агента' : 'Открыть панель ИИ-агента', sub: 'Боковая панель быстрого чата', badge: 'Панель', kind: 'action', value: 'toggle-right-panel', keywords: 'panel drawer agent панель ии агент' },
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'cog', title: 'Настройки профиля', sub: `${state.userProfile.name} · аккаунт и тема`, badge: 'Профиль', kind: 'action', value: 'open-profile', keywords: 'profile settings профиль аккаунт google' }
+    ];
+
+    const allCatalog = [];
+
+    for (const e of navEntries) {
+      if (e.kind === 'branch' && !e.value) continue;
+      allCatalog.push(e);
+    }
+    for (const e of actionEntries) allCatalog.push(e);
+
+    // Servers
+    for (const s of state.servers) {
+      allCatalog.push({
+        bucket: 'actions',
+        group: 'Серверы',
+        icon: 'server',
+        dotColor: s.color,
+        title: s.name,
+        sub: `${s.serverStatus.host} · ${s.serverStatus.playersOnline} онлайн`,
+        badge: s.id === state.activeServerId ? 'Текущий' : 'Сервер',
+        kind: 'server',
+        value: s.id,
+        keywords: `${s.shortName} сервер server`
+      });
+    }
+
+    // Spaces & Lists
+    for (const sp of srv.spaces || []) {
+      const spAcc = getEffectiveAccess(sp, state.activeRoleId);
+      const firstBr =
+        (sp.lists && sp.lists[0]) ||
+        (sp.folders && sp.folders[0] && getFolderLists(sp.folders[0])[0]);
+      if (firstBr) {
+        allCatalog.push({
+          bucket: 'actions',
+          group: 'Пространства и листы',
+          spaceAvatar: sp,
+          title: sp.name,
+          sub: sp.description || `Пространство · ${(sp.folders || []).length} папок`,
+          badge: spAcc === 'none' ? 'Закрыто' : 'Пространство',
+          locked: spAcc === 'none',
           kind: 'branch',
-          value: devLoc.branch.id,
-          keywords: 'dev board kanban list борда задачи разработка'
+          value: firstBr.id,
+          keywords: 'пространство space'
         });
       }
-
-      if (prefix !== '@') {
-        for (const entry of uiEntries) {
-          if (entry.kind === 'branch' && !entry.value) continue;
-          if (matches([entry.title, entry.sub, entry.keywords])) items.push(entry);
-        }
+      for (const dl of sp.lists || []) {
+        const dlAcc = getBranchEffectiveAccess({ space: sp, folder: null, branch: dl }, state.activeRoleId);
+        allCatalog.push({
+          bucket: 'actions',
+          group: 'Пространства и листы',
+          icon: dl.icon || 'list',
+          title: dl.name,
+          sub: `${sp.name} · Лист`,
+          badge: dlAcc === 'none' ? 'Закрыто' : 'Лист',
+          locked: dlAcc === 'none',
+          kind: 'branch',
+          value: dl.id,
+          keywords: `${sp.name} лист`
+        });
       }
-
-      // Roles & Team (@-aware)
-      if (ql || prefix === '@' || effectiveCat === 'ui') {
-        for (const r of state.roles) {
-          if (matches([r.name, r.badge, r.description, 'роль', 'role', r.id])) {
-            items.push({
-              group: 'Роли (Симулятор RBAC)',
-              icon: 'shield',
-              dotColor: r.color,
-              title: `Роль: ${r.name}`,
-              sub: r.description,
-              badge: r.id === state.activeRoleId ? 'Активна' : r.badge,
-              kind: 'role',
-              value: r.id
-            });
-          }
-        }
-        if (prefix === '@' || ql) {
-          for (const u of state.users.filter((x) => !x.isAI)) {
-            if (matches([u.name, u.username, 'участник', 'команда'])) {
-              items.push({
-                group: 'Команда',
-                icon: 'users',
-                dotColor: u.avatarColor,
-                title: u.name,
-                sub: `@${u.username || 'user'}`,
-                badge: 'Карточка',
-                kind: 'user',
-                value: u.id
-              });
-            }
-          }
-        }
-      }
-
-      // Servers switcher
-      if (ql || effectiveCat === 'ui') {
-        for (const s of state.servers) {
-          if (matches([s.name, s.shortName, s.serverStatus && s.serverStatus.host, 'сервер', 'server'])) {
-            items.push({
-              group: 'Серверы Hub Laconio',
-              icon: 'server',
-              dotColor: s.color,
-              title: `Сервер: ${s.name}`,
-              sub: `${s.serverStatus.host} · ${s.serverStatus.playersOnline} онлайн`,
-              badge: s.id === state.activeServerId ? 'Текущий' : 'Переключить',
-              kind: 'server',
-              value: s.id
-            });
-          }
-        }
-      }
-    }
-
-    // 2. Spaces, Direct Lists & Folder Lists
-    if ((effectiveCat === 'all' && ql) || effectiveCat === 'spaces') {
-      for (const sp of srv.spaces || []) {
-        const spAcc = getEffectiveAccess(sp, state.activeRoleId);
-        const firstBr =
-          (sp.lists && sp.lists[0]) ||
-          (sp.folders && sp.folders[0] && getFolderLists(sp.folders[0])[0]);
-        if (firstBr && matches([sp.name, sp.description, 'пространство', 'space'])) {
-          items.push({
+      for (const fl of sp.folders || []) {
+        for (const br of getFolderLists(fl)) {
+          const brAcc = getBranchEffectiveAccess({ space: sp, folder: fl, branch: br }, state.activeRoleId);
+          allCatalog.push({
+            bucket: 'actions',
             group: 'Пространства и листы',
-            spaceAvatar: sp,
-            title: sp.name,
-            sub: sp.description || `Пространство · ${(sp.folders || []).length} папок`,
-            badge: spAcc === 'none' ? 'Нет доступа' : 'Пространство',
-            locked: spAcc === 'none',
+            icon: br.icon || 'kanban',
+            title: br.name,
+            sub: `${sp.name} / ${fl.name}`,
+            badge: brAcc === 'none' ? 'Закрыто' : 'Лист',
+            locked: brAcc === 'none',
             kind: 'branch',
-            value: firstBr.id
-          });
-        }
-        for (const dl of sp.lists || []) {
-          const dlAcc = getBranchEffectiveAccess({ space: sp, folder: null, branch: dl }, state.activeRoleId);
-          if (matches([dl.name, sp.name, dl.description, 'лист'])) {
-            items.push({
-              group: 'Пространства и листы',
-              icon: dl.icon || 'list',
-              title: dl.name,
-              sub: `${sp.name} · Прямой лист`,
-              badge: dlAcc === 'none' ? 'Нет доступа' : 'Лист',
-              locked: dlAcc === 'none',
-              kind: 'branch',
-              value: dl.id
-            });
-          }
-        }
-        for (const fl of sp.folders || []) {
-          for (const br of getFolderLists(fl)) {
-            const brAcc = getBranchEffectiveAccess({ space: sp, folder: fl, branch: br }, state.activeRoleId);
-            if (matches([br.name, fl.name, sp.name, br.description, 'лист', 'папка'])) {
-              items.push({
-                group: 'Пространства и листы',
-                icon: br.icon || 'kanban',
-                title: br.name,
-                sub: `${sp.name} / ${fl.name}`,
-                badge: brAcc === 'none' ? 'Нет доступа' : 'Лист',
-                locked: brAcc === 'none',
-                kind: 'branch',
-                value: br.id
-              });
-            }
-          }
-        }
-      }
-    }
-
-    // 3. Chat Servers, Text & Voice Channels (across ALL chatSpaces)
-    if ((effectiveCat === 'all' && (ql || prefix === '#')) || effectiveCat === 'channels') {
-      for (const cs of getChatSpaces(srv)) {
-        const csAcc = getChatSpaceAccess(cs, state.activeRoleId);
-        if (ql && matches([cs.name, cs.description, 'сервер', 'сервера'])) {
-          items.push({
-            group: 'Сервера',
-            spaceAvatar: cs,
-            title: cs.name,
-            sub: cs.description || `${(cs.channels || []).length} каналов`,
-            badge: csAcc === 'none' ? 'Закрыт' : 'Сервер',
-            locked: csAcc === 'none',
-            kind: 'chat-space',
-            value: cs.id
-          });
-        }
-        for (const ch of cs.channels || []) {
-          const chAcc = csAcc === 'none' ? 'none' : getChannelAccess(ch, state.activeRoleId);
-          if (matches([ch.name, ch.topic, ch.category, cs.name, ch.kind === 'voice' ? 'голос voice' : 'чат текст'])) {
-            items.push({
-              group: 'Каналы чата и голос',
-              icon: ch.kind === 'voice' ? 'volume' : 'hash',
-              title: `${ch.kind === 'voice' ? '' : '#'}${ch.name}`,
-              sub: `${cs.name} · ${ch.topic || (ch.kind === 'voice' ? 'Голосовой канал' : 'Текстовый канал')}`,
-              badge: chAcc === 'none' ? 'Закрыт' : ch.kind === 'voice' ? 'Войти в голос' : ch.hasUnread ? 'Непрочит.' : 'Канал',
-              locked: chAcc === 'none',
-              kind: 'channel',
-              value: ch.id,
-              channelKind: ch.kind
-            });
-          }
-        }
-      }
-    }
-
-    // 4. Dev Tasks, Subtasks & AI Tasks
-    if ((effectiveCat === 'all' && ql) || effectiveCat === 'tasks') {
-      for (const t of srv.devTasks || []) {
-        const loc = findBranchLocation(t.branchId);
-        const acc = getBranchEffectiveAccess(loc, state.activeRoleId);
-        if (matches([t.code, t.title, t.description, (t.tags || []).join(' '), t.source])) {
-          items.push({
-            group: 'Задачи и подзадачи',
-            icon: 'kanban',
-            title: `${t.code} · ${t.title}`,
-            sub: `${t.source === 'mcp' ? 'MCP' : 'Ручная'} · ${(STATUS_COLUMNS.find((c) => c.id === t.status) || {}).title || t.status}`,
-            badge: acc === 'none' ? 'Закрыто' : t.code,
-            locked: acc === 'none',
-            kind: 'task',
-            value: t.id
-          });
-        }
-        for (const st of t.subtasks || []) {
-          if (matches([st.code, st.title, t.code, t.title])) {
-            items.push({
-              group: 'Задачи и подзадачи',
-              icon: 'check',
-              title: `${st.code} · ${st.title}`,
-              sub: `Подзадача в ${t.code}: ${t.title}`,
-              badge: st.done ? 'Готово' : 'Подзадача',
-              locked: acc === 'none',
-              kind: 'task',
-              value: t.id
-            });
-          }
-        }
-      }
-      for (const ai of srv.aiTasks || []) {
-        if (matches([ai.code, ai.title, ai.topic, ai.agentModel, ai.summary])) {
-          items.push({
-            group: 'Задачи ИИ',
-            icon: 'sparkles',
-            title: `${ai.code} · ${ai.title}`,
-            sub: `${ai.topic} · ${ai.agentModel}`,
-            badge: aiAccess === 'none' ? 'Закрыто' : 'AI',
-            locked: aiAccess === 'none',
-            kind: 'ai-task',
-            value: ai.topic
+            value: br.id,
+            keywords: `${sp.name} ${fl.name} лист папка`
           });
         }
       }
     }
 
-    // 5. Knowledge Base (Docs / Wiki)
-    if ((effectiveCat === 'all' && ql) || effectiveCat === 'wiki') {
-      for (const art of (srv.knowledgeBase && srv.knowledgeBase.articles) || []) {
-        const secText = (art.sections || []).map((s) => `${s.heading || ''} ${s.body || ''}`).join(' ');
-        if (matches([art.title, art.summary, art.repoPath, secText])) {
-          items.push({
-            group: 'База знаний',
-            icon: 'book',
-            title: art.title,
-            sub: art.summary || art.repoPath || 'Документация сервера',
-            badge: kbAccess === 'none' ? 'Закрыто' : 'БЗ',
-            locked: kbAccess === 'none',
-            kind: 'kb',
-            value: art.id
-          });
-        }
+    // Channels & Chat Spaces
+    for (const cs of getChatSpaces(srv)) {
+      const csAcc = getChatSpaceAccess(cs, state.activeRoleId);
+      allCatalog.push({
+        bucket: 'channels',
+        group: 'Серверы чата',
+        spaceAvatar: cs,
+        title: cs.name,
+        sub: cs.description || `${(cs.channels || []).length} каналов`,
+        badge: csAcc === 'none' ? 'Закрыт' : 'Сервер',
+        locked: csAcc === 'none',
+        kind: 'chat-space',
+        value: cs.id,
+        keywords: 'сервер discord'
+      });
+      for (const ch of cs.channels || []) {
+        const chAcc = csAcc === 'none' ? 'none' : getChannelAccess(ch, state.activeRoleId);
+        allCatalog.push({
+          bucket: 'channels',
+          group: 'Каналы',
+          icon: ch.kind === 'voice' ? 'volume' : 'hash',
+          title: `${ch.kind === 'voice' ? '' : '#'}${ch.name}`,
+          sub: `${cs.name}${ch.topic ? ` · ${ch.topic}` : ''}`,
+          badge: chAcc === 'none' ? 'Закрыт' : ch.kind === 'voice' ? 'Голос' : ch.hasUnread ? 'Новое' : '',
+          locked: chAcc === 'none',
+          kind: 'channel',
+          value: ch.id,
+          channelKind: ch.kind,
+          keywords: `${ch.category || ''} ${cs.name} ${ch.kind === 'voice' ? 'голос voice' : 'чат текст канал'}`
+        });
       }
     }
 
-    return { items: items.slice(0, 32), highlightTerm: q, effectiveCat };
+    // Dev Tasks, Subtasks & AI Tasks
+    for (const t of srv.devTasks || []) {
+      const loc = findBranchLocation(t.branchId);
+      const acc = getBranchEffectiveAccess(loc, state.activeRoleId);
+      allCatalog.push({
+        bucket: 'tasks',
+        group: 'Задачи',
+        icon: 'kanban',
+        title: `${t.code} · ${t.title}`,
+        sub: `${(STATUS_COLUMNS.find((c) => c.id === t.status) || {}).title || t.status}${t.source === 'mcp' ? ' · MCP' : ''}`,
+        badge: acc === 'none' ? 'Закрыто' : '',
+        locked: acc === 'none',
+        kind: 'task',
+        value: t.id,
+        keywords: `${t.description || ''} ${(t.tags || []).join(' ')} ${t.source || ''}`
+      });
+      for (const st of t.subtasks || []) {
+        allCatalog.push({
+          bucket: 'tasks',
+          group: 'Подзадачи',
+          icon: 'check',
+          title: `${st.code} · ${st.title}`,
+          sub: `В задаче ${t.code}: ${t.title}`,
+          badge: st.done ? 'Готово' : '',
+          locked: acc === 'none',
+          kind: 'task',
+          value: t.id,
+          keywords: `${t.code} ${t.title}`
+        });
+      }
+    }
+    for (const ai of srv.aiTasks || []) {
+      allCatalog.push({
+        bucket: 'tasks',
+        group: 'Задачи ИИ',
+        icon: 'sparkles',
+        title: `${ai.code} · ${ai.title}`,
+        sub: `${ai.topic} · ${ai.agentModel}`,
+        badge: aiAccess === 'none' ? 'Закрыто' : 'AI',
+        locked: aiAccess === 'none',
+        kind: 'ai-task',
+        value: ai.topic,
+        keywords: `${ai.summary || ''} ${ai.topic || ''}`
+      });
+    }
+
+    // Knowledge Base (Wiki)
+    for (const art of (srv.knowledgeBase && srv.knowledgeBase.articles) || []) {
+      const secText = (art.sections || []).map((s) => `${s.heading || ''} ${s.body || ''}`).join(' ');
+      allCatalog.push({
+        bucket: 'wiki',
+        group: 'База знаний',
+        icon: 'book',
+        title: art.title,
+        sub: art.summary || art.repoPath || 'Документация сервера',
+        badge: kbAccess === 'none' ? 'Закрыто' : '',
+        locked: kbAccess === 'none',
+        kind: 'kb',
+        value: art.id,
+        keywords: `${art.repoPath || ''} ${secText}`
+      });
+    }
+
+    // People & Roles
+    for (const u of state.users.filter((x) => !x.isAI)) {
+      allCatalog.push({
+        bucket: 'people',
+        group: 'Команда',
+        icon: 'users',
+        dotColor: u.avatarColor,
+        title: u.name,
+        sub: `@${u.username || 'user'}`,
+        badge: '',
+        kind: 'user',
+        value: u.id,
+        keywords: 'участник команда человек user'
+      });
+    }
+    for (const r of state.roles) {
+      allCatalog.push({
+        bucket: 'people',
+        group: 'Роли (RBAC)',
+        icon: 'shield',
+        dotColor: r.color,
+        title: r.name,
+        sub: r.description,
+        badge: r.id === state.activeRoleId ? 'Активна' : r.badge,
+        kind: 'role',
+        value: r.id,
+        keywords: `роль role ${r.id} ${r.badge || ''}`
+      });
+    }
+
+    // Calm curated empty state when no query & All tab & no mode prefix
+    if (!ql && effectiveCat === 'all' && !mode) {
+      const recents = loadQuickSearchRecent().slice(0, 4).map((r) => ({
+        ...r,
+        bucket: 'recent',
+        group: 'Недавние',
+        isRecent: true
+      }));
+      const quickNav = navEntries.filter((e) => e.featured && (e.kind !== 'branch' || e.value));
+      const quickAct = actionEntries.filter((e) => e.featured);
+      const counts = {};
+      return {
+        items: [...recents, ...quickNav, ...quickAct],
+        highlightTerm: '',
+        effectiveCat: 'all',
+        mode: '',
+        counts,
+        isCurated: true
+      };
+    }
+
+    // Score matches per bucket for subtle counts on tabs
+    const counts = { all: 0, channels: 0, tasks: 0, wiki: 0, people: 0, actions: 0 };
+    const scored = [];
+    for (const item of allCatalog) {
+      const sc = ql ? qsMatchScore(item, ql) : 1;
+      if (sc < 0) continue;
+      counts.all += 1;
+      if (counts[item.bucket] !== undefined) counts[item.bucket] += 1;
+      if (effectiveCat === 'all' || item.bucket === effectiveCat) {
+        scored.push({ item, score: sc });
+      }
+    }
+
+    if (ql) {
+      scored.sort((a, b) => b.score - a.score);
+    }
+
+    // Group cleanly while preserving group order
+    const groupOrder = [];
+    const grouped = new Map();
+    for (const { item } of scored.slice(0, 36)) {
+      if (!grouped.has(item.group)) {
+        grouped.set(item.group, []);
+        groupOrder.push(item.group);
+      }
+      grouped.get(item.group).push(item);
+    }
+    const items = [];
+    for (const g of groupOrder) {
+      for (const it of grouped.get(g)) items.push(it);
+    }
+
+    return { items, highlightTerm: q, effectiveCat, mode, counts, isCurated: false };
   }
 
-  function openQuickSearch(focusInput) {
+  function ensureSearchPaletteShell() {
+    const pop = document.getElementById('global-search-popover');
+    if (!pop) return null;
+    if (pop.dataset.qsReady === '1') return pop;
+    pop.dataset.qsReady = '1';
+    pop.innerHTML = `
+      <div class="qs-input-row">
+        <span class="qs-search-ico">${iconSvg('search', 16)}</span>
+        <span id="qs-mode-slot"></span>
+        <input id="qs-palette-input" type="text" placeholder="Поиск каналов, задач, вики, действий..." autocomplete="off" spellcheck="false" aria-label="Поиск по Hub Laconio" />
+        <button type="button" id="qs-clear-btn" class="qs-clear-btn hidden" title="Очистить запрос" aria-label="Очистить">${iconSvg('close', 13)}</button>
+        <button type="button" class="qs-esc-btn" data-qs-close="1" title="Закрыть (Esc)">Esc</button>
+      </div>
+      <div class="qs-tabs-bar">
+        <div class="qs-tabs" id="qs-tabs-slot" role="tablist" aria-label="Фильтр категорий"></div>
+        <span class="qs-count-label" id="qs-count-slot"></span>
+      </div>
+      <div class="qs-results" id="qs-results-scroll" role="listbox"></div>
+      <div class="qs-footer">
+        <span class="qs-footer-hints">
+          <span><kbd>↑</kbd><kbd>↓</kbd> выбор</span>
+          <span><kbd>Tab</kbd> вкладка</span>
+          <span><kbd>↵</kbd> открыть</span>
+        </span>
+        <span class="qs-footer-modes">
+          <button type="button" class="qs-prefix-btn" data-qs-set-mode="#" title="Фильтр по каналам"><code>#</code> каналы</button>
+          <button type="button" class="qs-prefix-btn" data-qs-set-mode="@" title="Фильтр по команде и ролям"><code>@</code> команда</button>
+          <button type="button" class="qs-prefix-btn" data-qs-set-mode=">" title="Фильтр по действиям и разделам"><code>&gt;</code> действия</button>
+        </span>
+      </div>
+    `;
+    return pop;
+  }
+
+  function updateSearchPaletteContent() {
+    const pop = ensureSearchPaletteShell();
+    if (!pop) return;
+
+    const { items, highlightTerm, effectiveCat, mode, counts, isCurated } = getQuickSearchItems(
+      state.searchQuery,
+      state.searchCategory,
+      state.searchMode
+    );
+    lastQuickSearchItems = items;
+    if (state.searchActiveIndex >= items.length) state.searchActiveIndex = Math.max(0, items.length - 1);
+    if (state.searchActiveIndex < 0) state.searchActiveIndex = 0;
+
+    // Mode pill inside input row
+    const modeSlot = document.getElementById('qs-mode-slot');
+    const inp = document.getElementById('qs-palette-input');
+    const clearBtn = document.getElementById('qs-clear-btn');
+    if (modeSlot) {
+      if (mode && QS_MODE_META[mode]) {
+        modeSlot.innerHTML = `<button type="button" class="qs-mode-pill" data-qs-clear-mode="1" title="Сбросить режим (Backspace)"><span>${esc(mode)}</span> ${esc(QS_MODE_META[mode].label)} <span class="qs-mode-x">×</span></button>`;
+      } else {
+        modeSlot.innerHTML = '';
+      }
+    }
+    if (inp) {
+      const targetPlaceholder = mode && QS_MODE_META[mode]
+        ? QS_MODE_META[mode].placeholder
+        : 'Поиск каналов, задач, вики, действий...';
+      if (inp.placeholder !== targetPlaceholder) inp.placeholder = targetPlaceholder;
+      if (inp.value !== state.searchQuery) inp.value = state.searchQuery;
+    }
+    if (clearBtn) {
+      clearBtn.classList.toggle('hidden', !state.searchQuery && !mode);
+    }
+
+    // Category tabs with subtle match counts when searching
+    const tabsSlot = document.getElementById('qs-tabs-slot');
+    if (tabsSlot) {
+      const hasQuery = Boolean(state.searchQuery.trim());
+      tabsSlot.innerHTML = QS_CATS.map((c) => {
+        const cnt = hasQuery && counts && typeof counts[c.id] === 'number' ? counts[c.id] : null;
+        const isActive = effectiveCat === c.id;
+        return `<button type="button" class="qs-tab ${isActive ? 'active' : ''}" data-qs-cat="${c.id}" role="tab" aria-selected="${isActive}">${c.label}${cnt !== null && cnt > 0 ? `<span class="qs-tab-cnt">${cnt}</span>` : ''}</button>`;
+      }).join('');
+    }
+
+    const countSlot = document.getElementById('qs-count-slot');
+    if (countSlot) {
+      countSlot.textContent = isCurated ? '' : `${items.length}`;
+    }
+
+    // Highlight active mode button in footer
+    pop.querySelectorAll('[data-qs-set-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.qsSetMode === mode);
+    });
+
+    const resultsEl = document.getElementById('qs-results-scroll');
+    if (!resultsEl) return;
+
+    if (!items.length) {
+      const queryDisp = esc(state.searchQuery.trim());
+      resultsEl.innerHTML = `
+        <div class="qs-empty">
+          <div class="qs-empty-ico">${iconSvg('search', 20)}</div>
+          <div class="qs-empty-title">${queryDisp ? `Ничего не найдено по «${queryDisp}»` : 'В этой категории пока пусто'}</div>
+          <div class="qs-empty-sub">Попробуйте другой запрос или переключитесь на фильтр</div>
+          <div class="qs-empty-actions">
+            <button type="button" class="qs-empty-pill" data-qs-set-mode="#"><code>#</code> Каналы</button>
+            <button type="button" class="qs-empty-pill" data-qs-set-mode="@"><code>@</code> Команда</button>
+            <button type="button" class="qs-empty-pill" data-qs-set-mode=">"><code>&gt;</code> Действия</button>
+            <button type="button" class="qs-empty-pill is-reset" data-qs-reset="1">Сбросить</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    let lastGroup = null;
+    resultsEl.innerHTML = items
+      .map((it, idx) => {
+        let groupHdr = '';
+        if (it.group !== lastGroup) {
+          const extra = it.group === 'Недавние'
+            ? `<button type="button" class="qs-group-action" data-qs-clear-recent="1">Очистить</button>`
+            : '';
+          groupHdr = `<div class="qs-group-head"><span>${esc(it.group)}</span>${extra}</div>`;
+          lastGroup = it.group;
+        }
+        const iconHtml = it.spaceAvatar
+          ? renderSpaceAvatarHtml(it.spaceAvatar, 26)
+          : `<span class="qs-icon" style="${it.dotColor ? `color:${esc(it.dotColor)}` : ''}">${iconSvg(it.locked ? 'lock' : it.isRecent ? 'clock' : it.icon || 'search', 14)}</span>`;
+        const metaBadge = it.locked
+          ? `<span class="qs-meta is-locked">${iconSvg('lock', 11)} Закрыто</span>`
+          : it.badge
+          ? `<span class="qs-meta">${esc(it.badge)}</span>`
+          : '';
+        return `
+          ${groupHdr}
+          <button type="button" class="qs-item ${idx === state.searchActiveIndex ? 'active' : ''} ${it.locked ? 'is-locked' : ''}" data-qs-idx="${idx}" ${it.kind === 'task' ? `data-ctx="task" data-ctx-id="${esc(it.value)}"` : ''} role="option" aria-selected="${idx === state.searchActiveIndex}">
+            ${iconHtml}
+            <span class="qs-main">
+              <span class="qs-title">${highlightMatchHtml(it.title, highlightTerm)}</span>
+              ${it.sub ? `<span class="qs-sub">${highlightMatchHtml(it.sub, highlightTerm)}</span>` : ''}
+            </span>
+            ${metaBadge}
+            <span class="qs-enter-hint" aria-hidden="true">↵</span>
+          </button>
+        `;
+      })
+      .join('');
+
+    const activeRow = resultsEl.querySelector('.qs-item.active');
+    if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+  }
+
+  function updateQuickSearchActiveRow(nextIdx) {
+    const resultsEl = document.getElementById('qs-results-scroll');
+    if (!resultsEl || !lastQuickSearchItems.length) return;
+    const bounded = ((nextIdx % lastQuickSearchItems.length) + lastQuickSearchItems.length) % lastQuickSearchItems.length;
+    state.searchActiveIndex = bounded;
+    resultsEl.querySelectorAll('.qs-item').forEach((el) => {
+      const active = Number(el.dataset.qsIdx) === bounded;
+      el.classList.toggle('active', active);
+      el.setAttribute('aria-selected', String(active));
+      if (active) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function openQuickSearch(focusInput, seedQuery) {
     state.openPopover = null;
     state.searchOpen = true;
     state.searchActiveIndex = 0;
-    renderSearchPopover();
+    if (typeof seedQuery === 'string') {
+      state.searchQuery = seedQuery;
+    }
+    const overlay = document.getElementById('global-search-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    updateSearchPaletteContent();
     if (focusInput) {
-      const inp = document.getElementById('global-search-input');
-      if (inp) {
-        inp.focus();
-        inp.select();
-      }
+      requestAnimationFrame(() => {
+        const inp = document.getElementById('qs-palette-input');
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      });
     }
   }
 
   function closeQuickSearch(blurInput) {
     state.searchOpen = false;
     state.mobileSearchOpen = false;
-    const pop = document.getElementById('global-search-popover');
-    if (pop) pop.classList.add('hidden');
+    const overlay = document.getElementById('global-search-overlay');
+    if (overlay) overlay.classList.add('hidden');
     if (blurInput) {
+      const pInp = document.getElementById('qs-palette-input');
+      if (pInp) pInp.blur();
       const inp = document.getElementById('global-search-input');
       if (inp) inp.blur();
     }
@@ -6507,83 +6779,19 @@
   }
 
   function renderSearchPopover() {
-    const pop = document.getElementById('global-search-popover');
-    if (!pop) return;
+    const overlay = document.getElementById('global-search-overlay');
+    if (!overlay) return;
     if (!state.searchOpen) {
-      pop.classList.add('hidden');
+      overlay.classList.add('hidden');
       return;
     }
-    pop.classList.remove('hidden');
-
-    const { items, highlightTerm, effectiveCat } = getQuickSearchItems(state.globalSearch, state.searchCategory);
-    lastQuickSearchItems = items;
-    if (state.searchActiveIndex >= items.length) state.searchActiveIndex = Math.max(0, items.length - 1);
-    if (state.searchActiveIndex < 0) state.searchActiveIndex = 0;
-
-    const cats = [
-      { id: 'all', label: 'Все' },
-      { id: 'ui', label: 'Интерфейс' },
-      { id: 'spaces', label: 'Пространства' },
-      { id: 'channels', label: 'Каналы' },
-      { id: 'tasks', label: 'Задачи' },
-      { id: 'wiki', label: 'Вики' }
-    ];
-
-    let rowsHtml = '';
-    if (!items.length) {
-      rowsHtml = `<div class="qs-empty">Ничего не найдено по запросу «${esc(state.globalSearch)}». Попробуйте <code>#</code> для каналов или <code>&gt;</code> для разделов.</div>`;
-    } else {
-      let lastGroup = null;
-      rowsHtml = items
-        .map((it, idx) => {
-          const groupHdr = it.group !== lastGroup ? `<div class="qs-group-title">${esc(it.group)}</div>` : '';
-          lastGroup = it.group;
-          const iconHtml = it.spaceAvatar
-            ? renderSpaceAvatarHtml(it.spaceAvatar, 22)
-            : `<span class="qs-icon" style="${it.dotColor ? `color:${esc(it.dotColor)}` : ''}">${iconSvg(it.locked ? 'lock' : it.icon || 'search', 13)}</span>`;
-          return `
-            ${groupHdr}
-            <button type="button" class="qs-item ${idx === state.searchActiveIndex ? 'active' : ''} ${it.locked ? 'is-locked' : ''}" data-qs-idx="${idx}" ${it.kind === 'task' ? `data-ctx="task" data-ctx-id="${esc(it.value)}"` : ''} role="option" aria-selected="${idx === state.searchActiveIndex}">
-              ${iconHtml}
-              <span class="qs-main">
-                <span class="qs-title">${highlightMatchHtml(it.title, highlightTerm)}</span>
-                <span class="qs-sub">${highlightMatchHtml(it.sub, highlightTerm)}</span>
-              </span>
-              <span class="qs-badge">${it.locked ? `${colorIconSvg('lock', 10, 'rose')} ` : ''}${esc(it.badge || '')}</span>
-            </button>
-          `;
-        })
-        .join('');
-    }
-
-    pop.innerHTML = `
-      <div class="qs-top-bar">
-        <div class="qs-filters">
-          ${cats
-            .map(
-              (c) => `<button type="button" class="qs-filter-chip ${effectiveCat === c.id ? 'active' : ''}" data-qs-cat="${c.id}">${c.label}</button>`
-            )
-            .join('')}
-        </div>
-        <div class="qs-hints">
-          <span><code>#</code> каналы</span>
-          <span><code>@</code> роли и команда</span>
-          <span><code>&gt;</code> интерфейс и действия</span>
-        </div>
-      </div>
-      <div class="qs-results" id="qs-results-scroll">${rowsHtml}</div>
-      <div class="qs-footer">
-        <span><kbd>↑</kbd><kbd>↓</kbd> выбор · <kbd>Enter</kbd> открыть · <kbd>Esc</kbd> закрыть</span>
-        <span>Найдено: ${items.length}</span>
-      </div>
-    `;
-
-    const activeRow = pop.querySelector('.qs-item.active');
-    if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+    overlay.classList.remove('hidden');
+    updateSearchPaletteContent();
   }
 
   function executeQuickSearchItem(item) {
     if (!item) return;
+    saveQuickSearchRecent(item);
     closeQuickSearch(true);
 
     if (item.kind === 'special') {
@@ -16366,16 +16574,14 @@
       return;
     }
     if (target.closest('#mobile-search-toggle-btn')) {
-      state.mobileSearchOpen = !state.mobileSearchOpen;
-      if (state.mobileSearchOpen) {
+      if (state.searchOpen) {
+        closeQuickSearch(true);
+      } else {
         state.mobileNavOpen = false;
         if (window.innerWidth < 1120) state.rightPanelOpen = false;
-        renderTopbar();
         openQuickSearch(true);
-      } else {
-        closeQuickSearch(true);
-        renderTopbar();
       }
+      renderTopbar();
       return;
     }
     const mobileNavBtn = target.closest('[data-mobile-nav]');
@@ -16804,18 +17010,77 @@
     const editSpaceBtn = target.closest('[data-edit-space]');
     if (editSpaceBtn) { e.stopPropagation(); openSpaceModal(editSpaceBtn.dataset.editSpace); return; }
 
-    // Quick Switcher & Search Palette Interactions
+    // Quick Switcher & Centered Command Palette Interactions
     if (target.closest('#global-search-kbd') || target.closest('.cu-command-bar')) {
       if (!state.searchOpen) openQuickSearch(true);
+      else {
+        const pInp = document.getElementById('qs-palette-input');
+        if (pInp) pInp.focus();
+      }
+      return;
+    }
+    if (target.closest('[data-qs-close]')) {
+      closeQuickSearch(true);
+      return;
+    }
+    if (target.closest('#qs-clear-btn')) {
+      state.searchQuery = '';
+      state.searchMode = '';
+      state.searchCategory = 'all';
+      state.searchActiveIndex = 0;
+      updateSearchPaletteContent();
+      const pInp = document.getElementById('qs-palette-input');
+      if (pInp) pInp.focus();
+      return;
+    }
+    if (target.closest('[data-qs-clear-mode]')) {
+      state.searchMode = '';
+      state.searchCategory = 'all';
+      state.searchActiveIndex = 0;
+      updateSearchPaletteContent();
+      const pInp = document.getElementById('qs-palette-input');
+      if (pInp) pInp.focus();
+      return;
+    }
+    if (target.closest('[data-qs-clear-recent]')) {
+      clearQuickSearchRecent();
+      state.searchActiveIndex = 0;
+      updateSearchPaletteContent();
+      const pInp = document.getElementById('qs-palette-input');
+      if (pInp) pInp.focus();
+      return;
+    }
+    if (target.closest('[data-qs-reset]')) {
+      state.searchQuery = '';
+      state.searchMode = '';
+      state.searchCategory = 'all';
+      state.searchActiveIndex = 0;
+      updateSearchPaletteContent();
+      const pInp = document.getElementById('qs-palette-input');
+      if (pInp) pInp.focus();
+      return;
+    }
+    const qsModeBtn = target.closest('[data-qs-set-mode]');
+    if (qsModeBtn) {
+      const m = qsModeBtn.dataset.qsSetMode;
+      state.searchMode = state.searchMode === m ? '' : m;
+      state.searchCategory = state.searchMode && QS_MODE_META[state.searchMode] ? QS_MODE_META[state.searchMode].cat : 'all';
+      state.searchActiveIndex = 0;
+      updateSearchPaletteContent();
+      const pInp = document.getElementById('qs-palette-input');
+      if (pInp) pInp.focus();
       return;
     }
     const qsCatBtn = target.closest('[data-qs-cat]');
     if (qsCatBtn) {
       state.searchCategory = qsCatBtn.dataset.qsCat;
+      if (state.searchMode && QS_MODE_META[state.searchMode] && QS_MODE_META[state.searchMode].cat !== state.searchCategory) {
+        state.searchMode = '';
+      }
       state.searchActiveIndex = 0;
-      renderSearchPopover();
-      const inp = document.getElementById('global-search-input');
-      if (inp) inp.focus();
+      updateSearchPaletteContent();
+      const pInp = document.getElementById('qs-palette-input');
+      if (pInp) pInp.focus();
       return;
     }
     const qsItemBtn = target.closest('[data-qs-idx]');
@@ -16823,9 +17088,6 @@
       const idx = Number(qsItemBtn.dataset.qsIdx);
       executeQuickSearchItem(lastQuickSearchItems[idx]);
       return;
-    }
-    if (state.searchOpen && !target.closest('.cu-search-anchor')) {
-      closeQuickSearch(false);
     }
 
     // Space, Chat-Space & Profile Avatar Icon/Emoji Customizer
@@ -18517,10 +18779,27 @@
 
   document.addEventListener('focusin', (e) => {
     if (e.target && e.target.id === 'global-search-input' && !state.searchOpen) {
-      state.openPopover = null;
-      state.searchOpen = true;
-      state.searchActiveIndex = 0;
-      renderSearchPopover();
+      const curVal = e.target.value || '';
+      e.target.value = '';
+      openQuickSearch(true, curVal || undefined);
+    }
+  });
+
+  document.addEventListener('mouseover', (e) => {
+    if (!state.searchOpen) return;
+    const row = e.target && e.target.closest && e.target.closest('#qs-results-scroll .qs-item[data-qs-idx]');
+    if (!row) return;
+    const idx = Number(row.dataset.qsIdx);
+    if (!Number.isNaN(idx) && idx !== state.searchActiveIndex) {
+      state.searchActiveIndex = idx;
+      const resultsEl = document.getElementById('qs-results-scroll');
+      if (resultsEl) {
+        resultsEl.querySelectorAll('.qs-item').forEach((el) => {
+          const active = Number(el.dataset.qsIdx) === idx;
+          el.classList.toggle('active', active);
+          el.setAttribute('aria-selected', String(active));
+        });
+      }
     }
   });
 
@@ -18545,12 +18824,24 @@
       }
       return;
     }
-    if (e.target.id === 'global-search-input') {
-      state.globalSearch = e.target.value;
-      state.searchOpen = true;
+    if (e.target.id === 'qs-palette-input') {
+      let val = e.target.value;
+      if (!state.searchMode && (val.startsWith('#') || val.startsWith('@') || val.startsWith('>'))) {
+        const prefix = val[0];
+        state.searchMode = prefix;
+        state.searchCategory = QS_MODE_META[prefix].cat;
+        val = val.slice(1);
+        e.target.value = val;
+      }
+      state.searchQuery = val;
       state.searchActiveIndex = 0;
-      renderSearchPopover();
-      renderMainCanvas();
+      updateSearchPaletteContent();
+      return;
+    }
+    if (e.target.id === 'global-search-input') {
+      const val = e.target.value;
+      e.target.value = '';
+      openQuickSearch(true, val);
       return;
     }
     if (e.target.id === 'sp-emoji-search' && state.modal && (state.modal.type === 'space' || state.modal.type === 'chat-space' || state.modal.type === 'profile')) {
@@ -19778,7 +20069,8 @@
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      openQuickSearch(true);
+      if (state.searchOpen) closeQuickSearch(true);
+      else openQuickSearch(true);
       return;
     }
     if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-srv-subview]')) {
@@ -19786,24 +20078,37 @@
       openServerAnalyticsSubView(document.activeElement.dataset.srvSubview || document.activeElement.getAttribute('data-srv-subview'));
       return;
     }
-    if (state.searchOpen && !state.modal) {
+    if (state.searchOpen) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        if (lastQuickSearchItems.length) {
-          state.searchActiveIndex = (state.searchActiveIndex + 1) % lastQuickSearchItems.length;
-          renderSearchPopover();
-        }
+        updateQuickSearchActiveRow(state.searchActiveIndex + 1);
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (lastQuickSearchItems.length) {
-          state.searchActiveIndex = (state.searchActiveIndex - 1 + lastQuickSearchItems.length) % lastQuickSearchItems.length;
-          renderSearchPopover();
-        }
+        updateQuickSearchActiveRow(state.searchActiveIndex - 1);
         return;
       }
-      if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'global-search-input') {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const curIdx = QS_CATS.findIndex((c) => c.id === state.searchCategory);
+        const dir = e.shiftKey ? -1 : 1;
+        const nextIdx = ((curIdx === -1 ? 0 : curIdx) + dir + QS_CATS.length) % QS_CATS.length;
+        state.searchMode = '';
+        state.searchCategory = QS_CATS[nextIdx].id;
+        state.searchActiveIndex = 0;
+        updateSearchPaletteContent();
+        return;
+      }
+      if (e.key === 'Backspace' && state.searchMode && document.activeElement && document.activeElement.id === 'qs-palette-input' && !document.activeElement.value) {
+        e.preventDefault();
+        state.searchMode = '';
+        state.searchCategory = 'all';
+        state.searchActiveIndex = 0;
+        updateSearchPaletteContent();
+        return;
+      }
+      if (e.key === 'Enter' && (!document.activeElement || document.activeElement.id === 'qs-palette-input' || document.activeElement.id === 'global-search-input')) {
         e.preventDefault();
         if (lastQuickSearchItems[state.searchActiveIndex]) {
           executeQuickSearchItem(lastQuickSearchItems[state.searchActiveIndex]);

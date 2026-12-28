@@ -36,7 +36,11 @@
     reply: '<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
     zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
     chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-    arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>'
+    arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+    search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    moreHorizontal: '<circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',
+    x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    chevronDown: '<polyline points="6 9 12 15 18 9"/>'
   };
 
   function ico(name, size) {
@@ -728,7 +732,7 @@
         centerMode: 'call', // 'call' | 'channel'
         activeChannelId: 'tg-bot',
         rightChannelId: 'game-global',
-        rightOpen: true,
+        rightOpen: false,
         selectedCallId: 'call-2',
         callStatusFilter: 'open', // 'open' | 'all' | 'resolved'
         callPlatformFilter: 'all', // 'all' | 'game' | 'telegram' | 'tg-bot' | 'discord'
@@ -742,7 +746,11 @@
   let mountContainer = null;
   let hostCtx = null;
   let ui = {
+    sidebarTab: 'calls', // 'calls' | 'channels'
+    showSearch: false,
+    showMoreMenu: false,
     searchQuery: '',
+    punishSearch: '',
     targetPlayer: 'ScamTrader88',
     sanctionMode: null, // null | 'ban' | 'mute' | 'kick' | 'warn'
     sanctionDuration: '1h',
@@ -1391,19 +1399,19 @@
     const url = item.linkUrl || '';
     const action = item.linkAction || (platform === 'game' ? 'rcon-tp' : 'open-url');
     return `
-      <div class="lm-toplink-bar plat-${esc(platform)}">
-        <button type="button" class="lm-toplink-btn" data-lm-extlink="${esc(url)}" data-lm-link-action="${esc(action)}" data-lm-link-label="${esc(label)}" title="${esc(action === 'rcon-tp' ? 'Отправить телепорт в RCON: ' + url : 'Перейти по прямой ссылке: ' + url)}">
+      <span class="lm-inline-link plat-${esc(platform)}">
+        <button type="button" class="lm-inline-link-btn" data-lm-extlink="${esc(url)}" data-lm-link-action="${esc(action)}" data-lm-link-label="${esc(label)}" title="${esc(action === 'rcon-tp' ? 'Отправить телепорт в RCON: ' + url : 'Перейти по ссылке: ' + url)}">
           ${ico(action === 'rcon-tp' ? 'zap' : 'ext', 11)}
           <span>${esc(label)}</span>
         </button>
-        <button type="button" class="lm-toplink-copy" data-lm-copy="${esc(url)}" title="Скопировать ссылку / команду">
+        <button type="button" class="lm-inline-link-copy" data-lm-copy="${esc(url)}" title="Скопировать ссылку / команду">
           ${ico('copy', 10)}
         </button>
-      </div>
+      </span>
     `;
   }
 
-  function renderCallsColumn() {
+  function renderSidebarCallsContent() {
     const statusFilter = data.settings.callStatusFilter;
     const platFilter = data.settings.callPlatformFilter;
 
@@ -1418,66 +1426,125 @@
       ? filtered
           .map((c) => {
             const isActive = data.settings.centerMode === 'call' && c.id === data.settings.selectedCallId;
-            const isLastSelected = data.settings.centerMode === 'channel' && c.id === data.settings.selectedCallId;
             const stLabel = c.status === 'new' ? 'Новый' : c.status === 'in_progress' ? 'В работе' : 'Решён';
             const stCls = c.status === 'new' ? 'is-new' : c.status === 'in_progress' ? 'is-in-progress' : 'is-resolved';
-            const threadMsgs = Array.isArray(c.messages) ? c.messages : [];
-            const lastMsg = threadMsgs.length > 0 ? threadMsgs[threadMsgs.length - 1] : null;
-            const lastPreview = lastMsg
-              ? `${lastMsg.isModReply ? 'Мод' : lastMsg.isSystem ? 'Система' : lastMsg.author}: ${lastMsg.deleted ? 'удалено' : lastMsg.text}`
-              : '';
+            const threadCount = Array.isArray(c.messages) ? c.messages.length : 0;
+            const prioCls = c.priority === 'urgent' ? 'prio-urgent' : c.priority === 'high' ? 'prio-high' : 'prio-normal';
             return `
-              <article class="lm-call-card ${isActive ? 'active' : ''} ${isLastSelected ? 'is-last-selected' : ''} is-${esc(c.priority)} ${c.status === 'resolved' ? 'is-resolved' : ''}" data-lm-select-call="${esc(c.id)}">
-                ${renderTopLinkBar(c, c.platform)}
-                <div class="lm-call-meta">
-                  <span class="lm-call-user">
-                    <span class="lm-avatar-mini" style="background:${esc(c.avatarColor || '#5f55ee')}">${esc(initials(c.caller))}</span>
-                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.caller)}</span>
+              <article class="lm-call-card ${isActive ? 'active' : ''} ${c.status === 'resolved' ? 'is-resolved' : ''}" data-lm-select-call="${esc(c.id)}" role="button" tabindex="0">
+                <div class="lm-call-row-top">
+                  <span class="lm-call-title-wrap">
+                    <span class="lm-prio-dot ${prioCls}" title="Приоритет: ${esc(c.priority)}"></span>
+                    <span class="lm-call-author">${esc(c.caller)}</span>
                   </span>
-                  <span class="lm-call-time">${esc(c.time)}</span>
+                  <span class="lm-call-top-right">
+                    ${c.unread > 0 ? `<span class="lm-unread-dot">+${c.unread}</span>` : ''}
+                    <span class="lm-call-time">${esc(c.time)}</span>
+                  </span>
                 </div>
                 <div class="lm-call-snippet">${esc(c.text)}</div>
-                <div class="lm-call-thread-preview">
-                  <span class="lm-call-thread-count">${ico('chat', 10)} ${threadMsgs.length} сообщ.</span>
-                  ${c.unread > 0 ? `<span class="lm-call-unread-pill">+${c.unread}</span>` : ''}
-                  ${threadMsgs.length > 1 && lastPreview ? `<span class="lm-call-thread-last">${esc(lastPreview)}</span>` : ''}
-                </div>
-                <div class="lm-call-foot">
-                  <span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap">
-                    <span class="lm-badge is-cmd">${esc(c.command)}</span>
-                    <span class="lm-badge plat-${esc(c.platform)}">${esc(PLAT_LABELS[c.platform])}</span>
+                <div class="lm-call-meta-row">
+                  <span class="lm-call-meta-left">
+                    <span class="lm-plat-tag plat-${esc(c.platform)}">${esc(PLAT_LABELS[c.platform])}</span>
+                    <span class="lm-cmd-tag">${esc(c.command)}</span>
+                    ${threadCount > 1 ? `<span class="lm-msg-cnt">${ico('chat', 10)} ${threadCount}</span>` : ''}
                   </span>
-                  <span class="lm-badge ${stCls}">${esc(stLabel)}</span>
+                  <span class="lm-state-pill ${stCls}">${esc(stLabel)}</span>
                 </div>
               </article>
             `;
           })
           .join('')
-      : `<div class="lm-empty-state">${ico('check', 22)}<span>Вызовов по выбранным фильтрам нет</span></div>`;
-
-    const openCnt = data.calls.filter((c) => c.status !== 'resolved').length;
+      : `<div class="lm-empty-state">${ico('check', 20)}<span>Вызовов по фильтру нет</span></div>`;
 
     return `
-      <aside class="lm-calls-col" aria-label="Очередь вызовов модераторов">
-        <div class="lm-col-header">
-          <span class="lm-col-title">${ico('alert', 13)} Вызовы и жалобы</span>
-          <span class="lm-badge is-new">${openCnt} акт.</span>
+      <div class="lm-sidebar-filters">
+        <div class="lm-seg-mini" role="tablist" aria-label="Статус вызовов">
+          <button type="button" class="lm-seg-mini-btn ${statusFilter === 'open' ? 'active' : ''}" data-lm-call-status="open">Активные</button>
+          <button type="button" class="lm-seg-mini-btn ${statusFilter === 'all' ? 'active' : ''}" data-lm-call-status="all">Все</button>
+          <button type="button" class="lm-seg-mini-btn ${statusFilter === 'resolved' ? 'active' : ''}" data-lm-call-status="resolved">Решённые</button>
         </div>
-        <div class="lm-filter-stack">
-          <div class="lm-chip-row">
-            <button type="button" class="lm-chip ${statusFilter === 'open' ? 'active' : ''}" data-lm-call-status="open">Активные</button>
-            <button type="button" class="lm-chip ${statusFilter === 'all' ? 'active' : ''}" data-lm-call-status="all">Все</button>
-            <button type="button" class="lm-chip ${statusFilter === 'resolved' ? 'active' : ''}" data-lm-call-status="resolved">Решённые</button>
-          </div>
-          <div class="lm-chip-row">
-            <button type="button" class="lm-chip ${platFilter === 'all' ? 'active' : ''}" data-lm-call-plat="all">Все</button>
-            <button type="button" class="lm-chip ${platFilter === 'game' ? 'active' : ''}" data-lm-call-plat="game">Игра</button>
-            <button type="button" class="lm-chip ${platFilter === 'telegram' ? 'active' : ''}" data-lm-call-plat="telegram">TG</button>
-            <button type="button" class="lm-chip ${platFilter === 'tg-bot' ? 'active' : ''}" data-lm-call-plat="tg-bot">Бот</button>
-            <button type="button" class="lm-chip ${platFilter === 'discord' ? 'active' : ''}" data-lm-call-plat="discord">Discord</button>
-          </div>
+        <select class="lm-plat-select" id="lm-plat-select" aria-label="Фильтр по платформе">
+          <option value="all" ${platFilter === 'all' ? 'selected' : ''}>Все</option>
+          <option value="game" ${platFilter === 'game' ? 'selected' : ''}>Игра</option>
+          <option value="telegram" ${platFilter === 'telegram' ? 'selected' : ''}>TG</option>
+          <option value="tg-bot" ${platFilter === 'tg-bot' ? 'selected' : ''}>Бот</option>
+          <option value="discord" ${platFilter === 'discord' ? 'selected' : ''}>Discord</option>
+        </select>
+      </div>
+      <div class="lm-sidebar-list lm-scroll">${cardsHtml}</div>
+    `;
+  }
+
+  function renderSidebarChannelsContent() {
+    const groups = [
+      { title: 'Игра · RCON', chans: data.channels.filter((c) => c.platform === 'game') },
+      { title: 'Telegram', chans: data.channels.filter((c) => c.platform === 'telegram' || c.platform === 'tg-bot') },
+      { title: 'Discord', chans: data.channels.filter((c) => c.platform === 'discord') }
+    ];
+    const selectedCall = getCall(data.settings.selectedCallId);
+
+    const groupsHtml = groups
+      .map((g) => `
+        <div class="lm-ch-group">
+          <div class="lm-ch-group-title">${esc(g.title)}</div>
+          ${g.chans
+            .map((c) => {
+              const active = data.settings.centerMode === 'channel' && c.id === data.settings.activeChannelId;
+              const pinned = data.settings.rightOpen && c.id === data.settings.rightChannelId;
+              return `
+                <div class="lm-ch-row ${active ? 'active' : ''} ${pinned ? 'is-pinned' : ''}" data-lm-open-channel="${esc(c.id)}" title="${esc(c.name)} · Shift+клик — закрепить справа">
+                  <span class="lm-ch-ico plat-${esc(c.platform)}">${ico(c.icon, 14)}</span>
+                  <span class="lm-ch-info">
+                    <span class="lm-ch-name">${esc(c.shortLabel)}</span>
+                    <span class="lm-ch-sub">${esc(c.bridgeName)}</span>
+                  </span>
+                  <span class="lm-ch-right">
+                    ${c.locked ? `<span class="lm-ch-flag" title="Закрыт">${ico('lock', 11)}</span>` : ''}
+                    ${c.slowmode > 0 ? `<span class="lm-ch-flag" title="Slowmode ${c.slowmode}с">${c.slowmode}с</span>` : ''}
+                    ${c.unread > 0 ? `<span class="lm-unread-dot">${c.unread > 99 ? '99+' : c.unread}</span>` : ''}
+                    <button type="button" class="lm-ch-pin-btn ${pinned ? 'active' : ''}" data-lm-pin-right="${esc(c.id)}" title="Закрепить справа в сплит-чате">${ico('pin', 12)}</button>
+                  </span>
+                </div>
+              `;
+            })
+            .join('')}
         </div>
-        <div class="lm-calls-list lm-scroll">${cardsHtml}</div>
+      `)
+      .join('');
+
+    return `
+      ${
+        selectedCall && data.settings.centerMode === 'channel'
+          ? `<div class="lm-sidebar-return">
+              <button type="button" class="lm-btn is-xs" style="width:100%;justify-content:center" data-lm-focus-call="1">
+                ${ico('arrowLeft', 12)} Вернуться к диалогу: ${esc(selectedCall.caller)}
+              </button>
+            </div>`
+          : ''
+      }
+      <div class="lm-sidebar-list lm-scroll">${groupsHtml}</div>
+    `;
+  }
+
+  function renderCallsColumn() {
+    const openCnt = data.calls.filter((c) => c.status !== 'resolved').length;
+    const chUnread = data.channels.reduce((sum, c) => sum + (c.unread || 0), 0);
+    const tab = ui.sidebarTab === 'channels' ? 'channels' : 'calls';
+
+    return `
+      <aside class="lm-sidebar" aria-label="Навигация модерации">
+        <div class="lm-sidebar-tabs" role="tablist">
+          <button type="button" class="lm-sidebar-tab ${tab === 'calls' ? 'active' : ''}" data-lm-sidebar-tab="calls" role="tab" aria-selected="${tab === 'calls'}">
+            <span>Вызовы</span>
+            ${openCnt > 0 ? `<span class="lm-mini-badge is-accent">${openCnt}</span>` : ''}
+          </button>
+          <button type="button" class="lm-sidebar-tab ${tab === 'channels' ? 'active' : ''}" data-lm-sidebar-tab="channels" role="tab" aria-selected="${tab === 'channels'}">
+            <span>Каналы</span>
+            ${chUnread > 0 ? `<span class="lm-mini-badge">${chUnread > 99 ? '99+' : chUnread}</span>` : ''}
+          </button>
+        </div>
+        ${tab === 'calls' ? renderSidebarCallsContent() : renderSidebarChannelsContent()}
       </aside>
     `;
   }
@@ -1485,10 +1552,10 @@
   function renderSanctionDrawer(ch, call) {
     if (!ui.sanctionMode) return '';
     const titles = {
-      ban: 'Дистанционный БАН',
-      mute: 'Дистанционный МУТ',
-      kick: 'Дистанционный КИК',
-      warn: 'Выдать ПРЕДУПРЕЖДЕНИЕ'
+      ban: 'Блокировка (Бан)',
+      mute: 'Заглушение (Мут)',
+      kick: 'Исключение (Кик)',
+      warn: 'Предупреждение (Варн)'
     };
     const showDur = ui.sanctionMode === 'ban' || ui.sanctionMode === 'mute';
     const preview = buildPlatformCommand(ui.sanctionMode, ui.targetPlayer, ui.sanctionDuration, ui.sanctionReason, ch.platform);
@@ -1496,24 +1563,24 @@
 
     return `
       <div class="lm-sanction-drawer is-${esc(ui.sanctionMode)}">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <strong style="font-size:12px">${esc(titles[ui.sanctionMode])} · ${esc(ch.bridgeName)}${esc(scopeSuffix)}</strong>
-          <button type="button" class="lm-btn is-xs" data-lm-sanction-cancel="1">Отмена</button>
+        <div class="lm-sanction-head">
+          <strong>${esc(titles[ui.sanctionMode])} · ${esc(ch.bridgeName)}${esc(scopeSuffix)}</strong>
+          <button type="button" class="lm-icon-btn" data-lm-sanction-cancel="1" title="Закрыть">${ico('x', 13)}</button>
         </div>
         <div class="lm-sanction-grid">
           <label class="lm-field-label">
-            <span>Цель (ник / @username)</span>
+            <span>Цель</span>
             <input type="text" class="lm-input" id="lm-sanction-target" value="${esc(ui.targetPlayer)}" placeholder="Ник или @user" />
           </label>
           <label class="lm-field-label">
             <span>Причина</span>
-            <input type="text" class="lm-input" id="lm-sanction-reason" value="${esc(ui.sanctionReason)}" placeholder="Например: спам, гриферство, скам..." />
+            <input type="text" class="lm-input" id="lm-sanction-reason" value="${esc(ui.sanctionReason)}" placeholder="Спам, гриферство, скам..." />
           </label>
         </div>
         ${
           showDur
             ? `<div class="lm-chip-row">
-                <span style="font-size:11px;color:var(--text-muted);margin-right:2px">Срок:</span>
+                <span class="lm-dur-label">Срок:</span>
                 ${DURATION_PRESETS.map((d) => `<button type="button" class="lm-chip ${ui.sanctionDuration === d.id ? 'active' : ''}" data-lm-dur="${esc(d.id)}">${esc(d.label)}</button>`).join('')}
               </div>`
             : ''
@@ -1522,11 +1589,14 @@
         <div class="lm-sanction-meta-row">
           <label class="lm-checkbox-label">
             <input type="checkbox" id="lm-cross-sync-cb" ${data.settings.crossSync ? 'checked' : ''} />
-            <span>Синхронизировать во все мосты (Игра + Telegram + Discord)</span>
+            <span>Во все мосты (Игра + TG + Discord)</span>
           </label>
-          <button type="button" class="lm-btn ${ui.sanctionMode === 'ban' ? 'is-danger' : 'is-warn'}" data-lm-sanction-exec="1">
-            ${ico('zap', 12)} Отправить команду
-          </button>
+          <div style="display:inline-flex;gap:6px">
+            <button type="button" class="lm-btn is-xs" data-lm-sanction-cancel="1">Отмена</button>
+            <button type="button" class="lm-btn is-xs ${ui.sanctionMode === 'ban' ? 'is-danger' : 'is-warn'}" data-lm-sanction-exec="1">
+              ${ico('zap', 12)} Применить
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -1538,41 +1608,86 @@
     const callAttr = callCtxId ? ` data-lm-call-id="${esc(callCtxId)}"` : '';
     return `
       <article class="lm-msg-card ${m.isCall ? 'is-call' : ''} ${m.isContextQuote ? 'is-context-quote' : ''} ${hl ? 'is-highlighted' : ''} ${m.isModReply ? 'is-mod-reply' : ''} ${m.isSystem ? 'is-system' : ''} ${m.deleted ? 'is-deleted' : ''}" data-lm-msg-id="${esc(m.id)}">
-        ${renderTopLinkBar(m, platform)}
+        ${
+          !m.isSystem && !m.deleted
+            ? `<div class="lm-msg-hover-bar" role="toolbar" aria-label="Действия с сообщением">
+                <button type="button" class="lm-hb-btn" data-lm-msg-action="reply" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr} title="Ответить" aria-label="Ответить">${ico('reply', 12)}</button>
+                <button type="button" class="lm-hb-btn is-warn" data-lm-msg-action="mute" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr} title="Мут">Мут</button>
+                <button type="button" class="lm-hb-btn is-danger" data-lm-msg-action="ban" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr} title="Бан">Бан</button>
+                <button type="button" class="lm-hb-btn" data-lm-msg-action="kick" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr} title="Кик" aria-label="Кик">${ico('kick', 12)}</button>
+                <button type="button" class="lm-hb-btn" data-lm-msg-action="warn" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr} title="Варн" aria-label="Варн">${ico('alert', 12)}</button>
+                <button type="button" class="lm-hb-btn is-danger" data-lm-msg-action="delete" data-lm-del-id="${esc(m.id)}" data-lm-ch="${esc(sourceChId)}"${callAttr} title="Удалить" aria-label="Удалить">${ico('trash', 12)}</button>
+              </div>`
+            : ''
+        }
         <div class="lm-msg-head">
           <div class="lm-msg-author-row">
-            <span class="lm-avatar-mini" style="background:${esc(m.avatarColor || '#5f55ee')}">${esc(initials(m.author))}</span>
+            <span class="lm-avatar-sm" style="background:${esc(m.avatarColor || '#5f55ee')}">${esc(initials(m.author))}</span>
             <span class="lm-msg-author">${esc(m.author)}</span>
-            ${m.authorHandle ? `<span class="lm-msg-handle">${esc(m.authorHandle)}</span>` : ''}
-            ${m.isContextQuote ? `<span class="lm-badge is-cmd">Прикреплённый контекст</span>` : ''}
-            ${m.callCommand ? `<span class="lm-badge is-cmd">${esc(m.callCommand)}</span>` : ''}
+            ${m.authorHandle && m.authorHandle !== m.author ? `<span class="lm-msg-handle">${esc(m.authorHandle)}</span>` : ''}
+            ${m.isContextQuote ? `<span class="lm-cmd-tag">Контекст</span>` : ''}
+            ${m.callCommand ? `<span class="lm-cmd-tag">${esc(m.callCommand)}</span>` : ''}
+            <span class="lm-msg-time">${esc(m.time)}</span>
           </div>
-          <span class="lm-msg-time">${esc(m.time)}</span>
+          ${renderTopLinkBar(m, platform)}
         </div>
         <div class="lm-msg-text">${esc(m.deleted ? 'Сообщение удалено модератором' : m.text)}</div>
         ${
-          m.viaSystem
-            ? `<span class="lm-msg-attribution">${ico('shield', 10)} Ответ от ${esc(m.viaModerator || modName)} · через ${esc(m.viaSystem)}</span>`
-            : ''
-        }
-        ${
-          !m.isSystem && !m.deleted
-            ? `<div class="lm-msg-actions">
-                ${
-                  linkedCall
-                    ? `<button type="button" class="lm-btn is-xs is-accent" data-lm-select-call="${esc(m.callId)}">${ico('chat', 11)} Чат жалобы (${(linkedCall.messages || []).length})</button>`
-                    : ''
-                }
-                <button type="button" class="lm-btn is-xs" data-lm-msg-action="reply" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('reply', 11)} Ответить</button>
-                <button type="button" class="lm-btn is-xs is-warn" data-lm-msg-action="mute" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('mute', 11)} Мут</button>
-                <button type="button" class="lm-btn is-xs is-danger" data-lm-msg-action="ban" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('ban', 11)} Бан</button>
-                <button type="button" class="lm-btn is-xs" data-lm-msg-action="kick" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('kick', 11)} Кик</button>
-                <button type="button" class="lm-btn is-xs" data-lm-msg-action="warn" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('alert', 11)} Варн</button>
-                <button type="button" class="lm-btn is-xs" data-lm-msg-action="delete" data-lm-del-id="${esc(m.id)}" data-lm-ch="${esc(sourceChId)}"${callAttr}>${ico('trash', 11)} Удалить</button>
+          m.viaSystem || linkedCall
+            ? `<div class="lm-msg-foot">
+                ${m.viaSystem ? `<span class="lm-msg-attribution">${ico('shield', 11)} ${esc(m.viaModerator || modName)} · ${esc(m.viaSystem)}</span>` : ''}
+                ${linkedCall ? `<button type="button" class="lm-btn is-xs" data-lm-select-call="${esc(m.callId)}">${ico('chat', 11)} Открыть диалог жалобы (${(linkedCall.messages || []).length})</button>` : ''}
               </div>`
             : ''
         }
       </article>
+    `;
+  }
+
+  function renderComposerDock(ch, call, modName, viaLabel, routeHint) {
+    const draftKey = call ? `call:${call.id}` : `ch:${ch.id}`;
+    const placeholder = call
+      ? `Ответить ${call.caller} (${call.command}) или /mute ${call.target} 1h причина...`
+      : `Написать в ${ch.shortLabel} или /mute nick 1h причина...`;
+
+    return `
+      <footer class="lm-composer-dock">
+        ${
+          ui.showTemplates
+            ? `<div class="lm-templates-pop">
+                <span class="lm-dur-label">Шаблоны:</span>
+                ${QUICK_TEMPLATES.map((t, i) => `<button type="button" class="lm-chip" data-lm-tpl-idx="${i}">${esc(t.label)}</button>`).join('')}
+              </div>`
+            : ''
+        }
+
+        ${renderSanctionDrawer(ch, call)}
+
+        <form class="lm-composer-box" id="lm-center-form">
+          <textarea class="lm-composer-textarea" id="lm-center-input" rows="2" placeholder="${esc(placeholder)}">${esc(getCenterDraft(draftKey))}</textarea>
+          <div class="lm-composer-toolbar">
+            <div class="lm-composer-tools-left">
+              <span class="lm-target-pill" title="Текущая цель санкции">Цель: <strong class="lm-mono">${esc(ui.targetPlayer || '—')}</strong></span>
+              <button type="button" class="lm-tool-btn is-danger ${ui.sanctionMode === 'ban' ? 'active' : ''}" data-lm-open-sanction="ban">${ico('ban', 12)} Бан</button>
+              <button type="button" class="lm-tool-btn is-warn ${ui.sanctionMode === 'mute' ? 'active' : ''}" data-lm-open-sanction="mute">${ico('mute', 12)} Мут</button>
+              <button type="button" class="lm-tool-btn ${ui.sanctionMode === 'kick' ? 'active' : ''}" data-lm-open-sanction="kick">Кик</button>
+              <button type="button" class="lm-tool-btn ${ui.sanctionMode === 'warn' ? 'active' : ''}" data-lm-open-sanction="warn">Варн</button>
+              <button type="button" class="lm-tool-btn ${ui.showTemplates ? 'active' : ''}" data-lm-toggle-templates="1">Шаблоны</button>
+            </div>
+            <div class="lm-composer-tools-right">
+              <label class="lm-sig-toggle" title="Подпись: [Модератор ${esc(modName)} · ${esc(viaLabel)}]">
+                <input type="checkbox" id="lm-sig-toggle" ${data.settings.includeSignature ? 'checked' : ''} />
+                <span>Подпись</span>
+              </label>
+              <button type="submit" class="lm-btn is-primary" style="height:30px;padding:0 13px">${ico('send', 12)} Отправить</button>
+            </div>
+          </div>
+        </form>
+        <div class="lm-composer-hint">
+          <span>${ico('shield', 11)} ${esc(routeHint)}</span>
+          <span class="lm-mono">Enter — отправить · /ban /mute /kick /warn /tp</span>
+        </div>
+      </footer>
     `;
   }
 
@@ -1587,100 +1702,76 @@
 
     const stLabel = call.status === 'new' ? 'Новый' : call.status === 'in_progress' ? 'В работе' : 'Решён';
     const stCls = call.status === 'new' ? 'is-new' : call.status === 'in_progress' ? 'is-in-progress' : 'is-resolved';
-    const draftKey = `call:${call.id}`;
 
     const msgsHtml = msgs.length
       ? msgs.map((m) => renderMessageCard(m, call.platform, sourceCh.id, call.id, modName)).join('')
-      : `<div class="lm-empty-state">${ico('chat', 22)}<span>В этом диалоге пока нет сообщений по фильтру</span></div>`;
+      : `<div class="lm-empty-state">${ico('chat', 20)}<span>Сообщений по запросу нет</span></div>`;
 
     return `
       <section class="lm-chat-col" aria-label="Отдельный чат жалобы">
-        <header class="lm-chat-head is-call-dialog">
-          <div class="lm-chat-head-left">
-            <span class="lm-chan-ico-badge plat-${esc(call.platform)}">${ico(sourceCh.icon, 15)}</span>
-            <div class="lm-chat-title-wrap">
-              <div class="lm-chat-title">
-                <span>Диалог жалобы · ${esc(call.caller)}</span>
-                <span class="lm-badge ${stCls}">${esc(stLabel)}</span>
-                <span class="lm-badge is-isolated">${ico('chat', 10)} Отдельный чат</span>
+        <header class="lm-chat-head">
+          <div class="lm-chat-head-top">
+            <div class="lm-chat-head-left">
+              <span class="lm-chan-ico-badge plat-${esc(call.platform)}">${ico(sourceCh.icon, 15)}</span>
+              <div class="lm-chat-title-wrap">
+                <div class="lm-chat-title">
+                  <span>${esc(call.caller)}</span>
+                  <span class="lm-state-pill ${stCls}">${esc(stLabel)}</span>
+                </div>
               </div>
-              <div class="lm-chat-endpoint lm-mono">${esc(call.command)} · Цель: ${esc(call.target)} · Источник: ${esc(sourceCh.shortLabel)}</div>
             </div>
-          </div>
-          <div class="lm-chat-head-actions">
-            <input type="search" class="lm-search-input" id="lm-msg-search" value="${esc(ui.searchQuery)}" placeholder="Поиск в диалоге..." />
-            <div class="lm-mode-switch" role="group" aria-label="Переключение чат жалобы / канал">
-              <button type="button" class="lm-mode-btn active" data-lm-focus-call="1">Чат жалобы (${allMsgs.length})</button>
-              <button type="button" class="lm-mode-btn" data-lm-open-channel="${esc(sourceCh.id)}">Канал (${esc(sourceCh.shortLabel)})</button>
-            </div>
-            <button type="button" class="lm-btn is-xs" data-lm-pin-right="${esc(sourceCh.id)}" title="Закрепить исходный канал справа">${ico('pin', 11)} Канал справа</button>
-            <button type="button" class="lm-btn is-xs is-accent" data-lm-sim-call-reply="${esc(call.id)}" title="Симулировать новое сообщение от автора в этот диалог">${ico('plus', 11)} Ответ автора</button>
-          </div>
-        </header>
-
-        <div class="lm-active-call-banner is-call-entity">
-          ${renderTopLinkBar(call, call.platform)}
-          <div class="lm-call-entity-row">
-            <div class="lm-banner-info">
-              <div class="lm-banner-head">
-                <span class="lm-badge is-cmd">${esc(call.command)}</span>
-                <strong>${esc(call.caller)}</strong>
-                <span style="color:var(--text-muted)">→ цель:</span>
-                <strong class="lm-mono">${esc(call.target)}</strong>
-                <span class="lm-badge plat-${esc(call.platform)}">${esc(PLAT_LABELS[call.platform])}</span>
-              </div>
-              <div class="lm-banner-reason">${esc(call.text)}</div>
-            </div>
-            <div class="lm-banner-actions">
+            <div class="lm-chat-head-actions">
               ${
                 call.status === 'new'
-                  ? `<button type="button" class="lm-btn is-xs is-primary" data-lm-call-set="in_progress" data-lm-cid="${esc(call.id)}">Взять в работу</button>`
+                  ? `<button type="button" class="lm-btn is-xs is-primary" data-lm-call-set="in_progress" data-lm-cid="${esc(call.id)}">В работу</button>`
                   : ''
               }
               ${
                 call.status !== 'resolved'
-                  ? `<button type="button" class="lm-btn is-xs is-game" data-lm-call-set="resolved" data-lm-cid="${esc(call.id)}">${ico('check', 11)} Решено</button>`
+                  ? `<button type="button" class="lm-btn is-xs is-game" data-lm-call-set="resolved" data-lm-cid="${esc(call.id)}">${ico('check', 12)} Решено</button>`
                   : `<button type="button" class="lm-btn is-xs" data-lm-call-set="in_progress" data-lm-cid="${esc(call.id)}">Переоткрыть</button>`
               }
+              <div class="lm-mode-switch" role="group" aria-label="Диалог или канал">
+                <button type="button" class="lm-mode-btn active" data-lm-focus-call="1">Диалог (${allMsgs.length})</button>
+                <button type="button" class="lm-mode-btn" data-lm-open-channel="${esc(sourceCh.id)}">${esc(sourceCh.shortLabel)}</button>
+              </div>
+              <button type="button" class="lm-icon-btn ${ui.showSearch || ui.searchQuery ? 'active' : ''}" data-lm-toggle-search="1" title="Поиск в диалоге">${ico('search', 14)}</button>
+              <div class="lm-more-anchor">
+                <button type="button" class="lm-icon-btn ${ui.showMoreMenu ? 'active' : ''}" data-lm-toggle-more="1" title="Ещё действия">${ico('moreHorizontal', 15)}</button>
+                ${
+                  ui.showMoreMenu
+                    ? `<div class="lm-more-menu" role="menu">
+                        <button type="button" class="lm-more-item" data-lm-pin-right="${esc(sourceCh.id)}">${ico('pin', 13)} Открыть канал справа</button>
+                        <button type="button" class="lm-more-item" data-lm-sim-call-reply="${esc(call.id)}">${ico('plus', 13)} Симулировать ответ автора</button>
+                      </div>`
+                    : ''
+                }
+              </div>
             </div>
           </div>
-        </div>
+          <div class="lm-context-strip">
+            <span class="lm-context-meta">
+              <span class="lm-cmd-tag">${esc(call.command)}</span>
+              <span>Цель: <strong class="lm-mono">${esc(call.target)}</strong></span>
+              <span class="lm-sep-dot">·</span>
+              <span class="lm-context-summary" title="${esc(call.text)}">${esc(call.text)}</span>
+            </span>
+            ${renderTopLinkBar(call, call.platform)}
+          </div>
+          ${
+            ui.showSearch || ui.searchQuery
+              ? `<div class="lm-search-bar">
+                  ${ico('search', 13)}
+                  <input type="search" class="lm-search-bar-input" id="lm-msg-search" value="${esc(ui.searchQuery)}" placeholder="Поиск по сообщениям диалога..." />
+                  ${ui.searchQuery ? `<button type="button" class="lm-icon-btn" data-lm-clear-search="1" title="Очистить">${ico('x', 12)}</button>` : ''}
+                </div>`
+              : ''
+          }
+        </header>
 
         <div class="lm-msg-feed lm-scroll" id="lm-center-feed">${msgsHtml}</div>
 
-        <footer class="lm-composer-dock">
-          <div class="lm-quick-actions-row">
-            <span class="lm-target-pill">Цель: <strong class="lm-mono">${esc(ui.targetPlayer || 'не выбрана')}</strong></span>
-            <div class="lm-sanction-btn-group">
-              <button type="button" class="lm-btn is-xs is-danger ${ui.sanctionMode === 'ban' ? 'active' : ''}" data-lm-open-sanction="ban">${ico('ban', 11)} Бан</button>
-              <button type="button" class="lm-btn is-xs is-warn ${ui.sanctionMode === 'mute' ? 'active' : ''}" data-lm-open-sanction="mute">${ico('mute', 11)} Мут</button>
-              <button type="button" class="lm-btn is-xs ${ui.sanctionMode === 'kick' ? 'active' : ''}" data-lm-open-sanction="kick">${ico('kick', 11)} Кик</button>
-              <button type="button" class="lm-btn is-xs ${ui.sanctionMode === 'warn' ? 'active' : ''}" data-lm-open-sanction="warn">${ico('alert', 11)} Варн</button>
-              <button type="button" class="lm-btn is-xs ${ui.showTemplates ? 'active' : ''}" data-lm-toggle-templates="1">Шаблоны</button>
-            </div>
-          </div>
-
-          ${
-            ui.showTemplates
-              ? `<div class="lm-templates-pop">${QUICK_TEMPLATES.map((t, i) => `<button type="button" class="lm-chip" data-lm-tpl-idx="${i}">${esc(t.label)}</button>`).join('')}</div>`
-              : ''
-          }
-
-          ${renderSanctionDrawer(sourceCh, call)}
-
-          <div class="lm-attribution-bar">
-            <label class="lm-checkbox-label">
-              <input type="checkbox" id="lm-sig-toggle" ${data.settings.includeSignature ? 'checked' : ''} />
-              <span>Приписка модератора: <strong class="lm-mono">${esc(`[Модератор ${modName} · ${route.viaLabel}]`)}</strong></span>
-            </label>
-            <span class="lm-route-hint">${ico('shield', 11)} ${esc(route.routeHint)}</span>
-          </div>
-
-          <form class="lm-composer-form" id="lm-center-form">
-            <textarea class="lm-composer-textarea" id="lm-center-input" rows="2" placeholder="Напишите ответ в диалог ${esc(call.caller)} (${esc(call.command)}) или команду (/mute ${esc(call.target)} 1h причина)...">${esc(getCenterDraft(draftKey))}</textarea>
-            <button type="submit" class="lm-btn is-primary" style="height:36px;padding:0 14px">${ico('send', 13)} Отправить</button>
-          </form>
-        </footer>
+        ${renderComposerDock(sourceCh, call, modName, route.viaLabel, route.routeHint)}
       </section>
     `;
   }
@@ -1690,99 +1781,72 @@
     const modName = getModeratorName();
     const q = ui.searchQuery.trim().toLowerCase();
     const isTriggerChannel = ch.id === 'game-helpop' || ch.id === 'tg-bot' || ch.id === 'dc-reports';
-    const draftKey = `ch:${ch.id}`;
 
     const msgs = q
       ? ch.messages.filter((m) => `${m.author} ${m.text} ${m.authorHandle || ''}`.toLowerCase().includes(q))
       : ch.messages;
 
-    const viaPreview =
-      ch.platform === 'game'
-        ? `[Модератор ${modName} · RCON]`
-        : ch.platform === 'discord'
-        ? `[Модератор ${modName} · Discord Bot]`
-        : `[Модератор ${modName} · @LaconioModBot]`;
+    const viaLabel =
+      ch.platform === 'game' ? 'RCON' : ch.platform === 'discord' ? 'Discord Bot' : '@LaconioModBot';
 
     const msgsHtml = msgs.length
       ? msgs.map((m) => renderMessageCard(m, ch.platform, ch.id, null, modName)).join('')
-      : `<div class="lm-empty-state">${ico('hash', 22)}<span>В этом канале пока нет сообщений</span></div>`;
+      : `<div class="lm-empty-state">${ico('hash', 20)}<span>В этом канале пока нет сообщений</span></div>`;
 
     return `
       <section class="lm-chat-col" aria-label="Общий канал">
         <header class="lm-chat-head">
-          <div class="lm-chat-head-left">
-            <span class="lm-chan-ico-badge plat-${esc(ch.platform)}">${ico(ch.icon, 15)}</span>
-            <div class="lm-chat-title-wrap">
-              <div class="lm-chat-title">
-                <span>${esc(ch.name)}</span>
-                ${ch.locked ? `<span class="lm-badge is-new">${ico('lock', 9)} Закрыт</span>` : ''}
-                ${ch.slowmode > 0 ? `<span class="lm-badge is-cmd">${ico('clock', 9)} ${ch.slowmode}с</span>` : ''}
+          <div class="lm-chat-head-top">
+            <div class="lm-chat-head-left">
+              <span class="lm-chan-ico-badge plat-${esc(ch.platform)}">${ico(ch.icon, 15)}</span>
+              <div class="lm-chat-title-wrap">
+                <div class="lm-chat-title">
+                  <span>${esc(ch.name)}</span>
+                  ${ch.locked ? `<span class="lm-state-pill is-new">${ico('lock', 10)} Закрыт</span>` : ''}
+                  ${ch.slowmode > 0 ? `<span class="lm-cmd-tag">${ico('clock', 10)} ${ch.slowmode}с</span>` : ''}
+                </div>
+                <div class="lm-chat-endpoint lm-mono">${esc(ch.bridgeName)} · ${esc(ch.bridgeTarget)}</div>
               </div>
-              <div class="lm-chat-endpoint lm-mono">${esc(ch.bridgeName)} · ${esc(ch.bridgeTarget)}</div>
+            </div>
+            <div class="lm-chat-head-actions">
+              ${
+                selectedCall
+                  ? `<button type="button" class="lm-btn is-xs" data-lm-focus-call="1" title="Вернуться к диалогу жалобы">${ico('arrowLeft', 12)} К жалобе</button>`
+                  : ''
+              }
+              <button type="button" class="lm-icon-btn ${ui.showSearch || ui.searchQuery ? 'active' : ''}" data-lm-toggle-search="1" title="Поиск в канале">${ico('search', 14)}</button>
+              <button type="button" class="lm-icon-btn ${ch.slowmode > 0 ? 'active' : ''}" data-lm-toggle-slow="${esc(ch.id)}" title="Slowmode (10с)">${ico('clock', 14)}</button>
+              <button type="button" class="lm-icon-btn ${ch.locked ? 'is-danger-ico' : ''}" data-lm-toggle-lock="${esc(ch.id)}" title="${ch.locked ? 'Открыть канал' : 'Заблокировать канал'}">${ico(ch.locked ? 'lock' : 'unlock', 14)}</button>
+              <button type="button" class="lm-icon-btn" data-lm-pin-right="${esc(ch.id)}" title="Закрепить справа в сплит-чате">${ico('pin', 14)}</button>
+              ${
+                ch.externalUrl
+                  ? `<button type="button" class="lm-icon-btn" data-lm-extlink="${esc(ch.externalUrl)}" data-lm-link-action="open-url" data-lm-link-label="${esc(ch.name)}" title="Открыть внешнюю ссылку">${ico('ext', 14)}</button>`
+                  : ''
+              }
             </div>
           </div>
-          <div class="lm-chat-head-actions">
-            ${
-              selectedCall
-                ? `<button type="button" class="lm-btn is-xs is-accent" data-lm-focus-call="1" title="Вернуться к открытому диалогу жалобы">${ico('arrowLeft', 11)} К жалобе</button>`
-                : ''
-            }
-            <input type="search" class="lm-search-input" id="lm-msg-search" value="${esc(ui.searchQuery)}" placeholder="Фильтр в чате..." />
-            <button type="button" class="lm-btn is-xs ${ch.slowmode > 0 ? 'active' : ''}" data-lm-toggle-slow="${esc(ch.id)}" title="Медленный режим (Slowmode 10s)">${ico('clock', 11)} Slow</button>
-            <button type="button" class="lm-btn is-xs ${ch.locked ? 'is-danger' : ''}" data-lm-toggle-lock="${esc(ch.id)}" title="Заблокировать / открыть чат">${ico(ch.locked ? 'lock' : 'unlock', 11)} ${ch.locked ? 'Открыть' : 'Лок'}</button>
-            <button type="button" class="lm-btn is-xs" data-lm-pin-right="${esc(ch.id)}" title="Закрепить этот чат в правой панели">${ico('pin', 11)} Справа</button>
-            ${
-              ch.externalUrl
-                ? `<button type="button" class="lm-btn is-xs is-accent" data-lm-extlink="${esc(ch.externalUrl)}" data-lm-link-action="open-url" data-lm-link-label="${esc(ch.name)}">${ico('ext', 11)} Открыть</button>`
-                : ''
-            }
-          </div>
+          ${
+            ui.showSearch || ui.searchQuery
+              ? `<div class="lm-search-bar">
+                  ${ico('search', 13)}
+                  <input type="search" class="lm-search-bar-input" id="lm-msg-search" value="${esc(ui.searchQuery)}" placeholder="Поиск в канале ${esc(ch.shortLabel)}..." />
+                  ${ui.searchQuery ? `<button type="button" class="lm-icon-btn" data-lm-clear-search="1" title="Очистить">${ico('x', 12)}</button>` : ''}
+                </div>`
+              : ''
+          }
+          ${
+            isTriggerChannel
+              ? `<div class="lm-channel-notice">
+                  ${ico('chat', 12)}
+                  <span>Общий поток входящих триггеров. Ответы модераторов ведутся в отдельном диалоге каждой жалобы.</span>
+                </div>`
+              : ''
+          }
         </header>
-
-        ${
-          isTriggerChannel
-            ? `<div class="lm-channel-notice">
-                ${ico('chat', 13)}
-                <span>Это общий поток входящих триггеров. Ответы модераторов ведутся внутри отдельного чата каждой жалобы, чтобы переписки не перемешивались.</span>
-              </div>`
-            : ''
-        }
 
         <div class="lm-msg-feed lm-scroll" id="lm-center-feed">${msgsHtml}</div>
 
-        <footer class="lm-composer-dock">
-          <div class="lm-quick-actions-row">
-            <span class="lm-target-pill">Цель: <strong class="lm-mono">${esc(ui.targetPlayer || 'не выбрана')}</strong></span>
-            <div class="lm-sanction-btn-group">
-              <button type="button" class="lm-btn is-xs is-danger ${ui.sanctionMode === 'ban' ? 'active' : ''}" data-lm-open-sanction="ban">${ico('ban', 11)} Бан</button>
-              <button type="button" class="lm-btn is-xs is-warn ${ui.sanctionMode === 'mute' ? 'active' : ''}" data-lm-open-sanction="mute">${ico('mute', 11)} Мут</button>
-              <button type="button" class="lm-btn is-xs ${ui.sanctionMode === 'kick' ? 'active' : ''}" data-lm-open-sanction="kick">${ico('kick', 11)} Кик</button>
-              <button type="button" class="lm-btn is-xs ${ui.sanctionMode === 'warn' ? 'active' : ''}" data-lm-open-sanction="warn">${ico('alert', 11)} Варн</button>
-              <button type="button" class="lm-btn is-xs ${ui.showTemplates ? 'active' : ''}" data-lm-toggle-templates="1">Шаблоны</button>
-            </div>
-          </div>
-
-          ${
-            ui.showTemplates
-              ? `<div class="lm-templates-pop">${QUICK_TEMPLATES.map((t, i) => `<button type="button" class="lm-chip" data-lm-tpl-idx="${i}">${esc(t.label)}</button>`).join('')}</div>`
-              : ''
-          }
-
-          ${renderSanctionDrawer(ch, null)}
-
-          <div class="lm-attribution-bar">
-            <label class="lm-checkbox-label">
-              <input type="checkbox" id="lm-sig-toggle" ${data.settings.includeSignature ? 'checked' : ''} />
-              <span>Приписка модератора: <strong class="lm-mono">${esc(viaPreview)}</strong></span>
-            </label>
-            <span class="lm-mono" style="font-size:10.5px">Команды: /ban /mute /kick /warn /tp</span>
-          </div>
-
-          <form class="lm-composer-form" id="lm-center-form">
-            <textarea class="lm-composer-textarea" id="lm-center-input" rows="2" placeholder="Напишите ответ в ${esc(ch.shortLabel)} или команду (/mute nick 1h причина)...">${esc(getCenterDraft(draftKey))}</textarea>
-            <button type="submit" class="lm-btn is-primary" style="height:36px;padding:0 14px">${ico('send', 13)} Отправить</button>
-          </form>
-        </footer>
+        ${renderComposerDock(ch, null, modName, viaLabel, `Публикация в ${ch.shortLabel} через ${ch.bridgeName}`)}
       </section>
     `;
   }
@@ -1803,21 +1867,22 @@
 
     const msgsHtml = rCh.messages.slice(-20).map((m) => `
       <div class="lm-right-msg ${m.isModReply ? 'is-mod-reply' : ''} ${m.deleted ? 'is-deleted' : ''}">
-        ${renderTopLinkBar(m, rCh.platform)}
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <strong style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.author)}</strong>
+        <div class="lm-right-msg-head">
+          <strong class="lm-right-msg-author">${esc(m.author)}</strong>
           <span class="lm-msg-time">${esc(m.time)}</span>
         </div>
-        <div class="lm-msg-text" style="font-size:11.5px">${esc(m.deleted ? 'Удалено модератором' : m.text)}</div>
-        ${
-          !m.isSystem && !m.deleted
-            ? `<div style="display:flex;gap:4px;margin-top:2px">
-                <button type="button" class="lm-btn is-xs is-warn" data-lm-msg-action="mute" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(rCh.id)}">Мут</button>
-                <button type="button" class="lm-btn is-xs is-danger" data-lm-msg-action="ban" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(rCh.id)}">Бан</button>
-                <button type="button" class="lm-btn is-xs" data-lm-open-channel="${esc(rCh.id)}">Открыть</button>
-              </div>`
-            : ''
-        }
+        <div class="lm-right-msg-text">${esc(m.deleted ? 'Удалено модератором' : m.text)}</div>
+        <div class="lm-right-msg-foot">
+          ${renderTopLinkBar(m, rCh.platform)}
+          ${
+            !m.isSystem && !m.deleted
+              ? `<span class="lm-right-msg-actions">
+                  <button type="button" class="lm-hb-btn is-warn" data-lm-msg-action="mute" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(rCh.id)}">Мут</button>
+                  <button type="button" class="lm-hb-btn is-danger" data-lm-msg-action="ban" data-lm-author="${esc(m.author)}" data-lm-ch="${esc(rCh.id)}">Бан</button>
+                </span>`
+              : ''
+          }
+        </div>
       </div>
     `).join('');
 
@@ -1836,10 +1901,13 @@
           }).join('')}
         </div>
         <div class="lm-right-head">
-          <span style="display:inline-flex;align-items:center;gap:5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+          <span class="lm-right-head-title">
             <span class="lm-status-dot"></span> ${esc(rCh.name)}
           </span>
-          <button type="button" class="lm-btn is-xs" data-lm-open-channel="${esc(rCh.id)}" title="Открыть в центре">→</button>
+          <span style="display:inline-flex;align-items:center;gap:2px;flex-shrink:0">
+            <button type="button" class="lm-icon-btn" data-lm-open-channel="${esc(rCh.id)}" title="Открыть в центре">${ico('arrowLeft', 13)}</button>
+            <button type="button" class="lm-icon-btn" data-lm-toggle-right="1" title="Закрыть сплит-чат">${ico('x', 13)}</button>
+          </span>
         </div>
         <div class="lm-right-feed lm-scroll" id="lm-right-feed">${msgsHtml}</div>
         <form class="lm-right-composer" id="lm-right-form">
@@ -1850,74 +1918,15 @@
     `;
   }
 
-  function renderChannelRail() {
-    const gameChans = data.channels.filter((c) => c.platform === 'game');
-    const tgChans = data.channels.filter((c) => c.platform === 'telegram' || c.platform === 'tg-bot');
-    const dcChans = data.channels.filter((c) => c.platform === 'discord');
-    const unreadCallTotal = data.calls.reduce((sum, c) => sum + (c.unread || 0), 0);
-    const pendingTotal = getPendingCount();
-    const callModeActive = data.settings.activeView === 'workspace' && data.settings.centerMode === 'call';
-
-    const renderBtn = (c) => {
-      const active =
-        data.settings.activeView === 'workspace' &&
-        data.settings.centerMode === 'channel' &&
-        c.id === data.settings.activeChannelId;
-      const pinned = data.settings.rightOpen && c.id === data.settings.rightChannelId;
-      const railShort =
-        c.id === 'tg-main' ? 'TG' :
-        c.id === 'tg-trade' ? 'Торг' :
-        c.id === 'tg-bot' ? 'Бот' :
-        c.id === 'game-helpop' ? 'Help' :
-        c.shortLabel;
-      return `
-        <button type="button" class="lm-rail-ico-btn plat-${esc(c.platform)} ${active ? 'active' : ''} ${pinned ? 'is-pinned' : ''}" data-lm-open-channel="${esc(c.id)}" title="${esc(c.name)} (${esc(c.bridgeName)}) · Shift+клик — закрепить справа">
-          ${ico(c.icon, 16)}
-          <span class="lm-rail-lbl">${esc(railShort)}</span>
-          ${c.unread > 0 ? `<span class="lm-rail-badge">${c.unread > 99 ? '99+' : c.unread}</span>` : `<span class="lm-rail-dot"></span>`}
-        </button>
-      `;
-    };
-
-    return `
-      <nav class="lm-channel-rail" aria-label="Иконки подключённых чатов">
-        <div class="lm-rail-group">
-          <button type="button" class="lm-rail-ico-btn lm-rail-dialog-btn ${callModeActive ? 'active' : ''}" data-lm-focus-call="1" title="Открыть отдельный чат выбранной жалобы">
-            ${ico('chat', 16)}
-            <span class="lm-rail-lbl">Диалог</span>
-            ${
-              unreadCallTotal > 0
-                ? `<span class="lm-rail-badge">${unreadCallTotal > 99 ? '99+' : unreadCallTotal}</span>`
-                : pendingTotal > 0
-                ? `<span class="lm-rail-dot"></span>`
-                : ''
-            }
-          </button>
-          <div class="lm-rail-sep"></div>
-          ${gameChans.map(renderBtn).join('')}
-          <div class="lm-rail-sep"></div>
-          ${tgChans.map(renderBtn).join('')}
-          <div class="lm-rail-sep"></div>
-          ${dcChans.map(renderBtn).join('')}
-        </div>
-        <div class="lm-rail-group">
-          <div class="lm-rail-sep"></div>
-          <button type="button" class="lm-rail-ico-btn ${data.settings.rightOpen ? 'active' : ''}" data-lm-toggle-right="1" title="Показать / скрыть живой чат справа">
-            ${ico('columns', 15)}
-            <span class="lm-rail-lbl">Сплит</span>
-          </button>
-        </div>
-      </nav>
-    `;
-  }
-
   function renderPunishmentsView() {
     const filter = ui.punishFilter;
+    const q = ui.punishSearch.trim().toLowerCase();
     const list = data.punishments.filter((p) => {
-      if (filter === 'active') return p.active;
-      if (filter === 'ban') return p.type === 'ban';
-      if (filter === 'mute') return p.type === 'mute';
-      if (filter === 'warn') return p.type === 'warn';
+      if (filter === 'active' && !p.active) return false;
+      if (filter === 'ban' && p.type !== 'ban') return false;
+      if (filter === 'mute' && p.type !== 'mute') return false;
+      if (filter === 'warn' && p.type !== 'warn') return false;
+      if (q && !`${p.target} ${p.reason} ${p.moderator} ${p.platform}`.toLowerCase().includes(q)) return false;
       return true;
     });
 
@@ -1930,18 +1939,21 @@
         <div class="lm-stats-row">
           <div class="lm-stat-card"><span class="lm-stat-label">Активных банов</span><span class="lm-stat-val" style="color:var(--lm-danger-text)">${activeBans}</span></div>
           <div class="lm-stat-card"><span class="lm-stat-label">Активных мутов</span><span class="lm-stat-val" style="color:var(--lm-warn-text)">${activeMutes}</span></div>
-          <div class="lm-stat-card"><span class="lm-stat-label">Предупреждений</span><span class="lm-stat-val" style="color:var(--cu-purple-text)">${activeWarns}</span></div>
+          <div class="lm-stat-card"><span class="lm-stat-label">Предупреждений</span><span class="lm-stat-val">${activeWarns}</span></div>
           <div class="lm-stat-card"><span class="lm-stat-label">Всего записей</span><span class="lm-stat-val">${data.punishments.length}</span></div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div class="lm-subview-toolbar">
           <div class="lm-chip-row">
             <button type="button" class="lm-chip ${filter === 'all' ? 'active' : ''}" data-lm-pun-filter="all">Все</button>
-            <button type="button" class="lm-chip ${filter === 'active' ? 'active' : ''}" data-lm-pun-filter="active">Только активные</button>
+            <button type="button" class="lm-chip ${filter === 'active' ? 'active' : ''}" data-lm-pun-filter="active">Активные</button>
             <button type="button" class="lm-chip ${filter === 'ban' ? 'active' : ''}" data-lm-pun-filter="ban">Баны</button>
             <button type="button" class="lm-chip ${filter === 'mute' ? 'active' : ''}" data-lm-pun-filter="mute">Муты</button>
             <button type="button" class="lm-chip ${filter === 'warn' ? 'active' : ''}" data-lm-pun-filter="warn">Варны</button>
           </div>
-          <span style="font-size:11.5px;color:var(--text-muted)">Снятие наказания автоматически отправляет /unban или /unmute в нужный мост</span>
+          <div class="lm-pun-search-wrap">
+            ${ico('search', 13)}
+            <input type="search" id="lm-pun-search" class="lm-pun-search" value="${esc(ui.punishSearch)}" placeholder="Поиск по нику, причине, модератору..." />
+          </div>
         </div>
         <div class="lm-table-wrap">
           <table class="lm-table">
@@ -1954,31 +1966,36 @@
                 <th>Причина</th>
                 <th>Модератор</th>
                 <th>Когда</th>
-                <th>Действие</th>
+                <th style="text-align:right">Действие</th>
               </tr>
             </thead>
             <tbody>
-              ${list.map((p) => `
-                <tr class="${p.active ? '' : 'is-lifted'}">
-                  <td><span class="lm-badge ${p.type === 'ban' ? 'is-new' : p.type === 'mute' ? 'is-in-progress' : 'is-cmd'}">${p.type.toUpperCase()}</span></td>
-                  <td class="lm-mono"><strong>${esc(p.target)}</strong></td>
-                  <td><span class="lm-badge plat-${esc(p.platform)}">${esc(PLAT_LABELS[p.platform])}</span></td>
-                  <td>${esc(p.duration)}</td>
-                  <td>${esc(p.reason)}</td>
-                  <td>${esc(p.moderator)}</td>
-                  <td style="color:var(--text-muted);white-space:nowrap">${esc(p.time)}</td>
-                  <td>
-                    ${
-                      p.active && (p.type === 'ban' || p.type === 'mute')
-                        ? `<button type="button" class="lm-btn is-xs is-game" data-lm-lift-pun="${esc(p.id)}">${p.type === 'ban' ? 'Разбанить' : 'Размутить'}</button>`
-                        : `<span style="font-size:11px;color:var(--text-muted)">${p.active ? 'Активно' : 'Снято'}</span>`
-                    }
-                  </td>
-                </tr>
-              `).join('')}
+              ${
+                list.length
+                  ? list.map((p) => `
+                    <tr class="${p.active ? '' : 'is-lifted'}">
+                      <td><span class="lm-state-pill ${p.type === 'ban' ? 'is-new' : p.type === 'mute' ? 'is-in-progress' : 'is-neutral'}">${p.type.toUpperCase()}</span></td>
+                      <td class="lm-mono"><strong>${esc(p.target)}</strong></td>
+                      <td><span class="lm-plat-tag plat-${esc(p.platform)}">${esc(PLAT_LABELS[p.platform])}</span></td>
+                      <td>${esc(p.duration)}</td>
+                      <td>${esc(p.reason)}</td>
+                      <td style="color:var(--text-secondary)">${esc(p.moderator)}</td>
+                      <td style="color:var(--text-muted);white-space:nowrap">${esc(p.time)}</td>
+                      <td style="text-align:right">
+                        ${
+                          p.active && (p.type === 'ban' || p.type === 'mute')
+                            ? `<button type="button" class="lm-btn is-xs is-game" data-lm-lift-pun="${esc(p.id)}">${p.type === 'ban' ? 'Разбанить' : 'Размутить'}</button>`
+                            : `<span style="font-size:12px;color:var(--text-muted)">${p.active ? 'Активно' : 'Снято'}</span>`
+                        }
+                      </td>
+                    </tr>
+                  `).join('')
+                  : `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:28px">Записей по выбранному фильтру нет</td></tr>`
+              }
             </tbody>
           </table>
         </div>
+        <div style="font-size:12px;color:var(--text-muted)">Снятие наказания автоматически отправляет /unban или /unmute в нужный мост.</div>
       </div>
     `;
   }
@@ -2042,40 +2059,33 @@
       <div class="lm-app" id="lm-root">
         <header class="lm-topbar">
           <div class="lm-topbar-left">
-            <div class="lm-brand">
-              <span class="lm-brand-ico">${ico('shield', 16)}</span>
-              <div class="lm-brand-text">
-                <span class="lm-brand-title">Центр модерации</span>
-                <span class="lm-brand-sub">${esc(getServerName())} · Мост активен</span>
-              </div>
-            </div>
-            <div class="lm-bridge-pills">
-              <span class="lm-bridge-pill"><span class="lm-status-dot"></span>Игра RCON</span>
-              <span class="lm-bridge-pill"><span class="lm-status-dot"></span>@LaconioModBot</span>
-              <span class="lm-bridge-pill"><span class="lm-status-dot"></span>Discord Guard</span>
-            </div>
+            <span class="lm-brand-ico">${ico('shield', 15)}</span>
+            <span class="lm-brand-title">Модерация</span>
+            <button type="button" class="lm-bridge-pill" data-lm-view="console" title="Активны мосты: Игра RCON · @LaconioModBot · Discord Guard (${esc(getServerName())})">
+              <span class="lm-status-dot"></span> 3 моста
+            </button>
           </div>
 
           <nav class="lm-topbar-center" role="tablist">
             <button type="button" class="lm-nav-tab ${view === 'workspace' ? 'active' : ''}" data-lm-view="workspace">
-              ${ico('columns', 13)} Рабочий стол
+              Рабочий стол
               ${pending > 0 ? `<span class="lm-tab-count">${pending}</span>` : ''}
             </button>
             <button type="button" class="lm-nav-tab ${view === 'punishments' ? 'active' : ''}" data-lm-view="punishments">
-              ${ico('ban', 13)} Наказания
+              Наказания
               <span class="lm-tab-count is-neutral">${activePun}</span>
             </button>
             <button type="button" class="lm-nav-tab ${view === 'console' ? 'active' : ''}" data-lm-view="console">
-              ${ico('terminal', 13)} Консоль и Мост
+              Консоль и Мост
             </button>
           </nav>
 
           <div class="lm-topbar-right">
-            <button type="button" class="lm-btn is-xs" data-lm-simulate="1" title="Сгенерировать входящий вызов для проверки">
-              ${ico('plus', 11)} Симулировать вызов
+            <button type="button" class="lm-btn is-xs ${data.settings.rightOpen ? 'active' : ''}" data-lm-toggle-right="1" title="Показать / скрыть сплит-чат справа">
+              ${ico('columns', 12)} Сплит
             </button>
-            <button type="button" class="lm-btn is-xs ${data.settings.rightOpen ? 'active' : ''}" data-lm-toggle-right="1" title="Сплит-чат справа">
-              ${ico('columns', 11)} Чат справа
+            <button type="button" class="lm-btn is-xs" data-lm-simulate="1" title="Сгенерировать тестовый входящий вызов">
+              ${ico('plus', 12)} Тест-вызов
             </button>
           </div>
         </header>
@@ -2087,7 +2097,6 @@
                   ${renderCallsColumn()}
                   ${renderCenterChat()}
                   ${renderRightLiveDock()}
-                  ${renderChannelRail()}
                 </div>`
               : view === 'punishments'
               ? renderPunishmentsView()
@@ -2119,6 +2128,46 @@
 
   function onClick(e) {
     const t = e.target;
+
+    // Close overflow menu on any click outside it
+    if (ui.showMoreMenu && !t.closest('.lm-more-anchor')) {
+      ui.showMoreMenu = false;
+      rerender();
+    }
+
+    // 0. Sidebar tab switcher (Calls / Channels)
+    const sbTab = t.closest('[data-lm-sidebar-tab]');
+    if (sbTab) {
+      ui.sidebarTab = sbTab.dataset.lmSidebarTab === 'channels' ? 'channels' : 'calls';
+      rerender();
+      return;
+    }
+
+    // 0b. Toggle search bar in center header
+    if (t.closest('[data-lm-toggle-search]')) {
+      ui.showSearch = !ui.showSearch;
+      if (!ui.showSearch) ui.searchQuery = '';
+      rerender();
+      if (ui.showSearch) {
+        const sInp = mountContainer && mountContainer.querySelector('#lm-msg-search');
+        if (sInp) sInp.focus();
+      }
+      return;
+    }
+    if (t.closest('[data-lm-clear-search]')) {
+      ui.searchQuery = '';
+      rerender();
+      const sInp = mountContainer && mountContainer.querySelector('#lm-msg-search');
+      if (sInp) sInp.focus();
+      return;
+    }
+
+    // 0c. Toggle overflow menu in call header
+    if (t.closest('[data-lm-toggle-more]')) {
+      ui.showMoreMenu = !ui.showMoreMenu;
+      rerender();
+      return;
+    }
 
     // 1. Direct external top link (above message / call)
     const extBtn = t.closest('[data-lm-extlink]');
@@ -2195,11 +2244,26 @@
     // 5c. Simulate incoming reply inside complaint dialog
     const simReplyBtn = t.closest('[data-lm-sim-call-reply]');
     if (simReplyBtn) {
+      ui.showMoreMenu = false;
       simulateCallFollowUp(simReplyBtn.dataset.lmSimCallReply);
       return;
     }
 
-    // 6. Channel Icon Rail / Open Channel
+    // 7. Pin channel to Right Dock (check BEFORE [data-lm-open-channel] because pin btn lives inside row)
+    const pinBtn = t.closest('[data-lm-pin-right]');
+    if (pinBtn) {
+      e.stopPropagation();
+      const cid = pinBtn.dataset.lmPinRight;
+      ui.showMoreMenu = false;
+      data.settings.rightChannelId = cid;
+      data.settings.rightOpen = true;
+      saveData();
+      notify(`Чат закреплён справа: ${getChannel(cid).shortLabel}`, 'success');
+      rerender(`ch:${cid}`);
+      return;
+    }
+
+    // 6. Channel Row / Open Channel
     const chBtn = t.closest('[data-lm-open-channel]');
     if (chBtn) {
       const cid = chBtn.dataset.lmOpenChannel;
@@ -2216,21 +2280,10 @@
         const ch = getChannel(cid);
         if (ch) ch.unread = 0;
         ui.highlightMsgId = null;
+        ui.showMoreMenu = false;
         saveData();
         rerender(`ch:${cid}`);
       }
-      return;
-    }
-
-    // 7. Pin channel to Right Dock
-    const pinBtn = t.closest('[data-lm-pin-right]');
-    if (pinBtn) {
-      const cid = pinBtn.dataset.lmPinRight;
-      data.settings.rightChannelId = cid;
-      data.settings.rightOpen = true;
-      saveData();
-      notify(`Чат закреплён справа: ${getChannel(cid).shortLabel}`, 'success');
-      rerender(`ch:${cid}`);
       return;
     }
 
@@ -2473,6 +2526,14 @@
       if (el) { el.focus(); el.setSelectionRange(pos, pos); }
       return;
     }
+    if (t.id === 'lm-pun-search') {
+      ui.punishSearch = t.value;
+      const pos = t.selectionStart;
+      rerender();
+      const el = mountContainer && mountContainer.querySelector('#lm-pun-search');
+      if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      return;
+    }
     if (t.id === 'lm-center-input') setCenterDraft(t.value);
     if (t.id === 'lm-right-input') ui.draftRight = t.value;
     if (t.id === 'lm-console-input') ui.draftConsole = t.value;
@@ -2494,7 +2555,11 @@
 
   function onChange(e) {
     const t = e.target;
-    if (t.id === 'lm-sig-toggle') {
+    if (t.id === 'lm-plat-select') {
+      data.settings.callPlatformFilter = t.value;
+      saveData();
+      rerender();
+    } else if (t.id === 'lm-sig-toggle') {
       data.settings.includeSignature = t.checked;
       saveData();
     } else if (t.id === 'lm-cross-sync-cb') {
@@ -2535,6 +2600,20 @@
   }
 
   function onKeydown(e) {
+    if (e.key === 'Escape') {
+      if (ui.showMoreMenu || ui.sanctionMode || ui.showTemplates) {
+        ui.showMoreMenu = false;
+        ui.sanctionMode = null;
+        ui.showTemplates = false;
+        rerender();
+        return;
+      }
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[data-lm-select-call]')) {
+      e.preventDefault();
+      e.target.click();
+      return;
+    }
     if (e.target && e.target.id === 'lm-center-input' && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const target = getActiveCenterTarget();
