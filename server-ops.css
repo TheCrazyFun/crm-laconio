@@ -610,12 +610,12 @@
   height: 0;
 }
 
-/* Custom Large Draggable Vertical Scrollbar */
+/* Custom Large Draggable Vertical Scrollbar (Hub Laconio Notion Style) */
 .sops-vscroll-track {
   position: relative;
   flex: 0 0 22px;
   width: 22px;
-  background: var(--bg-subtle);
+  background: var(--bg-track);
   border-left: 1px solid var(--border-hairline);
   cursor: pointer;
   touch-action: none;
@@ -631,37 +631,52 @@
   top: 0;
   left: 3px;
   right: 3px;
-  border-radius: 999px;
-  background: rgba(128, 136, 150, 0.52);
+  border-radius: var(--r-xs, 6px);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-card);
   cursor: grab;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.12s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
   will-change: transform;
 }
 
 .sops-vscroll-thumb:hover,
-.sops-vscroll-track.is-dragging .sops-vscroll-thumb {
-  background: rgba(128, 136, 150, 0.82);
+.sops-vscroll-track:hover .sops-vscroll-thumb {
+  background: var(--bg-card-hover);
+  border-color: var(--text-muted);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .sops-vscroll-track.is-dragging .sops-vscroll-thumb {
   cursor: grabbing;
-  background: var(--text-secondary);
+  background: var(--bg-popover);
+  border-color: var(--text-secondary);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .sops-vscroll-grip {
   width: 6px;
-  height: 14px;
-  border-top: 1.5px solid rgba(255, 255, 255, 0.45);
-  border-bottom: 1.5px solid rgba(255, 255, 255, 0.45);
-  opacity: 0.7;
+  height: 1.5px;
+  border: none;
+  border-radius: 999px;
+  background: var(--text-muted);
+  box-shadow: 0 -4px 0 var(--text-muted), 0 4px 0 var(--text-muted);
+  opacity: 0.45;
   pointer-events: none;
+  transition: opacity 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-[data-theme="light"] .sops-vscroll-grip {
-  border-color: rgba(255, 255, 255, 0.75);
+.sops-vscroll-thumb:hover .sops-vscroll-grip {
+  opacity: 0.85;
+}
+
+.sops-vscroll-track.is-dragging .sops-vscroll-grip {
+  background: var(--text-primary);
+  box-shadow: 0 -4px 0 var(--text-primary), 0 4px 0 var(--text-primary);
+  opacity: 0.9;
 }
 
 /* Floating Scroll-to-Top / Scroll-to-Bottom Buttons */
