@@ -101,6 +101,7 @@
       sparkles: `<svg ${base}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>`,
       home: `<svg ${base}><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg>`,
       kanban: `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>`,
+      'square-check': `<svg ${base}><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m9 12 2 2 4-4"/></svg>`,
       send: `<svg ${base}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
       server: `<svg ${base}><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>`,
       activity: `<svg ${base}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
@@ -373,7 +374,7 @@
       },
       'tasks-hub': {
         title: L('Задачи и пространства', 'Завдання і простори', 'Tasks & Spaces'),
-        icon: 'kanban',
+        icon: 'square-check',
         summary: L(
           'ClickUp-рабочая область с Доской, Списком, спринтами и колонкой ревью задач от ИИ.',
           'ClickUp-робоча область із Дошкою, Списком, спринтами та колонкою рев’ю завдань від ШІ.',
@@ -388,7 +389,7 @@
       },
       'dev-board': {
         title: L('Доска разработки', 'Дошка розробки', 'Dev Board'),
-        icon: 'kanban',
+        icon: 'square-check',
         summary: L(
           'Канбан и список задач выбранного пространства с синхронизацией ИИ-ревью.',
           'Канбан і список завдань вибраного простору із синхронізацією ШІ-рев’ю.',
@@ -619,7 +620,7 @@
       {
         id: 'tasks-hub',
         action: 'spaces',
-        icon: 'kanban',
+        icon: 'square-check',
         title: L('Задачи и пространства', 'Завдання і простори', 'Tasks & Spaces'),
         tag: 'ClickUp',
         desc: L('Доски, списки, спринты, ревью от ИИ и быстрое создание через Alt + N.', 'Дошки, списки, спринти, рев’ю від ШІ та швидке створення через Alt + N.', 'Boards, lists, sprints, AI review column, and Alt + N quick create.')
@@ -899,7 +900,7 @@
         id: 'tasks-spaces',
         target: '[data-rail-action="spaces"]',
         placement: 'right',
-        icon: 'kanban',
+        icon: 'square-check',
         title: L('Задачи и пространства', 'Завдання і простори', 'Tasks & Spaces'),
         desc: L(
           'Полноценное рабочее пространство в стиле ClickUp: Доска, Список, спринты, колонка проверки задач от ИИ и гибкое дерево папок.',

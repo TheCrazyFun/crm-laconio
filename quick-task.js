@@ -507,6 +507,8 @@
         return `<svg ${attrs}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
       case 'zap':
         return `<svg ${attrs}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+      case 'square-check':
+        return `<svg ${attrs}><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m9 12 2 2 4-4"/></svg>`;
       default:
         return '';
     }
@@ -639,7 +641,7 @@
           <!-- Header -->
           <div class="qt-header">
             <div class="qt-header-left">
-              <span class="qt-header-badge">${svgIcon('zap', 15)}</span>
+              <span class="qt-header-badge">${svgIcon('square-check', 15)}</span>
               <h2 id="qt-modal-heading" class="qt-header-title">${esc(dict.modalTitle)}</h2>
               <span class="qt-header-sub">${esc(dict.modalSub)}</span>
             </div>

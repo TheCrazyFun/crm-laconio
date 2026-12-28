@@ -225,7 +225,7 @@
                 id: "b-dev-board",
                 name: "Задачи",
                 type: "dev-board",
-                icon: "kanban",
+                icon: "square-check",
                 badge: "Люди + MCP",
                 description: "Главная канбан-борда команды. ИИ-агенты не могут закрывать задачи без явного одобрения разработчика.",
                 permissions: {
@@ -462,7 +462,7 @@
                 id: "b-design-board",
                 name: "Задачи дизайна и арен",
                 type: "dev-board",
-                icon: "kanban",
+                icon: "square-check",
                 badge: "Дизайн",
                 spaceFilter: "design",
                 description: "Трекер постройки ивент-арен, текстурпаков и наград.",
@@ -2408,7 +2408,7 @@
                 id: "b-an-dev-board",
                 name: "Борда PvP-разработки",
                 type: "dev-board",
-                icon: "kanban",
+                icon: "square-check",
                 badge: "PvP + MCP",
                 description: "Боевые механики, защита баз и хотфиксы Анархии. ИИ не закрывает задачи без аппрува.",
                 permissions: {
@@ -3654,7 +3654,7 @@
                 id: "b-mg-dev-board",
                 name: "Борда мини-игр",
                 type: "dev-board",
-                icon: "kanban",
+                icon: "square-check",
                 badge: "Арены",
                 description: "Задачи по картам, сбросу арен и турнирному балансу.",
                 permissions: {

@@ -2629,7 +2629,7 @@
       return `<span class="cu-space-avatar is-emoji-avatar" style="${tintStyle}"><span class="sp-emoji-fallback">${esc(space.emojiChar || '✨')}</span></span>`;
     }
     if (iconType === 'icon' && space.iconValue) {
-      return `<span class="cu-space-avatar" style="${style}">${iconSvg(space.iconValue, Math.round(sz * 0.62))}</span>`;
+      return `<span class="cu-space-avatar" style="${style}">${iconSvg(space.iconValue === 'kanban' ? 'square-check' : space.iconValue, Math.round(sz * 0.62))}</span>`;
     }
     const letter = space.shortLetter || (space.name ? space.name.trim()[0].toUpperCase() : 'S');
     return `<span class="cu-space-avatar" style="${style}">${esc(letter)}</span>`;
@@ -6143,7 +6143,7 @@
 
     navEl.innerHTML = `
       <button type="button" class="mbn-btn ${isBoards ? 'active' : ''}" data-mobile-nav="boards" aria-label="${esc(t('nav.boards'))}">
-        ${iconSvg('kanban', 18)}
+        ${iconSvg('square-check', 18)}
         <span>${esc(t('nav.boards'))}</span>
       </button>
       <button type="button" class="mbn-btn ${isBoardsHub && !isAiDrawer ? 'active' : ''}" data-mobile-nav="boards-hub" aria-label="${esc(t('nav.boardsHub'))}">
@@ -6198,7 +6198,9 @@
       const raw = window.localStorage.getItem(QS_RECENT_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+      return Array.isArray(parsed)
+        ? parsed.slice(0, 5).map((r) => (r && r.icon === 'kanban' ? { ...r, icon: 'square-check' } : r))
+        : [];
     } catch (_) {
       return [];
     }
@@ -6298,7 +6300,7 @@
       navEntries.splice(1, 0, {
         bucket: 'actions',
         group: 'Быстрый переход',
-        icon: 'kanban',
+        icon: 'square-check',
         title: 'Задачи',
         sub: `${devLoc.space.name} · Доска и Список`,
         badge: dAcc === 'none' ? 'Закрыто' : 'Задачи',
@@ -6311,7 +6313,7 @@
     }
 
     const actionEntries = [
-      { bucket: 'actions', group: 'Быстрые действия', icon: 'kanban', title: 'Создать задачу', sub: 'Новая задача на доске разработчиков', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp', featured: true },
+      { bucket: 'actions', group: 'Быстрые действия', icon: 'square-check', title: 'Создать задачу', sub: 'Новая задача на доске разработчиков', badge: 'Действие', kind: 'action', value: 'create-task', keywords: 'new task создать задачу баг фича mcp', featured: true },
       { bucket: 'actions', group: 'Быстрые действия', icon: 'hash', title: 'Создать канал', sub: 'Текстовый или голосовой канал с правами', badge: 'Действие', kind: 'action', value: 'create-channel', keywords: 'new channel создать канал голос чат', featured: true },
       { bucket: 'actions', group: 'Быстрые действия', icon: 'plus', title: 'Создать пространство', sub: 'Новое пространство с иконкой или эмодзи', badge: 'Действие', kind: 'action', value: 'create-space', keywords: 'new space создать пространство папка' },
       { bucket: 'actions', group: 'Быстрые действия', icon: 'sparkles', title: 'Переключить тему', sub: `Сейчас: ${getThemeMeta(state.theme).label}`, badge: 'Тема', kind: 'action', value: 'toggle-theme', keywords: 'theme dark light тема светлая тёмная', featured: true },
@@ -6386,7 +6388,7 @@
           allCatalog.push({
             bucket: 'actions',
             group: 'Пространства и листы',
-            icon: br.icon || 'kanban',
+            icon: !br.icon || br.icon === 'kanban' ? 'square-check' : br.icon,
             title: br.name,
             sub: `${sp.name} / ${fl.name}`,
             badge: brAcc === 'none' ? 'Закрыто' : 'Лист',
@@ -6439,7 +6441,7 @@
       allCatalog.push({
         bucket: 'tasks',
         group: 'Задачи',
-        icon: 'kanban',
+        icon: 'square-check',
         title: `${t.code} · ${t.title}`,
         sub: `${(STATUS_COLUMNS.find((c) => c.id === t.status) || {}).title || t.status}${t.source === 'mcp' ? ' · MCP' : ''}`,
         badge: acc === 'none' ? 'Закрыто' : '',
@@ -7538,7 +7540,7 @@
                data-ctx-id="${esc(branch.id)}"
                title="${esc(branch.name)} (${ACCESS_LABELS[bAccess]}) · ПКМ — меню">
             <span style="color:${bLocked ? 'var(--cu-red)' : isActive ? 'var(--cu-purple)' : 'var(--text-muted)'};display:inline-flex;flex-shrink:0">
-              ${bLocked ? iconSvg('lock', 13) : iconSvg(branch.icon || 'list', 13)}
+              ${bLocked ? iconSvg('lock', 13) : iconSvg(branch.icon === 'kanban' ? 'square-check' : (branch.icon || 'list'), 13)}
             </span>
             <span class="tree-label">${esc(branch.name)}</span>
             ${cnt !== null && !bLocked ? `<span class="cu-nav-count">${cnt}</span>` : ''}
@@ -8127,7 +8129,7 @@
           <div class="cu-role-menu-title">${esc(loc.space.name)}</div>
           ${(loc.space.lists || []).length ? `<div style="font-size:10.5px;font-weight:600;color:var(--text-muted);padding:4px 8px 2px">Прямые листы</div>` : ''}
           ${(loc.space.lists || [])
-            .map((dl) => `<button type="button" class="cu-crumb-menu-item ${dl.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(dl.id)}">${iconSvg(dl.icon || 'list', 12)} <span class="tree-label">${esc(dl.name)}</span></button>`)
+            .map((dl) => `<button type="button" class="cu-crumb-menu-item ${dl.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(dl.id)}">${iconSvg(dl.icon === 'kanban' ? 'square-check' : (dl.icon || 'list'), 12)} <span class="tree-label">${esc(dl.name)}</span></button>`)
             .join('')}
           ${(loc.space.folders || [])
             .map(
@@ -8135,7 +8137,7 @@
               <div style="font-size:10.5px;font-weight:600;color:var(--text-muted);padding:4px 8px 2px">${esc(fl.name)}</div>
               ${getFolderLists(fl)
                 .map(
-                  (br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon || 'list', 12)} <span class="tree-label">${esc(br.name)}</span></button>`
+                  (br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon === 'kanban' ? 'square-check' : (br.icon || 'list'), 12)} <span class="tree-label">${esc(br.name)}</span></button>`
                 )
                 .join('')}
             `
@@ -8155,7 +8157,7 @@
         <div class="cu-popover cu-crumb-menu">
           <div class="cu-role-menu-title">Папка: ${esc(loc.folder.name)}</div>
           ${getFolderLists(loc.folder)
-            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon || 'list', 12)} <span class="tree-label">${esc(br.name)}</span></button>`)
+            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon === 'kanban' ? 'square-check' : (br.icon || 'list'), 12)} <span class="tree-label">${esc(br.name)}</span></button>`)
             .join('')}
           <div class="cu-crumb-menu-divider"></div>
           <button type="button" class="cu-crumb-menu-item" style="color:var(--cu-purple-text);font-weight:600" data-new-branch-folder="${esc(loc.folder.id)}" data-space-id="${esc(loc.space.id)}">${iconSvg('plus', 12)} <span>Новый лист</span></button>
@@ -8169,7 +8171,7 @@
         <div class="cu-popover cu-crumb-menu">
           <div class="cu-role-menu-title">${loc.folder ? `Листы в «${esc(loc.folder.name)}»` : `Прямые листы «${esc(loc.space.name)}»`}</div>
           ${siblingLists
-            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon || 'list', 12)} <span class="tree-label">${esc(br.name)}</span>${br.id === loc.branch.id ? `<span style="margin-left:auto">${iconSvg('check', 12)}</span>` : ''}</button>`)
+            .map((br) => `<button type="button" class="cu-crumb-menu-item ${br.id === loc.branch.id ? 'active' : ''}" data-branch-id="${esc(br.id)}">${iconSvg(br.icon === 'kanban' ? 'square-check' : (br.icon || 'list'), 12)} <span class="tree-label">${esc(br.name)}</span>${br.id === loc.branch.id ? `<span style="margin-left:auto">${iconSvg('check', 12)}</span>` : ''}</button>`)
             .join('')}
         </div>
       `
@@ -8361,7 +8363,7 @@
           'Завдання команди та MCP-вхідні, спринти, колонка перевірки задач від ШІ та Дошка / Список.',
           'Team & MCP tasks, sprints, AI review approval column, and Board / List views.'
         ),
-        icon: 'kanban',
+        icon: 'square-check',
         tone: 'purple',
         accent: 'tasks',
         locked: Boolean(devLocked),
@@ -10271,7 +10273,7 @@
     if (inv.kind === 'channel') return inv.targetType === 'voice' ? 'volume' : 'hash';
     if (inv.targetType === 'kb') return 'book';
     if (inv.targetType === 'ai-board') return 'sparkles';
-    return 'kanban';
+    return 'square-check';
   }
 
   function getInviteDestinationLabel(inv) {
@@ -15023,7 +15025,7 @@
       if (!loc || !loc.branch) return;
       const br = loc.branch;
       showContextMenu(clientX, clientY, `Лист · ${br.name}`, [
-        { icon: 'kanban', label: 'Открыть лист', onClick: () => selectBranch(br.id) },
+        { icon: 'square-check', label: 'Открыть лист', onClick: () => selectBranch(br.id) },
         { icon: 'plus', label: '+ Новый таск в листе', onClick: () => { selectBranch(br.id); openNewTaskModal('backlog'); } },
         { icon: 'edit', label: 'Переименовать лист', onClick: () => { const n = window.prompt('Новое название листа:', br.name); if (n && n.trim()) { br.name = n.trim(); renderAll(); showToast(`Лист переименован: «${br.name}»`, 'success'); } } },
         { icon: 'shield', label: 'Права доступа листа', onClick: () => openPermissionsModal({ kind: 'branch', spaceId: loc.space.id, folderId: loc.folder ? loc.folder.id : null, branchId: br.id }) },
@@ -15038,7 +15040,7 @@
       const task = (srv.devTasks || []).find((t) => t.id === id);
       if (!task) return;
       showContextMenu(clientX, clientY, `Таск · ${task.code}`, [
-        { icon: 'kanban', label: 'Открыть таск', onClick: () => openTaskDetailModal(task.id) },
+        { icon: 'square-check', label: 'Открыть таск', onClick: () => openTaskDetailModal(task.id) },
         {
           title: 'Статус',
           pills: STATUS_COLUMNS.map((c) => ({
@@ -15071,7 +15073,7 @@
       if (!task || !st) return;
       showContextMenu(clientX, clientY, `Подзадача · ${st.code}`, [
         { icon: 'check', label: st.done ? 'Вернуть в работу' : 'Отметить выполненной', onClick: () => { st.done = !st.done; renderAll(); showToast(`${st.code}: ${st.done ? 'выполнена' : 'в работе'}`, 'info'); } },
-        { icon: 'kanban', label: `Открыть таск ${task.code}`, onClick: () => openTaskDetailModal(task.id) },
+        { icon: 'square-check', label: `Открыть таск ${task.code}`, onClick: () => openTaskDetailModal(task.id) },
         { sep: true },
         { icon: 'close', label: 'Удалить подзадачу', danger: true, onClick: () => { task.subtasks = (task.subtasks || []).filter((s) => s.id !== st.id); renderAll(); showToast(`Подзадача ${st.code} удалена`, 'warning'); } }
       ]);
@@ -15280,7 +15282,7 @@
           }
         },
         {
-          icon: 'kanban',
+          icon: 'square-check',
           label: 'Создать таск из сообщения',
           onClick: () => {
             const devLoc = findFirstBranchByType('dev-board');
@@ -19338,7 +19340,7 @@
                   id: brId,
                   name: initBranchName,
                   type: 'dev-board',
-                  icon: 'kanban',
+                  icon: 'square-check',
                   spaceFilter: spId,
                   description: desc || `Рабочая борда пространства «${name}».`,
                   permissions: Object.assign({}, perms),
@@ -19454,7 +19456,7 @@
                 permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' },
                 userOverrides: [],
                 branches: [
-                  { id: brBoard, name: 'Задачи', type: 'dev-board', icon: 'kanban', spaceFilter: spDev, permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' }, userOverrides: [] },
+                  { id: brBoard, name: 'Задачи', type: 'dev-board', icon: 'square-check', spaceFilter: spDev, permissions: { owner: 'edit', partner: 'comment', coder: 'edit', designer: 'view', moderator: 'none' }, userOverrides: [] },
                   { id: brAi, name: 'ИИ-Агент', type: 'ai-board', icon: 'sparkles', permissions: { owner: 'edit', partner: 'view', coder: 'edit', designer: 'none', moderator: 'none' }, userOverrides: [] },
                   { id: brChat, name: 'Чат проекта', type: 'chat', icon: 'message', permissions: { owner: 'edit', partner: 'edit', coder: 'edit', designer: 'comment', moderator: 'comment' }, userOverrides: [] }
                 ]
@@ -19547,7 +19549,7 @@
               id: brId,
               name: firstListName,
               type: 'dev-board',
-              icon: 'kanban',
+              icon: 'square-check',
               spaceFilter: sp.id,
               permissions: Object.assign({}, sp.permissions),
               userOverrides: []
