@@ -97,6 +97,21 @@
     '/help'
   ];
 
+  const LEVEL_LABELS = {
+    INFO: 'Инфо',
+    WARN: 'Внимание',
+    ERR: 'Ошибка',
+    CRITICAL: 'Критично',
+    WATCHDOG: 'Watchdog',
+    POWER: 'Питание',
+    STATUS: 'Статус',
+    BACKUP: 'Бэкап',
+    BACKLOG: 'Бэклог',
+    CMD: 'Команда',
+    MCP: 'MCP',
+    GIT: 'Git'
+  };
+
   // Runtime UI state
   const ui = {
     container: null,
@@ -116,7 +131,8 @@
     activeTimers: new Map(), // serverId -> timeout[]
     lastVaultBackupIds: new Set(),
     boundDocClick: null,
-    boundEscKey: null
+    boundEscKey: null,
+    boundResize: null
   };
 
   // =========================================================================
@@ -140,6 +156,9 @@
     terminal: '<polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line>',
     flask: '<path d="M9 3h6"></path><path d="M10 3v6l-5 9a2 2 0 0 0 1.74 3h10.52A2 2 0 0 0 19 18l-5-9V3"></path>',
     chevronDown: '<polyline points="6 9 12 15 18 9"></polyline>',
+    arrowUp: '<line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline>',
+    arrowDown: '<line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline>',
+    search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
     send: '<line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>'
   };
@@ -1259,6 +1278,11 @@
         skipNotify: true
       });
     }
+    const feed = document.getElementById('sops-feed-scroll');
+    if (feed) {
+      feed.scrollTo({ top: 0, behavior: 'smooth' });
+      syncScrollButtons(feed);
+    }
   }
 
   // =========================================================================
@@ -1784,8 +1808,28 @@
     return '';
   }
 
-  function renderPanel() {
+  function syncScrollButtons(feedEl) {
+    const feed = feedEl || document.getElementById('sops-feed-scroll');
+    const topBtn = document.getElementById('sops-scroll-top-btn');
+    const bottomBtn = document.getElementById('sops-scroll-bottom-btn');
+    if (!feed || !topBtn || !bottomBtn) return;
+    const maxScroll = Math.max(0, feed.scrollHeight - feed.clientHeight);
+    const canScroll = maxScroll > 36;
+    const showTop = canScroll && feed.scrollTop > 28;
+    const showBottom = canScroll && feed.scrollTop < maxScroll - 28;
+    topBtn.classList.toggle('is-visible', showTop);
+    bottomBtn.classList.toggle('is-visible', showBottom);
+  }
+
+  function renderPanel(opts) {
     if (!ui.container || !ui.ctx || !ui.ctx.server) return;
+    const resetScroll = Boolean(opts && opts.resetScroll);
+    const prevFeed = document.getElementById('sops-feed-scroll');
+    const hasPrevFeed = Boolean(!resetScroll && prevFeed && ui.container.contains(prevFeed));
+    const prevScrollTop = hasPrevFeed ? prevFeed.scrollTop : 0;
+    const prevScrollHeight = hasPrevFeed ? prevFeed.scrollHeight : 0;
+    const prevFilterBar = ui.container.querySelector('.sops-filter-pills');
+    const prevFilterScrollLeft = prevFilterBar ? prevFilterBar.scrollLeft : 0;
     const srv = ui.ctx.server;
     const srvId = srv.id;
     const rt = ensureServerRuntime(srvId);
@@ -1973,7 +2017,10 @@
             `).join('')}
           </div>
           <div class="sops-toolbar-right">
-            <input id="sops-search-input" class="sops-search-input" type="search" value="${esc(ui.search)}" placeholder="Поиск по событиям, авторам…" autocomplete="off" />
+            <div class="sops-search-wrap">
+              <span class="sops-search-ico" aria-hidden="true">${icon('search', 13)}</span>
+              <input id="sops-search-input" class="sops-search-input" type="search" value="${esc(ui.search)}" placeholder="Поиск по событиям, авторам…" autocomplete="off" />
+            </div>
             <button type="button" class="sops-action-btn is-sm" data-sops-act="export" title="Скачать системный отчёт (.txt)">${icon('download', 12)} Отчёт</button>
             ${canClear ? `<button type="button" class="sops-action-btn is-sm" data-sops-act="clear" title="Очистить историю отчёта">${icon('trash', 12)}</button>` : ''}
           </div>
@@ -1981,40 +2028,66 @@
 
         <!-- Unified Report & Live Console Feed -->
         <div class="sops-console-shell">
-          <div class="sops-feed" id="sops-feed-scroll">
-            ${filteredEvents.length
-              ? filteredEvents.map((ev) => `
-                <div class="sops-row lvl-${esc(ev.level)}">
-                  <div class="sops-row-top">
-                    <span class="sops-time">${esc(ev.time)}</span>
-                    <span class="sops-lvl sops-lvl-${esc(ev.level)}">${esc(ev.level)}</span>
-                    <span class="sops-src">[${esc(ev.source)}]</span>
-                    <span class="sops-actor ${ev.actor && ev.actor.isSystem ? 'is-system' : ''}">${esc((ev.actor && ev.actor.name) || 'Система')}${ev.actor && ev.actor.badge && !ev.actor.isSystem ? ` · ${esc(ev.actor.badge)}` : ''}</span>
-                    <span class="sops-msg">${esc(ev.message)}</span>
-                    ${ev.emailed ? `<span class="sops-email-mark" title="Уведомление отправлено по подписке">${icon('mail', 10)} почта</span>` : ''}
-                  </div>
-                  ${ev.detail ? `<div class="sops-detail">${esc(ev.detail)}</div>` : ''}
-                </div>
-              `).join('')
-              : `<div class="sops-feed-empty">По текущему фильтру событий нет. Попробуйте переключить вкладку на «Все» или сбросить поиск.</div>`
-            }
+          <div class="sops-feed-wrap">
+            <div class="sops-feed" id="sops-feed-scroll">
+              ${filteredEvents.length
+                ? filteredEvents.map((ev) => `
+                  <article class="sops-row lvl-${esc(ev.level)}">
+                    <div class="sops-row-top">
+                      <span class="sops-lvl sops-lvl-${esc(ev.level)}">${esc(LEVEL_LABELS[ev.level] || ev.level)}</span>
+                      <span class="sops-src">${esc(ev.source)}</span>
+                      <span class="sops-actor ${ev.actor && ev.actor.isSystem ? 'is-system' : ''}">${esc((ev.actor && ev.actor.name) || 'Система')}${ev.actor && ev.actor.badge && !ev.actor.isSystem ? ` · ${esc(ev.actor.badge)}` : ''}</span>
+                      ${ev.emailed ? `<span class="sops-email-mark" title="Уведомление отправлено по подписке">${icon('mail', 10)} почта</span>` : ''}
+                      <span class="sops-time">${esc(ev.time)}</span>
+                    </div>
+                    <div class="sops-msg">${esc(ev.message)}</div>
+                    ${ev.detail ? `<div class="sops-detail">${esc(ev.detail)}</div>` : ''}
+                  </article>
+                `).join('')
+                : `<div class="sops-feed-empty">По текущему фильтру событий нет. Попробуйте переключить вкладку на «Все» или сбросить поиск.</div>`
+              }
+            </div>
+            <div class="sops-scroll-nav" aria-label="Быстрая прокрутка ленты">
+              <button type="button" class="sops-scroll-btn" id="sops-scroll-top-btn" data-sops-scroll="top" title="В самый верх" aria-label="Прокрутить в самый верх">
+                ${icon('arrowUp', 14)}
+              </button>
+              <button type="button" class="sops-scroll-btn" id="sops-scroll-bottom-btn" data-sops-scroll="bottom" title="В самый низ" aria-label="Прокрутить в самый низ">
+                ${icon('arrowDown', 14)}
+              </button>
+            </div>
           </div>
 
           <!-- Command Input Bar -->
           <div class="sops-cmd-area">
             <div class="sops-quick-chips">
-              <span class="sops-quick-label">Быстрые команды:</span>
+              <span class="sops-quick-label">Команды:</span>
               ${QUICK_COMMANDS.map((c) => `<button type="button" class="sops-chip-btn" data-sops-qcmd="${esc(c)}" ${lockCmdAttr}>${esc(c)}</button>`).join('')}
             </div>
             <form class="sops-cmd-form ${canConsole ? '' : 'is-locked'}" id="sops-cmd-form">
-              <span class="sops-prompt-char">&gt;</span>
-              <input id="sops-cmd-input" class="sops-cmd-input" type="text" value="${esc(ui.cmdDraft)}" placeholder="${canConsole ? 'Введите команду сервера (например, /tps, /save-all, /restart, /help)...' : 'Ввод команд ограничен правами роли (требуется serverConsoleCmd)'}" autocomplete="off" ${lockCmdAttr} />
+              <span class="sops-prompt-char" aria-hidden="true">${icon('terminal', 13)}</span>
+              <input id="sops-cmd-input" class="sops-cmd-input" type="text" value="${esc(ui.cmdDraft)}" placeholder="${canConsole ? 'Введите команду, например /tps или /save-all…' : 'Ввод команд ограничен правами роли'}" autocomplete="off" ${lockCmdAttr} />
               <button type="submit" class="sops-cmd-submit" ${lockCmdAttr}>${canConsole ? 'Выполнить' : 'Нет доступа'}</button>
             </form>
           </div>
         </div>
       </section>
     `;
+
+    const nextFilterBar = ui.container.querySelector('.sops-filter-pills');
+    if (nextFilterBar && prevFilterScrollLeft > 0) {
+      nextFilterBar.scrollLeft = prevFilterScrollLeft;
+    }
+
+    const nextFeed = document.getElementById('sops-feed-scroll');
+    if (nextFeed) {
+      if (!resetScroll && prevScrollTop > 0) {
+        const heightDelta = prevScrollHeight > 0 ? Math.max(0, nextFeed.scrollHeight - prevScrollHeight) : 0;
+        const targetTop = prevScrollTop > 28 ? prevScrollTop + heightDelta : prevScrollTop;
+        nextFeed.scrollTop = Math.min(targetTop, Math.max(0, nextFeed.scrollHeight - nextFeed.clientHeight));
+      }
+      nextFeed.addEventListener('scroll', () => syncScrollButtons(nextFeed), { passive: true });
+      requestAnimationFrame(() => syncScrollButtons(nextFeed));
+    }
 
     if (restoreId) {
       const next = document.getElementById(restoreId);
@@ -2039,10 +2112,23 @@
       const srvId = ui.ctx && ui.ctx.server ? ui.ctx.server.id : null;
       if (!srvId) return;
 
+      const scrollBtn = t.closest('[data-sops-scroll]');
+      if (scrollBtn) {
+        const feed = document.getElementById('sops-feed-scroll');
+        if (feed) {
+          const dir = scrollBtn.dataset.sopsScroll;
+          feed.scrollTo({
+            top: dir === 'top' ? 0 : feed.scrollHeight,
+            behavior: 'smooth'
+          });
+        }
+        return;
+      }
+
       const filterBtn = t.closest('[data-sops-filter]');
       if (filterBtn) {
         ui.filter = filterBtn.dataset.sopsFilter;
-        renderPanel();
+        renderPanel({ resetScroll: true });
         return;
       }
 
@@ -2107,7 +2193,7 @@
     container.addEventListener('input', (e) => {
       if (e.target && e.target.id === 'sops-search-input') {
         ui.search = e.target.value;
-        renderPanel();
+        renderPanel({ resetScroll: true });
       } else if (e.target && e.target.id === 'sops-cmd-input') {
         ui.cmdDraft = e.target.value;
       }
@@ -2153,6 +2239,10 @@
         }
       };
       document.addEventListener('keydown', ui.boundEscKey);
+    }
+    if (!ui.boundResize) {
+      ui.boundResize = () => syncScrollButtons();
+      window.addEventListener('resize', ui.boundResize, { passive: true });
     }
   }
 
