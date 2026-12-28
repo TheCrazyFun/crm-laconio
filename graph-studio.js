@@ -346,6 +346,7 @@
 
   function inferDefaultNodeIcon(node) {
     const text = `${node.fullTitle || ''} ${node.badge || ''} ${node.summary || ''}`.toLowerCase();
+    if (node.type === 'ssot-obj') return 'cube';
     if (node.type === 'ai') return 'bot';
     if (node.type === 'subtask') return 'puzzle';
     if (node.type === 'concept') {
@@ -385,14 +386,15 @@
     const l = String(label || '').toLowerCase();
     if (/блок|запрет|крит|stop|block/.test(l)) return 'blocker';
     if (/ии|ai|mcp|анализ ии|автомат/.test(l) || (srcNode && srcNode.type === 'ai')) return 'ai';
-    if (/синк|синхр|поток|данн|обновл|sync|api/.test(l)) return 'dataflow';
+    if (/формула|ссылка \{\{ssot\}\}|ssot|синк|синхр|поток|данн|обновл|sync|api/.test(l)) return 'dataflow';
     if (/триггер|влияет|вызыва|запуск|событ|trigger/.test(l)) return 'trigger';
-    if (/баланс|эконом|цен|дроп|scale/.test(l)) return 'balance';
+    if (/смыслов|баланс|эконом|цен|дроп|scale/.test(l)) return 'balance';
     if (/идея|концепт|план|будущ|гипотез/.test(l) || (srcNode && srcNode.type === 'concept') || (dstNode && dstNode.type === 'concept')) return 'idea';
     return 'dependency';
   }
 
   function defaultGroupIdForNode(node) {
+    if (node.type === 'ssot-obj') return 'grp-mech';
     if (node.type === 'kb-mech') return 'grp-mech';
     if (node.type === 'kb-doc') return 'grp-wiki';
     if (node.type === 'ai') return 'grp-ai';
@@ -3047,7 +3049,9 @@
           : null;
 
       const openEntityBtn =
-        node.refType === 'kb'
+        node.refType === 'ssot'
+          ? `<button type="button" class="gs-btn primary sm full" data-gs-open-ssot="${esc(node.refId)}">${htmlIcon('external', 12)} Открыть объект SSOT</button>`
+          : node.refType === 'kb'
           ? `<button type="button" class="gs-btn primary sm full" data-gs-open-kb="${esc(node.refId)}">${htmlIcon('external', 12)} Открыть в Базе знаний</button>`
           : taskObj
           ? `<button type="button" class="gs-btn primary sm full" data-gs-open-task="${esc(taskObj.id)}">${htmlIcon('external', 12)} Открыть задачу ${esc(taskObj.code || '')}</button>`
@@ -5277,6 +5281,14 @@
       }
 
       // Open CRM Task / KB Article directly
+      const openSsotBtn = target.closest('[data-gs-open-ssot]');
+      if (openSsotBtn) {
+        e.stopPropagation();
+        if (currentCtx && typeof currentCtx.openSsotObject === 'function') {
+          currentCtx.openSsotObject(openSsotBtn.getAttribute('data-gs-open-ssot'));
+        }
+        return;
+      }
       const openKbBtn = target.closest('[data-gs-open-kb]');
       if (openKbBtn) {
         e.stopPropagation();

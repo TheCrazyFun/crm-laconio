@@ -4931,6 +4931,16 @@
         globalName: 'LaconioGitHub'
       };
     }
+    if (moduleId === 'ssot-hub') {
+      return {
+        id: 'ssot-hub',
+        title: t('nav.ssotHubTitle'),
+        shortTitle: t('rail.ssot'),
+        icon: 'layers',
+        color: 'var(--accent-primary)',
+        globalName: 'LaconioSSOT'
+      };
+    }
     return null;
   }
 
@@ -5004,6 +5014,14 @@
       el.textContent = ghAlerts > 99 ? '99+' : String(ghAlerts);
       el.classList.toggle('hidden', ghAlerts <= 0);
     });
+    const ssotPending =
+      window.LaconioSSOTCore && typeof window.LaconioSSOTCore.getPendingReviewCount === 'function'
+        ? window.LaconioSSOTCore.getPendingReviewCount(getActiveServer())
+        : 0;
+    document.querySelectorAll('[data-ssot-review-badge]').forEach((el) => {
+      el.textContent = ssotPending > 99 ? '99+' : String(ssotPending);
+      el.classList.toggle('hidden', ssotPending <= 0);
+    });
     if (window.LaconioInbox && typeof window.LaconioInbox.refresh === 'function') {
       try { window.LaconioInbox.refresh(); } catch (_) {}
     }
@@ -5060,6 +5078,18 @@
       },
       openKbArticle: (articleId) => openKbArticle(articleId),
       renderKbArticleHtml: (art) => renderKbArticleHtml(art),
+      openSsotObject: (objectId) => openSsotObjectView(objectId),
+      initialSsotObjectId: state.activeSsotObjectId || null,
+      persist: () => {
+        try {
+          if (activeLoadedAccountId) {
+            saveAccountWorkspaceSnapshot(activeLoadedAccountId);
+          } else {
+            persistProfileState({ markCustomized: false });
+          }
+        } catch (_) {}
+      },
+      refreshBadges: () => refreshBadges(),
       openSpecialView: (viewId) => openSpecialView(viewId),
       openModuleWindow: (modId) => openModuleWindow(modId),
       pushGitConsoleLog: (serverId, source, level, message) => {
@@ -5320,6 +5350,10 @@
           openKbArticle: (articleId) => {
             exitFullscreenAiForCanvasNav();
             openKbArticle(articleId);
+          },
+          openSsotObject: (objectId) => {
+            exitFullscreenAiForCanvasNav();
+            openSsotObjectView(objectId);
           },
           openSpecialView: (viewId) => {
             exitFullscreenAiForCanvasNav();
@@ -6284,6 +6318,7 @@
       { bucket: 'actions', group: 'Быстрый переход', icon: 'activity', title: 'Состояние сервера', sub: `TPS, RAM, логи и диагностика · ${srv.shortName}`, badge: 'Раздел', kind: 'special', value: 'server-analytics', keywords: 'server analytics tps ram console статус диагностика мониторинг', featured: true },
       { bucket: 'actions', group: 'Быстрый переход', icon: 'users', title: 'Статистика игроков', sub: `Онлайн, активность, удержание · ${srv.shortName}`, badge: 'Аналитика', kind: 'srv-subview', value: 'players', keywords: 'players online active retention игроки онлайн активные постоянные статистика сессии удержание' },
       { bucket: 'actions', group: 'Быстрый переход', icon: 'network', title: 'Карта связей', sub: 'Интерактивный граф зависимостей', badge: 'Раздел', kind: 'special', value: 'obsidian-graph', keywords: 'graph map карта связей граф дерево связи' },
+      { bucket: 'actions', group: 'Быстрый переход', icon: 'layers', title: t('nav.ssotHubTitle'), sub: 'Параметры, формулы, YAML-синк и журнал отката', badge: 'SSOT', kind: 'special', value: 'ssot-hub', keywords: 'ssot objects объекты параметры переменные формулы yaml откат changelog ревью самострел заводы', featured: true },
       { bucket: 'actions', group: 'Быстрый переход', icon: 'boards', title: t('nav.boardsHub'), sub: 'Интерактивные доски, схемы и холст', badge: 'Доски', kind: 'special', value: 'boards-hub', keywords: 'boards relations canvas whiteboard draw paint figma miro схемы доски связи иерархия рисование холст' },
       { bucket: 'actions', group: 'Быстрый переход', icon: 'studio', title: t('nav.studioHub'), sub: 'Ресурсы, исходники, промпты и Labs', badge: 'Студия', kind: 'special', value: 'studio-hub', keywords: 'studio студия склад warehouse assets 3d sprites textures tools prompts ai мастерская ресурсы ассеты код' },
       { bucket: 'actions', group: 'Быстрый переход', icon: 'github', title: t('nav.githubHubTitle'), sub: 'Репозитории, коммиты, PR и плагины', badge: hasRolePerm(state.activeRoleId, 'githubAccess') ? 'GitHub' : 'Закрыто', locked: !hasRolePerm(state.activeRoleId, 'githubAccess'), kind: 'special', value: 'github-hub', keywords: 'github git repo pr actions plugins commits issues releases гитхаб гит репозитории коммиты плагины релизы' },
@@ -6942,6 +6977,7 @@
       (!state.specialView && curLoc.branch.type === 'chat');
     const isServer = state.specialView === 'server-analytics';
     const isGraph = state.specialView === 'obsidian-graph';
+    const isSsotHub = state.specialView === 'ssot-hub';
     const isBoardsHub = state.specialView === 'boards-hub';
     const isStudioHub = state.specialView === 'studio-hub';
     const isGithubHub = state.specialView === 'github-hub';
@@ -7088,6 +7124,15 @@
               </button>`
             : ''
         }
+        <button type="button" class="cu-rail-item ${isSsotHub ? 'active' : ''}" data-open-special="ssot-hub" ${railTipAttrs(t('rail.ssot'), { title: t('nav.ssotHubTitle') })}>
+          <span class="cu-rail-ico">
+            ${iconSvg('layers', 16)}
+            <span class="cu-rail-badge cu-rail-badge-ico hidden" data-ssot-review-badge>0</span>
+          </span>
+          <span class="cu-rail-label cu-rail-label-short">${esc(t('rail.ssot'))}</span>
+          <span class="cu-rail-label cu-rail-label-full">${esc(t('nav.ssotHub'))}</span>
+          <span class="cu-unread-badge cu-rail-meta-pill hidden" data-ssot-review-badge>0</span>
+        </button>
 
         <div class="cu-rail-group-header">
           <span class="cu-section-label">${esc(t('nav.testPanels'))}</span>
@@ -7722,6 +7767,7 @@
       state.specialView === 'finance-hub' ||
       state.specialView === 'moderation-hub' ||
       state.specialView === 'github-hub' ||
+      state.specialView === 'ssot-hub' ||
       state.specialView === 'boards-hub' ||
       state.specialView === 'studio-hub' ||
       state.specialView === 'inbox-hub';
@@ -8052,11 +8098,12 @@
       state.specialView === 'tickets-hub' ||
       state.specialView === 'finance-hub' ||
       state.specialView === 'moderation-hub' ||
-      state.specialView === 'github-hub'
+      state.specialView === 'github-hub' ||
+      state.specialView === 'ssot-hub'
     ) {
       const modId = state.specialView;
       const meta = getTestModuleMeta(modId);
-      const isTestPanel = modId !== 'github-hub';
+      const isTestPanel = modId !== 'github-hub' && modId !== 'ssot-hub';
       const lang = typeof getActiveLang === 'function' ? getActiveLang() : 'ru';
       const L = (ru, uk, en) => (lang === 'en' ? en : lang === 'uk' ? uk : ru);
       const openInWindow = Boolean(state.moduleWindow && !state.moduleWindow.minimized && state.moduleWindow.id === modId);
@@ -8972,7 +9019,30 @@
       edges.push({ source, target, label: label || 'связь' });
     }
 
-    // 1. KB Articles
+    // 1. SSOT Registry Objects & Dependencies
+    const ssotCore = window.LaconioSSOTCore;
+    const ssotReg = ssotCore ? ssotCore.ensureRegistry(srv) : null;
+    if (ssotReg) {
+      for (const obj of ssotReg.objects || []) {
+        const shortObj = obj.name.length > 20 ? `${obj.name.slice(0, 19)}…` : obj.name;
+        const fieldPreview = (obj.fields || [])
+          .slice(0, 4)
+          .map((f) => `${f.key}: ${ssotCore.formatFieldValue(f)}`)
+          .join(' · ');
+        addNode({
+          id: obj.id,
+          type: 'ssot-obj',
+          label: shortObj,
+          fullTitle: `${obj.name} ({{${obj.key}}})`,
+          summary: fieldPreview || obj.description || '',
+          badge: `SSOT · v${obj.version || 1}`,
+          refType: 'ssot',
+          refId: obj.id
+        });
+      }
+    }
+
+    // 2. KB Articles
     for (const art of (srv.knowledgeBase && srv.knowledgeBase.articles) || []) {
       const cleanTitle = art.title.split('—')[0].split('(')[0].replace(/^Ивент\s*/i, '').trim();
       const shortLbl = cleanTitle.length > 20 ? `${cleanTitle.slice(0, 19)}…` : cleanTitle;
@@ -9056,6 +9126,30 @@
     }
 
     // 6. Derived Links (Task -> KB, Subtask -> Parent Task & KB, AI -> Dev Task & KB)
+    if (ssotReg && ssotCore) {
+      const kbScan = ssotCore.scanKbReferences(srv);
+      for (const obj of ssotReg.objects || []) {
+        for (const kbRef of kbScan.byObjectKey[obj.key] || []) {
+          addEdge(obj.id, kbRef.articleId, 'ссылка {{SSOT}}');
+        }
+        for (const f of obj.fields || []) {
+          if (f.type !== 'formula' || !f.formula) continue;
+          for (const rf of ssotCore.extractFormulaRefs(f.formula)) {
+            const depObj = ssotCore.findObjectByIdOrKey(ssotReg, rf.objectKey);
+            if (depObj && depObj.id !== obj.id) {
+              addEdge(depObj.id, obj.id, 'формула (SSOT)');
+            }
+          }
+        }
+      }
+      for (const rel of ssotReg.relations || []) {
+        addEdge(
+          rel.sourceId,
+          rel.targetId,
+          rel.label || (rel.kind === 'semantic' ? 'смысловая связь' : 'связь SSOT')
+        );
+      }
+    }
     for (const t of srv.devTasks || []) {
       for (const kbId of t.linkedKbIds || []) addEdge(t.id, kbId, 'связано с БЗ');
       for (const st of t.subtasks || []) {
@@ -9091,8 +9185,8 @@
         if (!keepParent && !keepSelf) return false;
       }
       if (state.obsLayer === 'tasks' && n.type !== 'task' && n.type !== 'subtask') return false;
-      if (state.obsLayer === 'wiki' && n.type !== 'kb-mech' && n.type !== 'kb-doc' && n.type !== 'concept') return false;
-      if (state.obsLayer === 'impact' && n.type !== 'kb-mech' && n.type !== 'task' && n.type !== 'concept' && n.type !== 'ai') return false;
+      if (state.obsLayer === 'wiki' && n.type !== 'kb-mech' && n.type !== 'kb-doc' && n.type !== 'concept' && n.type !== 'ssot-obj') return false;
+      if (state.obsLayer === 'impact' && n.type !== 'kb-mech' && n.type !== 'task' && n.type !== 'concept' && n.type !== 'ai' && n.type !== 'ssot-obj') return false;
       if (q && !n.fullTitle.toLowerCase().includes(q) && !(n.summary || '').toLowerCase().includes(q)) return false;
       return true;
     });
@@ -9118,6 +9212,7 @@
       });
     } else {
       const hubs = visibleNodes.filter((n) => n.type === 'kb-mech' || n.type === 'kb-doc');
+      const ssotObjs = visibleNodes.filter((n) => n.type === 'ssot-obj');
       const concepts = visibleNodes.filter((n) => n.type === 'concept');
       const tasks = visibleNodes.filter((n) => n.type === 'task');
       const subtasks = visibleNodes.filter((n) => n.type === 'subtask');
@@ -9129,6 +9224,10 @@
         const ang = (i / Math.max(1, hubs.length)) * Math.PI * 2 - Math.PI / 2;
         const rad = hubs.length === 1 ? 0 : 122;
         positions[n.id] = { x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad * 0.82 };
+      });
+      ssotObjs.forEach((n, i) => {
+        const ang = (i / Math.max(1, ssotObjs.length)) * Math.PI * 2 - Math.PI / 4;
+        positions[n.id] = { x: cx + Math.cos(ang) * 188, y: cy + Math.sin(ang) * 145 };
       });
       concepts.forEach((n, i) => {
         const ang = -Math.PI * 0.78 + i * 1.35;
@@ -9484,6 +9583,7 @@
           state.obsDarkCanvas = nextObsTheme === 'dark';
         },
         openTask: (taskId) => openTaskDetailModal(taskId),
+        openSsotObject: (objectId) => openSsotObjectView(objectId),
         openKbArticle: (articleId) => {
           state.specialView = null;
           const kbLoc = findFirstBranchByType('kb');
@@ -10174,6 +10274,17 @@
     `;
   }
 
+  function openSsotObjectView(objectId) {
+    if (objectId) {
+      state.activeSsotObjectId = objectId;
+    }
+    state.specialView = 'ssot-hub';
+    renderAll();
+    if (objectId && window.LaconioSSOT && typeof window.LaconioSSOT.openObject === 'function') {
+      try { window.LaconioSSOT.openObject(objectId); } catch (_) {}
+    }
+  }
+
   function buildKbContext(loc, access) {
     const srv = getActiveServer();
     return {
@@ -10189,9 +10300,19 @@
       iconSvg,
       esc,
       showToast,
-      persist: () => saveAccountWorkspaceSnapshot(),
+      persist: () => {
+        saveAccountWorkspaceSnapshot();
+        refreshBadges();
+      },
       renderAll,
       openKbArticle,
+      openSsotObject: (objId) => openSsotObjectView(objId),
+      openRightAiPanel: (promptText, autoRun) => {
+        const ctx = buildLaconioContext();
+        if (ctx && typeof ctx.openRightAiPanel === 'function') {
+          ctx.openRightAiPanel(promptText, autoRun);
+        }
+      },
       openTask: openTaskDetailModal,
       runScenario: runAgentScenario,
       switchRole: (roleId) => {

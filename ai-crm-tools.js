@@ -26,7 +26,8 @@
     'tickets-hub',
     'finance-hub',
     'moderation-hub',
-    'github-hub'
+    'github-hub',
+    'ssot-hub'
   ];
 
   var SPECIAL_VIEW_LABELS = {
@@ -41,7 +42,8 @@
     'tickets-hub': 'Тикеты игроков',
     'finance-hub': 'Финансы',
     'moderation-hub': 'Модерация',
-    'github-hub': 'GitHub Hub'
+    'github-hub': 'GitHub Hub',
+    'ssot-hub': 'Объекты (SSOT)'
   };
 
   var TASK_STATUS_LABELS = {
@@ -62,6 +64,7 @@
     openBranch: null,
     openTask: null,
     openKbArticle: null,
+    openSsotObject: null,
     openSpecialView: null
   };
 
@@ -644,6 +647,111 @@
             }
           },
           required: ['prompt']
+        }
+      },
+      {
+        name: 'list_ssot_objects',
+        description: 'Показать список объектов из единого реестра SSOT (предметы, оружие, крафты, механики, плагины, экономика) с их ключами и версиями.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            category: { type: 'STRING', description: 'Фильтр по категории: item, craft, mechanic, plugin, economy.' },
+            query: { type: 'STRING', description: 'Поиск по названию, ключу или тегам.' }
+          }
+        }
+      },
+      {
+        name: 'get_ssot_smart_context',
+        description: 'Получить компактный умный граф-контекст (BFS 1–2 шага) по объекту или запросу для экономии токенов. Включает только целевой объект, связанные объекты, статьи БЗ (уважая политику ИИ allow/summary/deny), задачи и статистику экономии токенов.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            query: { type: 'STRING', description: 'Поисковый запрос на русском или латинице (например: урон самострела, заводы).' },
+            objectKey: { type: 'STRING', description: 'Ключ целевого объекта SSOT (например: crossbow, factories).' },
+            objectId: { type: 'STRING', description: 'ID объекта SSOT (например: obj-crossbow).' },
+            depth: { type: 'INTEGER', description: 'Глубина обхода графа BFS (1–3, по умолчанию 2).' }
+          }
+        }
+      },
+      {
+        name: 'preview_ssot_impact',
+        description: 'Предпросмотр влияния изменения параметров объекта SSOT (dry-run без изменения данных): какие формулы пересчитаются, какие статьи БЗ со ссылками обновятся, какие смысловые документы попадут в очередь ревью и какой YAML-дифф получится.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            objectKey: { type: 'STRING', description: 'Ключ или ID объекта SSOT (например: crossbow).' },
+            fieldUpdates: { type: 'OBJECT', description: 'Объект с новыми значениями полей (например: {"damage": 12}).' },
+            reason: { type: 'STRING', description: 'Краткая причина планируемого изменения.' }
+          },
+          required: ['objectKey', 'fieldUpdates']
+        }
+      },
+      {
+        name: 'update_ssot_object',
+        description: 'Изменить параметры объекта SSOT с 3-уровневым каскадом: прямые ссылки обновятся сразу, формулы пересчитаются рекурсивно, смысловые документы попадут в очередь ревью, и создастся транзакционный ChangeSet с откатом в 1 клик.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            objectKey: { type: 'STRING', description: 'Ключ или ID объекта SSOT (например: crossbow).' },
+            fieldUpdates: { type: 'OBJECT', description: 'Словарь обновляемых полей (например: {"damage": 12}).' },
+            reason: { type: 'STRING', description: 'Причина изменения для журнала ChangeSet.' },
+            createVaultBackup: { type: 'BOOLEAN', description: 'Создать дополнительную точку восстановления в Server Vault.' }
+          },
+          required: ['objectKey', 'fieldUpdates']
+        }
+      },
+      {
+        name: 'create_ssot_object',
+        description: 'Создать новый объект в едином реестре SSOT.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            key: { type: 'STRING', description: 'Уникальный ключ (латиница, snake_case).' },
+            name: { type: 'STRING', description: 'Название объекта.' },
+            category: { type: 'STRING', description: 'item | craft | mechanic | plugin | economy' },
+            description: { type: 'STRING', description: 'Краткое описание (поддерживает {{obj.field}}).' },
+            configFile: { type: 'STRING', description: 'Путь к YAML-файлу сервера (опционально).' },
+            configSection: { type: 'STRING', description: 'Секция внутри YAML-файла (опционально).' },
+            fields: {
+              type: 'ARRAY',
+              description: 'Массив полей объекта { key, label, type, value, unit, formula, yamlKey }.',
+              items: { type: 'OBJECT' }
+            }
+          },
+          required: ['key', 'name']
+        }
+      },
+      {
+        name: 'list_ssot_reviews',
+        description: 'Получить очередь смыслового ревью SSOT (документы и объекты, требующие проверки после изменений).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            status: { type: 'STRING', description: 'pending | resolved | dismissed | all' }
+          }
+        }
+      },
+      {
+        name: 'resolve_ssot_review',
+        description: 'Отметить элемент очереди ревью SSOT как актуальный (resolved) или пропущенный (dismissed).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            reviewId: { type: 'STRING', description: 'ID элемента ревью.' },
+            status: { type: 'STRING', description: 'resolved или dismissed.' }
+          },
+          required: ['reviewId', 'status']
+        }
+      },
+      {
+        name: 'rollback_ssot_changeset',
+        description: 'Откатить транзакционное изменение SSOT (ChangeSet) в 1 клик, восстановив значения объектов, формул и очистив созданные им pending-ревью.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            changeSetId: { type: 'STRING', description: 'ID транзакции ChangeSet (например: cs-...).' }
+          },
+          required: ['changeSetId']
         }
       }
     ];
@@ -1693,6 +1801,165 @@
   // Unified Tool Executor (defensive, never throws)
   // --------------------------------------------------------------------------
 
+  function toolListSsotObjects(args) {
+    var c = window.LaconioSSOTCore;
+    var srv = getActiveServerSafe();
+    if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var reg = c.ensureRegistry(srv);
+    var cat = args.category ? String(args.category).trim().toLowerCase() : '';
+    var q = args.query ? String(args.query).trim().toLowerCase() : '';
+    var rows = reg.objects.filter(function (o) {
+      if (cat && o.category !== cat) return false;
+      if (q) {
+        var hay = (o.name + ' ' + o.key + ' ' + (o.description || '') + ' ' + (o.tags || []).join(' ')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    }).map(function (o) {
+      return {
+        id: o.id,
+        key: o.key,
+        name: o.name,
+        category: o.category,
+        version: o.version,
+        fieldsCount: (o.fields || []).length,
+        configTarget: o.configTarget || null
+      };
+    });
+    return {
+      ok: true,
+      summary: 'Найдено объектов SSOT: ' + rows.length,
+      data: { objects: rows },
+      actions: []
+    };
+  }
+
+  function toolGetSsotSmartContext(args) {
+    var c = window.LaconioSSOTCore;
+    var srv = getActiveServerSafe();
+    if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var res = c.buildSmartAiContext(srv, {
+      query: args.query,
+      objectKey: args.objectKey,
+      objectId: args.objectId,
+      depth: args.depth
+    });
+    var tm = res.tokenMetrics || {};
+    return {
+      ok: true,
+      summary: 'Умный граф-контекст BFS готов: объектов ' + (tm.includedObjects || 0) + '/' + (tm.totalObjects || 0) + ', статей БЗ ' + (tm.includedArticles || 0) + ', экономия токенов ~' + (tm.savedPercent || 0) + '%.',
+      data: res,
+      actions: []
+    };
+  }
+
+  function toolPreviewSsotImpact(args) {
+    var c = window.LaconioSSOTCore;
+    var srv = getActiveServerSafe();
+    if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var res = c.applyMutation(srv, {
+      objectKey: args.objectKey || args.objectId,
+      fieldUpdates: args.fieldUpdates || {},
+      reason: args.reason || 'AI Impact Preview',
+      dryRun: true
+    });
+    if (!res.ok) return { ok: false, summary: res.error || 'Ошибка предпросмотра.', data: null, actions: [] };
+    var pv = res.preview || {};
+    return {
+      ok: true,
+      summary: 'Предпросмотр влияния: прямых ' + (pv.directChanges || []).length + ', формул ' + (pv.computedUpdates || []).length + ', прямых БЗ ' + (pv.kbDirectRefsUpdated || []).length + ', смысловых ревью ' + (pv.semanticImpacts || []).length + '.',
+      data: pv,
+      actions: []
+    };
+  }
+
+  function toolUpdateSsotObject(args) {
+    var c = window.LaconioSSOTCore;
+    var srv = getActiveServerSafe();
+    if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var res = c.applyMutation(srv, {
+      objectKey: args.objectKey || args.objectId,
+      fieldUpdates: args.fieldUpdates || {},
+      reason: args.reason || 'Обновление через Antigravity AI',
+      actor: 'Antigravity AI',
+      actorType: 'ai',
+      createVaultBackup: Boolean(args.createVaultBackup)
+    });
+    if (!res.ok) return { ok: false, summary: res.error || 'Ошибка обновления объекта.', data: null, actions: [] };
+    if (res.noChanges) return { ok: true, summary: 'Значения не изменились.', data: res, actions: [] };
+    var cs = res.changeSet;
+    var imp = res.impact || {};
+    persistAndRender('SSOT обновлён (' + cs.objectName + '): формул ' + (imp.computedUpdates || []).length + ', ревью ' + (imp.semanticImpacts || []).length, 'success');
+    return {
+      ok: true,
+      summary: 'Объект ' + cs.objectName + ' обновлён (ChangeSet ' + cs.id + '). Пересчитано формул: ' + (imp.computedUpdates || []).length + ', прямых БЗ: ' + (imp.kbDirectRefsUpdated || []).length + ', добавлено в ревью: ' + (imp.semanticImpacts || []).length + '.',
+      data: { changeSetId: cs.id, impact: imp },
+      actions: [{ label: 'Открыть ' + cs.objectName, type: 'ssot', target: cs.objectId }]
+    };
+  }
+
+  function toolCreateSsotObject(args) {
+    var c = window.LaconioSSOTCore;
+    var srv = getActiveServerSafe();
+    if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var res = c.createObject(srv, args, 'Antigravity AI');
+    if (!res.ok) return { ok: false, summary: res.error || 'Ошибка создания объекта.', data: null, actions: [] };
+    persistAndRender('Создан объект SSOT: ' + res.object.name, 'success');
+    return {
+      ok: true,
+      summary: 'Создан объект SSOT «' + res.object.name + '» ({{' + res.object.key + '}}).',
+      data: res.object,
+      actions: [{ label: 'Открыть ' + res.object.name, type: 'ssot', target: res.object.id }]
+    };
+  }
+
+  function toolListSsotReviews(args) {
+    var c = window.LaconioSSOTCore;
+    var srv = getActiveServerSafe();
+    if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var reg = c.ensureRegistry(srv);
+    var st = args.status || 'pending';
+    var items = (reg.reviewQueue || []).filter(function (r) {
+      return st === 'all' ? true : r.status === st;
+    }).slice(0, 20);
+    return {
+      ok: true,
+      summary: 'Найдено элементов ревью (' + st + '): ' + items.length,
+      data: { reviews: items },
+      actions: []
+    };
+  }
+
+  function toolResolveSsotReview(args) {
+    var c = window.LaconioSSOTCore;
+    var srv = getActiveServerSafe();
+    if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var res = c.resolveReview(srv, args.reviewId, args.status || 'resolved', 'Antigravity AI');
+    if (!res.ok) return { ok: false, summary: res.error || 'Ревью не найдено.', data: null, actions: [] };
+    persistAndRender('Статус ревью обновлён', 'success');
+    return {
+      ok: true,
+      summary: 'Ревью ' + res.review.id + ' отмечено как ' + res.review.status + '.',
+      data: res.review,
+      actions: []
+    };
+  }
+
+  function toolRollbackSsotChangeSet(args) {
+    var c = window.LaconioSSOTCore;
+    var srv = getActiveServerSafe();
+    if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var res = c.rollbackChangeSet(srv, args.changeSetId, 'Antigravity AI');
+    if (!res.ok) return { ok: false, summary: res.error || 'Ошибка отката.', data: null, actions: [] };
+    persistAndRender('Откат ChangeSet выполнен', 'success');
+    return {
+      ok: true,
+      summary: 'Откачена транзакция ' + res.changeSetId + ': восстановлено объектов ' + res.restoredObjectsCount + ', очищено ревью ' + res.clearedReviewsCount + '.',
+      data: res,
+      actions: []
+    };
+  }
+
   function executeTool(name, rawArgs) {
     try {
       var toolName = normalizeToolName(name);
@@ -1724,6 +1991,22 @@
           return toolNavigateCrm(args);
         case 'generate_image':
           return toolGenerateImagePlaceholder(args);
+        case 'list_ssot_objects':
+          return toolListSsotObjects(args);
+        case 'get_ssot_smart_context':
+          return toolGetSsotSmartContext(args);
+        case 'preview_ssot_impact':
+          return toolPreviewSsotImpact(args);
+        case 'update_ssot_object':
+          return toolUpdateSsotObject(args);
+        case 'create_ssot_object':
+          return toolCreateSsotObject(args);
+        case 'list_ssot_reviews':
+          return toolListSsotReviews(args);
+        case 'resolve_ssot_review':
+          return toolResolveSsotReview(args);
+        case 'rollback_ssot_changeset':
+          return toolRollbackSsotChangeSet(args);
         default:
           return {
             ok: false,
@@ -1856,7 +2139,19 @@
         }),
         branches: branches.slice(0, 12).map(function (b) {
           return { id: b.branch.id, name: b.branch.name, type: b.branch.type };
-        })
+        }),
+        ssot: (function () {
+          var c = window.LaconioSSOTCore;
+          if (!c) return null;
+          var reg = c.ensureRegistry(srv);
+          return {
+            totalObjects: reg.objects.length,
+            pendingReviews: c.getPendingReviewCount(srv),
+            recentChangeSets: (reg.changeSets || []).length,
+            objectKeys: reg.objects.slice(0, 20).map(function (o) { return o.key; }),
+            hint: 'Для точечного контекста и экономии токенов вызывай get_ssot_smart_context.'
+          };
+        })()
       };
     } catch (_) {
       return {

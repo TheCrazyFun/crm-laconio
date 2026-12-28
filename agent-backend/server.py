@@ -2185,6 +2185,44 @@ async def transcribe_audio(
         raise HTTPException(status_code=502, detail=f"Ошибка расшифровки аудио: {exc}")
 
 
+class SsotYamlSyncRequest(BaseModel):
+    file_path: str = Field(..., min_length=1, max_length=240)
+    yaml_content: str = Field(..., max_length=512000)
+    server_id: Optional[str] = Field(default=None, max_length=120)
+
+
+@app.post("/api/ssot/sync-yaml")
+async def sync_ssot_yaml(req: SsotYamlSyncRequest) -> dict[str, Any]:
+    raw_rel = req.file_path.replace("\\", "/").strip()
+    if not raw_rel or raw_rel.startswith("/") or ":" in raw_rel:
+        raise HTTPException(status_code=400, detail="Недопустимый относительный путь файла YAML.")
+    parts = [p for p in raw_rel.split("/") if p]
+    if not parts or any(p in (".", "..") for p in parts):
+        raise HTTPException(status_code=400, detail="Путь YAML не должен содержать '..'.")
+    if not parts[-1].lower().endswith((".yml", ".yaml")):
+        raise HTTPException(status_code=400, detail="Разрешена запись только файлов .yml / .yaml.")
+
+    base_dir = (WORKSPACE_DIR / "ssot_exports").resolve()
+    if req.server_id:
+        safe_srv = re.sub(r"[^a-zA-Z0-9_-]", "_", req.server_id)
+        base_dir = (base_dir / safe_srv).resolve()
+    target_path = (base_dir / Path(*parts)).resolve()
+    try:
+        target_path.relative_to(base_dir)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Путь выходит за пределы каталога ssot_exports.")
+
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    encoded = req.yaml_content.encode("utf-8")
+    target_path.write_bytes(encoded)
+    logger.info("SSOT YAML synced: %s (%d bytes)", target_path, len(encoded))
+    return {
+        "ok": True,
+        "written_path": str(target_path.relative_to(WORKSPACE_DIR)).replace("\\", "/"),
+        "bytes": len(encoded),
+    }
+
+
 if __name__ == "__main__":
     import uvicorn
 

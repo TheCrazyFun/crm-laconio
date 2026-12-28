@@ -283,6 +283,9 @@
     iconPickerOpen: false,
     coverMenuOpen: false,
     moreMenuOpen: false,
+    ssotPickerOpen: false,
+    ssotPickerQuery: '',
+    lastFocusedFieldMeta: null,
     historyOpen: true,
     addLinkOpen: false,
     modal: null, // { type: 'new-page' | 'category' | 'confirm-delete-page', ... }
@@ -368,6 +371,21 @@
     return '';
   }
 
+  function renderSsotTokensInHtml(htmlStr) {
+    if (!htmlStr || htmlStr.indexOf('{{') === -1) return htmlStr;
+    const core = window.LaconioSSOTCore;
+    const srv = ui.ctx && ui.ctx.server;
+    if (!core || !srv) return htmlStr;
+    return htmlStr.replace(/\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\.([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/g, (match, oKey, fKey) => {
+      const res = core.resolveToken(srv, oKey, fKey);
+      if (!res.found) {
+        return `<span class="kbw-ssot-chip is-missing" title="Переменная SSOT не найдена">${esc(match)}</span>`;
+      }
+      const title = `SSOT: ${oKey}.${fKey} (v${res.version})${res.isFormula ? ' · формула' : ''} · клик — открыть объект`;
+      return `<button type="button" class="kbw-ssot-chip ${res.isFormula ? 'is-formula' : ''}" data-kbw-open-ssot="${esc(res.object.id)}" title="${esc(title)}"><span class="kbw-ssot-dot"></span><span>${esc(res.formatted)}</span></button>`;
+    });
+  }
+
   function renderInlineMd(text) {
     let s = esc(text == null ? '' : text);
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -378,7 +396,7 @@
       if (!cleaned) return label;
       return `<a href="${cleaned}" target="_blank" rel="noopener noreferrer">${label}</a>`;
     });
-    return s;
+    return renderSsotTokensInHtml(s);
   }
 
   function renderMarkdownBlock(rawText) {
@@ -715,7 +733,10 @@
     } else if (Array.isArray(art.sections)) {
       art.sections.forEach((s) => parts.push(`${s.heading || ''} ${s.body || ''}`));
     }
-    return parts.filter(Boolean).join('\n');
+    const joined = parts.filter(Boolean).join('\n');
+    const core = window.LaconioSSOTCore;
+    const srv = ui.ctx && ui.ctx.server;
+    return core && srv ? core.resolveTokensInText(srv, joined) : joined;
   }
 
   function syncLegacyFieldsFromBlocks(art) {
@@ -1252,9 +1273,9 @@
                     return `<td><span class="old-val-strike">${esc(row._previousCells[cIdx])}</span><span class="new-val-green">${esc(val)}</span>${badge}</td>`;
                   }
                   if (row.flagged && cIdx === headers.length - 1) {
-                    return `<td><span style="color:var(--cu-red-text);font-weight:600">${esc(val)}</span></td>`;
+                    return `<td><span style="color:var(--cu-red-text);font-weight:600">${renderSsotTokensInHtml(esc(val))}</span></td>`;
                   }
-                  return `<td>${esc(val)}</td>`;
+                  return `<td>${renderSsotTokensInHtml(esc(val))}</td>`;
                 }).join('');
                 const actTd = isEditing
                   ? `<td style="white-space:nowrap;text-align:right">
@@ -1300,7 +1321,7 @@
                     const val = (row && row[cIdx]) != null ? row[cIdx] : '';
                     return isEditing
                       ? `<td><input type="text" class="kbw-cell-input" data-kbw-tbl-cell="${rIdx}:${cIdx}" data-kbw-blk-id="${esc(blk.id)}" value="${esc(val)}" /></td>`
-                      : `<td>${esc(val)}</td>`;
+                      : `<td>${renderInlineMd(val)}</td>`;
                   }).join('')}
                   ${isEditing ? `<td><button type="button" class="kbw-mini-act" data-kbw-action="tbl-del-row" data-kbw-blk-id="${esc(blk.id)}" data-kbw-row-idx="${rIdx}" title="Удалить строку">×</button></td>` : ''}
                 </tr>
@@ -1331,11 +1352,11 @@
                </div>`
             : `<div class="kbw-info-card">
                  <div class="kbw-info-card-top">
-                   <span class="kbw-info-card-name">${esc(it.name || '')}</span>
-                   ${it.badge ? `<span class="kbw-info-card-badge">${esc(it.badge)}</span>` : ''}
+                   <span class="kbw-info-card-name">${renderSsotTokensInHtml(esc(it.name || ''))}</span>
+                   ${it.badge ? `<span class="kbw-info-card-badge">${renderSsotTokensInHtml(esc(it.badge))}</span>` : ''}
                  </div>
-                 ${it.sub ? `<div class="kbw-info-card-sub">${esc(it.sub)}</div>` : ''}
-                 ${it.desc ? `<div class="kbw-info-card-desc">${esc(it.desc)}</div>` : ''}
+                 ${it.sub ? `<div class="kbw-info-card-sub">${renderSsotTokensInHtml(esc(it.sub))}</div>` : ''}
+                 ${it.desc ? `<div class="kbw-info-card-desc">${renderSsotTokensInHtml(esc(it.desc))}</div>` : ''}
                </div>`).join('')}
         </div>
       `;
@@ -1354,7 +1375,7 @@
               <div class="kbw-event-meta-label">${label}</div>
               ${isEditing
                 ? `<input type="text" class="kbw-input" style="height:28px;font-size:12.5px" data-kbw-em-field="${key}" data-kbw-blk-id="${esc(blk.id)}" value="${esc(d[key] || '')}" />`
-                : `<div class="kbw-event-meta-value">${esc(d[key] || '—')}</div>`}
+                : `<div class="kbw-event-meta-value">${renderSsotTokensInHtml(esc(d[key] || '—'))}</div>`}
             </div>
           `).join('')}
         </div>
@@ -1378,8 +1399,8 @@
                  </div>
                </div>`
             : `<div class="kbw-tl-item">
-                 <div class="kbw-tl-day">${esc(it.day || '')}</div>
-                 <div class="kbw-tl-text">${esc(it.text || '')}</div>
+                 <div class="kbw-tl-day">${renderSsotTokensInHtml(esc(it.day || ''))}</div>
+                 <div class="kbw-tl-text">${renderSsotTokensInHtml(esc(it.text || ''))}</div>
                </div>`).join('')}
         </div>
       `;
@@ -1408,8 +1429,8 @@
                  <input type="text" class="kbw-input" style="height:26px;font-size:12.5px" data-kbw-pp-field="${i}:context" data-kbw-blk-id="${esc(blk.id)}" value="${esc(pp.context || '')}" placeholder="Контекст и влияние..." />
                </div>`
             : `<div class="kbw-pp-item sev-${esc(pp.severity || 'medium')}">
-                 <div class="kbw-pp-title">${esc(pp.title || '')} ${pp.status ? `<span style="color:var(--text-muted);font-weight:500;font-size:12px">· ${esc(pp.status)}</span>` : ''}</div>
-                 <div class="kbw-pp-context">${esc(pp.context || '')}</div>
+                 <div class="kbw-pp-title">${renderSsotTokensInHtml(esc(pp.title || ''))} ${pp.status ? `<span style="color:var(--text-muted);font-weight:500;font-size:12px">· ${esc(pp.status)}</span>` : ''}</div>
+                 <div class="kbw-pp-context">${renderSsotTokensInHtml(esc(pp.context || ''))}</div>
                </div>`).join('')}
         </div>
       `;
@@ -1433,7 +1454,7 @@
               ${isEditing
                 ? `<input type="text" class="kbw-cell-input" style="flex:1" data-kbw-chk-text="${i}" data-kbw-blk-id="${esc(blk.id)}" value="${esc(it.text || '')}" placeholder="Пункт..." />
                    <button type="button" class="kbw-mini-act" data-kbw-action="chk-del" data-kbw-blk-id="${esc(blk.id)}" data-kbw-idx="${i}">×</button>`
-                : `<span>${esc(it.text || '')}</span>`}
+                : `<span>${renderSsotTokensInHtml(esc(it.text || ''))}</span>`}
             </div>
           `).join('')}
         </div>
@@ -1552,6 +1573,35 @@
           <button type="button" class="kbw-ai-pill is-${aiPolicy}" data-kbw-action="open-inspector-tab" data-kbw-val="access" title="Политика доступа для ИИ-агента">
             <span>${aiMeta.symbol}</span><span class="kbw-hide-sm">${esc(aiMeta.short)}</span>
           </button>
+          ${
+            isEditing && window.LaconioSSOTCore
+              ? `<div style="position:relative">
+                   <button type="button" class="kbw-btn is-sm ${ui.ssotPickerOpen ? 'is-primary' : ''}" data-kbw-action="toggle-ssot-picker" title="Вставить живую переменную SSOT {{obj.field}}">
+                     <span class="mono">{x}</span><span class="kbw-hide-sm"> SSOT</span>
+                   </button>
+                   ${
+                     ui.ssotPickerOpen
+                       ? `<div class="kbw-popover kbw-ssot-picker" style="right:0;top:32px">
+                            <input type="search" class="kbw-input" style="height:28px;font-size:12px;margin-bottom:6px" data-kbw-ssot-picker-search="1" value="${esc(ui.ssotPickerQuery)}" placeholder="Поиск переменной..." autocomplete="off" />
+                            <div class="kbw-ssot-picker-list">
+                              ${window.LaconioSSOTCore.listAllVariables(ui.ctx.server)
+                                .filter((v) => {
+                                  const q = (ui.ssotPickerQuery || '').trim().toLowerCase();
+                                  if (!q) return true;
+                                  return (v.token + ' ' + v.objectName + ' ' + v.fieldLabel).toLowerCase().includes(q);
+                                })
+                                .slice(0, 40)
+                                .map((v) => `<button type="button" class="kbw-ssot-pick-item" data-kbw-insert-ssot="${esc(v.token)}">
+                                  <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong class="mono">${esc(v.objectKey + '.' + v.fieldKey)}</strong> <span style="color:var(--text-muted)">${esc(v.fieldLabel)}</span></span>
+                                  <span class="kbw-ssot-pick-val">${esc(v.formatted)}</span>
+                                </button>`).join('')}
+                            </div>
+                          </div>`
+                       : ''
+                   }
+                 </div>`
+              : ''
+          }
           <button type="button" class="kbw-icon-btn" data-kbw-action="open-inspector-tab" data-kbw-val="access" title="Права доступа по ролям">
             ${icon('shield', 14)}
           </button>
@@ -1797,9 +1847,28 @@
                   ? `<textarea rows="1" class="kbw-doc-title-input" data-kbw-doc-field="title" data-kbw-autosize="1" placeholder="Название документа...">${esc(art.title || '')}</textarea>
                      <textarea rows="1" class="kbw-doc-summary-input" data-kbw-doc-field="summary" data-kbw-autosize="1" placeholder="Краткое описание или суть страницы...">${esc(art.summary || '')}</textarea>`
                   : `<h1 class="kbw-doc-title-view">${esc(art.title || 'Без названия')}</h1>
-                     ${art.summary ? `<p class="kbw-doc-summary-view">${esc(art.summary)}</p>` : ''}`
+                     ${art.summary ? `<p class="kbw-doc-summary-view">${renderInlineMd(art.summary)}</p>` : ''}`
               }
             </header>
+
+            ${(() => {
+              const core = window.LaconioSSOTCore;
+              const srvRef = ui.ctx && ui.ctx.server;
+              if (!core || !srvRef) return '';
+              const pendRevs = core.getPendingReviewsForArticle(srvRef, art.id);
+              if (!pendRevs.length) return '';
+              return `<div class="kbw-ssot-review-banner">
+                <div class="kbw-ssot-review-banner-text">
+                  <strong>⚠ Требует ревью SSOT (${pendRevs.length})</strong>
+                  <span>${pendRevs.slice(0, 2).map((r) => `${esc(r.sourceObjectName)}: ${esc(r.summary)}`).join(' · ')}</span>
+                </div>
+                <div class="kbw-ssot-review-banner-actions">
+                  <button type="button" class="kbw-btn is-primary is-sm" data-kbw-action="ssot-ai-review-art" data-kbw-rev-id="${esc(pendRevs[0].id)}">✦ Обновить через ИИ</button>
+                  <button type="button" class="kbw-btn is-sm" data-kbw-action="open-inspector-tab" data-kbw-val="ssot">Открыть ревью</button>
+                  <button type="button" class="kbw-btn is-sm" data-kbw-action="ssot-resolve-rev" data-kbw-rev-id="${esc(pendRevs[0].id)}">✓ Актуально</button>
+                </div>
+              </div>`;
+            })()}
 
             <section class="kbw-props-card ${ui.propsCollapsed ? 'is-collapsed' : ''}">
               <div class="kbw-props-head" data-kbw-action="toggle-props">
@@ -1946,9 +2015,67 @@
     const comments = art.comments || [];
     const openCount = comments.filter((c) => !c.resolved).length;
 
+    const ssotCore = window.LaconioSSOTCore;
+    const ssotSrv = ui.ctx && ui.ctx.server;
+    const ssotPendingRevs = ssotCore && ssotSrv ? ssotCore.getPendingReviewsForArticle(ssotSrv, art.id) : [];
+
     let bodyHtml = '';
 
-    if (ui.inspectorTab === 'outline') {
+    if (ui.inspectorTab === 'ssot' && ssotCore && ssotSrv) {
+      const reg = ssotCore.ensureRegistry(ssotSrv);
+      const scan = ssotCore.scanKbReferences(ssotSrv);
+      const pageTokens = scan.byArticleId[art.id] || [];
+      const linkedObjs = (reg.relations || [])
+        .filter((r) => r.targetType === 'kb' && r.targetId === art.id)
+        .map((r) => ({ rel: r, obj: ssotCore.findObjectByIdOrKey(reg, r.sourceId) }))
+        .filter((x) => x.obj);
+
+      bodyHtml = `
+        ${ssotPendingRevs.length
+          ? `<div class="kbw-insp-section">
+               <div class="kbw-insp-title" style="color:var(--cu-amber-text)">Требует ревью (${ssotPendingRevs.length})</div>
+               ${ssotPendingRevs.map((r) => `
+                 <div class="kbw-summary-card" style="border-left:3px solid var(--cu-amber);gap:6px;display:flex;flex-direction:column">
+                   <div style="font-size:12.5px;font-weight:600">${esc(r.sourceObjectName)}</div>
+                   <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(r.summary)}</div>
+                   <div style="display:flex;gap:5px;flex-wrap:wrap">
+                     <button type="button" class="kbw-btn is-primary is-sm" data-kbw-action="ssot-ai-review-art" data-kbw-rev-id="${esc(r.id)}">✦ ИИ</button>
+                     <button type="button" class="kbw-btn is-sm" data-kbw-action="ssot-resolve-rev" data-kbw-rev-id="${esc(r.id)}">✓ Актуально</button>
+                   </div>
+                 </div>
+               `).join('')}
+             </div>`
+          : ''}
+        <div class="kbw-insp-section">
+          <div class="kbw-insp-title">Живые переменные на странице (${pageTokens.length})</div>
+          ${pageTokens.length
+            ? `<div style="display:flex;flex-direction:column;gap:5px">
+                 ${pageTokens.map((tk) => {
+                   const res = ssotCore.resolveToken(ssotSrv, tk.objectKey, tk.fieldKey);
+                   return `<button type="button" class="kbw-ssot-insp-row" ${res.found ? `data-kbw-open-ssot="${esc(res.object.id)}"` : 'disabled'}>
+                     <span class="mono" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(tk.objectKey + '.' + tk.fieldKey)}</span>
+                     <span class="kbw-ssot-pick-val">${res.found ? esc(res.formatted) : 'нет'}</span>
+                   </button>`;
+                 }).join('')}
+               </div>`
+            : `<div style="font-size:12.5px;color:var(--text-muted)">На этой странице пока нет токенов {{объект.поле}}. В режиме редактирования нажмите «{x} SSOT».</div>`}
+        </div>
+        <div class="kbw-insp-section">
+          <div class="kbw-insp-title">Связанные объекты SSOT (${linkedObjs.length})</div>
+          ${linkedObjs.length
+            ? `<div style="display:flex;flex-direction:column;gap:5px">
+                 ${linkedObjs.map(({ rel, obj }) => `
+                   <button type="button" class="kbw-ssot-insp-row" data-kbw-open-ssot="${esc(obj.id)}">
+                     <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>${esc(obj.name)}</strong><br /><span style="font-size:12px;color:var(--text-muted)">${esc(rel.label)}</span></span>
+                     <span class="mono" style="font-size:12px;color:var(--text-muted)">v${obj.version || 1}</span>
+                   </button>
+                 `).join('')}
+               </div>`
+            : `<div style="font-size:12.5px;color:var(--text-muted)">Нет смысловых связей с объектами SSOT.</div>`}
+          <button type="button" class="kbw-btn is-sm" style="margin-top:6px;width:100%" data-kbw-action="open-ssot-hub">Открыть Реестр SSOT →</button>
+        </div>
+      `;
+    } else if (ui.inspectorTab === 'outline') {
       const tocItems = (art.blocks || []).filter((b) =>
         b.type === 'heading' ||
         (b.title && ['recipes', 'table', 'cards_grid', 'event_meta', 'timeline', 'pain_points', 'checklist'].includes(b.type))
@@ -2090,8 +2217,9 @@
     return `
       <aside class="kbw-inspector" aria-label="Инспектор документа">
         <div class="kbw-insp-tabs" role="tablist">
-          <button type="button" class="kbw-insp-tab ${ui.inspectorTab === 'outline' ? 'is-active' : ''}" data-kbw-action="open-inspector-tab" data-kbw-val="outline">Оглавление</button>
-          <button type="button" class="kbw-insp-tab ${ui.inspectorTab === 'access' ? 'is-active' : ''}" data-kbw-action="open-inspector-tab" data-kbw-val="access">Доступ и ИИ</button>
+          <button type="button" class="kbw-insp-tab ${ui.inspectorTab === 'outline' ? 'is-active' : ''}" data-kbw-action="open-inspector-tab" data-kbw-val="outline">План</button>
+          <button type="button" class="kbw-insp-tab ${ui.inspectorTab === 'access' ? 'is-active' : ''}" data-kbw-action="open-inspector-tab" data-kbw-val="access">ИИ/Права</button>
+          <button type="button" class="kbw-insp-tab ${ui.inspectorTab === 'ssot' ? 'is-active' : ''}" data-kbw-action="open-inspector-tab" data-kbw-val="ssot">SSOT${ssotPendingRevs.length ? ` (${ssotPendingRevs.length})` : ''}</button>
           <button type="button" class="kbw-insp-tab ${ui.inspectorTab === 'comments' ? 'is-active' : ''}" data-kbw-action="open-inspector-tab" data-kbw-val="comments">Комм.${openCount ? ` (${openCount})` : ''}</button>
         </div>
         <div class="kbw-inspector-body">
@@ -2431,6 +2559,7 @@
     ui.iconPickerOpen = false;
     ui.coverMenuOpen = false;
     ui.moreMenuOpen = false;
+    ui.ssotPickerOpen = false;
   }
 
   function handleAction(action, el, e) {
@@ -2457,6 +2586,41 @@
         ui.inspectorCollapsed = false;
         closePopovers();
         renderDom();
+        break;
+      case 'toggle-ssot-picker':
+        e.stopPropagation();
+        {
+          const next = !ui.ssotPickerOpen;
+          closePopovers();
+          ui.ssotPickerOpen = next;
+          renderDom();
+        }
+        break;
+      case 'open-ssot-hub':
+        if (ui.ctx && typeof ui.ctx.openSsotObject === 'function') {
+          ui.ctx.openSsotObject(null);
+        }
+        break;
+      case 'ssot-resolve-rev':
+        if (window.LaconioSSOTCore && ui.ctx && ui.ctx.server) {
+          const revId = el.dataset.kbwRevId;
+          const u = ui.ctx.currentUser;
+          window.LaconioSSOTCore.resolveReview(ui.ctx.server, revId, 'resolved', (u && u.name) || 'Владелец');
+          persistNow();
+          if (ui.ctx.showToast) ui.ctx.showToast('Ревью SSOT отмечено актуальным', 'success');
+          renderDom();
+        }
+        break;
+      case 'ssot-ai-review-art':
+        if (window.LaconioSSOTCore && ui.ctx && ui.ctx.server && typeof ui.ctx.openRightAiPanel === 'function') {
+          const revId = el.dataset.kbwRevId;
+          const reg = window.LaconioSSOTCore.ensureRegistry(ui.ctx.server);
+          const rev = (reg.reviewQueue || []).find((r) => r && r.id === revId);
+          if (rev) {
+            const prompt = `Используй get_ssot_smart_context для объекта ${rev.sourceObjectKey}. Изменились параметры: ${rev.summary}. Проверь статью БЗ «${art ? art.title : rev.targetTitle}» и предложи точные смысловые правки для актуализации.`;
+            ui.ctx.openRightAiPanel(prompt, true);
+          }
+        }
         break;
       case 'set-mode':
         ui.mode = val === 'read' ? 'read' : 'edit';
@@ -3221,10 +3385,67 @@
         renderDom();
         return;
       }
+      const openSsotEl = e.target.closest('[data-kbw-open-ssot]');
+      if (openSsotEl) {
+        e.preventDefault();
+        const objId = openSsotEl.getAttribute('data-kbw-open-ssot');
+        if (ui.ctx && typeof ui.ctx.openSsotObject === 'function') {
+          ui.ctx.openSsotObject(objId);
+        }
+        return;
+      }
+      const insertSsotEl = e.target.closest('[data-kbw-insert-ssot]');
+      if (insertSsotEl) {
+        e.preventDefault();
+        const token = insertSsotEl.getAttribute('data-kbw-insert-ssot');
+        let inserted = false;
+        const meta = ui.lastFocusedFieldMeta;
+        if (meta && ui.container) {
+          const fieldEl = ui.container.querySelector(meta.selector);
+          if (fieldEl && (fieldEl.tagName === 'TEXTAREA' || fieldEl.tagName === 'INPUT')) {
+            const start = typeof meta.start === 'number' ? meta.start : fieldEl.value.length;
+            const end = typeof meta.end === 'number' ? meta.end : start;
+            const nextVal = fieldEl.value.slice(0, start) + token + fieldEl.value.slice(end);
+            fieldEl.value = nextVal;
+            fieldEl.dispatchEvent(new Event('input', { bubbles: true }));
+            try { fieldEl.focus(); fieldEl.setSelectionRange(start + token.length, start + token.length); } catch (_) {}
+            inserted = true;
+          }
+        }
+        ui.ssotPickerOpen = false;
+        if (inserted) {
+          renderDom();
+          if (ui.ctx && ui.ctx.showToast) ui.ctx.showToast(`Вставлена переменная ${token}`, 'success');
+        } else {
+          try { navigator.clipboard.writeText(token); } catch (_) {}
+          renderDom();
+          if (ui.ctx && ui.ctx.showToast) ui.ctx.showToast(`Скопировано ${token} — вставьте в текстовый блок`, 'info');
+        }
+        return;
+      }
       // Close open popovers when clicking outside them inside shell
-      if ((ui.paletteOpen || ui.iconPickerOpen || ui.moreMenuOpen) && !e.target.closest('.kbw-popover') && !e.target.closest('.kbw-block-palette')) {
+      if ((ui.paletteOpen || ui.iconPickerOpen || ui.moreMenuOpen || ui.ssotPickerOpen) && !e.target.closest('.kbw-popover') && !e.target.closest('.kbw-block-palette')) {
         closePopovers();
         renderDom();
+      }
+    });
+
+    shell.addEventListener('focusin', (e) => {
+      const t = e.target;
+      if (!t || (t.tagName !== 'TEXTAREA' && t.tagName !== 'INPUT')) return;
+      if (t.matches('[data-kbw-search], [data-kbw-ssot-picker-search], [data-kbw-tag-input]')) return;
+      let selector = null;
+      if (t.dataset.kbwBlkId && t.dataset.kbwBlkField) {
+        selector = `[data-kbw-blk-id="${CSS.escape(t.dataset.kbwBlkId)}"][data-kbw-blk-field="${CSS.escape(t.dataset.kbwBlkField)}"]`;
+      } else if (t.dataset.kbwBlkId && t.dataset.kbwTblCell) {
+        selector = `[data-kbw-blk-id="${CSS.escape(t.dataset.kbwBlkId)}"][data-kbw-tbl-cell="${CSS.escape(t.dataset.kbwTblCell)}"]`;
+      } else if (t.dataset.kbwBlkId && t.dataset.kbwRcpCell) {
+        selector = `[data-kbw-blk-id="${CSS.escape(t.dataset.kbwBlkId)}"][data-kbw-rcp-cell="${CSS.escape(t.dataset.kbwRcpCell)}"]`;
+      } else if (t.dataset.kbwDocField) {
+        selector = `[data-kbw-doc-field="${CSS.escape(t.dataset.kbwDocField)}"]`;
+      }
+      if (selector) {
+        ui.lastFocusedFieldMeta = { selector, start: t.selectionStart, end: t.selectionEnd };
       }
     });
 
@@ -3330,6 +3551,18 @@
         if (nextInput) {
           nextInput.focus();
           try { nextInput.setSelectionRange(pos, pos); } catch (_) {}
+        }
+        return;
+      }
+
+      if (t.matches('[data-kbw-ssot-picker-search]')) {
+        ui.ssotPickerQuery = t.value;
+        const pos = t.selectionStart;
+        renderDom();
+        const nextP = ui.container.querySelector('[data-kbw-ssot-picker-search]');
+        if (nextP) {
+          nextP.focus();
+          try { nextP.setSelectionRange(pos, pos); } catch (_) {}
         }
         return;
       }
