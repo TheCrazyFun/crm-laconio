@@ -36,23 +36,30 @@
     systemPrompt: DEFAULT_SYSTEM_PROMPT,
     voiceLang: 'ru-RU',
     autoTts: false,
-    imageModel: 'gemini-2.5-flash-image',
+    imageModel: 'gemini-3.1-flash-lite-image',
     enableCrmTools: true,
     enableThinking: true,
     enableWebSearch: false
   };
 
   // CRM display model IDs -> REAL Google Gemini API identifiers
+  var DEPRECATED_MODEL_UPGRADES = {
+    'gemini-2.5-pro': 'gemini-3.5-flash-lite',
+    'gemini-2.5-flash': 'gemini-3.5-flash-lite',
+    'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
+    'gemini-2.5-flash-image': 'gemini-3.1-flash-lite-image'
+  };
+
   var MODEL_ID_MAP = {
-    'gemini-4-neon': 'gemini-2.5-pro',
-    'gemini-4-carbon': 'gemini-2.5-flash',
-    'gemini-4-hydrogen': 'gemini-2.5-flash-lite',
-    'gemini-orchestrator': 'gemini-2.5-pro',
-    'antigravity-full': 'gemini-2.5-pro',
-    'claude-opus-5-5': 'gemini-2.5-pro',
-    'claude-sonnet-5-5': 'gemini-2.5-flash',
-    'gpt-5-3': 'gemini-2.5-pro',
-    'gpt-5-mini': 'gemini-2.5-flash-lite'
+    'gemini-4-neon': 'gemini-4-neon',
+    'gemini-4-carbon': 'gemini-4-carbon',
+    'gemini-4-hydrogen': 'gemini-4-hydrogen',
+    'gemini-orchestrator': 'gemini-3.5-flash-lite',
+    'antigravity-full': 'gemini-3.5-flash-lite',
+    'claude-opus-5-5': 'gemini-3.5-flash-lite',
+    'claude-sonnet-5-5': 'gemini-3.5-flash-lite',
+    'gpt-5-3': 'gemini-3.5-flash-lite',
+    'gpt-5-mini': 'gemini-3.5-flash-lite'
   };
 
   // Internal runtime state
@@ -143,9 +150,12 @@
         ? src.voiceLang.trim()
         : DEFAULT_SETTINGS.voiceLang,
       autoTts: Boolean(src.autoTts),
-      imageModel: typeof src.imageModel === 'string' && src.imageModel.trim()
-        ? src.imageModel.trim()
-        : DEFAULT_SETTINGS.imageModel,
+      imageModel: (function () {
+        var im = typeof src.imageModel === 'string' && src.imageModel.trim()
+          ? src.imageModel.trim()
+          : DEFAULT_SETTINGS.imageModel;
+        return DEPRECATED_MODEL_UPGRADES[im.toLowerCase()] || im;
+      })(),
       enableCrmTools: src.enableCrmTools !== undefined ? Boolean(src.enableCrmTools) : true,
       enableThinking: src.enableThinking !== undefined ? Boolean(src.enableThinking) : true,
       enableWebSearch: src.enableWebSearch !== undefined ? Boolean(src.enableWebSearch) : false
@@ -208,26 +218,30 @@
   function resolveGeminiModel(modelId, cfg) {
     var s = cfg || getSettings();
     if (s.modelOverride && s.modelOverride.trim()) {
-      return s.modelOverride.trim().replace(/^models\//i, '');
+      var ov = s.modelOverride.trim().replace(/^models\//i, '');
+      return DEPRECATED_MODEL_UPGRADES[ov.toLowerCase()] || ov;
     }
     var raw = String(modelId || '').trim().replace(/^models\//i, '');
-    if (!raw) return 'gemini-2.5-flash';
+    if (!raw) return 'gemini-3.5-flash-lite';
 
     var low = raw.toLowerCase();
+    if (DEPRECATED_MODEL_UPGRADES[low]) {
+      return DEPRECATED_MODEL_UPGRADES[low];
+    }
     if (MODEL_ID_MAP[low]) {
       return MODEL_ID_MAP[low];
     }
     // Pass through genuine Google Gemini / Gemma / Imagen API model identifiers
-    if (/^(gemini-(1\.5|2\.0|2\.5|3(\.\d+)?|flash|pro|exp)|gemma-|imagen-)/i.test(raw)) {
+    if (/^(gemini-(3(\.\d+)?|4|helium|nano-banana|omni|flash|pro|exp)|gemma-|imagen-)/i.test(raw)) {
       return raw;
     }
-    return 'gemini-2.5-flash';
+    return 'gemini-3.5-flash-lite';
   }
 
   function resolveImageModel(cfg) {
     var s = cfg || getSettings();
     var m = String(s.imageModel || DEFAULT_SETTINGS.imageModel).trim().replace(/^models\//i, '');
-    return m || 'gemini-2.5-flash-image';
+    return DEPRECATED_MODEL_UPGRADES[m.toLowerCase()] || m || 'gemini-3.1-flash-lite-image';
   }
 
   function mapEffortToThinkingConfig(effort, enableThinking) {

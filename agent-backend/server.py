@@ -39,7 +39,7 @@ REPO_ROOT = BACKEND_DIR.parent
 load_dotenv(BACKEND_DIR / ".env")
 load_dotenv(REPO_ROOT / ".env")
 
-APP_VERSION = "0.48.0"
+APP_VERSION = "0.48.1"
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 logging.basicConfig(
@@ -128,9 +128,22 @@ APP_DATA_DIR = STATE_ROOT / "app_data"
 SESSIONS_SAVE_DIR.mkdir(parents=True, exist_ok=True)
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-DEFAULT_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
-DEFAULT_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image").strip() or "gemini-2.5-flash-image"
-DEFAULT_TRANSCRIBE_MODEL = os.getenv("GEMINI_TRANSCRIBE_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+DEPRECATED_MODEL_UPGRADES: dict[str, str] = {
+    "gemini-2.5-pro": "gemini-3.5-flash-lite",
+    "gemini-2.5-flash": "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-image": "gemini-3.1-flash-lite-image",
+}
+
+
+def _upgrade_model_id(raw_model: str, default_model: str) -> str:
+    cleaned = (raw_model or "").strip() or default_model
+    return DEPRECATED_MODEL_UPGRADES.get(cleaned.lower(), cleaned)
+
+
+DEFAULT_FALLBACK_MODEL = _upgrade_model_id(os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"), "gemini-3.5-flash-lite")
+DEFAULT_IMAGE_MODEL = _upgrade_model_id(os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-lite-image"), "gemini-3.1-flash-lite-image")
+DEFAULT_TRANSCRIBE_MODEL = _upgrade_model_id(os.getenv("GEMINI_TRANSCRIBE_MODEL", "gemini-3.5-flash-lite"), "gemini-3.5-flash-lite")
 GEMINI_REST_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 DEFAULT_SYSTEM_PROMPT = (
@@ -143,21 +156,24 @@ DEFAULT_SYSTEM_PROMPT = (
 
 # Real Gemini API model aliases (never pass fake UI model IDs to Google's API)
 UI_MODEL_ALIASES: dict[str, str] = {
-    "antigravity-full": "gemini-2.5-pro",
-    "gemini-4-neon": "gemini-2.5-pro",
-    "gemini-4-neon-low": "gemini-2.5-pro",
-    "gemini-4-neon-medium": "gemini-2.5-pro",
-    "gemini-4-neon-high": "gemini-2.5-pro",
-    "gemini-4-neon-xhigh": "gemini-2.5-pro",
-    "neon": "gemini-2.5-pro",
-    "gemini-4-carbon": "gemini-2.5-flash",
-    "carbon": "gemini-2.5-flash",
-    "gemini-4-hydrogen": "gemini-2.5-flash-lite",
-    "hydrogen": "gemini-2.5-flash-lite",
+    "antigravity-full": "gemini-3.5-flash-lite",
+    "gemini-4-neon": "gemini-4-neon",
+    "gemini-4-neon-low": "gemini-4-neon",
+    "gemini-4-neon-medium": "gemini-4-neon",
+    "gemini-4-neon-high": "gemini-4-neon",
+    "gemini-4-neon-xhigh": "gemini-4-neon",
+    "neon": "gemini-4-neon",
+    "gemini-4-carbon": "gemini-4-carbon",
+    "carbon": "gemini-4-carbon",
+    "gemini-4-hydrogen": "gemini-4-hydrogen",
+    "hydrogen": "gemini-4-hydrogen",
+    "gemini-2.5-pro": "gemini-3.5-flash-lite",
+    "gemini-2.5-flash": "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
 }
 
 REAL_MODEL_PATTERN = re.compile(
-    r"^(?:gemini-(?:1\.5|2\.0|2\.5|3\.[0-9]+)-[a-z0-9.\-]+|imagen-[a-z0-9.\-]+)$",
+    r"^(?:gemini-(?:3\.[0-9]+|4|helium|nano-banana|omni)[a-z0-9.\-]*|imagen-[a-z0-9.\-]+)$",
     re.IGNORECASE,
 )
 
@@ -2588,7 +2604,7 @@ app = FastAPI(
 )
 
 _allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
-if _allowed_origins_env == "*":
+if _allowed_origins_env == "*" or (not _allowed_origins_env and RUNTIME_MODE == "local"):
     _cors_origins = ["*"]
     _cors_regex = None
 else:
@@ -2607,25 +2623,42 @@ else:
         "http://localhost:5173",
         "http://127.0.0.1",
         "http://localhost",
+        "null",
     ]
     _cors_regex = (
-        r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$"
+        r"^(?:null|https://[a-z0-9-]+\.github\.io|https?://(?:localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(?::\d+)?)$"
     )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=_cors_origins,
-    allow_origin_regex=_cors_regex,
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=[
+_cors_kwargs: dict[str, Any] = {
+    "allow_origins": _cors_origins,
+    "allow_origin_regex": _cors_regex,
+    "allow_credentials": False,
+    "allow_methods": ["GET", "POST", "OPTIONS"],
+    "allow_headers": [
         "Content-Type",
         "Authorization",
         "X-Gemini-Api-Key",
         "X-Request-Id",
         "Cache-Control",
+        "Access-Control-Request-Private-Network",
     ],
-)
+}
+import inspect as _inspect
+if "allow_private_network" in _inspect.signature(CORSMiddleware.__init__).parameters:
+    _cors_kwargs["allow_private_network"] = True
+
+app.add_middleware(CORSMiddleware, **_cors_kwargs)
+
+
+@app.middleware("http")
+async def allow_private_network_access(request: Request, call_next: Callable):
+    response = await call_next(request)
+    if (
+        request.method == "OPTIONS"
+        or request.headers.get("access-control-request-private-network") == "true"
+    ):
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
 
 
 # ---------------------------------------------------------------------------
