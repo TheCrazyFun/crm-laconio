@@ -18635,6 +18635,9 @@
     const openKbBtn = target.closest('[data-open-kb]');
     if (openKbBtn) { e.stopPropagation(); if (openKbBtn.dataset.closeAfter) closeModal(); if (openKbBtn.closest('#ai-split-workspace')) exitFullscreenAiForCanvasNav(); openKbArticle(openKbBtn.dataset.openKb); return; }
 
+    const openSsotBtn = target.closest('[data-open-ssot]');
+    if (openSsotBtn) { e.stopPropagation(); if (openSsotBtn.dataset.closeAfter) closeModal(); if (openSsotBtn.closest('#ai-split-workspace')) exitFullscreenAiForCanvasNav(); openSsotObjectView(openSsotBtn.dataset.openSsot || null); return; }
+
     const jumpCodeBtn = target.closest('[data-jump-task-code]');
     if (jumpCodeBtn) {
       const srv = getActiveServer();

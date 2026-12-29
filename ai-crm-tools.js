@@ -1729,6 +1729,33 @@
       };
     }
 
+    if (target === 'ssot' || target === 'ssot_object' || target === 'object') {
+      var cSsot = window.LaconioSSOTCore;
+      var foundObj = null;
+      if (cSsot && srv) {
+        var sReg = cSsot.ensureRegistry(srv);
+        foundObj = cSsot.findObjectByIdOrKey(sReg, value);
+        if (!foundObj && value) {
+          var vLow = value.toLowerCase();
+          foundObj = (sReg.objects || []).find(function (o) {
+            return o && (String(o.name).toLowerCase().indexOf(vLow) !== -1 || String(o.key).toLowerCase().indexOf(vLow) !== -1);
+          }) || null;
+        }
+      }
+      var objId = foundObj ? foundObj.id : value;
+      if (typeof bridge.openSsotObject === 'function') {
+        bridge.openSsotObject(objId || null);
+      } else if (typeof bridge.openSpecialView === 'function') {
+        bridge.openSpecialView('ssot-hub');
+      }
+      return {
+        ok: true,
+        summary: 'Открыт объект SSOT «' + (foundObj ? foundObj.name : (objId || 'Реестр')) + '».',
+        data: { target: 'ssot', id: objId || null },
+        actions: [{ label: 'SSOT: ' + (foundObj ? foundObj.name : 'Реестр'), action: 'open-ssot', value: objId || '' }]
+      };
+    }
+
     if (target === 'kb' || target === 'article' || target === 'kb_article') {
       var articles = (srv && srv.knowledgeBase && Array.isArray(srv.knowledgeBase.articles))
         ? srv.knowledgeBase.articles
@@ -1873,17 +1900,46 @@
     };
   }
 
+  function parseJsonObjectSafe(raw) {
+    if (!raw) return {};
+    if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+    if (typeof raw === 'string') {
+      try {
+        var parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+    return {};
+  }
+
+  function parseJsonArraySafe(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === 'string') {
+      try {
+        var parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+    return [];
+  }
+
   function toolUpdateSsotObject(args) {
     var c = window.LaconioSSOTCore;
     var srv = getActiveServerSafe();
     if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
+    var updates = parseJsonObjectSafe(args.fieldUpdates != null ? args.fieldUpdates : args.field_updates_json);
     var res = c.applyMutation(srv, {
-      objectKey: args.objectKey || args.objectId,
-      fieldUpdates: args.fieldUpdates || {},
+      objectKey: args.objectKey || args.object_key || args.objectId || args.object_id,
+      fieldUpdates: updates,
       reason: args.reason || 'Обновление через Antigravity AI',
       actor: 'Antigravity AI',
       actorType: 'ai',
-      createVaultBackup: Boolean(args.createVaultBackup)
+      createVaultBackup: Boolean(args.createVaultBackup != null ? args.createVaultBackup : args.create_vault_backup)
     });
     if (!res.ok) return { ok: false, summary: res.error || 'Ошибка обновления объекта.', data: null, actions: [] };
     if (res.noChanges) return { ok: true, summary: 'Значения не изменились.', data: res, actions: [] };
@@ -1894,7 +1950,7 @@
       ok: true,
       summary: 'Объект ' + cs.objectName + ' обновлён (ChangeSet ' + cs.id + '). Пересчитано формул: ' + (imp.computedUpdates || []).length + ', прямых БЗ: ' + (imp.kbDirectRefsUpdated || []).length + ', добавлено в ревью: ' + (imp.semanticImpacts || []).length + '.',
       data: { changeSetId: cs.id, impact: imp },
-      actions: [{ label: 'Открыть ' + cs.objectName, type: 'ssot', target: cs.objectId }]
+      actions: [{ label: 'Открыть ' + cs.objectName, action: 'open-ssot', value: cs.objectId }]
     };
   }
 
@@ -1902,14 +1958,19 @@
     var c = window.LaconioSSOTCore;
     var srv = getActiveServerSafe();
     if (!c || !srv) return { ok: false, summary: 'SSOT Core недоступен.', data: null, actions: [] };
-    var res = c.createObject(srv, args, 'Antigravity AI');
+    var payload = Object.assign({}, args || {}, {
+      configFile: args.configFile || args.config_file || '',
+      configSection: args.configSection || args.config_section || '',
+      fields: parseJsonArraySafe(args.fields != null ? args.fields : args.fields_json)
+    });
+    var res = c.createObject(srv, payload, 'Antigravity AI');
     if (!res.ok) return { ok: false, summary: res.error || 'Ошибка создания объекта.', data: null, actions: [] };
     persistAndRender('Создан объект SSOT: ' + res.object.name, 'success');
     return {
       ok: true,
       summary: 'Создан объект SSOT «' + res.object.name + '» ({{' + res.object.key + '}}).',
       data: res.object,
-      actions: [{ label: 'Открыть ' + res.object.name, type: 'ssot', target: res.object.id }]
+      actions: [{ label: 'Открыть ' + res.object.name, action: 'open-ssot', value: res.object.id }]
     };
   }
 
@@ -2164,6 +2225,98 @@
     }
   }
 
+  function buildBackendSsotPayload() {
+    try {
+      var c = window.LaconioSSOTCore;
+      var srv = getActiveServerSafe();
+      if (!c || !srv) return null;
+      var reg = c.ensureRegistry(srv);
+      var kbScan = c.scanKbReferences(srv);
+      var kbCats = (srv.knowledgeBase && Array.isArray(srv.knowledgeBase.categories)) ? srv.knowledgeBase.categories : [];
+      var catMap = {};
+      for (var ci = 0; ci < kbCats.length; ci++) {
+        if (kbCats[ci] && kbCats[ci].id) catMap[kbCats[ci].id] = kbCats[ci];
+      }
+      var kbRaw = (srv.knowledgeBase && Array.isArray(srv.knowledgeBase.articles)) ? srv.knowledgeBase.articles : [];
+      var kbArticles = [];
+      for (var ai = 0; ai < kbRaw.length; ai++) {
+        var art = kbRaw[ai];
+        if (!art || !art.id) continue;
+        var pol = (window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.getAiAccessPolicy === 'function')
+          ? window.LaconioKnowledgeBase.getAiAccessPolicy(art, catMap[art.categoryId])
+          : (art.aiAccess || (catMap[art.categoryId] && catMap[art.categoryId].defaultAiAccess) || 'allow');
+        if (pol === 'deny') {
+          kbArticles.push({ id: art.id, title: '', status: art.status || 'published', aiAccess: 'deny' });
+          continue;
+        }
+        var item = {
+          id: art.id,
+          title: art.title || '',
+          status: art.status || 'published',
+          aiAccess: pol,
+          summary: c.resolveTokensInText(srv, art.summary || '')
+        };
+        if (pol === 'allow') {
+          var plain = (window.LaconioKnowledgeBase && typeof window.LaconioKnowledgeBase.extractArticlePlainText === 'function')
+            ? window.LaconioKnowledgeBase.extractArticlePlainText(art)
+            : (art.summary || '');
+          plain = c.resolveTokensInText(srv, plain || '');
+          item.excerpt = plain.length > 1200 ? (plain.slice(0, 1200) + '…') : plain;
+        }
+        kbArticles.push(item);
+      }
+
+      return {
+        objects: (reg.objects || []).map(function (o) {
+          return {
+            id: o.id,
+            key: o.key,
+            name: o.name,
+            category: o.category,
+            status: o.status,
+            version: o.version || 1,
+            description: o.description || '',
+            tags: Array.isArray(o.tags) ? o.tags : [],
+            configTarget: o.configTarget || null,
+            fields: (o.fields || []).map(function (f) {
+              return {
+                key: f.key,
+                label: f.label || f.key,
+                type: f.type || 'string',
+                value: f.value,
+                unit: f.unit || '',
+                formula: f.formula || '',
+                yamlKey: f.yamlKey || f.key
+              };
+            })
+          };
+        }),
+        relations: Array.isArray(reg.relations) ? reg.relations : [],
+        reviewQueue: (reg.reviewQueue || []).slice(0, 50),
+        changeSets: (reg.changeSets || []).slice(0, 20).map(function (cs) {
+          return {
+            id: cs.id,
+            timestamp: cs.timestamp,
+            actor: cs.actor,
+            actorType: cs.actorType,
+            reason: cs.reason,
+            objectId: cs.objectId,
+            objectKey: cs.objectKey,
+            objectName: cs.objectName,
+            rolledBack: Boolean(cs.rolledBack),
+            directChanges: cs.directChanges || [],
+            computedUpdates: cs.computedUpdates || [],
+            semanticTargets: cs.semanticTargets || []
+          };
+        }),
+        kbArticles: kbArticles,
+        kbRefsByObjectKey: kbScan.byObjectKey || {}
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   // --------------------------------------------------------------------------
   // Public Global Export
   // --------------------------------------------------------------------------
@@ -2174,6 +2327,7 @@
     getGeminiToolDeclarations: getGeminiToolDeclarations,
     executeTool: executeTool,
     buildCrmContextSnapshot: buildCrmContextSnapshot,
+    buildBackendSsotPayload: buildBackendSsotPayload,
     normalizeToolName: normalizeToolName
   };
 })();

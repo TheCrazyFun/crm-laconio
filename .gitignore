@@ -12,3 +12,8 @@ dist/
 build/
 .env
 .env.local
+agent-backend/.venv/
+agent-backend/.env
+__pycache__/
+*.pyc
+ssot_exports/

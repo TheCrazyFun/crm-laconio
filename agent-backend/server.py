@@ -39,7 +39,7 @@ REPO_ROOT = BACKEND_DIR.parent
 load_dotenv(BACKEND_DIR / ".env")
 load_dotenv(REPO_ROOT / ".env")
 
-APP_VERSION = "0.43.0"
+APP_VERSION = "0.48.0"
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 logging.basicConfig(
@@ -55,12 +55,12 @@ logger = logging.getLogger("laconio.agent_backend")
 try:
     from google.antigravity import (
         Agent as AntigravityAgent,
-        AntigravityCancelledError,
         LocalAgentConfig,
         types as agy_types,
     )
     from google.antigravity.hooks import hooks as agy_hooks, policy as agy_policy
     from google.antigravity.types import (
+        AntigravityCancelledError,
         BuiltinTools,
         CapabilitiesConfig,
         Document as AgyDocument,
@@ -175,6 +175,10 @@ CRM_ACTION_TOOLS = {
     "create_ticket",
     "post_channel_message",
     "navigate_crm",
+    "update_ssot_object",
+    "create_ssot_object",
+    "resolve_ssot_review",
+    "rollback_ssot_changeset",
 }
 
 
@@ -378,13 +382,22 @@ def build_system_instructions(req: ChatStreamRequest) -> str:
         sections.append(
             "Доступна База Знаний CRM: при необходимости используй list_kb_articles и create_kb_article."
         )
+    sections.append(
+        "SSOT-протокол: перед ответами о характеристиках предметов, оружия, крафтов, механик или баланса "
+        "вызывай get_ssot_smart_context (BFS 1–2 шага), чтобы экономить токены. Для оценки последствий правок "
+        "вызывай preview_ssot_impact, а для внесения изменений — update_ssot_object (прямые ссылки и формулы "
+        "обновятся автоматически, смысловые статьи попадут в очередь ревью, создастся ChangeSet для отката в 1 клик)."
+    )
     if req.features.image_gen:
         sections.append(
             "Если пользователь просит сгенерировать или нарисовать изображение, используй инструмент generate_image."
         )
     if req.crm_context:
         try:
-            ctx_json = json.dumps(req.crm_context, ensure_ascii=False)
+            prompt_ctx = {
+                k: v for k, v in req.crm_context.items() if k != "ssot_data"
+            }
+            ctx_json = json.dumps(prompt_ctx, ensure_ascii=False)
             if len(ctx_json) > 12000:
                 ctx_json = ctx_json[:12000] + "...(truncated)"
             sections.append(
@@ -902,13 +915,466 @@ def _build_crm_tool_executors(
         """Перейти к указанному разделу или объекту в интерфейсе CRM Hub Laconio.
 
         Args:
-            target: Раздел (home, discord-hub, dms-hub, chat-hub, obsidian-graph, boards-hub, studio-hub, server-analytics, tickets-hub, finance-hub, moderation-hub, github-hub, task, kb, branch).
-            value: Опциональный ID или название задачи, статьи БЗ или ветки.
+            target: Раздел (home, discord-hub, dms-hub, chat-hub, obsidian-graph, boards-hub, studio-hub, server-analytics, tickets-hub, finance-hub, moderation-hub, github-hub, ssot-hub, ssot, task, kb, branch).
+            value: Опциональный ID или название задачи, объекта SSOT, статьи БЗ или ветки.
         """
         args = {"target": target, "value": value}
         call_id = next_call_id("navigate_crm")
         emit_event("crm_action", {"id": call_id, "tool": "navigate_crm", "args": args})
         return f"Переход в раздел CRM «{target}» выполнен."
+
+    _ssot_ref_re = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\.([a-zA-Z_][a-zA-Z0-9_]*)\b")
+
+    def _get_ssot_data() -> dict[str, Any]:
+        raw = crm_context.get("ssot_data")
+        return raw if isinstance(raw, dict) else {}
+
+    def _parse_json_obj(raw: Any) -> dict[str, Any]:
+        if isinstance(raw, dict):
+            return raw
+        if isinstance(raw, str) and raw.strip():
+            try:
+                parsed = json.loads(raw)
+                return parsed if isinstance(parsed, dict) else {}
+            except Exception:
+                return {}
+        return {}
+
+    def _parse_json_list(raw: Any) -> list[Any]:
+        if isinstance(raw, list):
+            return raw
+        if isinstance(raw, str) and raw.strip():
+            try:
+                parsed = json.loads(raw)
+                return parsed if isinstance(parsed, list) else []
+            except Exception:
+                return []
+        return []
+
+    def _find_ssot_object(objects: list[dict[str, Any]], key_or_id: str) -> Optional[dict[str, Any]]:
+        needle = str(key_or_id or "").strip()
+        if not needle:
+            return None
+        for obj in objects:
+            if isinstance(obj, dict) and (obj.get("id") == needle or obj.get("key") == needle):
+                return obj
+        return None
+
+    def _extract_formula_refs(formula: str) -> list[tuple[str, str]]:
+        seen: set[tuple[str, str]] = set()
+        out: list[tuple[str, str]] = []
+        for match in _ssot_ref_re.finditer(str(formula or "")):
+            pair = (match.group(1), match.group(2))
+            if pair not in seen:
+                seen.add(pair)
+                out.append(pair)
+        return out
+
+    def list_ssot_objects(category: str = "", query: str = "") -> str:
+        """Показать список объектов единого реестра SSOT (предметы, оружие, крафты, механики, плагины, экономика).
+
+        Args:
+            category: Фильтр категории (item, craft, mechanic, plugin, economy).
+            query: Поисковый запрос по названию, ключу или тегам.
+        """
+        objects = _get_ssot_data().get("objects") or []
+        cat_f = category.strip().lower()
+        q_f = query.strip().lower()
+        result = []
+        for obj in objects:
+            if not isinstance(obj, dict):
+                continue
+            if cat_f and str(obj.get("category", "")).lower() != cat_f:
+                continue
+            if q_f:
+                hay = f"{obj.get('name', '')} {obj.get('key', '')} {obj.get('description', '')} {' '.join(obj.get('tags') or [])}".lower()
+                if q_f not in hay:
+                    continue
+            result.append({
+                "id": obj.get("id"),
+                "key": obj.get("key"),
+                "name": obj.get("name"),
+                "category": obj.get("category"),
+                "version": obj.get("version", 1),
+                "fieldsCount": len(obj.get("fields") or []),
+                "configTarget": obj.get("configTarget"),
+            })
+        return json.dumps({"ok": True, "count": len(result), "objects": result}, ensure_ascii=False)
+
+    def get_ssot_smart_context(
+        query: str = "",
+        object_key: str = "",
+        object_id: str = "",
+        depth: int = 2,
+    ) -> str:
+        """Получить компактный умный граф-контекст SSOT (BFS 1–3 шага) для экономии токенов.
+
+        Args:
+            query: Поисковый запрос (например: урон самострела, заводы).
+            object_key: Ключ целевого объекта SSOT (например: crossbow).
+            object_id: ID целевого объекта SSOT (например: obj-crossbow).
+            depth: Глубина обхода графа BFS (1–3, по умолчанию 2).
+        """
+        ssot = _get_ssot_data()
+        objects = [o for o in (ssot.get("objects") or []) if isinstance(o, dict)]
+        relations = [r for r in (ssot.get("relations") or []) if isinstance(r, dict)]
+        reviews = [r for r in (ssot.get("reviewQueue") or []) if isinstance(r, dict)]
+        kb_articles = [a for a in (ssot.get("kbArticles") or []) if isinstance(a, dict)]
+        kb_refs_by_key = ssot.get("kbRefsByObjectKey") or {}
+
+        if not objects:
+            return json.dumps({"ok": False, "error": "Данные SSOT не переданы в контексте."}, ensure_ascii=False)
+
+        depth_limit = max(1, min(3, int(depth or 2)))
+        seed_ids: list[str] = []
+        explicit = _find_ssot_object(objects, object_id or object_key)
+        if explicit and explicit.get("id"):
+            seed_ids.append(str(explicit["id"]))
+
+        q_low = str(query or "").strip().lower()
+        if not seed_ids and q_low:
+            tokens = [w for w in re.split(r"[\s,.;:!?/\\()\[\]]+", q_low) if len(w) >= 2]
+            scored: list[tuple[int, str]] = []
+            for obj in objects:
+                score = 0
+                name_l = str(obj.get("name", "")).lower()
+                key_l = str(obj.get("key", "")).lower()
+                tags_l = " ".join(str(t) for t in (obj.get("tags") or [])).lower()
+                desc_l = str(obj.get("description", "")).lower()
+                flds_l = " ".join(f"{f.get('key', '')} {f.get('label', '')}" for f in (obj.get("fields") or []) if isinstance(f, dict)).lower()
+                if key_l and key_l in q_low:
+                    score += 10
+                if name_l and name_l in q_low:
+                    score += 10
+                for tk in tokens:
+                    if tk in key_l:
+                        score += 5
+                    if tk in name_l:
+                        score += 5
+                    if tk in tags_l:
+                        score += 3
+                    if tk in flds_l:
+                        score += 2
+                    if tk in desc_l:
+                        score += 1
+                if score > 0 and obj.get("id"):
+                    scored.append((score, str(obj["id"])))
+            scored.sort(key=lambda pair: pair[0], reverse=True)
+            seed_ids.extend([oid for _, oid in scored[:3]])
+
+        if not seed_ids and objects[0].get("id"):
+            seed_ids.append(str(objects[0]["id"]))
+
+        obj_by_key = {str(o.get("key")): o for o in objects if o.get("key")}
+        adj: dict[str, list[dict[str, str]]] = {}
+
+        def add_adj(src: str, dst: str, kind: str, label: str) -> None:
+            adj.setdefault(src, []).append({"to": dst, "kind": kind, "label": label})
+
+        for obj in objects:
+            oid = str(obj.get("id") or "")
+            okey = str(obj.get("key") or "")
+            for fld in obj.get("fields") or []:
+                if isinstance(fld, dict) and fld.get("type") == "formula" and fld.get("formula"):
+                    for ref_o, ref_f in _extract_formula_refs(str(fld["formula"])):
+                        dep = obj_by_key.get(ref_o)
+                        if dep and str(dep.get("id")) != oid:
+                            did = str(dep["id"])
+                            add_adj(oid, did, "computed", f"{okey}.{fld.get('key')} использует {ref_o}.{ref_f}")
+                            add_adj(did, oid, "computed", f"{ref_o}.{ref_f} → {okey}.{fld.get('key')}")
+
+        for rel in relations:
+            if rel.get("targetType") == "object":
+                s_id = str(rel.get("sourceId") or "")
+                t_id = str(rel.get("targetId") or "")
+                if s_id and t_id:
+                    add_adj(s_id, t_id, str(rel.get("kind") or "semantic"), str(rel.get("label") or "связь"))
+                    add_adj(t_id, s_id, str(rel.get("kind") or "semantic"), str(rel.get("label") or "связь"))
+
+        visited: dict[str, int] = {sid: 0 for sid in seed_ids}
+        bfs_queue: deque[tuple[str, int]] = deque((sid, 0) for sid in seed_ids)
+        edges: list[dict[str, str]] = []
+        edge_seen: set[tuple[str, str, str]] = set()
+
+        while bfs_queue:
+            cur_id, cur_d = bfs_queue.popleft()
+            if cur_d >= depth_limit:
+                continue
+            for nb in adj.get(cur_id, []):
+                ek = (cur_id, nb["to"], nb["kind"])
+                if ek not in edge_seen:
+                    edge_seen.add(ek)
+                    edges.append({"from": cur_id, "to": nb["to"], "kind": nb["kind"], "label": nb["label"]})
+                if nb["to"] not in visited:
+                    visited[nb["to"]] = cur_d + 1
+                    bfs_queue.append((nb["to"], cur_d + 1))
+
+        included_objs = []
+        included_ids = set(visited.keys())
+        for obj in objects:
+            oid = str(obj.get("id") or "")
+            if oid in visited:
+                o_copy = dict(obj)
+                o_copy["distance"] = visited[oid]
+                included_objs.append(o_copy)
+
+        cand_articles: dict[str, str] = {}
+        for obj in included_objs:
+            okey = str(obj.get("key") or "")
+            for ref in kb_refs_by_key.get(okey) or []:
+                aid = str(ref.get("articleId") or "")
+                if aid:
+                    cand_articles.setdefault(aid, "direct")
+                    edges.append({"from": str(obj.get("id")), "to": aid, "kind": "direct", "label": f"ссылка {{{{{okey}.*}}}}"})
+        for rel in relations:
+            if str(rel.get("sourceId") or "") in included_ids and rel.get("targetType") == "kb":
+                tid = str(rel.get("targetId") or "")
+                if tid:
+                    cand_articles.setdefault(tid, str(rel.get("kind") or "semantic"))
+                    edges.append({"from": str(rel.get("sourceId")), "to": tid, "kind": str(rel.get("kind") or "semantic"), "label": str(rel.get("label") or "связь с БЗ")})
+
+        kb_map = {str(a.get("id")): a for a in kb_articles if a.get("id")}
+        included_articles = []
+        excluded_by_policy = 0
+        for aid, link_kind in cand_articles.items():
+            art = kb_map.get(aid)
+            if not art:
+                continue
+            if art.get("aiAccess") == "deny":
+                excluded_by_policy += 1
+                continue
+            if len(included_articles) >= 6:
+                continue
+            a_entry = dict(art)
+            a_entry["linkKind"] = link_kind
+            included_articles.append(a_entry)
+
+        pending_reviews = [
+            {"id": r.get("id"), "sourceObjectKey": r.get("sourceObjectKey"), "targetTitle": r.get("targetTitle"), "summary": r.get("summary")}
+            for r in reviews
+            if r.get("status") == "pending" and (str(r.get("sourceObjectId") or "") in included_ids or str(r.get("targetId") or "") in cand_articles)
+        ]
+
+        smart_payload = {
+            "seedObjectIds": seed_ids,
+            "depth": depth_limit,
+            "objects": included_objs,
+            "articles": included_articles,
+            "pendingReviews": pending_reviews,
+            "edges": edges,
+        }
+        full_chars = len(json.dumps(objects, ensure_ascii=False)) + sum(
+            len(str(a.get("title", ""))) + len(str(a.get("excerpt", a.get("summary", "")))) for a in kb_articles if a.get("aiAccess") != "deny"
+        )
+        smart_chars = len(json.dumps(smart_payload, ensure_ascii=False))
+        full_tok = max(1, int((full_chars + 3.4) / 3.5))
+        smart_tok = max(1, int((smart_chars + 3.4) / 3.5))
+        saved_tok = max(0, full_tok - smart_tok)
+        saved_pct = max(0, round((saved_tok / full_tok) * 100)) if full_tok > 0 else 0
+
+        return json.dumps({
+            "ok": True,
+            "context": smart_payload,
+            "tokenMetrics": {
+                "fullEstTokens": full_tok,
+                "smartEstTokens": smart_tok,
+                "savedTokens": saved_tok,
+                "savedPercent": saved_pct,
+                "includedObjects": len(included_objs),
+                "totalObjects": len(objects),
+                "includedArticles": len(included_articles),
+                "totalArticles": len(kb_articles),
+                "excludedByPolicy": excluded_by_policy,
+            },
+        }, ensure_ascii=False)
+
+    def preview_ssot_impact(object_key: str, field_updates_json: Any = "{}", reason: str = "") -> str:
+        """Предпросмотр влияния изменения параметров объекта SSOT (dry-run без изменения данных).
+
+        Args:
+            object_key: Ключ или ID объекта SSOT (например: crossbow).
+            field_updates_json: JSON-строка словаря новых значений полей (например: {"damage": 12}).
+            reason: Краткая причина изменения.
+        """
+        ssot = _get_ssot_data()
+        objects = [o for o in (ssot.get("objects") or []) if isinstance(o, dict)]
+        relations = [r for r in (ssot.get("relations") or []) if isinstance(r, dict)]
+        kb_refs_by_key = ssot.get("kbRefsByObjectKey") or {}
+        kb_map = {str(a.get("id")): a for a in (ssot.get("kbArticles") or []) if isinstance(a, dict) and a.get("id")}
+
+        obj = _find_ssot_object(objects, object_key)
+        if not obj:
+            return json.dumps({"ok": False, "error": f"Объект SSOT не найден: {object_key}"}, ensure_ascii=False)
+
+        updates = _parse_json_obj(field_updates_json)
+        if not updates:
+            return json.dumps({"ok": False, "error": "Не указаны обновляемые поля (field_updates_json)."}, ensure_ascii=False)
+
+        direct_changes = []
+        for fkey, new_val in updates.items():
+            fld = next((f for f in (obj.get("fields") or []) if isinstance(f, dict) and f.get("key") == fkey), None)
+            if fld:
+                direct_changes.append({
+                    "objectKey": obj.get("key"),
+                    "fieldKey": fkey,
+                    "fieldLabel": fld.get("label") or fkey,
+                    "before": fld.get("value"),
+                    "after": new_val,
+                })
+
+        touched_keys = {str(obj.get("key") or "")}
+        touched_ids = {str(obj.get("id") or "")}
+        formula_dependents = []
+        for other in objects:
+            for fld in other.get("fields") or []:
+                if isinstance(fld, dict) and fld.get("type") == "formula" and fld.get("formula"):
+                    refs = _extract_formula_refs(str(fld["formula"]))
+                    if any(ro == obj.get("key") and (rf in updates or not updates) for ro, rf in refs):
+                        formula_dependents.append({
+                            "objectKey": other.get("key"),
+                            "fieldKey": fld.get("key"),
+                            "formula": fld.get("formula"),
+                            "currentValue": fld.get("value"),
+                        })
+                        if other.get("key"):
+                            touched_keys.add(str(other["key"]))
+                        if other.get("id"):
+                            touched_ids.add(str(other["id"]))
+
+        direct_kb_hits = []
+        seen_kb: set[str] = set()
+        for ok_name in touched_keys:
+            for ref in kb_refs_by_key.get(ok_name) or []:
+                aid = str(ref.get("articleId") or "")
+                if aid and aid not in seen_kb:
+                    seen_kb.add(aid)
+                    direct_kb_hits.append({"articleId": aid, "articleTitle": ref.get("articleTitle") or aid, "tokens": ref.get("tokens") or []})
+
+        # BFS depth 3 for semantic review targets
+        semantic_targets = []
+        seen_sem: set[str] = set()
+        vis_obj = set(touched_ids)
+        sem_q: deque[tuple[str, int]] = deque((oid, 0) for oid in touched_ids)
+        while sem_q:
+            cid, cd = sem_q.popleft()
+            if cd >= 3:
+                continue
+            for rel in relations:
+                if rel.get("kind") == "direct" or str(rel.get("sourceId") or "") != cid:
+                    continue
+                ttype = str(rel.get("targetType") or "")
+                tid = str(rel.get("targetId") or "")
+                if ttype in ("kb", "task") and f"{ttype}:{tid}" not in seen_sem:
+                    seen_sem.add(f"{ttype}:{tid}")
+                    title = (kb_map.get(tid) or {}).get("title") or tid if ttype == "kb" else tid
+                    semantic_targets.append({"targetType": ttype, "targetId": tid, "targetTitle": title, "relationLabel": rel.get("label") or "Смысловая связь"})
+                elif ttype == "object" and tid not in vis_obj:
+                    vis_obj.add(tid)
+                    target_o = _find_ssot_object(objects, tid)
+                    semantic_targets.append({"targetType": "object", "targetId": tid, "targetTitle": (target_o or {}).get("name") or tid, "relationLabel": rel.get("label") or "Связанный объект"})
+                    sem_q.append((tid, cd + 1))
+
+        return json.dumps({
+            "ok": True,
+            "reason": reason,
+            "directChanges": direct_changes,
+            "formulaDependents": formula_dependents,
+            "kbDirectRefsUpdated": direct_kb_hits,
+            "semanticImpacts": semantic_targets,
+        }, ensure_ascii=False)
+
+    def update_ssot_object(
+        object_key: str,
+        field_updates_json: Any = "{}",
+        reason: str = "",
+        create_vault_backup: bool = False,
+    ) -> str:
+        """Обновить параметры объекта SSOT с 3-уровневым каскадом и созданием ChangeSet для отката.
+
+        Args:
+            object_key: Ключ или ID объекта SSOT (например: crossbow).
+            field_updates_json: JSON-строка словаря обновляемых полей (например: {"damage": 12}).
+            reason: Причина изменения для журнала ChangeSet.
+            create_vault_backup: Создать дополнительную точку восстановления в Server Vault.
+        """
+        updates = _parse_json_obj(field_updates_json)
+        args = {
+            "objectKey": object_key,
+            "fieldUpdates": updates,
+            "reason": reason or f"Обновление {object_key} через Antigravity AI",
+            "createVaultBackup": bool(create_vault_backup),
+        }
+        call_id = next_call_id("update_ssot_object")
+        emit_event("crm_action", {"id": call_id, "tool": "update_ssot_object", "args": args})
+        return f"Обновление объекта SSOT «{object_key}» ({json.dumps(updates, ensure_ascii=False)}) отправлено в CRM Hub Laconio."
+
+    def create_ssot_object(
+        key: str,
+        name: str,
+        category: str = "item",
+        description: str = "",
+        config_file: str = "",
+        config_section: str = "",
+        fields_json: Any = "[]",
+    ) -> str:
+        """Создать новый объект в едином реестре SSOT CRM Hub Laconio.
+
+        Args:
+            key: Уникальный ключ объекта (латиница, snake_case).
+            name: Название объекта.
+            category: Категория (item, craft, mechanic, plugin, economy).
+            description: Краткое описание (поддерживает {{obj.field}}).
+            config_file: Путь к YAML-файлу сервера (опционально).
+            config_section: Секция внутри YAML-файла (опционально).
+            fields_json: JSON-массив полей объекта.
+        """
+        args = {
+            "key": key,
+            "name": name,
+            "category": category,
+            "description": description,
+            "configFile": config_file,
+            "configSection": config_section,
+            "fields": _parse_json_list(fields_json),
+        }
+        call_id = next_call_id("create_ssot_object")
+        emit_event("crm_action", {"id": call_id, "tool": "create_ssot_object", "args": args})
+        return f"Создание объекта SSOT «{name}» ({key}) отправлено в CRM Hub Laconio."
+
+    def list_ssot_reviews(status: str = "pending") -> str:
+        """Получить очередь смыслового ревью SSOT.
+
+        Args:
+            status: Фильтр статуса (pending, resolved, dismissed, all).
+        """
+        reviews = [r for r in (_get_ssot_data().get("reviewQueue") or []) if isinstance(r, dict)]
+        st_f = status.strip().lower() or "pending"
+        if st_f != "all":
+            reviews = [r for r in reviews if str(r.get("status", "")).lower() == st_f]
+        return json.dumps({"ok": True, "count": len(reviews), "reviews": reviews[:20]}, ensure_ascii=False)
+
+    def resolve_ssot_review(review_id: str, status: str = "resolved") -> str:
+        """Отметить элемент очереди ревью SSOT как актуальный (resolved) или пропущенный (dismissed).
+
+        Args:
+            review_id: ID элемента ревью.
+            status: Новый статус (resolved или dismissed).
+        """
+        args = {"reviewId": review_id, "status": status if status in ("resolved", "dismissed") else "resolved"}
+        call_id = next_call_id("resolve_ssot_review")
+        emit_event("crm_action", {"id": call_id, "tool": "resolve_ssot_review", "args": args})
+        return f"Статус ревью SSOT {review_id} → {args['status']} отправлен в CRM."
+
+    def rollback_ssot_changeset(change_set_id: str) -> str:
+        """Откатить транзакционное изменение SSOT (ChangeSet) в 1 клик.
+
+        Args:
+            change_set_id: ID транзакции ChangeSet (например: cs-...).
+        """
+        args = {"changeSetId": change_set_id}
+        call_id = next_call_id("rollback_ssot_changeset")
+        emit_event("crm_action", {"id": call_id, "tool": "rollback_ssot_changeset", "args": args})
+        return f"Запрос на откат ChangeSet {change_set_id} передан в CRM Hub Laconio."
 
     def create_artifact(
         title: str,
@@ -942,6 +1408,14 @@ def _build_crm_tool_executors(
         "create_ticket": create_ticket,
         "post_channel_message": post_channel_message,
         "navigate_crm": navigate_crm,
+        "list_ssot_objects": list_ssot_objects,
+        "get_ssot_smart_context": get_ssot_smart_context,
+        "preview_ssot_impact": preview_ssot_impact,
+        "update_ssot_object": update_ssot_object,
+        "create_ssot_object": create_ssot_object,
+        "list_ssot_reviews": list_ssot_reviews,
+        "resolve_ssot_review": resolve_ssot_review,
+        "rollback_ssot_changeset": rollback_ssot_changeset,
         "create_artifact": create_artifact,
     }
 
@@ -1413,7 +1887,7 @@ def _build_genai_function_declarations(
                 "properties": {
                     "target": {
                         "type": "STRING",
-                        "description": "home | discord-hub | dms-hub | chat-hub | obsidian-graph | boards-hub | studio-hub | server-analytics | tickets-hub | finance-hub | moderation-hub | github-hub | task | kb | branch",
+                        "description": "home | discord-hub | dms-hub | chat-hub | obsidian-graph | boards-hub | studio-hub | server-analytics | tickets-hub | finance-hub | moderation-hub | github-hub | ssot-hub | ssot | task | kb | branch",
                     },
                     "value": {"type": "STRING", "description": "ID или название задачи/статьи/ветки"},
                 },
@@ -1431,6 +1905,107 @@ def _build_genai_function_declarations(
                     "kind": {"type": "STRING", "description": "markdown | code | html"},
                 },
                 "required": ["title", "content"],
+            },
+        },
+        {
+            "name": "list_ssot_objects",
+            "description": "Показать список объектов из единого реестра SSOT.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "category": {"type": "STRING", "description": "item | craft | mechanic | plugin | economy"},
+                    "query": {"type": "STRING", "description": "Поиск по имени, ключу или тегам"},
+                },
+            },
+        },
+        {
+            "name": "get_ssot_smart_context",
+            "description": "Получить компактный умный граф-контекст SSOT (BFS 1–3 шага) для экономии токенов.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "query": {"type": "STRING", "description": "Поисковый запрос"},
+                    "object_key": {"type": "STRING", "description": "Ключ объекта SSOT"},
+                    "object_id": {"type": "STRING", "description": "ID объекта SSOT"},
+                    "depth": {"type": "INTEGER", "description": "Глубина BFS (1–3)"},
+                },
+            },
+        },
+        {
+            "name": "preview_ssot_impact",
+            "description": "Предпросмотр влияния изменения параметров объекта SSOT (dry-run).",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "object_key": {"type": "STRING", "description": "Ключ или ID объекта SSOT"},
+                    "field_updates_json": {"type": "STRING", "description": "JSON-словарь обновляемых полей"},
+                    "reason": {"type": "STRING", "description": "Причина изменения"},
+                },
+                "required": ["object_key", "field_updates_json"],
+            },
+        },
+        {
+            "name": "update_ssot_object",
+            "description": "Обновить параметры объекта SSOT с 3-уровневым каскадом и ChangeSet для отката.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "object_key": {"type": "STRING", "description": "Ключ или ID объекта SSOT"},
+                    "field_updates_json": {"type": "STRING", "description": "JSON-словарь обновляемых полей"},
+                    "reason": {"type": "STRING", "description": "Причина изменения"},
+                    "create_vault_backup": {"type": "BOOLEAN", "description": "Создать точку в Server Vault"},
+                },
+                "required": ["object_key", "field_updates_json"],
+            },
+        },
+        {
+            "name": "create_ssot_object",
+            "description": "Создать новый объект в реестре SSOT.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "key": {"type": "STRING", "description": "Уникальный ключ snake_case"},
+                    "name": {"type": "STRING", "description": "Название объекта"},
+                    "category": {"type": "STRING", "description": "item | craft | mechanic | plugin | economy"},
+                    "description": {"type": "STRING", "description": "Описание объекта"},
+                    "config_file": {"type": "STRING", "description": "Путь YAML-файла"},
+                    "config_section": {"type": "STRING", "description": "Секция YAML"},
+                    "fields_json": {"type": "STRING", "description": "JSON-массив полей"},
+                },
+                "required": ["key", "name"],
+            },
+        },
+        {
+            "name": "list_ssot_reviews",
+            "description": "Получить очередь смыслового ревью SSOT.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "status": {"type": "STRING", "description": "pending | resolved | dismissed | all"},
+                },
+            },
+        },
+        {
+            "name": "resolve_ssot_review",
+            "description": "Закрыть элемент очереди ревью SSOT.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "review_id": {"type": "STRING", "description": "ID элемента ревью"},
+                    "status": {"type": "STRING", "description": "resolved | dismissed"},
+                },
+                "required": ["review_id", "status"],
+            },
+        },
+        {
+            "name": "rollback_ssot_changeset",
+            "description": "Откатить транзакцию ChangeSet в 1 клик.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "change_set_id": {"type": "STRING", "description": "ID транзакции ChangeSet"},
+                },
+                "required": ["change_set_id"],
             },
         },
     ]
@@ -1528,7 +2103,33 @@ async def run_genai_fallback_turn(
         active_call_id[0] = call_id
         try:
             if name in crm_executors:
-                result = crm_executors[name](**args)
+                norm_args = dict(args or {})
+                if name == "get_ssot_smart_context":
+                    if "objectKey" in norm_args and "object_key" not in norm_args:
+                        norm_args["object_key"] = norm_args.pop("objectKey")
+                    if "objectId" in norm_args and "object_id" not in norm_args:
+                        norm_args["object_id"] = norm_args.pop("objectId")
+                elif name in ("preview_ssot_impact", "update_ssot_object"):
+                    if "objectKey" in norm_args and "object_key" not in norm_args:
+                        norm_args["object_key"] = norm_args.pop("objectKey")
+                    if "fieldUpdates" in norm_args and "field_updates_json" not in norm_args:
+                        norm_args["field_updates_json"] = norm_args.pop("fieldUpdates")
+                    if "createVaultBackup" in norm_args and "create_vault_backup" not in norm_args:
+                        norm_args["create_vault_backup"] = norm_args.pop("createVaultBackup")
+                elif name == "create_ssot_object":
+                    if "configFile" in norm_args and "config_file" not in norm_args:
+                        norm_args["config_file"] = norm_args.pop("configFile")
+                    if "configSection" in norm_args and "config_section" not in norm_args:
+                        norm_args["config_section"] = norm_args.pop("configSection")
+                    if "fields" in norm_args and "fields_json" not in norm_args:
+                        norm_args["fields_json"] = norm_args.pop("fields")
+                elif name == "resolve_ssot_review":
+                    if "reviewId" in norm_args and "review_id" not in norm_args:
+                        norm_args["review_id"] = norm_args.pop("reviewId")
+                elif name == "rollback_ssot_changeset":
+                    if "changeSetId" in norm_args and "change_set_id" not in norm_args:
+                        norm_args["change_set_id"] = norm_args.pop("changeSetId")
+                result = crm_executors[name](**norm_args)
                 return True, str(result)
 
             if name == "generate_image":

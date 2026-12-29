@@ -24,7 +24,14 @@ if (-not (Test-Path $BackendDir)) {
 Write-Host ""
 Write-Host "=== CRM Laconio — Antigravity AI Studio Backend ===" -ForegroundColor Cyan
 
-# 1. Detect uv or Python 3
+# 0. Refresh PATH from Machine + User Registry so freshly installed Python/uv works immediately
+$MachinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+$UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if ($MachinePath -or $UserPath) {
+  $env:Path = "$UserPath;$MachinePath"
+}
+
+# 1. Detect uv or real Python 3 (skipping Microsoft Store WindowsApps stubs)
 $UvCmd = Get-Command uv -ErrorAction SilentlyContinue
 $PythonCmd = $null
 $PythonArgs = @()
@@ -32,13 +39,34 @@ $PythonArgs = @()
 if ($null -eq $UvCmd) {
   $PyLauncher = Get-Command py -ErrorAction SilentlyContinue
   if ($null -ne $PyLauncher) {
-    $PythonCmd = $PyLauncher.Source
-    $PythonArgs = @("-3")
-  } else {
+    $verTest = & $PyLauncher.Source -3 --version 2>&1
+    if ($LASTEXITCODE -eq 0) {
+      $PythonCmd = $PyLauncher.Source
+      $PythonArgs = @("-3")
+    }
+  }
+  if ($null -eq $PythonCmd) {
     foreach ($candidate in @("python", "python3")) {
-      $found = Get-Command $candidate -ErrorAction SilentlyContinue
-      if ($null -ne $found) {
-        $PythonCmd = $found.Source
+      $matches = Get-Command $candidate -All -ErrorAction SilentlyContinue | Where-Object {
+        $_.Source -and ($_.Source -notmatch '\\Microsoft\\WindowsApps\\')
+      }
+      if ($matches) {
+        $PythonCmd = ($matches | Select-Object -First 1).Source
+        break
+      }
+    }
+  }
+  if ($null -eq $PythonCmd) {
+    $dirPatterns = @(
+      "$env:LOCALAPPDATA\Python\pythoncore-*\python.exe",
+      "$env:LOCALAPPDATA\Programs\Python\Python*\python.exe",
+      "C:\Python*\python.exe",
+      "C:\Program Files\Python*\python.exe"
+    )
+    foreach ($pat in $dirPatterns) {
+      $hit = Get-Item $pat -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+      if ($hit) {
+        $PythonCmd = $hit.FullName
         break
       }
     }

@@ -1432,6 +1432,9 @@
     if (a.action === 'open-task') {
       return `<button type="button" class="btn btn-xs btn-success-soft" data-open-task="${esc(a.value || '')}">${esc(a.label || 'Открыть задачу')}</button>`;
     }
+    if (a.action === 'open-ssot') {
+      return `<button type="button" class="btn btn-xs btn-primary" data-open-ssot="${esc(a.value || '')}">${esc(a.label || 'Открыть объект SSOT')}</button>`;
+    }
     if (a.action === 'open-special') {
       return `<button type="button" class="btn btn-xs" data-open-special="${esc(a.value || '')}">${esc(a.label || 'Открыть раздел')}</button>`;
     }

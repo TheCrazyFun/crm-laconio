@@ -1340,7 +1340,14 @@
         image_gen: features.image_gen !== undefined ? Boolean(features.image_gen) : true,
         local_tools: features.local_tools !== undefined ? Boolean(features.local_tools) : Boolean(cfg.enableCrmTools)
       },
-      crm_context: crmContext || {},
+      crm_context: (function () {
+        var ctxOut = Object.assign({}, crmContext || {});
+        if (window.LaconioAICrmTools && typeof window.LaconioAICrmTools.buildBackendSsotPayload === 'function') {
+          var ssotData = window.LaconioAICrmTools.buildBackendSsotPayload();
+          if (ssotData) ctxOut.ssot_data = ssotData;
+        }
+        return ctxOut;
+      })(),
       system_prompt: cfg.systemPrompt || DEFAULT_SYSTEM_PROMPT
     };
 
